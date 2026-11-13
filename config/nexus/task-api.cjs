@@ -172,6 +172,10 @@ function createTaskApi(options) {
 
   async function locate(principal, input) {
     const taskId = input && input.taskId
+    // P3/N01: a Nova identity belongs to the Nova journal. Nova admission is
+    // disabled (N04 exposes it), so this API answers explicitly and never
+    // routes it to the legacy ledger or the managed intake.
+    if (typeof taskId === 'string' && /^(nv|nova|na|nop|ne)_[0-9a-f]{32}$/.test(taskId)) return { error: fail('MODE_UNAVAILABLE', 'Nova tasks are not exposed through this API yet.') }
     if (typeof taskId !== 'string' || !TASK_ID.test(taskId)) return { error: fail('USAGE', 'taskId must be an opaque Nexus task id.') }
     if (MANAGED_TASK_ID.test(taskId)) {
       const record = core.intake ? core.intake.byTaskId(taskId) : null

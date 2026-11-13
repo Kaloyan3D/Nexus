@@ -143,6 +143,10 @@ $suites = @(
     [ordered]@{ name='NexusTaskContinuationRealHost'; script='tests/NexusTaskContinuation.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusTaskGates'; script='tests/NexusTaskGates.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusTaskGatesRealHost'; script='tests/NexusTaskGates.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P3/N01 Nova foundation: Controller-owned journal, lifecycle/effect/evidence contracts, real process-kill durability, legacy isolation.
+    [ordered]@{ name='NexusNovaJournal'; script='tests/NexusNovaJournal.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaDurabilityRealProcess'; script='tests/NexusNovaDurability.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaLegacyIsolation'; script='tests/NexusNovaLegacyIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCheckpointV2'; script='tests/ContextCheckpointV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextTrustV2'; script='tests/ContextTrustV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextSnapshotV2'; script='tests/ContextSnapshotV2.Tests.cjs'; executable=$layout.Node; kind='node' },

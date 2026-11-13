@@ -46,6 +46,20 @@ function New-AihTaskInstanceId {
     return 'task_' + [guid]::NewGuid().ToString('N')
 }
 
+# P3/N01: Nova identities (nv_/nova_/na_/nop_/ne_/cand_ + hex) belong to the
+# Controller-owned Nova journal (config/nexus/task-store.cjs), which is their
+# only lifecycle authority. This ledger must never read, mutate or complete
+# one, whatever display id or instance id a caller supplies. Every ledger
+# entry point (Get/Test/Update and everything built on them) calls this first.
+function Assert-AihNotNovaIdentity {
+    param([string]$TaskId, [string]$TaskInstanceId)
+    foreach ($value in @($TaskId, $TaskInstanceId)) {
+        if (-not [string]::IsNullOrWhiteSpace($value) -and ($value -match '^(nv|nova|na|nop|ne)_[0-9a-f]{32}$' -or $value -match '^cand_[0-9a-f]{64}$')) {
+            throw "Nova identity refused: '$value' is owned by the Nova task journal, not the TaskController ledger."
+        }
+    }
+}
+
 function Get-AihLedgerLayout {
     param([Parameter(Mandatory = $true)][string]$Workspace)
     $workspacePath = [IO.Path]::GetFullPath($Workspace)
@@ -101,6 +115,7 @@ function Get-AihTask {
         # generation that merely shares the display id.
         [string]$TaskInstanceId
     )
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $ledger = Read-AihTaskLedger $Workspace
     $task = @($ledger.tasks | Where-Object taskId -eq $TaskId | Select-Object -First 1)
     if ($task.Count -eq 0) { throw "Task was not found: $TaskId" }
@@ -126,6 +141,7 @@ function Test-AihTaskIdentity {
         [Parameter(Mandatory = $true)][string]$Workspace, [Parameter(Mandatory = $true)][string]$TaskId,
         [string]$TaskInstanceId
     )
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $ledger = Read-AihTaskLedger $Workspace
     $task = @($ledger.tasks | Where-Object taskId -eq $TaskId | Select-Object -First 1)
     if ($task.Count -eq 0) {
@@ -309,6 +325,7 @@ function Update-AihTaskRecord {
     # (Update-AihTaskRecord $ws $id { ... }) keep binding the scriptblock
     # correctly; new callers pass it by name.
     param([string]$Workspace, [string]$TaskId, [scriptblock]$Update, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     $mutex=[Threading.Mutex]::new($false,(Get-AihLedgerMutexName $Workspace));$taken=$false
     try{try{$taken=$mutex.WaitOne(30000)}catch [Threading.AbandonedMutexException]{$taken=$true};if(-not$taken){throw 'Timed out waiting for the task-ledger lock.'}
@@ -354,6 +371,7 @@ function Get-AihLatestAttempt {
 
 function Start-AihTaskAttempt {
     param([string]$Workspace, [string]$TaskId, [ValidateSet('deterministic','muse_main','engineer_normal','engineer_deep','reviewer','solver','deepseek_normal','deepseek_deep','codex_review','codex_solve')][string]$ExecutionClass = 'engineer_normal', [switch]$RequireNoOpenAttempt, [string]$SessionId, [string]$StartedByTurn, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     $task = Update-AihTaskRecord $Workspace $TaskId -TaskInstanceId $TaskInstanceId {
         param($item)
@@ -381,6 +399,7 @@ function Start-AihTaskAttempt {
 # fail closed so a stale or out-of-order event can never corrupt the timeline.
 function Add-AihAttemptEvent {
     param([string]$Workspace, [string]$TaskId, [ValidateSet('verifying','passed','interrupted')][string]$Status, [string]$FailureSignature, [string]$Evidence, [string]$Reason, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     # TASK-0005: fail closed when the expected lifecycle instance does not own
     # this task any more (the display id may have been re-allocated).
@@ -402,6 +421,7 @@ function Add-AihAttemptEvent {
 
 function Add-AihTaskFailure {
     param([string]$Workspace, [string]$TaskId, [Parameter(Mandatory = $true)][string]$Signature, [string]$Evidence, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     $latest = Get-AihLatestAttempt $Workspace $TaskId
     if ($null -eq $latest -or [string]$latest.status -notin $AihOpenAttemptStatuses) { throw "No open attempt to fail for task $TaskId." }
@@ -423,12 +443,14 @@ function Set-AihTaskExecutionClass {
 
 function Set-AihTaskReviewRequested {
     param([string]$Workspace, [string]$TaskId, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $task = Update-AihTaskRecord $Workspace $TaskId -TaskInstanceId $TaskInstanceId { param($item) $item.reviewRequested = $true }
     $task
 }
 
 function Set-AihTaskEvidence {
     param([string]$Workspace, [string]$TaskId, [Parameter(Mandatory = $true)]$Evidence, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     Write-AihAtomicJson (Join-Path (Join-Path $layout.Runs $TaskId) 'evidence.json') $Evidence
     Update-AihTaskRecord $Workspace $TaskId -TaskInstanceId $TaskInstanceId { param($item); $item.status = 'verifying'; $item.verification.outcomes = @($Evidence.verification) } | Out-Null
@@ -436,6 +458,7 @@ function Set-AihTaskEvidence {
 
 function Test-AihTaskCompletion {
     param([string]$Workspace, [string]$TaskId, [switch]$CodexReviewPassed, [switch]$CodexFindingsResolved, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $task = Get-AihTask $Workspace $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Get-AihLedgerLayout $Workspace
     $evidencePath = Join-Path (Join-Path $layout.Runs $TaskId) 'evidence.json'
@@ -495,6 +518,7 @@ function Test-AihTaskCompletion {
 
 function Add-AihLearning {
     param([string]$Workspace, [string]$TaskId, [ValidateSet('test','static-rule','tool-improvement','documentation','routing-policy')][string]$Classification, [string]$Finding, [switch]$Approved, [string]$TaskInstanceId)
+    Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
     $layout = Initialize-AihTaskLedger $Workspace
     $instanceId = $null
     if (-not [string]::IsNullOrWhiteSpace($TaskInstanceId)) { $instanceId = (Get-AihTask $Workspace $TaskId -TaskInstanceId $TaskInstanceId).taskInstanceId }

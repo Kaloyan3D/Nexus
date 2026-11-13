@@ -42,6 +42,9 @@ if ($PayloadFile) {
     if ($null -ne $__aihPayload.PSObject.Properties['ControllerPreparationAuthority']) { $ControllerPreparationAuthority = $__aihPayload.ControllerPreparationAuthority }
     if ($null -ne $__aihPayload.PSObject.Properties['Engine']) { $Engine = [string]$__aihPayload.Engine }
 }
+# P3/N01: Nova identities are owned by the Controller's Nova journal; refuse
+# them before any action, including the ones that would only read the ledger.
+Assert-AihNotNovaIdentity -TaskId $TaskId -TaskInstanceId $TaskInstanceId
 $(switch($Action){
  'init'{Initialize-AihTaskLedger $Workspace}
  'create-objective'{New-AihObjective $Workspace $Description $AcceptanceCriteria}

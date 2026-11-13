@@ -21,7 +21,7 @@ Use private fixture installations, nonproduction ports, synthetic credentials an
 |---|---|---|
 | P1 | **Complete** | Pending; releases together with P2 |
 | P2 | **Complete**, GO ([closure report](NEXUS-PLUGIN-FIRST-P2-CLOSURE-REPORT.md)) | **Pending**: NO-GO on standard unpatched DSH; see the [P2 release-hardening backlog](#p2-release-hardening-backlog-does-not-block-p3) |
-| P3 | Not started | — |
+| P3 | **N01 complete (GO)** ([N01 report](NEXUS-PLUGIN-FIRST-N01-REPORT.md)); N02–N04 not started | — |
 
 ## P1 · Trusted Controller and plugin foundation
 

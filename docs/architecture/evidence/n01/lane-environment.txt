@@ -1,0 +1,12 @@
+node (unit/real-process suites run directly): v26.13.0
+node (installed lane runtime): v24.18.1
+pwsh: 7.5.3
+dsh app: @deepseek-ai/dsh@0.2.2-rc.1 (standard, unpatched gateway)
+os: macOS 27.2 arm64
+runner: pwsh -NoLogo -NoProfile -File scripts/Test-Harness.ps1 -InstallRoot <fresh-root> -Lane production -ContinueOnFailure -ReportPath <results>/production.json
+install: APFS clone of the local 0.2.2-rc.1 test install + <tree> scripts/tests/ui/config/skills/docs, a throwaway git repo for closure preparation,
+         MusePresetDependencyClosure prepare (all profiles), then Install-NexusPresets.ps1; HOME/TMPDIR isolated (global git identity copied from the
+         previous isolated HOME); egress proxied to 127.0.0.1:9; provider keys unset
+baseline tree: git archive of 081ec03afd886d8107cd9d2aa3506586ce403ef9 (window 2026-11-13 19:2x - 19:45:53Z)
+N01 tree: working tree (window 2026-11-13T19:46:12Z - 20:06:36Z); diff -rq of scripts/tests/ui/config/skills against the lane root is empty
+patched-gateway (PoC) real-host suites: NOT re-run (no patched install in this environment); see report section 9
