@@ -1,0 +1,3 @@
+PERF(ms, 150 operations, journal fsync included): {"admit":{"p50":17.67,"p95":20.49,"last":18.22},"begin":{"p50":16.88,"p95":18.97,"last":17.9},"settle":{"p50":16.99,"p95":19.02,"last":18.03},"status":{"p50":1.41,"p95":3.16,"last":1.77}} journalBytes=470648
+PERF(ms, 150 operations, journal fsync included): {"admit":{"p50":18,"p95":20.23,"last":20.35},"begin":{"p50":17.08,"p95":19.97,"last":18},"settle":{"p50":17.09,"p95":20.4,"last":18.99},"status":{"p50":1.4,"p95":3.01,"last":1.76}} journalBytes=470648
+PERF(ms, 150 operations, journal fsync included): {"admit":{"p50":17.72,"p95":20.16,"last":18.58},"begin":{"p50":16.8,"p95":19.52,"last":16.01},"settle":{"p50":16.98,"p95":20.02,"last":16.92},"status":{"p50":1.43,"p95":3.17,"last":1.44}} journalBytes=470648

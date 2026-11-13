@@ -1,0 +1,216 @@
+'use strict'
+
+/**
+ * nexus/budget — Nova (P3/N02) hierarchical budget contract. PURE: no IO, no
+ * clock, no process state. All state is derived from an N01 task view (its
+ * `budgets`, `effects` and `evidence`); nothing here is a second authority.
+ *
+ * Dimensions (null limit = unlimited):
+ *   requests   number of authorized model calls            carved from the parent
+ *   tokens     UPPER-BOUND token units the executor must enforce  carved
+ *   costMicros UPPER-BOUND micro-USD, only when pricing is reliable  carved
+ *   concurrent in-flight (reserved or running) operations in the subtree  shared
+ *   retries    admitted re-attempts of a logical operation in the subtree shared
+ *
+ * Carved dimensions: a child allocation moves capacity out of its parent
+ * (parent available = limit - sum(child limits) - committed - reserved), so the
+ * sum over any tree can never exceed the root and a child can never create
+ * capacity. Shared dimensions are checked at the scope and every ancestor over
+ * the whole subtree.
+ *
+ * Usage kinds are never conflated. A settlement carries tokens with a source
+ * (`provider` | `estimate` | `unknown`) and cost with a source
+ * (`provider-billed` | `estimate` | `unknown`). Only provider-reported tokens
+ * and provider-billed cost reduce a charge below its reservation. Estimates and
+ * unknowns are charged at the reservation upper bound. A subscription whose
+ * calls report no usage is therefore charged in full and recorded as unknown,
+ * never as zero.
+ */
+
+const C = require('./contracts.cjs')
+const { NovaError } = C
+
+const DIMENSIONS = Object.freeze(['requests', 'concurrent', 'retries', 'tokens', 'costMicros'])
+const CARVED = Object.freeze(['requests', 'tokens', 'costMicros'])
+const SHARED = Object.freeze(['concurrent', 'retries'])
+const MAX = Number.MAX_SAFE_INTEGER
+
+const TOKEN_SOURCES = Object.freeze(['provider', 'estimate', 'unknown'])
+const COST_SOURCES = Object.freeze(['provider-billed', 'estimate', 'unknown'])
+const DISPOSITIONS = Object.freeze(['settled-trusted', 'settled-incomplete', 'cancelled-before-execution', 'interrupted', 'provider-error'])
+const PERMIT_KIND = 'model-permit'
+const START_KIND = 'permit-start'
+
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0
+
+function validateLimits(limits) {
+  if (!limits || typeof limits !== 'object' || Array.isArray(limits)) throw new NovaError('BUDGET_INVALID', 'limits must be an object')
+  const out = {}
+  for (const key of Object.keys(limits)) if (!DIMENSIONS.includes(key)) throw new NovaError('BUDGET_INVALID', 'unknown budget dimension: ' + key)
+  for (const dim of DIMENSIONS) {
+    const value = limits[dim] === undefined ? null : limits[dim]
+    if (value !== null && !isCount(value)) throw new NovaError('BUDGET_INVALID', dim + ' must be null or a non-negative integer')
+    out[dim] = value
+  }
+  return out
+}
+
+/** Structural carve-out rule, shared by the journal reducer and admission. */
+function checkCarveOut(parentLimits, siblingLimits, childLimits) {
+  for (const dim of CARVED) {
+    const parent = parentLimits[dim]
+    if (parent === null) continue
+    if (childLimits[dim] === null) throw new NovaError('BUDGET_INVALID', 'a child of a finite ' + dim + ' budget needs a finite ' + dim + ' limit')
+    const total = siblingLimits.reduce((sum, limits) => sum + (limits[dim] || 0), 0) + childLimits[dim]
+    if (total > parent) throw new NovaError('BUDGET_EXCEEDS_PARENT', dim + ': children would total ' + total + ' of the parent\'s ' + parent)
+  }
+}
+
+/** Normalize a provider usage report; anything inconsistent degrades to unknown with an issue code. */
+function normalizeUsage(usage, bounds = {}) {
+  const issues = []
+  const result = { tokens: { input: null, output: null, total: null, source: 'unknown' }, cost: { micros: null, source: 'unknown' }, issues }
+  if (!usage || typeof usage !== 'object') { issues.push('usage-missing'); return result }
+  const t = usage.tokens
+  if (t && typeof t === 'object' && TOKEN_SOURCES.includes(t.source)) {
+    if (t.source === 'provider') {
+      const input = t.input; const output = t.output
+      let total = t.total === undefined || t.total === null ? null : t.total
+      if (![input, output].every(isCount) || (total !== null && !isCount(total))) issues.push('tokens-invalid')
+      else if (total !== null && total !== input + output) issues.push('tokens-inconsistent-total')
+      else if (bounds.maxTotalTokens !== undefined && input + output > bounds.maxTotalTokens) issues.push('tokens-exceed-model-limits')
+      else Object.assign(result.tokens, { input, output, total: input + output, source: 'provider' })
+    } else if (t.source === 'estimate') {
+      if ([t.input, t.output].every(isCount)) Object.assign(result.tokens, { input: t.input, output: t.output, total: t.input + t.output, source: 'estimate' })
+      else issues.push('tokens-invalid')
+    }
+  } else issues.push('tokens-missing')
+  const c = usage.cost
+  if (c && typeof c === 'object' && COST_SOURCES.includes(c.source)) {
+    if (c.source === 'provider-billed') { if (isCount(c.micros)) Object.assign(result.cost, { micros: c.micros, source: 'provider-billed' }); else issues.push('cost-invalid') }
+    else if (c.source === 'estimate') { if (isCount(c.micros)) Object.assign(result.cost, { micros: c.micros, source: 'estimate' }); else issues.push('cost-invalid') }
+  }
+  return result
+}
+
+/** The deterministic charge of one operation, given its reservation and (optional) settlement. */
+function chargeOf(reserve, state, settlement) {
+  const zero = { requests: 0, tokens: 0, costMicros: 0, costKnown: true, tokensKnown: true, overrun: false }
+  if (state === 'cancelled') return zero
+  const full = { requests: reserve.requests, tokens: reserve.tokens, costMicros: reserve.costMicros === null ? 0 : reserve.costMicros, costKnown: reserve.costMicros !== null, tokensKnown: false, overrun: false }
+  if (state !== 'settled' || !settlement) return full
+  const usage = settlement.usage
+  const charge = { ...full }
+  if (usage.tokens.source === 'provider') { charge.tokens = usage.tokens.total; charge.tokensKnown = true; charge.overrun = usage.tokens.total > reserve.tokens }
+  if (usage.cost.source === 'provider-billed') { charge.costMicros = usage.cost.micros; charge.costKnown = true; if (reserve.costMicros !== null && usage.cost.micros > reserve.costMicros) charge.overrun = true }
+  return charge
+}
+
+/**
+ * Derive the complete budget state from an N01 view. `problems` lists
+ * structural inconsistencies (an unknown budget, a broken carve-out, a
+ * malformed reservation); while any exist admission refuses the task.
+ */
+function project(view) {
+  const problems = []
+  const budgets = new Map()
+  for (const budget of view.budgets || []) {
+    budgets.set(budget.budgetId, {
+      budgetId: budget.budgetId, parentBudgetId: budget.parentBudgetId, ownerAgentId: budget.ownerAgentId, limits: budget.limits, children: [],
+      committed: { requests: 0, tokens: 0, costMicros: 0 }, reserved: { requests: 0, tokens: 0, costMicros: 0 },
+      direct: { inflight: 0, retries: 0 }, ledger: { authorizedCalls: 0, reportedTokens: 0, estimatedTokens: 0, unknownTokenCalls: 0, billedCostMicros: 0, estimatedCostMicros: 0, unknownCostCalls: 0, overruns: 0 },
+      states: { reserved: 0, running: 0, settledTrusted: 0, settledIncomplete: 0, cancelled: 0, interrupted: 0, uncertain: 0, providerError: 0 },
+    })
+  }
+  for (const entry of budgets.values()) {
+    if (entry.parentBudgetId !== null) {
+      const parent = budgets.get(entry.parentBudgetId)
+      if (!parent) problems.push('orphan-budget:' + entry.budgetId); else parent.children.push(entry)
+    }
+  }
+  for (const entry of budgets.values()) {
+    if (!entry.children.length) continue
+    for (const dim of CARVED) {
+      if (entry.limits[dim] === null) continue
+      const total = entry.children.reduce((sum, child) => sum + (child.limits[dim] || 0), 0)
+      if (total > entry.limits[dim]) problems.push('carve-out-exceeds-parent:' + entry.budgetId + ':' + dim)
+    }
+  }
+  const started = new Set((view.evidence || []).filter((e) => e.kind === START_KIND && e.trusted && e.operationId).map((e) => e.operationId))
+  const operations = []
+  for (const effect of view.effects || []) {
+    if (effect.kind !== PERMIT_KIND) continue
+    const p = effect.params
+    const valid = p && budgets.has(p.budgetId) && p.reserve && isCount(p.reserve.requests) && isCount(p.reserve.tokens) && (p.reserve.costMicros === null || isCount(p.reserve.costMicros)) && isCount(p.attempt)
+    if (!valid) { problems.push('malformed-reservation:' + effect.opId); continue }
+    const b = budgets.get(p.budgetId)
+    let state
+    let settlement = null
+    if (effect.state === 'intended') state = started.has(effect.opId) ? 'running' : 'reserved'
+    else if (effect.state === 'held') state = effect.resolution ? 'interrupted' : 'uncertain'
+    else {
+      const result = effect.outcome && effect.outcome.result
+      const disposition = result && DISPOSITIONS.includes(result.disposition) ? result.disposition : null
+      if (!disposition && effect.resolution) state = 'interrupted'   // held, then resolved from trusted evidence: no usage, charged in full
+      else if (!disposition) { problems.push('unknown-disposition:' + effect.opId); state = 'interrupted' }
+      else if (disposition === 'cancelled-before-execution') state = 'cancelled'
+      else if (disposition === 'settled-trusted' || disposition === 'settled-incomplete') {
+        state = 'settled'
+        settlement = { disposition, usage: normalizeUsage(result.usage, { maxTotalTokens: p.maxTotalTokens }) }
+      } else state = disposition === 'provider-error' ? 'provider-error' : 'interrupted'
+    }
+    const inflight = state === 'reserved' || state === 'running'
+    const charge = inflight ? chargeOf(p.reserve, 'reserved') : chargeOf(p.reserve, state === 'settled' ? 'settled' : state === 'cancelled' ? 'cancelled' : 'charged', settlement)
+    const bucket = inflight ? b.reserved : b.committed
+    bucket.requests += charge.requests; bucket.tokens += charge.tokens; bucket.costMicros += charge.costMicros
+    if (inflight) b.direct.inflight += 1
+    if (p.attempt > 0 && state !== 'cancelled') b.direct.retries += 1
+    if (state !== 'cancelled') {
+      b.ledger.authorizedCalls += 1
+      if (charge.overrun) b.ledger.overruns += 1
+      const usage = settlement && settlement.usage
+      if (usage && usage.tokens.source === 'provider') b.ledger.reportedTokens += usage.tokens.total
+      else if (usage && usage.tokens.source === 'estimate') { b.ledger.estimatedTokens += usage.tokens.total; b.ledger.unknownTokenCalls += 1 } else if (!inflight) b.ledger.unknownTokenCalls += 1
+      if (usage && usage.cost.source === 'provider-billed') b.ledger.billedCostMicros += usage.cost.micros
+      else { if (usage && usage.cost.source === 'estimate') b.ledger.estimatedCostMicros += usage.cost.micros; if (!inflight) b.ledger.unknownCostCalls += 1 }
+    }
+    const key = { reserved: 'reserved', running: 'running', settled: settlement && settlement.disposition === 'settled-trusted' ? 'settledTrusted' : 'settledIncomplete', cancelled: 'cancelled', interrupted: 'interrupted', uncertain: 'uncertain', 'provider-error': 'providerError' }[state]
+    b.states[key] += 1
+    operations.push({ opId: effect.opId, budgetId: p.budgetId, agentId: p.agentId, state, charge })
+  }
+  const subtree = (entry, acc = { inflight: 0, retries: 0 }) => {
+    acc.inflight += entry.direct.inflight; acc.retries += entry.direct.retries
+    for (const child of entry.children) subtree(child, acc)
+    return acc
+  }
+  const out = {}
+  for (const entry of budgets.values()) {
+    const sub = subtree(entry)
+    const remaining = {}
+    for (const dim of CARVED) {
+      const limit = entry.limits[dim]
+      const carved = entry.children.reduce((sum, child) => sum + (child.limits[dim] || 0), 0)
+      remaining[dim] = limit === null ? null : limit - carved - entry.committed[dim] - entry.reserved[dim]
+    }
+    for (const dim of SHARED) remaining[dim] = entry.limits[dim] === null ? null : entry.limits[dim] - (dim === 'concurrent' ? sub.inflight : sub.retries)
+    out[entry.budgetId] = {
+      budgetId: entry.budgetId, parentBudgetId: entry.parentBudgetId, ownerAgentId: entry.ownerAgentId, limits: entry.limits,
+      committed: { ...entry.committed }, reserved: { ...entry.reserved }, inflight: sub.inflight, retries: sub.retries, remaining,
+      ledger: { ...entry.ledger }, states: { ...entry.states },
+    }
+  }
+  return { budgets: out, operations, problems }
+}
+
+/** Ancestor chain, nearest first, starting with the budget itself. */
+function chain(state, budgetId) {
+  const out = []
+  let current = state.budgets[budgetId]
+  while (current) { out.push(current); current = current.parentBudgetId === null ? null : state.budgets[current.parentBudgetId] }
+  return out
+}
+
+module.exports = {
+  DIMENSIONS, CARVED, SHARED, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
+  validateLimits, checkCarveOut, normalizeUsage, chargeOf, project, chain, isCount,
+}

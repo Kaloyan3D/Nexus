@@ -147,6 +147,9 @@ $suites = @(
     [ordered]@{ name='NexusNovaJournal'; script='tests/NexusNovaJournal.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaDurabilityRealProcess'; script='tests/NexusNovaDurability.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaLegacyIsolation'; script='tests/NexusNovaLegacyIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P3/N02 admission and budget: eligibility, hierarchical budgets, durable permits, recovery (deterministic + real process).
+    [ordered]@{ name='NexusNovaAdmission'; script='tests/NexusNovaAdmission.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaAdmissionRealProcess'; script='tests/NexusNovaAdmission.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCheckpointV2'; script='tests/ContextCheckpointV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextTrustV2'; script='tests/ContextTrustV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextSnapshotV2'; script='tests/ContextSnapshotV2.Tests.cjs'; executable=$layout.Node; kind='node' },

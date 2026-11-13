@@ -56,6 +56,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const C = require('./contracts.cjs')
 const evidenceModule = require('./evidence.cjs')
+const B = require('./budget.cjs')
 
 const { NovaError } = C
 const MODE = /^[a-z][a-z0-9.-]{0,63}$/
@@ -85,7 +86,7 @@ function blankTask(taskId) {
     taskId, taskInstanceId: null, principalId: null, intakeKeyHash: null, fingerprint: null, workspace: null, mode: null,
     createdAt: null, updatedAt: null, state: null, seq: 0, headHash: C.ZERO_HASH, bytes: 0,
     attempts: new Map(), currentAttemptId: null, attemptOrdinal: 0,
-    effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(),
+    effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(), budgets: new Map(),
     hold: null, createdReceipt: null, integrity: [],
     health: 'ok', healthDetail: null, tornBytes: 0, tornDigest: null,
   }
@@ -218,6 +219,26 @@ function reduce(task, r) {
       if (evidence.attestation) task.attestationNonces.set(evidence.attestation.verifierId + '\n' + evidence.attestation.binding.nonce, { evidenceId: evidence.evidenceId, bindingDigest: evidence.attestation.bindingDigest })
       return
     }
+    case 'budget_allocated': {
+      // N02: structural rules only. Availability (what the parent has actually
+      // left after usage) is admission's job; the journal refuses anything that
+      // could never be valid, even in a hand-built file.
+      if (C.TERMINAL.includes(task.state)) bad('no allocations on a terminal task')
+      if (!C.ID_PATTERNS.budget.test(r.budgetId) || task.budgets.has(r.budgetId)) bad('invalid or duplicate budget id')
+      if (typeof r.ownerAgentId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(r.ownerAgentId)) bad('invalid owner')
+      let limits
+      try { limits = B.validateLimits(r.limits) } catch (error) { bad(error.message) }
+      if (r.parentBudgetId === null) {
+        if ([...task.budgets.values()].some((b) => b.parentBudgetId === null)) bad('a task has exactly one root budget')
+      } else {
+        const parent = task.budgets.get(r.parentBudgetId)
+        if (!parent) bad('unknown parent budget')
+        const siblings = [...task.budgets.values()].filter((b) => b.parentBudgetId === r.parentBudgetId).map((b) => b.limits)
+        try { B.checkCarveOut(parent.limits, siblings, limits) } catch (error) { bad(error.message) }
+      }
+      task.budgets.set(r.budgetId, { budgetId: r.budgetId, parentBudgetId: r.parentBudgetId, ownerAgentId: r.ownerAgentId, label: r.label ? String(r.label).slice(0, 80) : null, limits, seq: r.seq })
+      return
+    }
     case 'integrity_event': {
       if (!['tail-repaired', 'rollback-acknowledged'].includes(r.kind)) bad('unknown integrity event')
       task.integrity.push({ kind: r.kind, seq: r.seq, details: r.details || null })
@@ -231,6 +252,7 @@ function receiptOf(task, r) {
   const receipt = { receiptId: 'nr_' + C.sha256Hex(r.taskId + '|' + r.seq + '|' + r.hash).slice(0, 32), taskId: r.taskId, taskInstanceId: task.taskInstanceId, revision: r.seq, seq: r.seq, type: r.type, recordId: r.hash, opKey: r.opKey || null }
   if (r.attemptId) { receipt.attemptId = r.attemptId; receipt.attemptRevision = task.attempts.get(r.attemptId).revision }
   if (r.opId) receipt.opId = r.opId
+  if (r.type === 'budget_allocated') receipt.budgetId = r.budgetId
   if (r.evidence) receipt.evidenceId = r.evidence.evidenceId
   if (r.candidateId) receipt.candidateId = r.candidateId
   return Object.freeze(receipt)
@@ -616,6 +638,32 @@ function createTaskStore(options) {
     return commit(task, 'state_transition', { from: task.state, to: input.to, reason: input.reason ? String(input.reason).slice(0, C.LIMITS.reasonChars) : null, attemptId }, { attemptId, opKey: input.opKey, fp })
   }
 
+  /**
+   * Allocate a budget scope (N02). Task-revision CAS and an idempotent receipt
+   * like every mutation. Allocation is a Controller act: no agent holds the
+   * internal principal, so no worker can create or enlarge a budget.
+   */
+  function allocateBudget(principal, input) {
+    authorizeWrite(principal)
+    checkOpKey(input.opKey)
+    const task = lookup(input.taskId)
+    const fp = fingerprint('allocateBudget', { taskId: task.taskId, parentBudgetId: input.parentBudgetId === undefined ? null : input.parentBudgetId, ownerAgentId: input.ownerAgentId, limits: input.limits, label: input.label || null })
+    const replayed = replayOf(task, input.opKey, fp)
+    if (replayed) return replayed
+    assertHealthy(task); assertWritable()
+    checkRevision(task, input.expectedRevision)
+    let limits
+    try { limits = B.validateLimits(input.limits) } catch (error) { throw error instanceof NovaError ? error : new NovaError('BUDGET_INVALID', String(error && error.message)) }
+    const parentBudgetId = input.parentBudgetId === undefined ? null : input.parentBudgetId
+    if (parentBudgetId === null ? [...task.budgets.values()].some((b) => b.parentBudgetId === null) : !task.budgets.has(parentBudgetId)) throw new NovaError(parentBudgetId === null ? 'BUDGET_ROOT_EXISTS' : 'UNKNOWN_BUDGET', parentBudgetId === null ? 'the task already has a root budget' : 'unknown parent budget')
+    if (parentBudgetId !== null) {
+      const parent = task.budgets.get(parentBudgetId)
+      B.checkCarveOut(parent.limits, [...task.budgets.values()].filter((b) => b.parentBudgetId === parentBudgetId).map((b) => b.limits), limits)
+    }
+    if (typeof input.ownerAgentId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(input.ownerAgentId)) throw new NovaError('USAGE', 'invalid ownerAgentId')
+    return commit(task, 'budget_allocated', { budgetId: C.newBudgetId(), parentBudgetId, ownerAgentId: input.ownerAgentId, limits, label: input.label ? String(input.label).slice(0, 80) : undefined }, { opKey: input.opKey, fp })
+  }
+
   /** Durable intent, recorded BEFORE the external effect is dispatched. */
   function beginEffect(principal, input) {
     authorizeWrite(principal)
@@ -718,9 +766,10 @@ function createTaskStore(options) {
   // ── reads ──
   function view(task) {
     return Object.freeze(structuredClone({
-      taskId: task.taskId, taskInstanceId: task.taskInstanceId, mode: task.mode, workspace: task.workspace, state: task.state, revision: task.seq,
+      taskId: task.taskId, taskInstanceId: task.taskInstanceId, principalId: task.principalId, mode: task.mode, workspace: task.workspace, state: task.state, revision: task.seq,
       hold: task.hold, health: task.health, healthDetail: task.healthDetail, headHash: task.headHash, createdAt: task.createdAt, updatedAt: task.updatedAt,
       currentAttemptId: task.currentAttemptId, integrity: task.integrity,
+      budgets: [...task.budgets.values()].map((budget) => ({ ...budget })),
       attempts: [...task.attempts.values()].map((attempt) => ({ ...attempt })),
       effects: [...task.effects.values()].map(({ outcomeReceipt, ...effect }) => effect),
       evidence: [...task.evidence.values()].map(({ receipt, ...evidence }) => evidence),
@@ -758,7 +807,7 @@ function createTaskStore(options) {
    * contract as replay-eligible, and rebuilds the derived index. Idempotent: a
    * crash during recovery is safe to recover again.
    */
-  function recover(principal) {
+  function recover(principal, options = {}) {
     authorizeWrite(principal)
     assertWritable()
     const report = { tailsRepaired: [], effectsHeld: [], replayEligible: [], corrupt: [], rolledBack: [], ioReloaded: [], indexRebuilt: false }
@@ -774,6 +823,7 @@ function createTaskStore(options) {
       if (task.health === 'corrupt') { report.corrupt.push({ taskId, detail: task.healthDetail }); continue }
       if (task.health === 'rolled-back') { report.rolledBack.push({ taskId, detail: task.healthDetail }); continue }
       if (C.TERMINAL.includes(task.state)) continue
+      if (options.effects === false) continue   // N02: a caller that classifies effects itself runs this pass first
       for (const effect of [...task.effects.values()]) {
         if (effect.state !== 'intended') continue
         const attempt = task.attempts.get(effect.attemptId)
@@ -846,7 +896,7 @@ function createTaskStore(options) {
     root, tasksDir, indexPath, epochPath, journalPath,
     open, close() { closed = true },
     createTask, openAttempt, registerCandidate, transition,
-    beginEffect, settleEffect, resolveEffect,
+    allocateBudget, beginEffect, settleEffect, resolveEffect,
     recordClaim, recordObservation, recordAttestation,
     getTask, list, evidenceSummary, receiptFor,
     recover, acknowledgeRollback, rebuildIndex, reload, verifyIntegrity, health,

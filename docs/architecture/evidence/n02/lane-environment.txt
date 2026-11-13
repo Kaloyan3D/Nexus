@@ -1,0 +1,6 @@
+Same procedure and environment as evidence/n01 (see lane-environment.txt there): APFS clone of the local 0.2.2-rc.1 test install + tree sources,
+throwaway git repo for closure preparation, Install-NexusPresets, isolated HOME/TMPDIR, egress proxied to 127.0.0.1:9, provider keys unset (so no
+OPENCODE_API_KEY: the live campaign did not run).
+baseline: the N01 lane at 078b870c (126+3 rows, 129/129), reused because the N01 tree and 078b870c are identical in scripts/tests/ui/config/skills
+N02 window: 2026-11-13 21:0x - 21:25:13Z; diff -rq of scripts/tests/ui/config/skills against the lane root is empty
+patched-gateway (PoC) real-host suites: not re-run
