@@ -1,0 +1,1 @@
+PERF(ms, fsync included): {"requests":12,"bareLoopMs":0.06,"novaSessionRunMs":615.4,"permitsInJournal":12,"bindSessionMs":0.06,"admitAndStartPerRequestMs":{"n":12,"p50":33.01,"p95":41.9},"settlePerRequestMs":{"n":12,"p50":16.34,"p95":18.93},"perRequestOverheadMsP50":49.35}

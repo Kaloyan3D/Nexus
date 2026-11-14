@@ -67,7 +67,7 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
@@ -484,7 +484,7 @@ function createTaskApi(options) {
       refusedOperations: active ? [] : ['submit'],
       managedAdmission: core.admission.state,
       managedBlockedBy: active ? [] : core.activation ? core.activation().problems : ['managed-intake-not-configured'],
-      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete'] } } : {}),
+      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'] } } : {}),
     })
   }
 
@@ -792,6 +792,7 @@ function createTaskApi(options) {
     return fromResult(await run(novaActor(principal)))
   }
   const novaRun = (principal, input) => novaOperation(principal, 'novaRun', input, [], (actor) => core.nova.run(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaCancel = (principal, input) => novaOperation(principal, 'novaCancel', input, [], (actor) => core.nova.cancel(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaComplete = (principal, input) => novaOperation(principal, 'novaComplete', input, [], (actor) => core.nova.complete(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], (actor) => core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
   const novaVerify = (principal, input) => {
@@ -820,6 +821,7 @@ function createTaskApi(options) {
     novaVerify,
     novaOverride,
     novaComplete,
+    novaCancel,
     metrics: () => ({ ...metrics }),
   })
 }

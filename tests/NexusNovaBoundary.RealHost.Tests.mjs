@@ -128,7 +128,7 @@ const prompt = (text) => ({ kind: 'text', text, digest: digestOf(text) })
 
 let host = startHost()
 let exitCode = 0
-const NOVA_OPS = ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete']
+const NOVA_OPS = ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel']
 const NOVA_ID = 'nv_' + 'a'.repeat(32)
 try {
   const ready = await host.next((m) => m.type === 'ready', 120000)
@@ -139,7 +139,7 @@ try {
   const inputs = {
     novaSubmit: { idempotencyKey: 'n04-boundary', workspace, prompt: 'write add' },
     novaRun: { taskId: NOVA_ID, expectedRevision: '1' }, novaVerify: { taskId: NOVA_ID, expectedRevision: '1', checks: ['unit'] },
-    novaOverride: { taskId: NOVA_ID, expectedRevision: '1', reason: 'r' }, novaComplete: { taskId: NOVA_ID, expectedRevision: '1' },
+    novaOverride: { taskId: NOVA_ID, expectedRevision: '1', reason: 'r' }, novaComplete: { taskId: NOVA_ID, expectedRevision: '1' }, novaCancel: { taskId: NOVA_ID, expectedRevision: '1' },
   }
 
   // 1. real GUI HTTP route (launch-token cookie admission, real handler, real Controller)

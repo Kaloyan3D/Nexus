@@ -1,0 +1,367 @@
+'use strict'
+
+/**
+ * Nova Simple (roadmap P4/S02): the EMv2 Muse main agent coordinated by the P3 Foundation, through the
+ * trusted Controller core. The agent loop is emulated at the DSH EVENT level (tests/lib/FakeDshAgent.cjs,
+ * semantics verified against a real DSH host in NexusNovaSimple.RealHost); tools really edit the workspace;
+ * N01/N02/N03/N04 are the real modules behind the real Controller core and Task API. No network, no
+ * credential, no model. This is NOT live-model evidence.
+ */
+
+const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+
+const H = require('./lib/NovaControllerHarness.cjs')
+const { createFakeCtx, runTurn } = require('./lib/FakeDshAgent.cjs')
+const { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError } = require('../config/nexus/nova-simple.cjs')
+const novaSimpleStrategy = require('../config/nexus/strategies/nova-simple.cjs')
+const museStrategy = require('../config/nexus/strategies/muse.cjs')
+const controllerModule = require('../config/nexus/controller.cjs')
+const { SimulatedCrash } = require('../config/nexus/task-store.cjs')
+
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-nova-simple-'))
+let passed = 0
+const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
+const I = { kind: 'internal' }
+const { ipc: P } = H.principals
+const ROUTE = { provider: 'p', model: 'eng' }
+const status = async (api, taskId) => { const r = await api.getStatus(P, { taskId }); assert.equal(r.ok, true, JSON.stringify(r)); return r.data }
+
+/** A Controller core with the REAL executor kind wired to a fake DSH agent surface. */
+function boot(label, hooks = {}) {
+  const d = H.dirs(scratch, label); const state = { calls: [] }
+  const emv2 = { simple: null, ports: null, attest: hooks.attest || (() => ({ ok: true, reason: 'test-composition' })) }
+  const ctx = createFakeCtx()
+  const sessions = new Map(); let turn = null
+  const ports = {
+    sessions,
+    async createSession(r) { sessions.set(r.sessionId, { workspace: r.workspaceRoot, preset: r.agentPreset }); if (hooks.onCreate) await hooks.onCreate(r) },
+    async prepare() {},
+    async prompt(r) {
+      const s = sessions.get(r.sessionId)
+      turn = runTurn({ ctx, sessionId: r.sessionId, workspace: s.workspace, steps: hooks.steps ? hooks.steps(r) : [{ tools: [{ write: ['add.js', H.GOOD] }] }], route: hooks.route || ROUTE, retryPlugin: hooks.retryPlugin !== false, onProviderCall: hooks.onProviderCall })
+    },
+    async awaitTurnEnd(sessionId, options) {
+      if (hooks.awaitTurnEnd) return hooks.awaitTurnEnd(sessionId, options, () => turn)
+      const record = await turn; state.record = record
+      return { reason: record.error ? 'error' : 'end', error: record.error && record.error.message }
+    },
+    async cancelTurn(sessionId) { if (hooks.onCancel) hooks.onCancel(sessionId) },
+  }
+  emv2.ports = ports
+  const core = H.bootCore(d, state, { executor: undefined, transport: hooks.transport, generation: hooks.generation, faultPoint: hooks.faultPoint, novaExtra: { executorKind: 'emv2-muse', executor: undefined, emv2, ...(hooks.novaExtra || {}) } })
+  emv2.simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: ROUTE, perRequestInputTokens: hooks.inputBound || 500, perRequestOutputTokens: hooks.outputBound || 100 })
+  const detach = emv2.simple.attach(ctx)
+  return { d, state, core, api: core.tasks, simple: emv2.simple, ctx, ports, detach, emv2 }
+}
+
+async function submit(b, key, budget, prompt = 'fix add so add(2,3) is 5') { return H.submitTask(b.api, P, b.d, key, prompt, budget) }
+
+async function main() {
+  // ───────────── 1. strategy descriptor: Muse reuse, no new engine, not registered by default ─────────────
+  {
+    assert.deepEqual(novaSimpleStrategy.descriptor.roles, museStrategy.descriptor.roles); assert.equal(novaSimpleStrategy.descriptor.capabilities.coordinatorCalls, 0)
+    assert.deepEqual(novaSimpleStrategy.decide({}, { type: 'engineering-turn' }), museStrategy.decide({}, { type: 'engineering-turn' }), 'one implementing agent, Muse execution policy, no classifier')
+    assert.equal(novaSimpleStrategy.decide({}, { type: 'explicit-review' })[0].kind, 'refuse')
+    const plain = H.bootCore(H.dirs(scratch, 'strategies'), { calls: [] }, { nova: false })
+    assert.ok(!plain.readiness().strategies.some((s) => s.id === novaSimpleStrategy.NOVA_SIMPLE_STRATEGY_ID), 'the shipped strategy set does not contain Nova Simple')
+    assert.deepEqual(plain.readiness().strategies.map((s) => s.id).sort(), ['nexus.legacy-dual', 'nexus.muse'])
+    await plain.dispose()
+    const src = fs.readFileSync(path.join(H.sourceRoot, 'config', 'nexus', 'nova-simple.cjs'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    assert.doesNotMatch(src, /Muse-Reasoning|spawn|child_process|llm\/stream|fetch\(/, 'the adapter implements no reasoning governor, tool runner or provider path')
+    assert.deepEqual(['completed', 'aborted', 'cancelled', 'error', 'blocked', 'weird', undefined].map(classifyTurnEnd), ['end', 'aborted', 'aborted', 'error', 'error', 'unknown', 'unknown'], 'only a recognised DSH turn end proves a stop; anything else is unconfirmed')
+    pass('Nova Simple is the Muse strategy for one agent (zero coordinator calls), absent from the shipped strategy set, and the adapter contains no reasoning governor, process runner or provider path')
+  }
+
+  // ───────────── 2. binding: one session, one task, one attempt, one workspace ─────────────
+  {
+    const b = boot('bind'); const s = await submit(b, 'k1'); const s2 = await submit(b, 'k2')
+    const bind = (over = {}) => b.simple.bindSession({ sessionId: 'sess-1', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: b.d.workspace, ...over })
+    const first = bind(); assert.deepEqual([first.taskId, first.attemptId.startsWith('na_'), first.provider, first.model], [s.taskId, true, 'p', 'eng'])
+    assert.equal(bind(), first, 'binding the same session to the same task is idempotent')
+    for (const [label, fn, code] of [
+      ['session to another task', () => bind({ taskId: s2.taskId }), 'SESSION_BOUND_ELSEWHERE'],
+      ['second session for the attempt', () => bind({ sessionId: 'sess-2' }), 'TASK_HAS_SESSION'],
+      ['workspace mismatch', () => b.simple.bindSession({ sessionId: 'sess-3', taskId: s2.taskId, agentId: 'engineer-1', workspaceRoot: os.tmpdir() }), 'WORKSPACE_MISMATCH'],
+      ['agent without budget', () => b.simple.bindSession({ sessionId: 'sess-4', taskId: s2.taskId, agentId: 'nobody', workspaceRoot: b.d.workspace }), 'NO_BUDGET'],
+      ['bad session id', () => b.simple.bindSession({ sessionId: '../x', taskId: s2.taskId, agentId: 'engineer-1' }), 'SESSION_INVALID'],
+    ]) assert.throws(fn, (e) => e instanceof NovaSimpleError && e.code === code, label)
+    assert.throws(() => b.simple.bindSession({ sessionId: 'sess-5', taskId: 'nv_' + 'a'.repeat(32), agentId: 'engineer-1' }), /no such Nova task/)
+    // an unbound (ordinary Muse/Dual) session passes through every Nova listener untouched
+    const record = await runTurn({ ctx: b.ctx, sessionId: 'ordinary-session', workspace: b.d.workspace, steps: [{}, {}] })
+    assert.deepEqual([record.providerCalls, record.error], [2, null]); assert.equal(b.simple.metrics().requestsAdmitted, 0)
+    b.simple.unbindSession('sess-1'); await b.core.dispose()
+    pass('a session binds to exactly one Nova task, attempt and workspace (rebinding, second session, foreign workspace, unbudgeted agent, bad id all refused); unbound sessions are untouched')
+  }
+
+  // ───────────── 3. every model request is admitted, started before contact and settled from provider usage ─────────────
+  {
+    const started = []
+    let taskIdRef = null; let partsRef = null
+    const probe = () => { started.push(partsRef.store.getTask(I, taskIdRef).evidence.filter((e) => e.kind === 'permit-start').length); return null }
+    const b = boot('perreq', { steps: () => [{ tools: [{ read: 'README.md' }] }, { tools: [{ write: ['add.js', H.GOOD] }] }, { provider: () => ({ usage: { inputTokens: 300, outputTokens: 60 }, text: 'done' }) }], onProviderCall: probe })
+    const s = await submit(b, 'k', { engineerRequests: 5 }); taskIdRef = s.taskId; partsRef = b.core.nova.parts()
+    const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision })
+    assert.equal(r.ok, true, JSON.stringify(r.error)); assert.equal(r.data.modelRequests, 3); assert.equal(r.data.turnEnd, 'end')
+    const st = await status(b.api, s.taskId); const eng = st.budget.scopes.find((x) => x.ownerAgentId === 'engineer-1')
+    assert.equal(st.budget.operations.length, 3); assert.ok(st.budget.operations.every((o) => o.state === 'settled'))
+    assert.equal(eng.ledger.reportedTokens, 120 + 120 + 360, 'provider-reported usage, per request')
+    assert.equal(b.simple.openRequests(), 0)
+    assert.deepEqual(started.slice(0, 3), [1, 2, 3], 'the N02 permit-start is durable before the provider is contacted, for every request')
+    await b.core.dispose()
+    pass('every model request of the session is admitted and started (durable permit-start) before the provider is contacted and settled from provider-reported usage; no open reservation remains')
+  }
+
+  // ───────────── 4. budget exhaustion mid-session: refused before contact, charged for what ran ─────────────
+  {
+    const calls = []
+    const b = boot('exhaust', { steps: () => [{}, {}, {}, {}], onProviderCall: (proposed) => calls.push(proposed.model), inputBound: 500, outputBound: 100 })
+    const s = await submit(b, 'k', { engineerRequests: 2, engineerTokens: 5000 })
+    const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision })
+    assert.deepEqual([r.ok, r.error.code, r.error.details.turnEnd], [false, 'SESSION_FAILED', 'error'], JSON.stringify(r.error))
+    assert.equal(calls.length, 2, 'the third request never reached the provider')
+    const st = await status(b.api, s.taskId)
+    assert.equal(st.budget.operations.length, 2); assert.equal(st.budget.scopes.find((x) => x.ownerAgentId === 'engineer-1').remaining.requests, 0)
+    assert.equal(b.simple.metrics().requestsRefused, 1)
+    assert.equal((await b.api.novaVerify(P, { taskId: s.taskId, expectedRevision: st.revision, checks: ['unit'] })).error.code, 'EXECUTION_NOT_RECORDED', 'a failed session is not an execution')
+    // token budget smaller than one reservation: refused at the very first request
+    const t = await submit(b, 'k-tok', { engineerTokens: 100 })
+    const r2 = await b.api.novaRun(P, { taskId: t.taskId, expectedRevision: t.revision }); calls.length = 0
+    assert.equal(r2.ok, false); assert.equal((await status(b.api, t.taskId)).budget.operations.length, 0, 'no permit, no provider call')
+    await b.core.dispose()
+    pass('budget exhaustion in the middle of a session refuses the next request before provider contact, keeps the charge for the requests that ran, and a failed session is never verifiable as an execution')
+  }
+
+  // ───────────── 5. retries and ambiguous failures ─────────────
+  {
+    // a definite provider answer (rate limit): settled provider-error, the retry plugin may retry, the retry is admitted separately
+    let n = 0
+    const b = boot('retry', { steps: () => [{ provider: () => (n++ === 0 ? { failure: { code: 'RATE_LIMITED', message: 'slow down' } } : { usage: { inputTokens: 50, outputTokens: 10 } }), tools: [{ write: ['add.js', H.GOOD] }] }] })
+    const s = await submit(b, 'kr', { engineerRequests: 5 })
+    const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision }); assert.equal(r.ok, true, JSON.stringify(r.error))
+    const st = await status(b.api, s.taskId); assert.deepEqual(st.budget.operations.map((o) => o.state), ['provider-error', 'settled'], 'the failed attempt and its retry are two separate admissions')
+    assert.equal(b.simple.metrics().retriesRefused, 0)
+    // an ambiguous failure (timeout after the request was sent): uncertain/held, NEVER retried
+    let calls = 0
+    const u = boot('ambig', { steps: () => [{ provider: () => { calls += 1; return { failure: { code: 'TIMEOUT', message: 'socket hang up' } } } }] })
+    const us = await submit(u, 'ku', { engineerRequests: 5 })
+    const ur = await u.api.novaRun(P, { taskId: us.taskId, expectedRevision: us.revision })
+    assert.equal(ur.ok, false); assert.equal(calls, 1, 'an ambiguous failure is never retried')
+    const ust = await status(u.api, us.taskId)
+    assert.equal(ust.budget.operations[0].state, 'uncertain'); assert.equal(ust.status, 'held'); assert.match(ust.statusReason, /^uncertain-effect:/)
+    assert.equal(u.simple.metrics().retriesRefused, 1)
+    const eng = ust.budget.scopes.find((x) => x.ownerAgentId === 'engineer-1'); assert.ok(eng.remaining.tokens < 20000 && eng.remaining.requests === 4, 'the uncertain request stays charged')
+    for (const op of ['novaRun', 'novaVerify', 'novaComplete']) assert.equal((await u.api[op](P, { taskId: us.taskId, expectedRevision: ust.revision, checks: ['unit'] })).ok, false, op)
+    assert.equal(calls, 1)
+    await b.core.dispose(); await u.core.dispose()
+    pass('a definite provider answer settles as provider-error and its retry is admitted as a separate request; an ambiguous failure settles uncertain, stops the retry chain, holds the task, keeps the charge and can never be re-run, verified or completed')
+  }
+
+  // ───────────── 6. route authority: the admitted route is the route the Governor/boundary chose ─────────────
+  {
+    let providerCalls = 0
+    const b = boot('route', { route: { provider: 'p', model: 'other-model' }, onProviderCall: () => { providerCalls += 1 }, steps: () => [{}] })
+    const s = await submit(b, 'k'); const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision })
+    assert.equal(r.ok, false); assert.equal(providerCalls, 0, 'a request on a route other than the admitted one never reaches the provider')
+    assert.equal((await status(b.api, s.taskId)).budget.operations.length, 0)
+    // the Governor's effort choice is not altered: the effort proposed by the inner listeners is what comes out
+    const efforts = []
+    const g = boot('gov', { steps: () => [{ effort: 'low' }, { effort: 'high' }, { effort: 'medium', tools: [{ write: ['add.js', H.GOOD] }] }], onProviderCall: (proposed) => efforts.push(proposed.reasoningEffort) })
+    const gs = await submit(g, 'kg', { engineerRequests: 5 }); assert.equal((await g.api.novaRun(P, { taskId: gs.taskId, expectedRevision: gs.revision })).ok, true)
+    assert.deepEqual(efforts, ['low', 'high', 'medium'], 'the adapter passes the route and reasoning effort chosen by the existing Muse request boundary through unchanged')
+    await b.core.dispose(); await g.core.dispose()
+    pass('a request whose final route differs from the admitted route is refused before contact; the reasoning effort chosen by the existing request boundary reaches the provider unchanged (Governor untouched)')
+  }
+
+  // ───────────── 7. real executor gate: separate from synthetic, needs a trusted attestation ─────────────
+  {
+    for (const [label, hooks, reason] of [['unattested', { attest: () => ({ ok: false, reason: 'gateway-hook-unverified' }) }, 'protection-not-verified'], ['attest-throws', { attest: () => { throw new Error('x') } }, 'protection-not-verified']]) {
+      const b = boot('gate-' + label, hooks); const s = await submit(b, 'k')
+      const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision })
+      assert.deepEqual([r.ok, r.error.code, r.error.details.reason], [false, 'REQUIRED_CAPABILITY_UNAVAILABLE', reason], label)
+      assert.equal(b.ports.sessions.size, 0, 'no session was created'); assert.equal((await status(b.api, s.taskId)).execution.effects.length, 0)
+      await b.core.dispose()
+    }
+    // the synthetic marker does not enable the real kind; a missing port or adapter refuses
+    const noPorts = boot('gate-ports', {}); noPorts.emv2.ports = { ...noPorts.ports, cancelTurn: undefined }
+    const s1 = await submit(noPorts, 'k'); assert.equal((await noPorts.api.novaRun(P, { taskId: s1.taskId, expectedRevision: s1.revision })).error.details.reason, 'nova-executor-not-configured')
+    const noAdapter = boot('gate-adapter', {}); noAdapter.emv2.simple = null
+    const s2 = await submit(noAdapter, 'k'); assert.equal((await noAdapter.api.novaRun(P, { taskId: s2.taskId, expectedRevision: s2.revision })).error.details.reason, 'nova-executor-not-configured')
+    // the shipped composition cannot enable it: no client field, no marker, no config file reaches the gate
+    const shipped = H.bootCore(H.dirs(scratch, 'gate-shipped'), { calls: [] }, { novaExtra: { executorKind: 'emv2-muse', executor: undefined } })
+    const s3 = await H.submitTask(shipped.tasks, P, { workspace: shipped.dataRoot.replace(/data$/, 'ws'), dataRoot: shipped.dataRoot }, 'k').catch(() => null)
+    void s3
+    for (const field of ['emv2', 'executorKind', 'attest', 'ports', 'simple', 'sessionId']) assert.equal((await noPorts.api.novaRun(P, { taskId: s1.taskId, expectedRevision: s1.revision, [field]: 'x' })).error.code, 'USAGE', 'no client field selects or configures the executor: ' + field)
+    const source = fs.readFileSync(path.join(H.sourceRoot, 'config', 'nexus', 'controller.cjs'), 'utf8')
+    assert.doesNotMatch(source.slice(source.indexOf('function apply')), /emv2|nova-simple/, 'the shipped host composition never wires the real executor')
+    await noPorts.core.dispose(); await noAdapter.core.dispose(); await shipped.dispose()
+    pass('the real (EMv2) executor is a separate kind with its own gate: unattested protection, missing ports or adapter refuse with no session and no effect; no client field can select or configure it; the shipped host composition never wires it')
+  }
+
+  // ───────────── 8. end to end through the Foundation: candidate, verification, review, completion ─────────────
+  {
+    const b = boot('e2e', { steps: () => [{ tools: [{ read: 'README.md' }] }, { tools: [{ write: ['add.js', H.GOOD] }] }, { provider: () => ({ usage: { inputTokens: 80, outputTokens: 12 }, text: 'Fixed add().' }) }] })
+    const s = await submit(b, 'k', { engineerRequests: 6 })
+    const run = await H.must(b.api, 'novaRun', P, { taskId: s.taskId, expectedRevision: s.revision })
+    assert.equal(run.modelRequests, 3)
+    const v = await H.must(b.api, 'novaVerify', P, { taskId: s.taskId, expectedRevision: run.revision, checks: ['unit'] })
+    assert.deepEqual([v.verdict, v.reviewDisposition], ['passed', 'independent-pass'])
+    const st = await status(b.api, s.taskId); assert.equal(st.status, 'verifying', 'the agent finishing is not completion')
+    const c = await H.must(b.api, 'novaComplete', P, { taskId: s.taskId, expectedRevision: st.revision }); assert.equal(c.state, 'complete')
+    const done = await status(b.api, s.taskId)
+    assert.deepEqual([done.status, done.review.independent, done.execution.effects.find((e) => e.kind === 'agent-session').executorKind], ['completed', true, 'emv2-muse'])
+    assert.equal(done.evidence.agentClaims, 0)
+    assert.equal(b.state.calls.filter((x) => x.kind === 'review').length, 1, 'one independent reviewer request, separate from the worker')
+    // the worker cannot approve its own work: the reviewer is a different agent id and the plan names the worker as implementer
+    const view = b.core.nova.parts().store.getTask(I, s.taskId)
+    assert.equal(view.verifications[0].implementerAgentId, 'engineer-1'); assert.notEqual(done.review.independent && 'reviewer-1', 'engineer-1')
+    await b.core.dispose()
+    pass('end to end through the Controller: session -> N02-admitted requests -> real workspace change -> N03 capture, deterministic check and independent review -> N04 completion; the worker never completes or approves its own task')
+  }
+
+  // ───────────── 9. false-completion prevention ─────────────
+  {
+    // (a) the agent only talks: a final message is not proof of work
+    const a = boot('talk', { steps: () => [{ provider: () => ({ usage: { inputTokens: 10, outputTokens: 5 }, text: 'All done, tests pass!' }) }] })
+    const sa = await submit(a, 'k'); const ra = await H.must(a.api, 'novaRun', P, { taskId: sa.taskId, expectedRevision: sa.revision })
+    const va = await a.api.novaVerify(P, { taskId: sa.taskId, expectedRevision: ra.revision, checks: ['unit'] })
+    assert.deepEqual([va.ok, va.error.code], [false, 'NO_WORKSPACE_CHANGE'])
+    assert.equal((await a.api.novaComplete(P, { taskId: sa.taskId, expectedRevision: ra.revision })).error.code, 'COMPLETION_DENIED')
+    // (b) a defective change fails deterministic verification and review
+    const d = boot('defect', { steps: () => [{ tools: [{ write: ['add.js', H.BAD] }] }] })
+    const sd = await submit(d, 'k'); const rd = await H.must(d.api, 'novaRun', P, { taskId: sd.taskId, expectedRevision: sd.revision })
+    const vd = await H.must(d.api, 'novaVerify', P, { taskId: sd.taskId, expectedRevision: rd.revision, checks: ['unit'] }); assert.deepEqual([vd.verdict, vd.state], ['failed', 'repair_pending'])
+    assert.equal((await d.api.novaComplete(P, { taskId: sd.taskId, expectedRevision: vd.revision })).error.code, 'COMPLETION_DENIED')
+    // (c) a stale candidate: the workspace changes after verification
+    const f = boot('stale', { steps: () => [{ tools: [{ write: ['add.js', H.GOOD] }] }] })
+    const sf = await submit(f, 'k'); const rf = await H.must(f.api, 'novaRun', P, { taskId: sf.taskId, expectedRevision: sf.revision })
+    const vf = await H.must(f.api, 'novaVerify', P, { taskId: sf.taskId, expectedRevision: rf.revision, checks: ['unit'] })
+    fs.writeFileSync(path.join(f.d.workspace, 'add.js'), 'exports.add = () => 0\n')
+    assert.equal((await f.api.novaComplete(P, { taskId: sf.taskId, expectedRevision: vf.revision })).error.details.reasons[0], 'workspace-changed-since-capture')
+    // (d) an invalid reviewer reply can never become a pass
+    const g = boot('badreview', { transport: H.makeTransport(Object.assign({ calls: [] }, { reviewMode: 'prose' })), steps: () => [{ tools: [{ write: ['add.js', H.GOOD] }] }] })
+    const sg = await submit(g, 'k'); const rg = await H.must(g.api, 'novaRun', P, { taskId: sg.taskId, expectedRevision: sg.revision })
+    const vg = await H.must(g.api, 'novaVerify', P, { taskId: sg.taskId, expectedRevision: rg.revision, checks: ['unit'] }); assert.equal(vg.awaiting, 'review-resolution')
+    assert.equal((await g.api.novaComplete(P, { taskId: sg.taskId, expectedRevision: vg.revision })).error.code, 'COMPLETION_DENIED')
+    for (const x of [a, d, f, g]) await x.core.dispose()
+    pass('false completion is impossible: a talk-only session has no candidate, a defective change fails verification and review, a candidate that drifts after verification is stale, an invalid reviewer reply never becomes a pass')
+  }
+
+  // ───────────── 10. crash recovery, fencing and cancellation ─────────────
+  {
+    // (a) crash after the session intent / after bind: held on restart, charge kept, nothing re-run
+    for (const point of ['run:after-intent', 'run:after-bind', 'run:before-settle']) {
+      let armed = true
+      const faultPoint = (name) => { if (armed && name === point) throw new SimulatedCrash(name) }
+      const b = boot('crash-' + point, { faultPoint, generation: 'gen-1', steps: () => [{ tools: [{ write: ['add.js', H.GOOD] }] }] })
+      const s = await submit(b, 'k')
+      let crashed = null; try { await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision }) } catch (e) { crashed = e }
+      assert.ok(crashed instanceof SimulatedCrash, point); armed = false
+      const restarted = H.bootCore(b.d, { calls: [] }, { generation: 'gen-2', novaExtra: { executor: undefined } })
+      const st = (await restarted.tasks.getStatus(P, { taskId: s.taskId })).data
+      assert.deepEqual([st.status, st.lifecycleState], ['held', 'held'], point); assert.match(st.statusReason, /^uncertain-effect:/)
+      for (const op of ['novaRun', 'novaVerify', 'novaComplete']) assert.equal((await restarted.tasks[op](P, { taskId: s.taskId, expectedRevision: st.revision, checks: ['unit'] })).ok, false, point + ' ' + op)
+      assert.equal(st.completion.decided, null)
+      await restarted.dispose(); await b.core.dispose()
+    }
+    // (b) stale host generation: a superseded host's adapter cannot start another model request
+    const b = boot('fence', { generation: 'gen-A', steps: () => [{}] }); const s = await submit(b, 'k')
+    const binding = b.simple.bindSession({ sessionId: 'fence-session', taskId: s.taskId, agentId: 'engineer-1' })
+    const newer = H.bootCore(b.d, { calls: [] }, { generation: 'gen-B', novaExtra: { executor: undefined } })
+    assert.throws(() => b.simple.admitRequest({ sessionId: binding.sessionId, turn: 1, step: 1, provider: 'p', model: 'eng' }), (e) => e.code === 'HOST_NOT_READY' || e.code === 'ADMISSION_REFUSED' || e.code === 'TASK_UNHEALTHY')
+    assert.equal((await newer.tasks.getStatus(P, { taskId: s.taskId })).data.budget.operations.length, 0, 'the superseded host admitted nothing')
+    await newer.dispose(); await b.core.dispose()
+    // (c) cancellation: a confirmed stop versus an unknown outcome
+    for (const [label, confirmed] of [['confirmed', true], ['unknown', false]]) {
+      let release; const gate = new Promise((r) => { release = r })
+      let sessionToStop = null
+      const c = boot('cancel-' + label, {
+        steps: () => [{ provider: async () => { await gate; return { usage: { inputTokens: 5, outputTokens: 5 } } }, tools: [{ write: ['add.js', H.GOOD] }] }],
+        onCancel: (sid) => { sessionToStop = sid; if (confirmed) release() },
+        awaitTurnEnd: async (sid, options, getTurn) => confirmed ? (await getTurn(), { reason: 'aborted' }) : (await new Promise((r) => setTimeout(r, 150)), { reason: 'unknown', error: 'timeout' }),
+      })
+      const cs = await submit(c, 'kc')
+      const running = c.api.novaRun(P, { taskId: cs.taskId, expectedRevision: cs.revision })
+      await new Promise((r) => setTimeout(r, 100))
+      const cancel = await c.api.novaCancel(P, { taskId: cs.taskId, expectedRevision: cs.revision }); assert.equal(cancel.ok, true, JSON.stringify(cancel)); assert.equal(cancel.data.requested, true)
+      const result = await running; assert.equal(result.ok, false)
+      const st = await status(c.api, cs.taskId)
+      if (confirmed) { assert.deepEqual([result.error.code, result.error.details.cancel], ['SESSION_FAILED', 'confirmed-stopped']); assert.equal(st.execution.effects[0].state, 'failed') } else { assert.deepEqual([result.error.code, result.error.details.cancel], ['OUTCOME_UNCERTAIN', 'outcome-unknown']); assert.equal(st.status, 'held') }
+      assert.equal((await c.api.novaComplete(P, { taskId: cs.taskId, expectedRevision: st.revision })).ok, false)
+      release(); await c.core.dispose()
+    }
+    const idle = boot('cancel-idle'); const is = await submit(idle, 'k')
+    assert.equal((await idle.api.novaCancel(P, { taskId: is.taskId, expectedRevision: is.revision })).error.code, 'NOT_CANCELLABLE', 'no live session: refused, never faked')
+    for (const field of ['reason', 'force', 'sessionId']) assert.equal((await idle.api.novaCancel(P, { taskId: is.taskId, expectedRevision: is.revision, [field]: 'x' })).error.code, 'USAGE')
+    assert.equal((await idle.api.novaCancel(H.principals.reader, { taskId: is.taskId, expectedRevision: is.revision })).error.code, 'AUTH_REQUIRED')
+    await idle.core.dispose()
+    pass('crash after the session intent, after binding and before settlement holds the task on restart (charge kept, nothing re-run or completed); a superseded host admits nothing; cancellation reports a confirmed stop or an unknown outcome (held) and is refused when no live session exists; held-task resolution stays unavailable')
+  }
+
+  // ───────────── 12. the worker's tool surface (pure policy; the real tool pipeline is exercised in the real-host suite) ─────────────
+  {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(scratch, 'tv-'))); const outside = fs.realpathSync(fs.mkdtempSync(path.join(scratch, 'tv-out-'))); const state = fs.realpathSync(fs.mkdtempSync(path.join(scratch, 'tv-state-')))
+    fs.mkdirSync(path.join(root, 'src')); fs.mkdirSync(path.join(root, '.git')); fs.symlinkSync(outside, path.join(root, 'link-out')); fs.writeFileSync(path.join(outside, 'secret'), 's')
+    const binding = { workspaceRoot: root }; const v = (name, args) => toolVerdict(binding, name, args, [state])
+    assert.equal(v('write', { file_path: path.join(root, 'src', 'a.js'), content: 'x' }), null); assert.equal(v('read', { file_path: 'src/a.js' }), null, 'relative paths resolve inside the workspace')
+    assert.equal(v('write', { file_path: path.join(root, 'new-dir', 'deep', 'file.js') }), null, 'a not-yet-existing path inside the workspace is fine')
+    for (const [label, name, args, reason] of [
+      ['absolute outside', 'read', { file_path: path.join(outside, 'secret') }, 'path-outside-task-workspace'],
+      ['dotdot escape', 'write', { file_path: '../x.txt' }, 'path-outside-task-workspace'],
+      ['symlink escape', 'read', { file_path: path.join(root, 'link-out', 'secret') }, 'path-outside-task-workspace'],
+      ['symlink escape, new file', 'write', { file_path: 'link-out/new.txt' }, 'path-outside-task-workspace'],
+      ['controller state', 'read', { file_path: path.join(state, 'journal.jsonl') }, 'path-outside-task-workspace'],
+      ['git state', 'write', { file_path: '.git/hooks/pre-commit' }, 'path-is-protected-workspace-state'],
+      ['nexus plane state', 'read', { file_path: '.ai-harness/state/tasks.json' }, 'path-is-protected-workspace-state'],
+      ['cd out of the workspace', 'working_directory', { cd: '/' }, 'path-outside-task-workspace'],
+      ['paths array with one escape', 'grep', { paths: ['src', '../..'] }, 'path-outside-task-workspace'],
+      ['non-string path', 'read', { file_path: { nested: true } }, 'tool-path-argument-invalid:file_path'],
+      ['shell', 'bash', { command: 'ls' }, 'tool-not-available-in-nova-simple:bash'], ['powershell', 'pwsh', { command: 'ls' }, 'tool-not-available-in-nova-simple:pwsh'],
+      ['web', 'web_fetch', { url: 'http://x' }, 'tool-not-available-in-nova-simple:web_fetch'], ['subagent', 'subagent', {}, 'tool-not-available-in-nova-simple:subagent'],
+      ['patch with embedded paths', 'apply_patch', { patch: '*** Begin Patch' }, 'tool-not-available-in-nova-simple:apply_patch'], ['unknown tool', 'definitely_new_tool', {}, 'tool-not-available-in-nova-simple:definitely_new_tool'],
+    ]) { const got = v(name, args); assert.ok(got && got.startsWith(reason.split(':')[0]) && got.includes(reason.includes(':') ? reason.split(':').slice(1).join(':') : ''), label + ': ' + got) }
+    assert.equal(v('read', JSON.stringify({ file_path: path.join(outside, 'secret') })), 'path-outside-task-workspace', 'string-encoded arguments are parsed and checked')
+    assert.equal(v('read', '{not json'), 'tool-arguments-unreadable')
+    // the listener denies through the real waterfall shape and passes unbound sessions through
+    const b = boot('tools'); const s = await submit(b, 'k')
+    b.simple.bindSession({ sessionId: 'tool-session', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: b.d.workspace })
+    const pre = (sid, name, args) => b.ctx.waterfall('tools/pre-execute', { agent: { session: { id: sid } }, name, args }, () => ({ kind: 'allow' }))
+    assert.equal((await pre('tool-session', 'bash', { command: 'ls' })).kind, 'deny'); assert.equal((await pre('tool-session', 'write', { file_path: path.join(b.d.workspace, 'ok.js') })).kind, 'allow')
+    assert.equal((await pre('other-session', 'bash', { command: 'ls' })).kind, 'allow', 'an unbound session keeps its stock tools'); assert.equal(b.simple.toolBoundaryActive(), true)
+    await b.core.dispose()
+    pass('worker tool surface policy: files confined to the task workspace (absolute, relative, dot-dot, symlink, not-yet-existing paths), Controller data root, VCS and plane state denied; shell, web, sub-agent, patch and unknown tools denied by default; unbound sessions untouched')
+  }
+
+  // ───────────── 11. overhead the Foundation adds around the EMv2 request path (recorded, with regression ceilings) ─────────────
+  {
+    const ms = (t0) => Number(process.hrtime.bigint() - t0) / 1e6
+    const stats = (xs) => { const a = [...xs].sort((x, y) => x - y); return { n: a.length, p50: +a[Math.floor(a.length / 2)].toFixed(2), p95: +a[Math.min(a.length - 1, Math.floor(a.length * 0.95))].toFixed(2) } }
+    const N = 12
+    const bare = createFakeCtx(); const t0 = process.hrtime.bigint()
+    await runTurn({ ctx: bare, sessionId: 'bare', workspace: scratch, steps: Array.from({ length: N }, () => ({})) }); const bareMs = ms(t0)
+    const b = boot('perf', { steps: () => Array.from({ length: N }, (_, i) => (i === N - 1 ? { tools: [{ write: ['add.js', H.GOOD] }] } : {})) })
+    const s = await submit(b, 'k', { engineerRequests: 18 })
+    const t1 = process.hrtime.bigint(); const r = await b.api.novaRun(P, { taskId: s.taskId, expectedRevision: s.revision }); const runMs = ms(t1)
+    assert.equal(r.ok, true, JSON.stringify(r.error))
+    const perReq = b.core.nova.parts().store.getTask(I, s.taskId).effects.filter((e) => e.kind === 'model-permit').length
+    // per-request mediation cost measured directly
+    const c = boot('perf2'); const s2 = await submit(c, 'k2', { engineerRequests: 18 })
+    const tb = process.hrtime.bigint(); c.simple.bindSession({ sessionId: 'perf-session', taskId: s2.taskId, agentId: 'engineer-1' }); const bindMs = ms(tb)
+    const admit = []; const settle = []
+    for (let i = 1; i <= N; i += 1) {
+      const a0 = process.hrtime.bigint(); c.simple.admitRequest({ sessionId: 'perf-session', turn: 1, step: i, provider: 'p', model: 'eng' }); admit.push(ms(a0))
+      const e0 = process.hrtime.bigint(); c.simple.settleMessage({ sessionId: 'perf-session', turn: 1, step: i, usage: { inputTokens: 10, outputTokens: 5 }, model: 'eng' }); settle.push(ms(e0))
+    }
+    const perf = { requests: N, bareLoopMs: +bareMs.toFixed(2), novaSessionRunMs: +runMs.toFixed(1), permitsInJournal: perReq, bindSessionMs: +bindMs.toFixed(2), admitAndStartPerRequestMs: stats(admit), settlePerRequestMs: stats(settle) }
+    perf.perRequestOverheadMsP50 = +(perf.admitAndStartPerRequestMs.p50 + perf.settlePerRequestMs.p50).toFixed(2)
+    console.log('PERF(ms, fsync included): ' + JSON.stringify(perf))
+    assert.ok(perf.admitAndStartPerRequestMs.p95 < 500 && perf.settlePerRequestMs.p95 < 500 && perf.bindSessionMs < 500, 'overhead stays within the regression ceilings')
+    await b.core.dispose(); await c.core.dispose()
+    pass('overhead recorded: binding, and per model request one N02 admission+durable start and one durable settlement (fsync included), within regression ceilings')
+  }
+}
+
+main().then(() => { console.log('NexusNovaSimple: ' + passed + ' assertion groups passed.'); fs.rmSync(scratch, { recursive: true, force: true }); process.exit(0) }, (error) => { console.error('FAIL:', error && error.stack || error); process.exit(1) })

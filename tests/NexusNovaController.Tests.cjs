@@ -69,7 +69,7 @@ async function main() {
     const server = await ipc.startIpcServer({ core, dataRoot: d.dataRoot, generation: 'gen-ipc' })
     const client = await ipc.connectIpc({ dataRoot: d.dataRoot })
     const call = async (op, input) => client.request(op, input)
-    const hello = await call('hello'); assert.equal(hello.ok, true); assert.equal(hello.data.nova.enabled, true); assert.deepEqual(hello.data.nova.operations, ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete'])
+    const hello = await call('hello'); assert.equal(hello.ok, true); assert.equal(hello.data.nova.enabled, true); assert.deepEqual(hello.data.nova.operations, ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'])
     const sub = await call('novaSubmit', { idempotencyKey: 'life-1', workspace: d.workspace, prompt: 'write add' })
     assert.equal(sub.ok, true, JSON.stringify(sub)); assert.equal(sub.data.state, 'executing'); assert.match(sub.data.taskId, C.ID_PATTERNS.task)
     const again = await call('novaSubmit', { idempotencyKey: 'life-1', workspace: d.workspace, prompt: 'write add' })

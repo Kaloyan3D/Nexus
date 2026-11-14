@@ -1,0 +1,299 @@
+'use strict'
+
+/**
+ * nexus/nova-simple — Nova Simple adapter (post-P3, roadmap P4/S02).
+ *
+ * Nova Simple is the existing EMv2 Muse main agent (`muse_main`), running in the
+ * DSH agent loop, coordinated by the P3 Foundation. This module is the smallest
+ * adapter between the two. It adds NO agent loop, NO tool execution, NO session
+ * store, NO reasoning logic, NO task store and NO budget ledger:
+ *
+ *   agent loop / tools / sessions / context ... DSH + the existing Muse plane (unchanged)
+ *   Adaptive Reasoning Governor ............... Muse-ReasoningGovernor (unchanged; it picks effort,
+ *                                               this adapter only admits the route+effort it chose)
+ *   task identity, journal, evidence .......... N01 (the session is bound to ONE nv_ task + attempt)
+ *   admission, budgets, permits ............... N02 (one reservation per MODEL REQUEST, every retry too)
+ *   candidate, verification, review ........... N03 (the Foundation captures the workspace; the agent
+ *                                               cannot approve its own candidate)
+ *   completion ................................ N04 policy (the agent cannot complete a task)
+ *
+ * WHERE IT RUNS. In the one host process that already hosts the DSH agent loop,
+ * the Nexus Controller core and the Foundation. It is attached to DSH's own
+ * agent events through trusted Cordis listeners (no second Controller, nothing
+ * relocated):
+ *   `agent/request`        (outermost) after the route is finalized and BEFORE the provider is
+ *                          contacted: N02 admit + begin for the exact route. A refusal throws, so the
+ *                          request is never sent. The loop re-fires this event for every retry, so
+ *                          every retry is admitted (and counted as an attempt) separately.
+ *   `agent/request-error`  the request failed: a definite provider answer settles `provider-error`;
+ *                          anything ambiguous settles `uncertain/held` and is NEVER retried.
+ *   `session/event`        `assistant/message` carries the provider-reported usage: the permit settles
+ *                          from it. `turn/end` closes anything left open as uncertain.
+ *
+ * Fail closed everywhere: a bound session whose task is not executing, is held, is cancelling, whose
+ * host lost the lock or whose fence/generation moved, makes no further model request.
+ */
+
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+const C = require('./contracts.cjs')
+
+const INTERNAL = { kind: 'internal' }
+const STRATEGY_ID = 'nexus.nova-simple'
+const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/
+// Failure codes that mean the provider answered definitively without consuming a request. Anything else
+// (timeouts, resets, aborts, unknown) is ambiguous: the request may have been processed.
+const DEFINITE_FAILURES = new Set(['RATE_LIMITED', 'AUTH', 'AUTHENTICATION', 'INVALID_REQUEST', 'BAD_REQUEST', 'CONTEXT_OVERFLOW', 'MODEL_NOT_FOUND', 'QUOTA_EXCEEDED'])
+
+/**
+ * Map a DSH `turn/end` reason kind to what the Foundation needs: did the agent STOP (confirmed), and how.
+ * Only a recognised kind proves a stop; anything else is 'unknown' (outcome unconfirmed -> held).
+ * Real kinds observed on the pinned DSH 0.2.2 loop include 'completed' (the turn finished its work).
+ */
+function classifyTurnEnd(kind) {
+  const k = String(kind || '').toLowerCase()
+  if (k === 'completed' || k === 'end' || k === 'done') return 'end'
+  if (['aborted', 'cancelled', 'canceled', 'interrupted'].includes(k)) return 'aborted'
+  if (['error', 'failed', 'blocked', 'refused', 'rejected'].includes(k)) return 'error'
+  return 'unknown'
+}
+
+// The tool surface of a bound Nova session. DEFAULT DENY: only these tools may run, and every path they
+// touch must stay inside the task workspace (never the Controller's data root, never VCS or Nexus state).
+// Shell, terminal, web, MCP, sub-agent, workflow, scheduling and run-code tools are refused: a shell cannot be
+// confined by inspecting its arguments, so it stays unavailable until a verified sandbox is attested.
+const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'find', 'list', 'ls', 'working_directory', 'todo', 'todo_write'])
+const PATH_KEYS = ['file_path', 'path', 'paths', 'cd', 'directory', 'dir', 'cwd', 'root']
+const DENIED_SEGMENTS = new Set(['.git', '.ai-harness', '.ssh', '.gnupg'])
+
+function realpathLoose(p) {
+  let current = path.resolve(p)
+  const tail = []
+  for (;;) {
+    try { return path.join(fs.realpathSync(current), ...tail.reverse()) } catch (error) {
+      if (!error || error.code !== 'ENOENT') throw error
+      const parent = path.dirname(current)
+      if (parent === current) throw error
+      tail.push(path.basename(current)); current = parent
+    }
+  }
+}
+const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
+
+/** null when the call is allowed, else a stable refusal reason. Pure over (binding, tool, args). */
+function toolVerdict(binding, name, args, protectedRoots = []) {
+  if (!FILE_TOOLS.has(String(name))) return 'tool-not-available-in-nova-simple:' + String(name)
+  let parsed = args
+  if (typeof args === 'string') { try { parsed = JSON.parse(args) } catch { return 'tool-arguments-unreadable' } }
+  if (parsed === undefined || parsed === null) parsed = {}
+  if (typeof parsed !== 'object' || Array.isArray(parsed)) return 'tool-arguments-unreadable'
+  const targets = []
+  for (const key of PATH_KEYS) {
+    const value = parsed[key]
+    if (value === undefined) continue
+    if (typeof value === 'string') targets.push(value)
+    else if (Array.isArray(value) && value.every((v) => typeof v === 'string')) targets.push(...value)
+    else return 'tool-path-argument-invalid:' + key
+  }
+  const root = binding.workspaceRoot
+  for (const target of targets) {
+    let resolved
+    try { resolved = realpathLoose(path.isAbsolute(target) ? target : path.join(root, target)) } catch { return 'tool-path-unresolvable' }
+    if (!inside(resolved, root)) return 'path-outside-task-workspace'
+    for (const protectedRoot of protectedRoots) if (inside(resolved, protectedRoot) || inside(protectedRoot, resolved)) return 'path-is-controller-state'
+    if (path.relative(root, resolved).split(path.sep).some((segment) => DENIED_SEGMENTS.has(segment))) return 'path-is-protected-workspace-state'
+  }
+  return null
+}
+
+class NovaSimpleError extends Error {
+  constructor(code, message, details) { super(code + ': ' + message); this.name = 'NovaSimpleError'; this.code = code; this.details = details }
+}
+
+/**
+ * @param {object} options
+ * @param {object} options.foundation the Nova Foundation service (`ensure()`, `parts()`)
+ * @param {object} options.route { provider, model } the N02-eligible route of the engineer agent
+ * @param {number} [options.perRequestInputTokens] N02 reservation upper bound for one request's input
+ * @param {number} [options.perRequestOutputTokens] N02 reservation / output cap for one request
+ */
+function createNovaSimple(options) {
+  const { foundation } = options
+  const log = typeof options.log === 'function' ? options.log : () => {}
+  const inputBound = options.perRequestInputTokens || 12000
+  const outputBound = options.perRequestOutputTokens || 4096
+  const protectedRoots = (options.protectedRoots || []).map((r) => { try { return fs.realpathSync(r) } catch { return path.resolve(r) } })
+  let attachedCount = 0
+  const bindings = new Map()    // sessionId -> binding
+  const byTask = new Map()      // taskId -> sessionId
+  const open = new Map()        // `${sessionId}:${turn}:${step}` -> { permit, attempt }
+  const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
+  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0 }
+
+  const ready = () => { const r = foundation.ensure(); if (!r.ok) throw new NovaSimpleError('HOST_NOT_READY', 'the Nova Foundation is not ready: ' + (r.message || r.code)); return r.data }
+  const taskView = (parts, taskId) => parts.store.getTask(INTERNAL, taskId)
+
+  /**
+   * Bind one DSH session to ONE authoritative Nova task + attempt. A session
+   * cannot be re-bound to another task, a task cannot own a second live session
+   * in the same attempt, and the session must run in the task's own workspace.
+   */
+  function bindSession(input) {
+    const parts = ready()
+    if (!input || !SESSION_ID.test(String(input.sessionId))) throw new NovaSimpleError('SESSION_INVALID', 'a valid DSH session id is required')
+    const view = taskView(parts, input.taskId)
+    if (view.mode !== 'nova-foundation') throw new NovaSimpleError('NOT_A_NOVA_TASK', 'the task is not a Nova task')
+    if (view.state !== 'executing' || view.health !== 'ok' || view.hold) throw new NovaSimpleError('TASK_NOT_EXECUTING', 'the task is ' + view.state + (view.hold ? ' (held)' : ''))
+    const attempt = view.attempts.find((a) => a.attemptId === view.currentAttemptId)
+    if (!attempt || !attempt.open) throw new NovaSimpleError('STALE_ATTEMPT', 'the task has no open attempt')
+    const existing = bindings.get(input.sessionId)
+    if (existing) {
+      if (existing.taskId === input.taskId && existing.attemptId === attempt.attemptId) return existing
+      throw new NovaSimpleError('SESSION_BOUND_ELSEWHERE', 'the session is already bound to another task or attempt')
+    }
+    if (byTask.has(input.taskId) && bindings.get(byTask.get(input.taskId)).attemptId === attempt.attemptId) throw new NovaSimpleError('TASK_HAS_SESSION', 'the attempt already has a live session')
+    if (input.workspaceRoot !== undefined && require('node:fs').realpathSync(input.workspaceRoot) !== view.workspace.root) throw new NovaSimpleError('WORKSPACE_MISMATCH', 'the session does not run in the task workspace')
+    const budget = view.budgets.find((b) => b.ownerAgentId === input.agentId)
+    if (!budget) throw new NovaSimpleError('NO_BUDGET', 'the agent has no budget scope on this task')
+    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: options.route.provider, model: options.route.model })
+    bindings.set(input.sessionId, binding); byTask.set(input.taskId, input.sessionId)
+    return binding
+  }
+  function unbindSession(sessionId) {
+    const b = bindings.get(sessionId)
+    if (!b) return
+    bindings.delete(sessionId); if (byTask.get(b.taskId) === sessionId) byTask.delete(b.taskId)
+    for (const key of [...open.keys()]) if (key.startsWith(sessionId + ':')) open.delete(key)
+  }
+  const isBound = (sessionId) => bindings.has(sessionId)
+  const bindingOf = (sessionId) => bindings.get(sessionId) || null
+
+  const keyOf = (sessionId, turn, step) => sessionId + ':' + turn + ':' + step
+
+  /**
+   * One model request, one N02 admission. Called with the FINAL route of the
+   * request (after the Muse request boundary and the Governor chose route and
+   * effort). Throws (request never sent) unless admitted AND started.
+   */
+  function admitRequest(request) {
+    const binding = bindings.get(request.sessionId)
+    if (!binding) return null
+    const parts = ready()
+    const view = taskView(parts, binding.taskId)
+    const refuse = (code, message, details) => { metrics.requestsRefused += 1; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
+    if (view.health !== 'ok') refuse('TASK_UNHEALTHY', 'the task journal is ' + view.health)
+    if (view.currentAttemptId !== binding.attemptId) refuse('STALE_ATTEMPT', 'the session belongs to a closed attempt')
+    if (view.state !== 'executing') refuse('TASK_NOT_EXECUTING', 'the task is ' + view.state)
+    if (view.hold) refuse('TASK_HELD', 'the task is held: ' + view.hold.reason)
+    if (request.provider !== binding.provider || request.model !== binding.model) refuse('ROUTE_NOT_AUTHORIZED', 'the request route is not the route admitted for this agent', { route: request.provider + '/' + request.model })
+    const key = keyOf(request.sessionId, request.turn, request.step)
+    if (open.has(key)) refuse('REQUEST_ALREADY_OPEN', 'a request for this step is still unsettled')
+    const attemptNo = attempts.get(key) || 0
+    const decision = parts.admission.admit(INTERNAL, {
+      taskId: binding.taskId, attemptId: binding.attemptId, expectedRevision: view.revision,
+      idempotencyKey: 'ns-' + crypto.createHash('sha256').update(binding.sessionId + ':' + request.turn + ':' + request.step + ':' + attemptNo).digest('hex').slice(0, 40),
+      logicalOp: 'ns-step-' + crypto.createHash('sha256').update(binding.sessionId + ':' + request.turn + ':' + request.step).digest('hex').slice(0, 24), attempt: attemptNo,
+      principalId: binding.principalId, agent: { agentId: binding.agentId, role: 'engineer' }, budgetId: binding.budgetId, operation: 'model-call',
+      provider: binding.provider, model: binding.model, workspaceId: binding.workspaceId,
+      expected: { inputTokensUpperBound: inputBound, maxOutputTokens: Math.min(outputBound, request.maxOutputTokens || outputBound) },
+    })
+    if (decision.decision !== 'admitted') refuse('ADMISSION_REFUSED', 'N02 refused the model request: ' + decision.decision + ':' + decision.reason, { decision: decision.decision, reason: decision.reason })
+    const started = parts.admission.begin(INTERNAL, decision.permit, { taskId: binding.taskId, agentId: binding.agentId })
+    if (!started.ok) { parts.admission.cancel(INTERNAL, decision.permit, 'begin-refused:' + started.code); refuse('PERMIT_START_REFUSED', 'the permit could not be started: ' + started.code) }
+    attempts.set(key, attemptNo + 1); open.set(key, { permit: decision.permit, attempt: attemptNo })
+    metrics.requestsAdmitted += 1
+    return { permitId: decision.permit.permitId, attempt: attemptNo }
+  }
+
+  /** The assistant message of a step carries the provider's usage. */
+  function settleMessage(event) {
+    const entry = open.get(keyOf(event.sessionId, event.turn, event.step))
+    if (!entry) return { ok: false, code: 'no-open-request' }
+    const parts = ready()
+    const usage = event.usage && Number.isSafeInteger(event.usage.inputTokens) && Number.isSafeInteger(event.usage.outputTokens)
+      ? { tokens: { input: event.usage.inputTokens, output: event.usage.outputTokens, source: 'provider' }, cost: { source: 'unknown' } } : undefined
+    const settled = event.interrupted && !usage
+      ? parts.admission.settleUncertain(INTERNAL, entry.permit, 'interrupted-without-usage')
+      : parts.admission.settle(INTERNAL, entry.permit, { outcome: 'completed', usage, reportedModel: event.model })
+    open.delete(keyOf(event.sessionId, event.turn, event.step))
+    if (event.interrupted && !usage) metrics.uncertain += 1; else metrics.settled += 1
+    return settled
+  }
+
+  /**
+   * `agent/request-error`. Returns 'stop' (the loop must not retry) or 'defer'
+   * (the retry plugin may decide; the next request is admitted again). Ambiguous
+   * failures settle uncertain/held and are NEVER retried.
+   */
+  function requestFailed(event) {
+    const key = keyOf(event.sessionId, event.turn, event.step)
+    const entry = open.get(key)
+    if (!entry) return 'defer'
+    const parts = ready()
+    const code = String(event.failure && event.failure.code || 'UNKNOWN').toUpperCase()
+    open.delete(key)
+    if (DEFINITE_FAILURES.has(code)) {
+      parts.admission.settle(INTERNAL, entry.permit, { outcome: 'provider-error', error: code })
+      metrics.settled += 1
+      return 'defer'
+    }
+    parts.admission.settleUncertain(INTERNAL, entry.permit, 'ambiguous-request-failure:' + code)
+    metrics.uncertain += 1; metrics.retriesRefused += 1
+    return 'stop'
+  }
+
+  /** Anything still open when the turn ends had no recorded response: uncertain, charged, held. */
+  function turnEnded(sessionId) {
+    metrics.turnEnds += 1
+    const parts = ready()
+    for (const [key, entry] of [...open.entries()]) {
+      if (!key.startsWith(sessionId + ':')) continue
+      parts.admission.settleUncertain(INTERNAL, entry.permit, 'turn-ended-without-response'); open.delete(key); metrics.uncertain += 1
+    }
+  }
+
+  /**
+   * Attach to the DSH agent events (trusted Cordis listeners). Sessions that are
+   * not bound are passed through untouched, so ordinary Muse/Dual sessions are
+   * unaffected whether or not Nova is enabled.
+   */
+  function attach(ctx) {
+    const disposers = []
+    disposers.push(ctx.on('agent/request', async (payload, next) => {
+      const sessionId = payload && payload.agent && payload.agent.session && payload.agent.session.id
+      if (!sessionId || !isBound(sessionId)) return next()
+      const proposed = await next()                       // the Muse request boundary + Governor choose route/effort first
+      admitRequest({ sessionId, turn: payload.turn, step: payload.step, provider: proposed.provider, model: proposed.model, maxOutputTokens: proposed.maxOutputTokens })
+      return proposed
+    }, { prepend: true }))
+    disposers.push(ctx.on('agent/request-error', async (payload, next) => {
+      const sessionId = payload && payload.agent && payload.agent.session && payload.agent.session.id
+      if (!sessionId || !isBound(sessionId)) return next()
+      const verdict = requestFailed({ sessionId, turn: payload.turn, step: payload.step, failure: payload.failure })
+      return verdict === 'stop' ? { kind: 'stop' } : next()
+    }, { prepend: true }))
+    // The worker's tool surface: default deny, files confined to the task workspace (see toolVerdict).
+    disposers.push(ctx.on('tools/pre-execute', (exec, next) => {
+      const sessionId = exec && exec.agent && exec.agent.session && exec.agent.session.id
+      const binding = sessionId ? bindings.get(sessionId) : null
+      if (!binding) return next()
+      const reason = toolVerdict(binding, exec.name, exec.args !== undefined ? exec.args : exec.arguments, protectedRoots)
+      if (reason !== null) { metrics.toolsRefused += 1; return { kind: 'deny', reason: 'Nova Simple: ' + reason, info: { novaSimple: reason } } }
+      metrics.toolsAllowed += 1
+      return next()
+    }, { prepend: true }))
+    attachedCount += 1
+    disposers.push(ctx.on('session/event', (session, event) => {
+      if (!session || !isBound(session.id) || !event) return
+      const data = event.data || {}
+      if (event.type === 'assistant/message') settleMessage({ sessionId: session.id, turn: data.turn, step: data.step, usage: data.usage, interrupted: data.interrupted === true, model: data.message && data.message.source && data.message.source.model })
+      else if (event.type === 'turn/end') turnEnded(session.id)
+    }))
+    return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
+  }
+
+  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+}
+
+module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES }

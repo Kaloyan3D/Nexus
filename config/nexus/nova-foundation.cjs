@@ -60,6 +60,11 @@ const MAX_PROMPT = 4000
 const SYNTHETIC_KIND = 'synthetic-test'
 const SYNTHETIC_ENV = 'NEXUS_NOVA_SYNTHETIC_EXECUTOR'
 const SYNTHETIC_ENV_VALUE = 'isolated-test'
+// The REAL executor kind: the existing EMv2 Muse main agent through the Nova Simple adapter. It is a
+// separate kind with its own gate; it is never reachable through the synthetic gate or its marker,
+// and it needs trusted-composition objects (adapter + DSH session ports + a protection attestation)
+// that no client request can supply.
+const EMV2_KIND = 'emv2-muse'
 const DEFAULT_LIMITS = Object.freeze({ maxRequests: 20, maxTokens: 400000 })
 
 const ok = (data) => ({ ok: true, data })
@@ -166,6 +171,7 @@ function createNovaFoundation(options) {
 
   function executorGate() {
     const refuse = (reason, message) => { metrics.refused += 1; return fail('REQUIRED_CAPABILITY_UNAVAILABLE', message, { reason }) }
+    if (config.executorKind === EMV2_KIND) return emv2Gate(refuse)
     if (typeof config.executor !== 'function' || !config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: no controlled executor/transport is configured on this host.')
     if (config.executorKind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
     if (process.env[SYNTHETIC_ENV] !== SYNTHETIC_ENV_VALUE) return refuse('synthetic-executor-not-isolated', 'run is unavailable: a synthetic executor is accepted only in an isolated test process.')
@@ -174,6 +180,20 @@ function createNovaFoundation(options) {
     if (!inside) return refuse('synthetic-executor-outside-temp', 'run is unavailable: a synthetic executor is accepted only with a data root under the OS temp directory.')
     return null
   }
+
+  function emv2Gate(refuse) {
+    const e = config.emv2
+    if (!e || !e.simple || !e.ports || typeof e.attest !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the EMv2 executor is not fully configured.')
+    for (const name of ['createSession', 'prepare', 'prompt', 'awaitTurnEnd', 'cancelTurn']) if (typeof e.ports[name] !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the EMv2 session port ' + name + ' is missing.')
+    let attested
+    try { attested = e.attest() } catch { attested = { ok: false, reason: 'attestation-failed' } }
+    // Same protection requirement as managed submission: peers must not be able to drive a Nova session
+    // around the Controller. The attestation is computed by trusted host code (verified gateway hook or a
+    // composition with no remote client surface); it is never an environment marker or a request field.
+    if (!attested || attested.ok !== true) return refuse('protection-not-verified', 'run is unavailable: the host cannot prove peers are unable to mutate the Nova session (' + String(attested && attested.reason || 'unverified') + ').')
+    return null
+  }
+  const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
 
   // ── submit ──
   async function submit(actor, input) {
@@ -217,6 +237,7 @@ function createNovaFoundation(options) {
   async function run(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
     const gate = executorGate(); if (gate) return gate
+    if (config.executorKind === EMV2_KIND) return exclusive(input.taskId, () => runEmv2(actor, input))
     return exclusive(input.taskId, async () => {
       const { store, admission, adapter } = parts
       let view = viewOf(input.taskId)
@@ -258,6 +279,71 @@ function createNovaFoundation(options) {
     })
   }
 
+  // ── run (real): one EMv2 Muse session, every model request admitted by N02 through the adapter ──
+  async function runEmv2(actor, input) {
+    const { store } = parts
+    const e = config.emv2
+    let view = viewOf(input.taskId)
+    const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+    if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+    if (view.state !== 'executing') return fail('TASK_NOT_RUNNABLE', 'run needs an executing task, not ' + view.state + '.', { state: view.state })
+    if (view.effects.some((x) => x.kind === 'agent-session')) return fail('TASK_NOT_RUNNABLE', 'A session already ran for this attempt.', { reason: 'already-executed' })
+    const attempt = attemptOf(view)
+    const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
+    if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
+    metrics.runs += 1
+    const prompt = String(view.request && view.request.prompt || '')
+    const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
+    let baselineDigest = null
+    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+    // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
+    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'n05-session-intent', kind: 'agent-session', params: { sessionId, preset: 'aih-muse', promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
+    faultPoint('run:after-intent')
+    const entry = { sessionId, cancelRequested: false, cancelOutcome: null }
+    live.set(input.taskId, entry)
+    let end
+    let bound = false
+    try {
+      await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, agentPreset: 'aih-muse' })
+      await e.ports.prepare({ sessionId, cwd: view.workspace.root, preset: 'aih-muse' })
+      e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: agents.engineer.agentId, workspaceRoot: view.workspace.root }); bound = true
+      faultPoint('run:after-bind')
+      await e.ports.prompt({ sessionId, requestId: 'nova-' + sha256(sessionId).slice(0, 24), text: prompt })
+      end = await e.ports.awaitTurnEnd(sessionId, { timeoutMs: config.sessionTimeoutMs || 15 * 60 * 1000 })
+    } catch (error) {
+      if (error && error.name === 'SimulatedCrash') throw error
+      end = { reason: 'unknown', error: String(error && error.message ? error.message : error).slice(0, 200) }
+    }
+    if (entry.cancelRequested && end.reason !== 'end') {
+      try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ }
+    }
+    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } e.simple.unbindSession(sessionId) }
+    live.delete(input.taskId)
+    faultPoint('run:before-settle')
+    // Only a confirmed turn end proves the agent stopped. Anything else leaves the effect UNCERTAIN (held, never re-run).
+    const confirmed = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted')
+    const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
+    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n05-session-outcome', outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
+    entry.cancelOutcome = entry.cancelRequested ? (confirmed ? 'confirmed-stopped' : 'outcome-unknown') : null
+    view = viewOf(input.taskId)
+    const permits = view.effects.filter((x) => x.kind === 'model-permit').length
+    if (outcome === 'uncertain') return fail('OUTCOME_UNCERTAIN', 'The session outcome is unconfirmed; the task is held and nothing is retried.', { turnEnd: end.reason, cancel: entry.cancelOutcome, sessionId })
+    if (outcome === 'failed') return fail('SESSION_FAILED', 'The agent session ended without completing its turn (' + end.reason + ').', { turnEnd: end.reason, cancel: entry.cancelOutcome, modelRequests: permits, sessionId })
+    return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, sessionId, modelRequests: permits, turnEnd: end.reason })
+  }
+
+  /** Cancellation of a LIVE session in this host. Distinguishes a confirmed stop from an unknown outcome. */
+  async function cancel(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    const entry = live.get(input.taskId)
+    if (!entry) return fail('NOT_CANCELLABLE', 'The task has no live session in this host. A held task cannot be cancelled or resolved in this version.', { reason: 'no-live-session' })
+    // A stop request is a safety control: it is deliberately NOT revision-gated (the revision moves with every
+    // model request of the running session). It targets the one live session of this task in this host.
+    entry.cancelRequested = true
+    try { await config.emv2.ports.cancelTurn(entry.sessionId) } catch { /* the run observes the outcome */ }
+    return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId, note: 'The stop is confirmed only when the session ends; until then the outcome is unknown.' })
+  }
+
   // ── verify: capture -> plan -> checks -> review -> verdict (resumable) ──
   async function verify(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
@@ -273,8 +359,15 @@ function createNovaFoundation(options) {
       const reviewRequired = input.review !== 'none'
       if (reviewRequired && !reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'Independent review is required but no reviewer transport is configured.', { reason: 'nova-reviewer-not-configured' })
       if (view.state === 'executing') {
-        const executed = view.effects.some((e) => e.kind === 'workspace-execution' && e.state === 'succeeded')
+        const execEffect = view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
+        const executed = Boolean(execEffect)
         if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
+        if (execEffect.kind === 'agent-session') {
+          // A final message is not proof of work: the real executor must have changed the workspace.
+          let live2 = null
+          try { live2 = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { live2 = null }
+          if (live2 && execEffect.params && live2 === execEffect.params.baselineDigest) return fail('NO_WORKSPACE_CHANGE', 'The session finished without changing the workspace; there is no candidate to verify.', { reason: 'workspace-unchanged' })
+        }
         const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, git: false })
         if (!cap.ok) return refusal('CAPTURE_REFUSED', 'The candidate could not be captured.', cap)
         faultPoint('verify:after-capture')
@@ -451,7 +544,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, workspaceOf, close, submit, run, verify, override, complete, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, workspaceOf, close, cancel, submit, run, verify, override, complete, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }
