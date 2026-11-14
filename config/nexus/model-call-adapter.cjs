@@ -46,14 +46,14 @@ function createModelCallAdapter(options) {
       }
       stats.ambiguous += 1
       const settled = admission.settleUncertain(INTERNAL, permit, 'transport-failure-after-start')
-      return { ok: false, stage: 'transport', code: 'outcome-uncertain', settled, providerContacted: 'unknown' }
+      return { ok: false, stage: 'transport', code: 'outcome-uncertain', detail: String(error && error.message || 'transport error').slice(0, 200), settled, providerContacted: 'unknown' }
     }
     if (!response || response.ok !== true) {
       const settled = admission.settle(INTERNAL, permit, { outcome: 'provider-error', error: response && response.error, providerRequestId: response && response.providerRequestId })
       return { ok: false, stage: 'provider', code: 'provider-error', status: response && response.status, settled, providerContacted: true }
     }
     const settled = admission.settle(INTERNAL, permit, { outcome: 'completed', usage: response.usage, providerRequestId: response.providerRequestId, reportedModel: response.reportedModel })
-    return { ok: settled.ok, stage: 'settled', text: response.text, settled, providerContacted: true }
+    return { ok: settled.ok, stage: 'settled', text: response.text, finish: response.finish, diagnostics: response.diagnostics, settled, providerContacted: true }
   }
 
   return Object.freeze({ run, stats: () => ({ ...stats }) })

@@ -1,0 +1,125 @@
+{
+ "baseURL": "http://127.0.0.1:50886/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "good-candidate",
+   "at": "2026-11-14T12:36:43.470Z",
+   "providerCalls": 1,
+   "reviewOutcome": "pass",
+   "reason": null,
+   "verdict": "passed",
+   "reviewDisposition": "independent-pass",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "summary": "s",
+   "expectedReviewerVerdict": "pass",
+   "substantiveVerdict": "appropriate",
+   "diagnostics": {
+    "status": "completed",
+    "incompleteReason": null,
+    "itemTypes": [
+     "reasoning",
+     "message"
+    ],
+    "contentTypes": [
+     "output_text"
+    ],
+    "textChars": 216,
+    "reasoningTokens": 600,
+    "hasOutputTextField": false
+   },
+   "outputCap": 2048,
+   "findings": [],
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 230,
+     "output": 700,
+     "total": 930,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19070,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "defective-candidate",
+   "at": "2026-11-14T12:36:43.679Z",
+   "providerCalls": 1,
+   "reviewOutcome": "fail",
+   "reason": "reviewer-findings",
+   "verdict": "failed",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "summary": "s",
+   "expectedReviewerVerdict": "fail",
+   "substantiveVerdict": "appropriate",
+   "diagnostics": {
+    "status": "completed",
+    "incompleteReason": null,
+    "itemTypes": [
+     "reasoning",
+     "message"
+    ],
+    "contentTypes": [
+     "output_text"
+    ],
+    "textChars": 273,
+    "reasoningTokens": 600,
+    "hasOutputTextField": false
+   },
+   "outputCap": 2048,
+   "findings": [
+    {
+     "severity": "high",
+     "path": "add.js",
+     "message": "subtracts"
+    }
+   ],
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 230,
+     "output": 700,
+     "total": 930,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19070,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "budget-refusal-zero-calls",
+   "at": "2026-11-14T12:36:43.717Z",
+   "providerCalls": 0,
+   "reviewOutcome": "unavailable",
+   "reason": "admission:budget-exhausted:requests-exhausted"
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T12:36:43.717Z",
+   "totalProviderCalls": 2,
+   "bound": 5
+  }
+ ]
+}

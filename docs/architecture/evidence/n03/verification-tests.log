@@ -21,6 +21,6 @@ PASS: stale and invalid review evidence: a review of a superseded candidate is n
 PASS: operator override: only for an overridable review check, only by the trusted principal with operator and reason, recorded as `operator-override` and never as an independent review result or PASS disposition
 PASS: restart and journal consistency: replay reproduces plan, evidence and verdict; a re-hashed journal whose evidence no longer backs the PASS is corrupt; corrupt state yields no verdict
 PASS: legacy isolation: N03 modules load nothing from the Controller, legacy verification, TaskController or registry, and the running Controller loads none of them (Nova stays disabled)
-PERF(ms): {"files":309,"capture":1692,"checkIncludingMaterializeAndSpawn":228.6}
+PERF(ms): {"files":309,"capture":1770.9,"checkIncludingMaterializeAndSpawn":240.9}
 PASS: performance recorded (capture of ~310 files; one check including materialization and process spawn)
 NexusNovaVerification: 24 assertion groups passed.

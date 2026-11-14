@@ -31,6 +31,7 @@ const { createReviewer } = require('../../config/nexus/review.cjs')
 const { createResponsesTransport } = require('../lib/ResponsesTransport.cjs')
 
 const MAX_PROVIDER_CALLS = 5
+const OUTPUT_CAP = Number(process.env.NEXUS_N03_LIVE_MAX_OUTPUT_TOKENS) || 2048
 const baseURL = process.env.NEXUS_N03_LIVE_BASE_URL || 'https://opencode.ai/zen/go/v1'
 const MODEL = process.env.NEXUS_N03_LIVE_MODEL || 'muse-spark-1.3-contributor'
 const evidenceDir = process.argv.includes('--evidence') ? process.argv[process.argv.indexOf('--evidence') + 1] : null
@@ -56,11 +57,11 @@ async function main() {
   const admission = createAdmission({ store, fence, models, policy: { roles: { reviewer: { operations: ['model-call'], tools: [] } } } })
   const snapshotsDir = path.join(store.root, 'snapshots')
   const verifier = createVerifier({ store, fence, snapshotsDir, catalog: {}, scratchRoot: scratch })
-  const transport = createResponsesTransport({ baseURL, getApiKey: () => apiKey, timeoutMs: 90000 })
+  const transport = createResponsesTransport({ baseURL, getApiKey: () => apiKey, timeoutMs: 90000, reasoningEffort: process.env.NEXUS_N03_LIVE_REASONING_EFFORT || undefined, jsonObject: process.env.NEXUS_N03_LIVE_JSON_OBJECT === '1' })
   const reviewer = createReviewer({ verifier, admission, store, snapshotsDir, transport })
   const calls = () => transport.stats().requests
 
-  const run = async (label, files, planKey) => {
+  const run = async (label, files, planKey, expectedVerdict) => {
     const workspace = await candidate(admission, store, verifier, label, files)
     const created = store.createTask(P, { principalId: 'owner', idempotencyKey: 'live-' + label, mode: 'nova-simple', workspace: { id: 'ws-' + label, root: workspace }, request: {} })
     const taskId = created.taskId
@@ -71,17 +72,17 @@ async function main() {
     const plan = verifier.plan(P, { taskId, attemptId, implementerAgentId: 'impl-agent', idempotencyKey: planKey, checks: [{ checkId: 'review', kind: 'review', required: true }] })
     await verifier.runCheck(P, { taskId, planId: plan.planId, checkId: 'candidate-integrity' })
     const before = calls()
-    const r = await reviewer.runReview(P, { taskId, planId: plan.planId, checkId: 'review', reviewer: { agentId: 'rev1', role: 'reviewer', budgetId: rev.budgetId, provider: 'opencode-go', model: MODEL }, maxOutputTokens: 400 })
+    const r = await reviewer.runReview(P, { taskId, planId: plan.planId, checkId: 'review', reviewer: { agentId: 'rev1', role: 'reviewer', budgetId: rev.budgetId, provider: 'opencode-go', model: MODEL }, maxOutputTokens: OUTPUT_CAP })
     const fin = verifier.finalize(P, { taskId, planId: plan.planId })
     const view = store.getTask(P, taskId)
     const ev = view.evidence.find((e) => e.kind === 'check-result' && e.payload.checkId === 'review')
     const op = view.effects[0]
-    record(label, { providerCalls: calls() - before, reviewOutcome: r.outcome, reason: r.reason, verdict: fin.outcome, reviewDisposition: fin.reviewDisposition, reviewer: ev && ev.payload.reviewer && { agentId: ev.payload.reviewer.agentId, model: ev.payload.reviewer.model }, summary: ev && ev.payload.summary, findings: ev && ev.payload.findings, usage: op && op.outcome && op.outcome.result && { disposition: op.outcome.result.disposition, tokens: op.outcome.result.usage.tokens, reportedModel: op.outcome.result.reportedModel, issues: op.outcome.result.issues }, remaining: admission.status(P, taskId).budgets[rev.budgetId].remaining })
+    record(label, { providerCalls: calls() - before, reviewOutcome: r.outcome, reason: r.reason, verdict: fin.outcome, reviewDisposition: fin.reviewDisposition, reviewer: ev && ev.payload.reviewer && { agentId: ev.payload.reviewer.agentId, model: ev.payload.reviewer.model }, summary: ev && ev.payload.summary, expectedReviewerVerdict: expectedVerdict, substantiveVerdict: r.outcome === 'pass' || r.outcome === 'fail' ? (r.outcome === expectedVerdict ? 'appropriate' : 'INAPPROPRIATE') : 'none (no valid review)', diagnostics: ev && ev.payload.diagnostics, replyChars: ev && ev.payload.replyChars, outputCap: OUTPUT_CAP, findings: ev && ev.payload.findings, usage: op && op.outcome && op.outcome.result && { disposition: op.outcome.result.disposition, tokens: op.outcome.result.usage.tokens, reportedModel: op.outcome.result.reportedModel, issues: op.outcome.result.issues }, remaining: admission.status(P, taskId).budgets[rev.budgetId].remaining })
     return { taskId, attemptId, plan, rev, view }
   }
 
-  await run('good-candidate', { 'add.js': 'exports.add = (a, b) => a + b\n', 'README.md': 'Adds two numbers.\n' }, 'g')
-  const bad = await run('defective-candidate', { 'add.js': 'exports.add = (a, b) => a - b   // BUG: subtracts\n', 'README.md': 'Adds two numbers.\n' }, 'b')
+  await run('good-candidate', { 'add.js': 'exports.add = (a, b) => a + b\n', 'README.md': 'Adds two numbers.\n' }, 'g', 'pass')
+  const bad = await run('defective-candidate', { 'add.js': 'exports.add = (a, b) => a - b   // BUG: subtracts\n', 'README.md': 'Adds two numbers.\n' }, 'b', 'fail')
   // N02 budget (reviewer scope: 1 request) refuses a second review on the same task with zero provider calls
   const second = verifier.plan(P, { taskId: bad.taskId, attemptId: bad.attemptId, implementerAgentId: 'impl-agent', idempotencyKey: 'b2', checks: [{ checkId: 'review', kind: 'review', required: true }] })
   const before = calls()

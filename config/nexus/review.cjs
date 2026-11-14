@@ -40,6 +40,9 @@ const { createModelCallAdapter } = require('./model-call-adapter.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const MAX_INPUT_CHARS = 16000
+// Reasoning models spend output tokens on hidden reasoning before the reply; the
+// first live run hit a 400-token cap with no reply. Bounded, still N02-reserved.
+const DEFAULT_MAX_OUTPUT_TOKENS = 2048
 const MAX_FINDINGS = 20
 
 const TEXT = /^[\x09\x0a\x0d\x20-\x7e -￿]*$/
@@ -50,6 +53,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS) {
     'You are an independent code reviewer. You did not write this change.',
     'Review ONLY the candidate below. Reply with a single JSON object and nothing else:',
     '{"candidateId":"<echo>","snapshotDigest":"<echo>","verdict":"pass"|"fail","summary":"<one sentence>","findings":[{"severity":"high|medium|low","path":"<file>","message":"<text>"}]}',
+    'Output ONLY that JSON object: no reasoning, no preamble, no markdown fence.',
     'Use "fail" if you find a defect that should block acceptance; otherwise "pass".',
     'candidateId: ' + binding.candidateId,
     'snapshotDigest: ' + binding.snapshotDigest,
@@ -135,7 +139,7 @@ function createReviewer(options) {
         const decision = admission.admit(INTERNAL, {
           taskId: input.taskId, attemptId: p.attemptId, expectedRevision: fresh.revision, idempotencyKey: 'rv-' + crypto.createHash('sha256').update(p.planId + ':' + check.checkId).digest('hex').slice(0, 40),
           principalId: reviewer.principalId || fresh.principalId, agent: { agentId: reviewer.agentId, role: reviewer.role }, budgetId: reviewer.budgetId, operation: 'model-call',
-          provider: reviewer.provider, model: reviewer.model, workspaceId: fresh.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(built.text) / 2), maxOutputTokens: input.maxOutputTokens || 400 },
+          provider: reviewer.provider, model: reviewer.model, workspaceId: fresh.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(built.text) / 2), maxOutputTokens: input.maxOutputTokens || DEFAULT_MAX_OUTPUT_TOKENS },
         })
         if (decision.decision !== 'admitted') body = { outcome: 'unavailable', reason: 'admission:' + decision.decision + ':' + decision.reason }
         else {
@@ -145,10 +149,10 @@ function createReviewer(options) {
             const parsed = parseReview(run.text, binding)
             const settledIncomplete = run.settled && run.settled.disposition !== 'settled-trusted'
             body = parsed.ok
-              ? { outcome: parsed.verdict === 'pass' ? 'pass' : 'fail', reason: parsed.verdict === 'fail' ? 'reviewer-findings' : null, independent: true, reviewer: identity, summary: parsed.summary, findings: parsed.findings, inputTruncated: built.truncated, usageDisposition: run.settled && run.settled.disposition }
-              : { outcome: 'invalid', reason: 'review-reply-' + parsed.reason, independent: false, reviewer: identity }
+              ? { outcome: parsed.verdict === 'pass' ? 'pass' : 'fail', reason: parsed.verdict === 'fail' ? 'reviewer-findings' : null, independent: true, reviewer: identity, summary: parsed.summary, findings: parsed.findings, inputTruncated: built.truncated, usageDisposition: run.settled && run.settled.disposition, diagnostics: run.diagnostics }
+              : { outcome: 'invalid', reason: run.finish && run.finish.truncated && parsed.reason === 'no-json-object' ? 'review-reply-truncated' : 'review-reply-' + parsed.reason, independent: false, reviewer: identity, diagnostics: run.diagnostics, replyChars: String(run.text || '').length }
             if (parsed.ok && settledIncomplete && run.settled.issues && run.settled.issues.includes('model-identity-mismatch')) body = { outcome: 'invalid', reason: 'review-answered-by-unauthorized-model', independent: false, reviewer: identity }
-          } else if (run.code === 'outcome-uncertain') body = { outcome: 'interrupted', reason: 'review-outcome-uncertain', reviewer: identity }
+          } else if (run.code === 'outcome-uncertain') body = { outcome: 'interrupted', reason: 'review-outcome-uncertain', reviewer: identity, detail: run.detail }
           else if (run.stage === 'begin') body = { outcome: 'unavailable', reason: 'permit:' + run.code, reviewer: identity }
           else body = { outcome: 'unavailable', reason: 'provider:' + (run.code || 'error') + (run.status ? ':' + run.status : ''), reviewer: identity }
         }

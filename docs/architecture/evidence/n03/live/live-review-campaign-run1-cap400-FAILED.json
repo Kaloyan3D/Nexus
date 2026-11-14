@@ -1,0 +1,81 @@
+{
+ "baseURL": "https://opencode.ai/zen/go/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "good-candidate",
+   "at": "2026-11-14T12:20:17.750Z",
+   "providerCalls": 1,
+   "reviewOutcome": "invalid",
+   "reason": "review-reply-no-json-object",
+   "verdict": "incomplete",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 236,
+     "output": 400,
+     "total": 636,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19364,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "defective-candidate",
+   "at": "2026-11-14T12:20:21.644Z",
+   "providerCalls": 1,
+   "reviewOutcome": "invalid",
+   "reason": "review-reply-no-json-object",
+   "verdict": "incomplete",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 234,
+     "output": 400,
+     "total": 634,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19366,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "budget-refusal-zero-calls",
+   "at": "2026-11-14T12:20:21.710Z",
+   "providerCalls": 0,
+   "reviewOutcome": "unavailable",
+   "reason": "admission:budget-exhausted:requests-exhausted"
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T12:20:21.710Z",
+   "totalProviderCalls": 2,
+   "bound": 5
+  }
+ ]
+}

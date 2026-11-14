@@ -2,7 +2,7 @@
 
 Branch `work/nova-n03` (worktree `Nexus-nova-n03`), from `4648551a` (N02). Pinned DSH `dsh-v0.2.2-rc.1`. Platform: macOS arm64, node v26.13 direct / v24.18.1 in the installed lane, pwsh 7.5.3, git 2.x. Date: 2026-11-14.
 
-**N03 verdict: GO** for candidate capture, the verification plan/check/verdict contracts, the independent-review contract and recovery, all on N01's journal and N02's admission (§14), with **one stated gap: the real OpenCode Go reviewer calls were not made** — the provider credential is not in this session's environment (§10). The campaign is written, self-tested against a synthetic endpoint and runnable with one command.
+**N03 verdict: GO** for candidate capture, the verification plan/check/verdict contracts, the independent-review contract and recovery, all on N01's journal and N02's admission (§14), with real OpenCode Go reviewer integration **validated** (§10): run 1 failed on an exhausted 400-token output cap, fixed, and the corrected live run produced a valid PASS for a correct and a valid FAIL for a defective candidate, plus a zero-call budget refusal.
 
 **Enforced vs contract.** *Tested enforcement:* snapshot capture and its consistency rule, verification against captured bytes only, per-check proof rules, evidence binding, the verdict state machine, the journal-level PASS invariant, reviewer independence, N02 admission/budget for model reviews, crash recovery — proven deterministically and with real processes, real `flock`, real `SIGKILL` and a real local HTTP reviewer. *Not connected to production:* nothing in the running Controller loads these modules (a test asserts it), there is no Nova route, Nova execution stays disabled, and managed submission is still refused on standard DSH. N04 integrates.
 
@@ -108,15 +108,33 @@ Not proven: power-loss durability; Windows/Linux runs (macOS only; the lock prim
 
 ## 10. Real OpenCode Go reviewer results
 
-**NOT RUN. No request was made to any provider.** `OPENCODE_API_KEY` (the `apiKeyEnv` of the Nexus `opencode-go` provider) is not present in this session's environment; the harness reads it only from there and never searches elsewhere. The assignment states N02's live campaign succeeded, but no live evidence is in the repository and I cannot verify it; the same credential would be needed here.
+**Status: real reviewer integration is VALIDATED** (operator-run, subscription endpoint, `muse-spark-1.3-contributor`, 2 provider calls of the 5-call bound). Sanitized evidence, no credentials (scanned): `evidence/n03/live/live-review-campaign.json` (success, 2048-token cap) and `evidence/n03/live/live-review-campaign-run1-cap400-FAILED.json` (run 1).
 
-`tests/live/NexusNovaVerification.Live.cjs` is ready: two candidates (a correct `add` and a deliberately defective one) reviewed through capture → plan → N02 permit → provider → evidence → verdict, plus a third request refused by the N02 reviewer budget with zero provider calls; at most 5 requests, 400 output tokens, no retries. It **records** the model's verdicts rather than asserting them. Verified without the provider against a synthetic local endpoint (`evidence/n03/live-harness-selftest/` — synthetic, proves harness logic only). To run:
+| Scenario | Provider calls | Review | Verdict / disposition | Substantive | Usage (provider-reported, `settled-trusted`) |
+|---|---|---|---|---|---|
+| correct candidate | 1 | `pass`, structured JSON | `passed` / `independent-pass` | appropriate ("implements the documented behavior") | in 249 / out 680 (566 reasoning) |
+| defective candidate (`a - b`) | 1 | `fail`, structured JSON | `failed` | appropriate — finding: `add.js` returns `a - b` instead of `a + b`, contradicting README (high) | in 244 / out 574 (445 reasoning) |
+| second review, same reviewer scope | **0** | refused `admission:budget-exhausted:requests-exhausted` | — | — | — |
 
-```bash
-OPENCODE_API_KEY=… node tests/live/NexusNovaVerification.Live.cjs --evidence docs/architecture/evidence/n03/live
-```
+Both responses were `status: completed` with `reasoning`+`message` items; candidate id and snapshot digest echoed and verified; reported model equals the permitted model. The model's verdicts are recorded, not asserted; here they were correct for both candidates (n=1 each — an integration check, not a model-quality study). Real cost: subscription only (`costMicros` unknown by design).
+
+**Run 1 (failed) and diagnosis.** Both calls used exactly the 400-token cap and produced `invalid: review-reply-no-json-object` (verdict `incomplete`, never PASS/FAIL). The successful run shows reasoning alone used 445–566 tokens, which exceeds 400: **the reasoning model exhausted the output cap before writing its reply** (confirmed by the successful run's diagnostics). Other causes: parsing was not wrong (but the transport ignored `status`/`incomplete_details`, making truncation indistinguishable from prose); provider JSON mode was not needed and remains opt-in/unverified; the prompt allowed preamble and was tightened.
+
+**Fix (smallest, fail-closed):**
+- `tests/lib/ResponsesTransport.cjs`: returns sanitized `diagnostics` (status, incomplete reason, output item/content types, reply chars, reasoning tokens — never headers or credentials) and `finish.truncated`; only `message` `output_text` parts are reply text.
+- `model-call-adapter.cjs`: passes `finish`/`diagnostics` through; settlement unchanged (usage still reduces the charge only from provider data).
+- `review.cjs`: a reply that cannot be parsed and was truncated is `invalid: review-reply-truncated` (still `invalid`, still `incomplete`, never PASS/FAIL); diagnostics recorded in the evidence; default review output allowance 400 → **2048** (bounded, N02-reserved; a catalog limit below it refuses admission, fail-closed). Schema validation, `candidateId`/`snapshotDigest` binding, independence and evidence rules are untouched.
+- Regression tests: truncated reasoning-only reply → `invalid/review-reply-truncated`, still accounted (500 tokens), one call; Responses shape parsing; default allowance.
+
+**Synthetic proof** (`evidence/n03/live-harness-selftest/`, local emulator; proves harness/contract logic, not the provider): at cap 400 both reviews are `review-reply-truncated`; at 2048 pass/fail/zero-call refusal.
+
+**Invalid provider responses.** A truncated reply → `invalid: review-reply-truncated`; a malformed 2xx body (non-JSON, `null`, array) → `interrupted` with `detail: unreadable provider response…`, the N02 operation `uncertain`, task held and charged, never PASS; covered by a regression test through the real transport. No path raises an unhandled exception out of the reviewer.
+
+Re-run: `OPENCODE_API_KEY=… node tests/live/NexusNovaVerification.Live.cjs --evidence <dir>`.
 
 ## 11. Complete regression results
+
+**Final re-run after the reviewer-integration fix:** production lane (same `lane.sh` procedure) **133/133 rows PASS, 3563 assertions, 0 failed** (`evidence/n03/lane-n03-final.json`); N03 deterministic suite 24 groups, N03 real-process suite 5 groups (the real-process catalog output limit was raised 2000→4096 to admit the new 2048 default; the first re-run had failed for exactly that reason, and N02 correctly refused the call), N02 suites 20 + 4 groups. Not re-run: Windows/Linux real-host and full GitHub CI matrix.
 
 Evidence in `evidence/n03/` (names, results and counts only). Same lane procedure and environment as N01/N02 (standard unpatched DSH `0.2.2-rc.1`, isolated HOME/TMPDIR, blocked egress, no provider keys).
 

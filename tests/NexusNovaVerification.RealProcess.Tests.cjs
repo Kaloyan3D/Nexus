@@ -31,7 +31,7 @@ const appRoot = [process.env.AIH_HOST_APP, path.join(sourceRoot, 'app'), process
   .find((c) => fs.existsSync(path.join(c, 'node_modules', '@deepseek-ai', 'node-addon-system', 'package.json')))
 if (!appRoot) { console.error('FAIL: pinned DSH app with node-addon-system not found (set AIH_HOST_APP); this suite never skips'); process.exit(1) }
 
-const MODELS = [{ provider: 'local', model: 'rev-local', capabilities: ['reasoning'], limits: { contextTokens: 100000, maxOutputTokens: 2000 }, usageReporting: 'provider', billing: 'subscription' }]
+const MODELS = [{ provider: 'local', model: 'rev-local', capabilities: ['reasoning'], limits: { contextTokens: 100000, maxOutputTokens: 4096 }, usageReporting: 'provider', billing: 'subscription' }]
 const ROLES = { engineer: { operations: ['model-call'], tools: '*' }, reviewer: { operations: ['model-call'], tools: [] } }
 
 function catalogFor(marker) {

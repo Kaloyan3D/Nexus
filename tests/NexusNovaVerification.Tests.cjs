@@ -55,7 +55,7 @@ const CATALOG = {
   ghost: { kind: 'test', version: '1', argv: ['definitely-not-a-binary-xyz'] },
 }
 const MODELS = [
-  { provider: 'rev', model: 'rev-1', capabilities: ['reasoning'], limits: { contextTokens: 100000, maxOutputTokens: 2000 }, usageReporting: 'provider', billing: 'subscription' },
+  { provider: 'rev', model: 'rev-1', capabilities: ['reasoning'], limits: { contextTokens: 100000, maxOutputTokens: 4096 }, usageReporting: 'provider', billing: 'subscription' },
   { provider: 'impl', model: 'impl-1', capabilities: ['tool-calling'], limits: { contextTokens: 100000, maxOutputTokens: 2000 }, usageReporting: 'provider', billing: 'subscription' },
 ]
 const ROLES = { engineer: { operations: ['model-call'], tools: '*', capabilities: ['tool-calling'] }, reviewer: { operations: ['model-call'], tools: [] } }
@@ -106,6 +106,7 @@ function transportFor(mode, calls) {
       if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId: 'cand_' + 'f'.repeat(64), snapshotDigest, verdict: 'pass' }) }
       if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'prose') return { ok: true, text: 'looks good to me', usage: { tokens: { input: 1, output: 1, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
+      if (mode === 'truncated') return { ok: true, text: '', finish: { status: 'incomplete', reason: 'max_output_tokens', truncated: true }, diagnostics: { status: 'incomplete', incompleteReason: 'max_output_tokens', itemTypes: ['reasoning'], contentTypes: [], textChars: 0, reasoningTokens: 400 }, usage: { tokens: { input: 100, output: 400, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
       if (mode === 'http') return { ok: false, status: 503, error: 'down' }
       if (mode === 'drop') throw new Error('socket hang up')
       if (mode === 'other-model') return { ...reply({ verdict: 'pass' }), reportedModel: 'cheap-model' }
@@ -557,6 +558,32 @@ async function main() {
     // a second attempt to run the same review: no second provider call, no second permit
     const again = await reviewer.runReview(P, { taskId: t.taskId, planId: pl.planId, checkId: 'review', reviewer: REVIEWER(t) })
     assert.ok(['plan-finalized', 'check-already-started'].includes(again.code)); assert.equal(calls.length, 1)
+    {
+      // Responses-API shape handling (sanitized diagnostics, reasoning items are not reply text)
+      const { describe } = require('./lib/ResponsesTransport.cjs')
+      const reasoningOnly = describe({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, output: [{ type: 'reasoning', summary: [] }], usage: { output_tokens: 400, output_tokens_details: { reasoning_tokens: 400 } } })
+      assert.deepEqual([reasoningOnly.text, reasoningOnly.diagnostics.itemTypes, reasoningOnly.diagnostics.reasoningTokens, reasoningOnly.incompleteReason], ['', ['reasoning'], 400, 'max_output_tokens'])
+      const normal = describe({ status: 'completed', output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text: '{"a":1}' }] }] })
+      assert.equal(normal.text, '{"a":1}'); assert.deepEqual(normal.diagnostics.itemTypes, ['reasoning', 'message'])
+    }
+    {
+      // malformed 2xx provider bodies through the REAL transport: a clear recorded diagnostic, no exception, held and charged, never PASS
+      const { createResponsesTransport } = require('./lib/ResponsesTransport.cjs')
+      for (const [name, body] of [['non-json', 'upstream gateway html'], ['json-null', 'null'], ['json-array', '[1]']]) {
+        const env = boot('review-malformed-' + name); const t = task(env)
+        const fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => body })
+        const rv = createReviewer({ verifier: env.verifier, admission: env.admission, store: env.store, snapshotsDir: env.snapshotsDir, transport: createResponsesTransport({ baseURL: 'http://127.0.0.1:1', getApiKey: () => 'synthetic-not-a-secret', fetchImpl }) })
+        env.verifier.captureCandidate(P, { taskId: t.taskId, attemptId: t.attemptId, git: false })
+        const pl = env.verifier.plan(P, { taskId: t.taskId, attemptId: t.attemptId, implementerAgentId: 'impl-agent', idempotencyKey: 'mf', checks: [{ checkId: 'review', kind: 'review', required: true }] })
+        await env.verifier.runCheck(P, { taskId: t.taskId, planId: pl.planId, checkId: 'candidate-integrity' })
+        const r = await rv.runReview(P, { taskId: t.taskId, planId: pl.planId, checkId: 'review', reviewer: REVIEWER(t) })
+        assert.deepEqual([r.ok, r.outcome], [true, 'interrupted'], name)
+        const ev = view(env, t.taskId).evidence.find((e) => e.kind === 'check-result' && e.payload.checkId === 'review')
+        assert.match(ev.payload.detail, /unreadable provider response/, name)
+        assert.notEqual(env.verifier.finalize(P, { taskId: t.taskId, planId: pl.planId }).outcome, 'passed')
+        assert.equal(env.admission.status(P, t.taskId).operations[0].state, 'uncertain')
+      }
+    }
     pass('independent review through N02: reads the captured snapshot, echoes the candidate, is recorded as independent evidence with reviewer/permit/model identity, passes the verdict, and is accounted by an N02 permit')
   }
   {
@@ -566,6 +593,7 @@ async function main() {
       ['wrong-candidate', 'invalid', 'review-reply-candidate-id-mismatch', 'incomplete'],
       ['wrong-snapshot', 'invalid', 'review-reply-snapshot-digest-mismatch', 'incomplete'],
       ['prose', 'invalid', 'review-reply-no-json-object', 'incomplete'],
+      ['truncated', 'invalid', 'review-reply-truncated', 'incomplete'],
       ['http', 'unavailable', 'provider:provider-error:503', 'incomplete'],
       ['other-model', 'invalid', 'review-answered-by-unauthorized-model', 'incomplete'],
       ['drop', 'interrupted', 'review-outcome-uncertain', 'interrupted'],
@@ -580,6 +608,8 @@ async function main() {
       const fin = env.verifier.finalize(P, { taskId: t.taskId, planId: pl.planId })
       assert.equal(fin.outcome, finalOutcome, mode + ': ' + JSON.stringify(fin)); assert.notEqual(fin.outcome, 'passed')
       assert.equal(calls.length, 1, mode + ': exactly one provider request')
+      if (mode === 'truncated') { const ev = view(env, t.taskId).evidence.find((e) => e.kind === 'check-result' && e.payload.checkId === 'review'); assert.equal(ev.payload.diagnostics.reasoningTokens, 400); assert.equal(ev.payload.independent, false); assert.equal(env.admission.status(P, t.taskId).budgets[t.reviewBudgetId].ledger.reportedTokens, 500, 'truncated output is still accounted from provider usage') }
+      if (mode === 'prose') assert.equal(calls[0].maxOutputTokens, 2048, 'the default review output allowance is 2048')
       outcomes[mode] = fin.outcome
       if (mode === 'drop') { assert.equal(view(env, t.taskId).state, 'held', 'an uncertain review holds the task (N02)'); assert.equal(env.admission.status(P, t.taskId).operations[0].state, 'uncertain') }
     }
