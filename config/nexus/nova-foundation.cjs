@@ -1,0 +1,457 @@
+'use strict'
+
+/**
+ * nexus/nova-foundation — Nova (P3/N04) Foundation service of the trusted Controller.
+ *
+ * This module INTEGRATES N01 (journal/evidence), N02 (admission/models/budgets)
+ * and N03 (snapshots/verification/review) behind the Controller and its shared
+ * Task API. It owns no state and no authority of its own:
+ *   task lifecycle ........ N01 journal (`task-store`), the only lifecycle authority
+ *   budgets/permits ....... N02 admission, committed in the N01 journal
+ *   candidate/verification  N03, committed in the N01 journal
+ *   completion ............ `completion-policy`, enforced by the journal's reducer
+ * Every mutation goes through this service with the INTERNAL principal; the
+ * Task API derives who the caller is (GUI/IPC `local-owner`) and never lets a
+ * client pick it. A client can never write the journal, mint a permit, record
+ * evidence or decide completion.
+ *
+ * NOT AN AGENT LOOP. `run` performs ONE controlled execution step: an N02-admitted
+ * model call through the injected provider transport, followed by a host-supplied
+ * `executor` that stands in for the future Nova agent loop. Without a configured
+ * executor and transport the step is refused. No strategy selection, no
+ * workers, no repair loop. The service is created only when the trusted host
+ * enables it (`options.nova.enabled === true`); the shipped host never does.
+ *
+ * Lifecycle driven here (each step is resumable and idempotent):
+ *   submit   task + attempt + budgets                prepared -> executing
+ *   run      admission -> permit -> model -> effect  (executing)
+ *   verify   capture -> plan -> checks -> review -> verdict
+ *            executing -> candidate_frozen -> verifying
+ *            -> reviewing_or_exempt (PASS) | repair_pending (FAIL/INCOMPLETE/UNVERIFIABLE) | held (INTERRUPTED)
+ *   override operator waiver of an UNAVAILABLE/INVALID required review (never a reviewer pass)
+ *   complete completion policy -> ready_to_complete -> complete (durable)
+ */
+
+const crypto = require('node:crypto')
+const os = require('node:os')
+const fs = require('node:fs')
+const path = require('node:path')
+const C = require('./contracts.cjs')
+const { NovaError } = C
+const taskStoreModule = require('./task-store.cjs')
+const modelEligibility = require('./model-eligibility.cjs')
+const admissionModule = require('./admission.cjs')
+const verificationModule = require('./verification.cjs')
+const reviewModule = require('./review.cjs')
+const snapshots = require('./snapshot.cjs')
+const { createModelCallAdapter } = require('./model-call-adapter.cjs')
+
+const INTERNAL = { kind: 'internal' }
+const MODE = 'nova-foundation'
+const NOVA_TASK_ID = /^nv_[0-9a-f]{32}$/
+const REVIEW_CHECK_ID = 'independent-review'
+const REVIEW_OVERRIDABLE_OUTCOMES = new Set(['unavailable', 'invalid'])
+const MAX_PROMPT = 4000
+// The only executor this build accepts is a SYNTHETIC test stand-in. There is no production
+// executor kind yet, so a production Nova run cannot exist; a synthetic one additionally needs
+// an explicit isolation marker in the process environment and a data root under the OS temp
+// directory. This is a guard against accidental enablement by trusted code, not a boundary
+// against code running with the host's privileges (see the N04 report).
+const SYNTHETIC_KIND = 'synthetic-test'
+const SYNTHETIC_ENV = 'NEXUS_NOVA_SYNTHETIC_EXECUTOR'
+const SYNTHETIC_ENV_VALUE = 'isolated-test'
+const DEFAULT_LIMITS = Object.freeze({ maxRequests: 20, maxTokens: 400000 })
+
+const ok = (data) => ({ ok: true, data })
+const fail = (code, message, details, retryable = false) => ({ ok: false, code, message, ...(details ? { details } : {}), retryable })
+const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
+const isCount = (n) => Number.isSafeInteger(n) && n >= 0
+
+const FENCE_CODES = new Set(['stale-generation', 'not-owner', 'host-not-owner', 'store-closed'])
+/** A verifier/admission refusal because this host is no longer the writer is a host-readiness failure, not a task failure. */
+function refusal(defaultCode, message, result) {
+  if (FENCE_CODES.has(result.code)) return fail('HOST_NOT_READY', 'This host no longer owns the Nova task store.', { reason: result.code }, true)
+  return fail(defaultCode, message, { reason: result.code, message: result.message })
+}
+
+function mapError(error) {
+  if (error && error.name === 'NovaError') {
+    const code = error.code
+    if (code === 'STALE_REVISION' || code === 'STALE_ATTEMPT' || code === 'STALE_ATTEMPT_REVISION') return fail('STALE_ACTION', 'The task changed; re-read its status and retry.', { reason: String(code).toLowerCase().replace(/_/g, '-') })
+    if (code === 'COMPLETION_DENIED') return fail('COMPLETION_DENIED', error.message, { reasons: (error.details && error.details.reasons) || [] })
+    if (code === 'NOT_OWNER' || code === 'STALE_GENERATION' || code === 'STORE_CLOSED') return fail('HOST_NOT_READY', 'This host no longer owns the Nova task store.', { reason: String(code).toLowerCase().replace(/_/g, '-') }, true)
+    if (code === 'TASK_UNHEALTHY') return fail('TASK_UNHEALTHY', error.message, error.details)
+    if (code === 'IDEMPOTENCY_CONFLICT') return fail('IDEMPOTENCY_CONFLICT', 'That idempotency key was used for a different submission.')
+    if (code === 'WORKSPACE_INVALID' || code === 'STATE_INSIDE_WORKSPACE') return fail('WORKSPACE_INVALID', error.message)
+    return fail('REFUSED', String(error.message).slice(0, 300), { reason: String(code).toLowerCase().replace(/_/g, '-') })
+  }
+  return fail('INTERNAL', 'internal error')
+}
+
+function createNovaFoundation(options) {
+  const { core } = options
+  const config = options.config || {}
+  const log = typeof options.log === 'function' ? options.log : () => {}
+  const dataRoot = options.dataRoot
+  const limits = { ...DEFAULT_LIMITS, ...(config.limits || {}) }
+  const agents = { engineer: { agentId: 'engineer-1', ...(config.agents && config.agents.engineer) }, reviewer: { agentId: 'reviewer-1', ...(config.agents && config.agents.reviewer) } }
+  const faultPoint = typeof config.faultPoint === 'function' ? config.faultPoint : () => {}
+  const metrics = { submits: 0, runs: 0, verifies: 0, completions: 0, completionsDenied: 0, busy: 0, refused: 0, recoveries: 0 }
+  const inFlight = new Set()
+
+  let parts = null          // { store, admission, verifier, reviewer, adapter, snapshotsDir, generation }
+  let initProblem = null
+  let recoveryReport = null
+
+  // ── lazy, ownership-gated construction (the store opens only under the host lock) ──
+  function ensure() {
+    if (core.closed) return fail('HOST_NOT_READY', 'The Nexus Controller is shutting down.', undefined, true)
+    const fence = taskStoreModule.fenceFromCore(core)
+    if (!fence.held()) return fail('HOST_NOT_READY', 'This host does not hold installation ownership; Nova authority is read-only.', { reason: 'host-ownership-' + String(core.ownership && core.ownership.state) }, true)
+    if (parts && parts.generation !== fence.generation()) return fail('HOST_NOT_READY', 'The host generation changed; restart the Controller.', { reason: 'host-generation-changed' }, true)
+    if (parts) return ok(parts)
+    try {
+      const store = taskStoreModule.createTaskStore({ dataRoot, fence, log, faultPoint: config.storeFaultPoint })
+      store.open()
+      const models = modelEligibility.createModelPolicy({ catalog: config.models || [] })
+      const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] } } } })
+      const snapshotsDir = path.join(store.root, 'snapshots')
+      const scratchRoot = path.join(store.root, 'scratch'); fs.mkdirSync(scratchRoot, { recursive: true, mode: 0o700 })
+      const verifier = verificationModule.createVerifier({ store, fence, snapshotsDir, catalog: config.checks || {}, scratchRoot, faultPoint: config.verifierFaultPoint })
+      const adapter = config.transport ? createModelCallAdapter({ admission, transport: config.transport }) : null
+      const reviewer = config.transport ? reviewModule.createReviewer({ verifier, admission, store, snapshotsDir, transport: config.transport }) : null
+      parts = { store, admission, verifier, reviewer, adapter, snapshotsDir, models, generation: fence.generation() }
+      // Restart recovery, in dependency order: journal tails, N02 permits/reservations, N03 checks.
+      const t0 = process.hrtime.bigint()
+      // N02 recovery drives the journal's own recovery in the right order (tails first, then permits
+      // classified from their durable evidence, then every other unsettled effect becomes uncertain/held).
+      const admissionReport = admission.recover(INTERNAL)
+      const verifierReport = verifier.recover(INTERNAL)
+      recoveryReport = { store: admissionReport.store, admission: admissionReport, verifier: verifierReport, durationMs: Number(process.hrtime.bigint() - t0) / 1e6 }
+      metrics.recoveries += 1
+      initProblem = null
+      return ok(parts)
+    } catch (error) {
+      parts = null
+      initProblem = String(error && error.message ? error.message : error).slice(0, 300)
+      log({ event: 'nova-foundation-init-failed', error: initProblem })
+      return fail('HOST_NOT_READY', 'The Nova task store could not be opened: ' + initProblem, undefined, true)
+    }
+  }
+
+  const viewOf = (taskId) => parts.store.getTask(INTERNAL, taskId)
+  const attemptOf = (view) => view.attempts.find((a) => a.attemptId === view.currentAttemptId) || null
+  const revisionOk = (view, expected) => {
+    if (typeof expected !== 'string' || !/^\d+$/.test(expected)) return fail('USAGE', 'expectedRevision must be a decimal string from getStatus.')
+    if (expected !== String(view.revision)) return fail('STALE_ACTION', 'The task changed since revision ' + expected + ' (now ' + view.revision + ').', { revision: String(view.revision) })
+    return null
+  }
+
+  /** One mutation per task at a time; a concurrent one is refused, never interleaved. */
+  async function exclusive(taskId, work) {
+    if (inFlight.has(taskId)) { metrics.busy += 1; return fail('TASK_BUSY', 'Another operation is already running for this task.', { retryAfterMs: 250 }, true) }
+    inFlight.add(taskId)
+    try { return await work() } catch (error) {
+      if (error && error.name === 'SimulatedCrash') throw error
+      log({ event: 'nova-op-failed', error: String(error && error.message ? error.message : error) })
+      return mapError(error)
+    } finally { inFlight.delete(taskId) }
+  }
+
+  function locateTask(taskId) {
+    if (typeof taskId !== 'string' || !NOVA_TASK_ID.test(taskId)) return { error: fail('USAGE', 'taskId must be a Nova task id.') }
+    const ready = ensure(); if (!ready.ok) return { error: ready }
+    try { return { view: viewOf(taskId) } } catch (error) { return { error: error && error.code === 'UNKNOWN_TASK' ? fail('NOT_FOUND', 'No authorized task with that id.') : mapError(error) } }
+  }
+
+  function executorGate() {
+    const refuse = (reason, message) => { metrics.refused += 1; return fail('REQUIRED_CAPABILITY_UNAVAILABLE', message, { reason }) }
+    if (typeof config.executor !== 'function' || !config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: no controlled executor/transport is configured on this host.')
+    if (config.executorKind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
+    if (process.env[SYNTHETIC_ENV] !== SYNTHETIC_ENV_VALUE) return refuse('synthetic-executor-not-isolated', 'run is unavailable: a synthetic executor is accepted only in an isolated test process.')
+    let inside = false
+    try { const tmp = fs.realpathSync(os.tmpdir()); const data = fs.realpathSync(dataRoot); inside = data === tmp || data.startsWith(tmp.endsWith(path.sep) ? tmp : tmp + path.sep) } catch { inside = false }
+    if (!inside) return refuse('synthetic-executor-outside-temp', 'run is unavailable: a synthetic executor is accepted only with a data root under the OS temp directory.')
+    return null
+  }
+
+  // ── submit ──
+  async function submit(actor, input) {
+    const ready = ensure(); if (!ready.ok) return ready
+    const { store, admission } = parts
+    const workspaceRoot = input.workspaceRoot
+    const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) }
+    const eng = { requests: input.budget && input.budget.engineerRequests !== undefined ? input.budget.engineerRequests : 2, tokens: input.budget && input.budget.engineerTokens !== undefined ? input.budget.engineerTokens : 20000 }
+    const rev = { requests: input.budget && input.budget.reviewerRequests !== undefined ? input.budget.reviewerRequests : 1, tokens: input.budget && input.budget.reviewerTokens !== undefined ? input.budget.reviewerTokens : 20000 }
+    for (const n of [eng.requests, eng.tokens, rev.requests, rev.tokens]) if (!isCount(n)) return fail('USAGE', 'budget values must be non-negative integers.')
+    if (eng.requests + rev.requests > limits.maxRequests || eng.tokens + rev.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
+    metrics.submits += 1
+    let receipt
+    try {
+      const real = fs.realpathSync(workspaceRoot)
+      receipt = store.createTask(INTERNAL, { principalId: actor.principalId, idempotencyKey: input.idempotencyKey, mode: MODE, workspace: { id: 'ws_' + sha256(real).slice(0, 32), root: real }, request })
+    } catch (error) { return error && error.code === 'ENOENT' ? fail('WORKSPACE_INVALID', 'The workspace does not exist.') : mapError(error) }
+    const taskId = receipt.taskId
+    return exclusive(taskId, async () => {
+      const step = (view, fn) => fn(view.revision)
+      let view = viewOf(taskId)
+      if (view.attempts.length === 0) { const r = store.openAttempt(INTERNAL, { taskId, expectedRevision: view.revision, opKey: 'n04-attempt-1' }); view = viewOf(taskId); void r }
+      const ensureBudget = (opKey, parentBudgetId, ownerAgentId, lim) => {
+        view = viewOf(taskId)
+        const existing = view.budgets.find((b) => b.ownerAgentId === ownerAgentId && b.parentBudgetId === parentBudgetId)
+        if (existing) return existing.budgetId
+        const d = admission.allocate(INTERNAL, { taskId, expectedRevision: view.revision, opKey, parentBudgetId, ownerAgentId, limits: lim })
+        if (d.decision !== 'admitted' && !d.budgetId) throw new NovaError('BUDGET_INVALID', 'budget allocation refused: ' + d.reason)
+        return d.budgetId
+      }
+      void step
+      const root = ensureBudget('n04-budget-root', null, 'controller', { requests: eng.requests + rev.requests, tokens: eng.tokens + rev.tokens })
+      ensureBudget('n04-budget-engineer', root, agents.engineer.agentId, { requests: eng.requests, tokens: eng.tokens })
+      ensureBudget('n04-budget-reviewer', root, agents.reviewer.agentId, { requests: rev.requests, tokens: rev.tokens })
+      view = viewOf(taskId)
+      return ok({ taskId, revision: String(view.revision), state: view.state, attemptId: view.currentAttemptId, replayed: Boolean(receipt.replayed) })
+    })
+  }
+
+  // ── run: one controlled execution step ──
+  async function run(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    const gate = executorGate(); if (gate) return gate
+    return exclusive(input.taskId, async () => {
+      const { store, admission, adapter } = parts
+      let view = viewOf(input.taskId)
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+      if (view.state !== 'executing') return fail('TASK_NOT_RUNNABLE', 'run needs an executing task, not ' + view.state + '.', { state: view.state })
+      if (view.effects.some((e) => e.kind === 'workspace-execution')) return fail('TASK_NOT_RUNNABLE', 'The controlled execution step already ran for this attempt.', { reason: 'already-executed' })
+      const attempt = attemptOf(view)
+      const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
+      if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
+      metrics.runs += 1
+      const prompt = String(view.request && view.request.prompt || '')
+      const model = config.models && config.models.find((m) => m.provider === agents.engineer.provider && m.model === agents.engineer.model)
+      const expected = { inputTokensUpperBound: Math.ceil(Buffer.byteLength(prompt) / 2) + 64, maxOutputTokens: config.engineerMaxOutputTokens || 256 }
+      const decision = admission.admit(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, expectedRevision: view.revision, idempotencyKey: 'n04-run-' + sha256(input.taskId + attempt.attemptId + ':' + view.effects.filter((e) => e.kind === 'model-permit').length).slice(0, 32), principalId: view.principalId, agent: { agentId: agents.engineer.agentId, role: 'engineer' }, budgetId: budget.budgetId, operation: 'model-call', provider: agents.engineer.provider, model: agents.engineer.model, workspaceId: view.workspace.id, expected })
+      void model
+      if (decision.decision !== 'admitted') { metrics.refused += 1; return fail('ADMISSION_REFUSED', 'Admission refused the model call before any provider contact.', { decision: decision.decision, reason: decision.reason, providerContacted: false }) }
+      faultPoint('run:after-admit')
+      const call = await adapter.run(decision.permit, { taskId: input.taskId, agentId: agents.engineer.agentId }, { input: prompt, sessionId: input.taskId })
+      faultPoint('run:after-model')
+      if (!call.ok) {
+        return fail(call.code === 'outcome-uncertain' ? 'OUTCOME_UNCERTAIN' : 'MODEL_CALL_FAILED', call.code === 'outcome-uncertain' ? 'The model call outcome is uncertain; the task is held and the budget stays charged.' : 'The model call did not complete.', { code: call.code, stage: call.stage, providerContacted: call.providerContacted, detail: call.detail })
+      }
+      // The execution step is an external effect on the workspace: durable intent first, outcome after.
+      view = viewOf(input.taskId)
+      const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: 'n04-exec-intent', kind: 'workspace-execution', params: { permitId: decision.permit.permitId, replyDigest: sha256(String(call.text || '')), executorKind: SYNTHETIC_KIND }, replay: { policy: 'never' } })
+      faultPoint('run:after-intent')
+      let result
+      try { result = await config.executor({ taskId: input.taskId, attemptId: attempt.attemptId, workspaceRoot: view.workspace.root, replyText: String(call.text || ''), prompt }) } catch (error) {
+        if (error && error.name === 'SimulatedCrash') throw error
+        view = viewOf(input.taskId)
+        store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n04-exec-outcome', outcome: 'uncertain', reason: 'executor-threw' })
+        return fail('OUTCOME_UNCERTAIN', 'The execution step failed part-way; the task is held and nothing is retried.', { reason: 'executor-threw' })
+      }
+      faultPoint('run:before-settle')
+      store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n04-exec-outcome', outcome: 'succeeded', result: { summary: String(result && result.summary || '').slice(0, 200) } })
+      view = viewOf(input.taskId)
+      return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, permitId: decision.permit.permitId, usage: call.settled && call.settled.disposition })
+    })
+  }
+
+  // ── verify: capture -> plan -> checks -> review -> verdict (resumable) ──
+  async function verify(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const { store, verifier, reviewer, snapshotsDir } = parts
+      let view = viewOf(input.taskId)
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+      if (!['executing', 'candidate_frozen', 'verifying'].includes(view.state)) return fail('TASK_NOT_VERIFIABLE', 'verify needs an executing or verifying task, not ' + view.state + '.', { state: view.state })
+      metrics.verifies += 1
+      const attempt = attemptOf(view)
+      const requested = Array.isArray(input.checks) ? input.checks : []
+      const reviewRequired = input.review !== 'none'
+      if (reviewRequired && !reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'Independent review is required but no reviewer transport is configured.', { reason: 'nova-reviewer-not-configured' })
+      if (view.state === 'executing') {
+        const executed = view.effects.some((e) => e.kind === 'workspace-execution' && e.state === 'succeeded')
+        if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
+        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, git: false })
+        if (!cap.ok) return refusal('CAPTURE_REFUSED', 'The candidate could not be captured.', cap)
+        faultPoint('verify:after-capture')
+        view = viewOf(input.taskId)
+      }
+      if (view.state === 'candidate_frozen') {
+        store.transition(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: 'n04-to-verifying', to: 'verifying' })
+        view = viewOf(input.taskId)
+      }
+      const candidate = attemptOf(view).candidate
+      let plan = view.verifications.filter((v) => v.candidateId === candidate.candidateId).pop()
+      if (!plan) {
+        const checks = requested.map((checkId) => ({ checkId: String(checkId), required: true }))
+        if (reviewRequired) checks.push({ checkId: REVIEW_CHECK_ID, kind: 'review', required: true, overridable: true })
+        const pl = verifier.plan(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, implementerAgentId: agents.engineer.agentId, idempotencyKey: 'n04-plan-' + candidate.candidateId, checks })
+        if (!pl.ok) return refusal('PLAN_REFUSED', 'The verification plan was refused.', pl)
+        view = viewOf(input.taskId)
+        plan = view.verifications.find((v) => v.planId === pl.planId)
+      }
+      if (!plan.verdict) {
+        for (const check of plan.checks) {
+          if (check.kind === 'review') continue
+          const states = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === check.checkId)
+          if (states && states.state !== 'missing') continue
+          await verifier.runCheck(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: check.checkId })
+        }
+        faultPoint('verify:after-checks')
+        const review = plan.checks.find((c) => c.kind === 'review')
+        if (review) {
+          const state = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
+          if (!state || state.state === 'missing') {
+            const reviewerBudget = viewOf(input.taskId).budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
+            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: agents.reviewer.provider, model: agents.reviewer.model }, maxOutputTokens: config.reviewerMaxOutputTokens })
+            faultPoint('verify:after-review')
+          }
+          const after = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
+          const resultEvidence = viewOf(input.taskId).evidence.find((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload.planId === plan.planId && e.payload.checkId === review.checkId)
+          const overridden = viewOf(input.taskId).evidence.some((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.override && e.payload.planId === plan.planId)
+          if (resultEvidence && REVIEW_OVERRIDABLE_OUTCOMES.has(resultEvidence.payload.outcome) && !overridden) {
+            return ok({ taskId: input.taskId, revision: String(viewOf(input.taskId).revision), state: viewOf(input.taskId).state, planId: plan.planId, verdict: null, awaiting: 'review-resolution', reviewOutcome: resultEvidence.payload.outcome, reason: resultEvidence.payload.reason || null, guidance: 'The required independent review produced no usable verdict. Override it explicitly (novaOverride, recorded as an operator override, never as a reviewer pass) or leave the task unverified.' })
+          }
+          void after
+        }
+        const fin = verifier.finalize(INTERNAL, { taskId: input.taskId, planId: plan.planId })
+        if (!fin.ok) return refusal('VERDICT_NOT_READY', 'The verification verdict could not be recorded yet.', fin)
+        faultPoint('verify:after-verdict')
+      }
+      view = viewOf(input.taskId)
+      plan = view.verifications.find((v) => v.planId === plan.planId)
+      // Lifecycle follows the verdict. A verdict never completes anything.
+      if (view.state === 'verifying') {
+        const to = plan.verdict.outcome === 'passed' ? 'reviewing_or_exempt' : plan.verdict.outcome === 'interrupted' ? 'held' : 'repair_pending'
+        store.transition(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attemptOf(view).attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: 'n04-after-verdict-' + plan.planId, to, reason: to === 'held' ? 'verification-interrupted' : undefined })
+        view = viewOf(input.taskId)
+      }
+      return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, planId: plan.planId, verdict: plan.verdict.outcome, reviewDisposition: plan.verdict.reviewDisposition, reasons: plan.verdict.reasons })
+    })
+  }
+
+  // ── override: operator waiver of an UNAVAILABLE/INVALID required review ──
+  async function override(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const { verifier } = parts
+      const view = viewOf(input.taskId)
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      const plan = view.verifications.filter((v) => v.candidateId === (attemptOf(view) && attemptOf(view).candidate && attemptOf(view).candidate.candidateId)).pop()
+      if (!plan || plan.verdict) return fail('OVERRIDE_NOT_APPLICABLE', 'There is no open verification plan awaiting a review resolution.')
+      const review = plan.checks.find((c) => c.kind === 'review')
+      if (!review || !review.overridable) return fail('OVERRIDE_NOT_APPLICABLE', 'The plan has no overridable review check.')
+      const result = view.evidence.find((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload.planId === plan.planId && e.payload.checkId === review.checkId)
+      if (!result || !REVIEW_OVERRIDABLE_OUTCOMES.has(result.payload.outcome)) return fail('OVERRIDE_NOT_APPLICABLE', 'A review override is possible only after an unavailable or invalid review; a reviewer verdict stands.', { reviewOutcome: result ? result.payload.outcome : 'none' })
+      if (typeof input.reason !== 'string' || input.reason.trim() === '') return fail('USAGE', 'An override needs a reason.')
+      const r = verifier.overrideReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, operatorId: actor.operatorId, reason: input.reason.slice(0, 300) })
+      if (!r.ok) return fail('OVERRIDE_REFUSED', 'The override was refused.', { reason: r.code, message: r.message })
+      return ok({ taskId: input.taskId, revision: String(viewOf(input.taskId).revision), planId: plan.planId, disposition: 'override-recorded', operatorId: actor.operatorId })
+    })
+  }
+
+  // ── complete: the Controller completion decision ──
+  async function complete(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const { store } = parts
+      let view = viewOf(input.taskId)
+      if (view.state === 'complete' && view.completion) return ok({ taskId: input.taskId, revision: String(view.revision), state: 'complete', completion: view.completion, replayed: true })
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+      metrics.completions += 1
+      const deny = (reasons) => { metrics.completionsDenied += 1; return fail('COMPLETION_DENIED', 'The completion policy denies completion.', { reasons }) }
+      // Freshness the journal cannot see: the verified snapshot must still be intact and the workspace must still be that snapshot.
+      const attempt = attemptOf(view)
+      if (attempt && attempt.candidate) {
+        const digest = attempt.candidate.identity.snapshotDigest
+        try { snapshots.openSnapshot(parts.snapshotsDir, digest) } catch { return deny(['snapshot-store-corrupt-or-missing']) }
+        let live
+        try { live = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return deny(['workspace-not-capturable']) }
+        if (live !== digest) return deny(['workspace-changed-since-capture'])
+      }
+      if (view.state === 'reviewing_or_exempt') {
+        store.decideCompletion(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: view.currentAttemptId, expectedAttemptRevision: attemptOf(view).revision, stage: 'ready', opKey: 'n04-ready' })
+        faultPoint('complete:after-ready')
+        view = viewOf(input.taskId)
+      }
+      if (view.state === 'ready_to_complete') {
+        store.decideCompletion(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: view.currentAttemptId, expectedAttemptRevision: attemptOf(view).revision, stage: 'complete', opKey: 'n04-complete' })
+        view = viewOf(input.taskId)
+      } else if (view.state !== 'complete') {
+        const preview = store.previewCompletion(INTERNAL, input.taskId, 'ready')
+        return deny(preview.reasons.length ? preview.reasons : ['lifecycle-state:' + view.state])
+      }
+      return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, completion: view.completion })
+    })
+  }
+
+  // ── status projection (read-only, journal-derived) ──
+  const STATUS_OF = Object.freeze({ prepared: 'queued', executing: 'running', candidate_frozen: 'verifying', verifying: 'verifying', reviewing_or_exempt: 'verifying', ready_to_complete: 'verifying', complete: 'completed', repair_pending: 'failed', held: 'held', cancelling: 'cancelling', interrupted: 'interrupted' })
+  function projectView(view) {
+    const attempt = attemptOf(view) || view.attempts[view.attempts.length - 1] || null
+    const candidate = attempt && attempt.candidate
+    const candidateId = candidate && candidate.candidateId
+    const plan = candidateId ? view.verifications.filter((v) => v.candidateId === candidateId).pop() : null
+    let budget = { scopes: [], problems: [] }
+    try {
+      const s = parts.admission.status(INTERNAL, view.taskId)
+      budget = { scopes: Object.values(s.budgets).map((b) => ({ budgetId: b.budgetId, ownerAgentId: b.ownerAgentId, parentBudgetId: b.parentBudgetId, limits: b.limits, remaining: b.remaining, ledger: b.ledger })), operations: s.operations.map((o) => ({ opId: o.opId, budgetId: o.budgetId, agentId: o.agentId, state: o.state })), problems: s.problems }
+    } catch { budget = { scopes: [], problems: ['budget-unreadable'] } }
+    const verification = { state: 'none', planId: null, checks: [], verdict: null, reviewDisposition: null, awaiting: null }
+    if (plan) {
+      const derived = parts.verifier.stateOf(INTERNAL, view.taskId, candidateId)
+      verification.state = derived.state; verification.planId = plan.planId
+      verification.checks = parts.verifier.checkStates(INTERNAL, view.taskId, plan.planId).map((c) => ({ checkId: c.checkId, state: c.state }))
+      if (plan.verdict) { verification.verdict = plan.verdict.outcome; verification.reviewDisposition = plan.verdict.reviewDisposition }
+    }
+    const reviewCheck = plan && plan.checks.find((c) => c.kind === 'review')
+    const reviewResult = reviewCheck ? view.evidence.find((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload.planId === plan.planId && e.payload.checkId === reviewCheck.checkId) : null
+    const overrideEvidence = plan ? view.evidence.find((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.override && e.payload.planId === plan.planId) : null
+    if (plan && !plan.verdict && reviewResult && REVIEW_OVERRIDABLE_OUTCOMES.has(reviewResult.payload.outcome) && !overrideEvidence) verification.awaiting = 'review-resolution'
+    const counts = { total: view.evidence.length, trusted: 0, agentClaims: 0, byKind: {} }
+    for (const e of view.evidence) { if (e.trusted) counts.trusted += 1; else counts.agentClaims += 1; counts.byKind[e.kind] = (counts.byKind[e.kind] || 0) + 1 }
+    let preview = null
+    if (['reviewing_or_exempt', 'ready_to_complete'].includes(view.state)) { try { preview = parts.store.previewCompletion(INTERNAL, view.taskId, view.state === 'reviewing_or_exempt' ? 'ready' : 'complete') } catch { preview = null } }
+    const status = STATUS_OF[view.state]
+    const statusReason = view.hold ? view.hold.reason : view.state === 'repair_pending' ? 'verification-' + ((plan && plan.verdict && plan.verdict.outcome) || 'failed') : null
+    return {
+      taskId: view.taskId, cohort: 'nova', mode: MODE, status, statusReason, lifecycleState: view.state, revision: String(view.revision), health: view.health, createdAt: view.createdAt, updatedAt: view.updatedAt,
+      workspace: { id: view.workspace.id },
+      attempt: attempt ? { attemptId: attempt.attemptId, ordinal: attempt.ordinal, revision: attempt.revision, open: attempt.open } : null,
+      candidate: candidate ? { candidateId, snapshotDigest: candidate.identity.snapshotDigest } : null,
+      execution: { effects: view.effects.filter((e) => e.kind !== 'model-permit').map((e) => ({ opId: e.opId, kind: e.kind, state: e.state, executorKind: e.params && e.params.executorKind ? e.params.executorKind : null })), synthetic: view.effects.some((e) => e.kind === 'workspace-execution') },
+      budget,
+      verification,
+      review: { required: Boolean(reviewCheck && reviewCheck.required), outcome: reviewResult ? reviewResult.payload.outcome : null, independent: reviewResult ? reviewResult.payload.independent === true : null, disposition: plan && plan.verdict ? plan.verdict.reviewDisposition : null, override: overrideEvidence ? { operatorId: overrideEvidence.payload.operatorId, reason: overrideEvidence.payload.reason } : null },
+      completion: { decided: view.completion || null, policy: preview },
+      evidence: counts,
+      hold: view.hold,
+      integrity: view.integrity,
+      operatorActions: [],
+    }
+  }
+
+  function status(taskId) {
+    const loc = locateTask(taskId); if (loc.error) return loc.error
+    return ok(projectView(loc.view))
+  }
+
+  function health() {
+    return { enabled: true, executor: typeof config.executor === 'function' ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
+  }
+
+  function workspaceOf(taskId) {
+    const loc = locateTask(taskId); if (loc.error) return { error: loc.error }
+    return { root: loc.view.workspace.root }
+  }
+  function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
+
+  return Object.freeze({ enabled: true, ensure, workspaceOf, close, submit, run, verify, override, complete, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+}
+
+module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

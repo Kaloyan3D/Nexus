@@ -649,7 +649,7 @@ async function main() {
   {
     const before = ['config/model-registry.json', 'config/settings.yaml', 'config/nexus-profiles.json', 'config/muse-profiles.json'].map((f) => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', f))).digest('hex')])
     const loaded = Object.keys(require.cache).filter((f) => f.includes(path.join('config', 'nexus')) || f.includes(path.join('config', 'registry'))).map((f) => path.basename(f)).sort()
-    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'task-store.cjs'], 'the admission modules load no Controller, registry, routing or legacy module')
+    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'completion-policy.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'task-store.cjs'], 'the admission modules load no Controller, registry, routing or legacy module')
     for (const f of ['admission', 'budget', 'model-eligibility', 'model-call-adapter']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', f + '.cjs'), 'utf8'), /require\('\.\/(controller|task-api|legacy-cli|intake-store|managed-tasks|binding-store)|child_process|registry\//, f)
     for (const [f, hash] of before) assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', f))).digest('hex'), hash, f + ' was not written')
     pass('Muse/Dual compatibility: the admission modules load only N01 modules and touch no routing, registry or profile configuration')

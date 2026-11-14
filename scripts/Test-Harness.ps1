@@ -130,6 +130,7 @@ $suites = @(
     [ordered]@{ name='NexusManagedIntake'; script='tests/NexusManagedIntake.Tests.cjs'; executable=$layout.Node; kind='node' },
     # P2-B2B real host (pinned DSH): managed submission stays fail-closed without the verified gateway hook.
     [ordered]@{ name='NexusManagedTasksRealHost'; script='tests/NexusManagedTasks.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaBoundaryRealHost'; script='tests/NexusNovaBoundary.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     # P2-B2C session durability: format-v4 source kinds, protected-head notice ordering, identity ledger.
     [ordered]@{ name='NexusSessionDurability'; script='tests/NexusSessionDurability.Tests.cjs'; executable=$layout.Node; kind='node' },
     # P2-B2C real host: fresh Dual/Muse sessions (first message armed at claim) survive full restarts.
@@ -153,6 +154,8 @@ $suites = @(
     # P3/N03 candidate verification: immutable snapshot, plan/checks/verdict, independent review (deterministic + real process).
     [ordered]@{ name='NexusNovaVerification'; script='tests/NexusNovaVerification.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaVerificationRealProcess'; script='tests/NexusNovaVerification.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaController'; script='tests/NexusNovaController.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaControllerRealProcess'; script='tests/NexusNovaController.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCheckpointV2'; script='tests/ContextCheckpointV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextTrustV2'; script='tests/ContextTrustV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextSnapshotV2'; script='tests/ContextSnapshotV2.Tests.cjs'; executable=$layout.Node; kind='node' },

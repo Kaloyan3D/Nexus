@@ -82,6 +82,39 @@ function resolveDataRoot(installRoot, env) {
 }
 
 /**
+ * GUI adapter of the SAME task API (P2-B2B): `/nexus/tasks/v1/<operation>`,
+ * admitted exactly like /api (Host/Origin fence + launch-token cookie), the
+ * same versioned envelope and field validation as local IPC. The principal is
+ * derived from the admitted transport, never from the request. Exported so the
+ * real handler (not a copy) can be exercised over HTTP in tests.
+ */
+function createGuiTaskHandler({ core, connection, log = () => {} }) {
+  const guiPrincipal = taskApiModule.localOwnerPrincipal('gui')
+  return async (req, res) => {
+    const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+    const admitted = connection && typeof connection.admit === 'function' ? connection.admit(req) : { rejection: 503 }
+    if (!admitted || 'rejection' in admitted) return reply(admitted ? admitted.rejection : 503, { ok: false, error: 'not-admitted' })
+    if (req.method !== 'POST') return reply(405, { ok: false, error: 'method-not-allowed' })
+    const operation = new URL(req.url || '/', 'http://nexus.invalid').pathname.slice('/nexus/tasks/v1/'.length)
+    let size = 0
+    const chunks = []
+    for await (const chunk of req) { size += chunk.length; if (size > ipcModule.MAX_FRAME_BYTES) return reply(413, { ok: false, error: 'request-too-large' }); chunks.push(chunk) }
+    let message
+    try { message = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return reply(400, { schemaVersion: 1, ok: false, error: { code: 'USAGE', message: 'invalid JSON', retryable: false } }) }
+    const checked = ipcModule.validateRequest(message && typeof message === 'object' && !Array.isArray(message) ? { ...message, operation } : message)
+    if (checked.error) return reply(200, checked.error)
+    if (core.closed) return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'HOST_NOT_READY', message: 'The Nexus Controller is shutting down.', retryable: true } })
+    try {
+      const result = await core.tasks[checked.request.operation](guiPrincipal, checked.request.input)
+      return reply(200, { ...result, requestId: checked.request.requestId })
+    } catch (error) {
+      log({ event: 'gui-task-request-failed', operation, error: String(error && error.message ? error.message : error) })
+      return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'INTERNAL', message: 'internal error', retryable: false } })
+    }
+  }
+}
+
+/**
  * Create the Controller core. Pure JS, no Cordis dependency: the host plugin
  * provides it as a service, and bare (non-Cordis) unit harnesses embed it.
  */
@@ -454,17 +487,22 @@ function createControllerCore(options = {}) {
       bridges.clear()
       managed.clear()
       if (broker) broker.dispose()
+      if (novaService) novaService.close()
       if (intakeStore) intakeStore.close()
       log({ event: 'controller-disposed' })
     })()
     return disposal
   }
 
+  let novaService = null
   let transport = { state: 'none' }
   function setTransport(next) { transport = Object.freeze({ ...next }) }
   function setOwnership(next) {
+    const previouslyHeld = ownership.state === 'held'
     ownership = Object.freeze({ state: next.state, enforced: enforceOwnership, lockPath: next.lockPath || null, reason: next.reason || null, generation: next.generation || null })
     log({ event: 'host-ownership', state: ownership.state, lockPath: ownership.lockPath, reason: ownership.reason })
+    // N04: the Nova Foundation (when the trusted host enabled it) opens its journal only under the held lock.
+    if (novaService && ownership.state === 'held' && !previouslyHeld) novaService.ensure()
   }
 
   const service = {
@@ -521,6 +559,13 @@ function createControllerCore(options = {}) {
     },
     routeVerdict(route, input) { return gatewayPolicyModule.nexusRouteVerdict(service, route, input) },
     get managedGates() { return { hook: gates.hook, policyInstalled: gates.policyInstalled, fetchGuardInstalled: gates.fetchGuardInstalled, brokerInstalled: gates.brokerInstalled, routeGuards: gates.routeGuards.size, workspaceGuardInstalled: gates.workspaceGuardInstalled, dshServicesReady: gates.dshServicesReady } },
+  }
+  // N04: the Nova Foundation exists only when the TRUSTED host enables it in code
+  // (`options.nova.enabled === true`). The shipped host plugin never does, so Nova
+  // admission, runs and completion stay disabled and every Nova API refuses.
+  if (options.nova && options.nova.enabled === true) {
+    novaService = require('./nova-foundation.cjs').createNovaFoundation({ core: service, dataRoot, config: options.nova, log })
+    service.nova = novaService
   }
   service.tasks = taskApiModule.createTaskApi({ core: service })
   return Object.freeze(service)
@@ -964,30 +1009,8 @@ function apply(ctx) {
   // admitted exactly like /api (Host/Origin fence + launch-token cookie), the
   // same versioned envelope and field validation as local IPC. The principal is
   // derived from the admitted transport, never from the request.
-  const guiPrincipal = Object.freeze({ kind: 'local-owner', via: 'gui', capabilities: Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write']) })
   ctx.inject(['webServer', 'connection'], (webCtx) => {
-    const handler = async (req, res) => {
-      const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
-      const admitted = webCtx.connection && typeof webCtx.connection.admit === 'function' ? webCtx.connection.admit(req) : { rejection: 503 }
-      if (!admitted || 'rejection' in admitted) return reply(admitted ? admitted.rejection : 503, { ok: false, error: 'not-admitted' })
-      if (req.method !== 'POST') return reply(405, { ok: false, error: 'method-not-allowed' })
-      const operation = new URL(req.url || '/', 'http://nexus.invalid').pathname.slice('/nexus/tasks/v1/'.length)
-      let size = 0
-      const chunks = []
-      for await (const chunk of req) { size += chunk.length; if (size > ipcModule.MAX_FRAME_BYTES) return reply(413, { ok: false, error: 'request-too-large' }); chunks.push(chunk) }
-      let message
-      try { message = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return reply(400, { schemaVersion: 1, ok: false, error: { code: 'USAGE', message: 'invalid JSON', retryable: false } }) }
-      const checked = ipcModule.validateRequest(message && typeof message === 'object' && !Array.isArray(message) ? { ...message, operation } : message)
-      if (checked.error) return reply(200, checked.error)
-      if (core.closed) return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'HOST_NOT_READY', message: 'The Nexus Controller is shutting down.', retryable: true } })
-      try {
-        const result = await core.tasks[checked.request.operation](guiPrincipal, checked.request.input)
-        return reply(200, { ...result, requestId: checked.request.requestId })
-      } catch (error) {
-        log({ event: 'gui-task-request-failed', operation, error: String(error && error.message ? error.message : error) })
-        return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'INTERNAL', message: 'internal error', retryable: false } })
-      }
-    }
+    const handler = createGuiTaskHandler({ core, connection: webCtx.connection, log })
     webCtx.effect(() => webCtx.webServer.register({ kind: 'prefix', path: '/nexus/tasks/v1', handler }), 'nexus-controller: task API route')
   })
 
@@ -1009,6 +1032,7 @@ module.exports = {
   name: 'nexus-controller',
   provide: CONTROLLER_SERVICE,
   apply,
+  createGuiTaskHandler,
   CONTROLLER_SERVICE,
   CONTROLLER_CONTRACT_MAJOR,
   CONTROLLER_BUILD,

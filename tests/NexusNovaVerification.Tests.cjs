@@ -735,7 +735,7 @@ async function main() {
   }
   {
     const loaded = Object.keys(require.cache).filter((f) => f.includes(path.join('config', 'nexus')) || f.includes(path.join('config', 'registry'))).map((f) => path.basename(f)).sort()
-    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'review.cjs', 'snapshot.cjs', 'task-store.cjs', 'verification.cjs'], 'N03 loads only N01/N02/N03 modules')
+    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'completion-policy.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'review.cjs', 'snapshot.cjs', 'task-store.cjs', 'verification.cjs'], 'N03 loads only N01/N02/N03 modules')
     for (const f of ['snapshot', 'verification', 'review']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', f + '.cjs'), 'utf8'), /require\('\.\/(controller|task-api|legacy-cli|intake-store|managed-tasks|binding-store)|Verify-Project|TaskController|registry\//, f)
     const controllerSource = fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'controller.cjs'), 'utf8')
     for (const name of ['snapshot', 'verification', 'review', 'admission', 'task-store']) assert.equal(controllerSource.includes("'./" + name + ".cjs'"), false, 'the Controller does not load ' + name)

@@ -67,13 +67,20 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
 const MAX_CREDENTIAL_BYTES = 16384
 // One installation owner: GUI and CLI share idempotency and task authority.
 const OWNER_PRINCIPAL_ID = 'local-owner'
+// The ONE definition of the host-derived owner principal. The IPC transport
+// (CLI) and the GUI route both call this; neither lets a client choose it, and
+// both therefore carry exactly the same capabilities.
+const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate'])
+function localOwnerPrincipal(via) { return Object.freeze({ kind: 'local-owner', via, capabilities: OWNER_CAPABILITIES }) }
+const NOVA_TASK_ID = /^nv_[0-9a-f]{32}$/
+const NOVA_KEY = /^[A-Za-z0-9._:-]{1,100}$/
 
 function ok(data) { return Object.freeze({ schemaVersion: SCHEMA_MAJOR, ok: true, data: Object.freeze(data) }) }
 function fail(code, message, retryable = false, details) {
@@ -175,6 +182,15 @@ function createTaskApi(options) {
     // P3/N01: a Nova identity belongs to the Nova journal. Nova admission is
     // disabled (N04 exposes it), so this API answers explicitly and never
     // routes it to the legacy ledger or the managed intake.
+    if (typeof taskId === 'string' && NOVA_TASK_ID.test(taskId) && core.nova) {
+      // N04: an enabled Nova Foundation exposes its own journal's tasks read-only here.
+      // Workspace authorization is re-resolved on every request; foreign tasks are concealed.
+      const located = core.nova.workspaceOf(taskId)
+      if (located.error && located.error.code === 'HOST_NOT_READY') return { error: fail('HOST_NOT_READY', located.error.message, true, located.error.details) }
+      const root = located.root
+      if (!root || !(await workspaceAllowed(principal, { workspace: root }))) { metrics.notFound += 1; return { error: fail('NOT_FOUND', 'No authorized task with that id.') } }
+      return { nova: taskId }
+    }
     if (typeof taskId === 'string' && /^(nv|nova|na|nop|ne)_[0-9a-f]{32}$/.test(taskId)) return { error: fail('MODE_UNAVAILABLE', 'Nova tasks are not exposed through this API yet.') }
     if (typeof taskId !== 'string' || !TASK_ID.test(taskId)) return { error: fail('USAGE', 'taskId must be an opaque Nexus task id.') }
     if (MANAGED_TASK_ID.test(taskId)) {
@@ -440,7 +456,8 @@ function createTaskApi(options) {
     verification: { state: 'unavailable', required: true, snapshotDigest: null, checks: 0 }, review: { state: 'not_required', required: false },
     operatorActions: [], intake: { state: 'record-missing', acceptedAt: null, hold: 'intake-record-missing' }, guidance: HOLD_GUIDANCE['intake-record-missing'], cohort: 'managed', revision: '1', updatedAt: new Date().toISOString(),
   })
-  const viewOf = (located) => located.orphan ? orphanView(located.orphan) : located.record ? projectManaged(located.record.taskId) : project(located.binding)
+  const novaView = (located) => { const r = core.nova.status(located.nova); return r.ok ? r.data : null }
+  const viewOf = (located) => located.nova ? novaView(located) : located.orphan ? orphanView(located.orphan) : located.record ? projectManaged(located.record.taskId) : project(located.binding)
   // Fill the session-health cache before projecting a managed task, so a held
   // history is never reported as a healthy task.
   async function ensureHealth(located) {
@@ -467,6 +484,7 @@ function createTaskApi(options) {
       refusedOperations: active ? [] : ['submit'],
       managedAdmission: core.admission.state,
       managedBlockedBy: active ? [] : core.activation ? core.activation().problems : ['managed-intake-not-configured'],
+      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete'] } } : {}),
     })
   }
 
@@ -474,20 +492,28 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'listModes'); if (denied) return denied
     const rows = core.readiness().strategies
     const active = core.admission.state === 'active'
+    const novaRow = core.nova ? [{ id: 'nova-foundation', strategyId: 'nova-foundation', ready: core.nova.health().ready, submittable: false, blockedReason: 'nova-foundation-controlled-lifecycle-only' }] : []
     return ok({
-      modes: rows.filter((row) => row.engines.some((engine) => MODE_OF_ENGINE[engine])).map((row) => {
+      modes: novaRow.concat(rows.filter((row) => row.engines.some((engine) => MODE_OF_ENGINE[engine])).map((row) => {
         const id = MODE_OF_ENGINE[row.engines.find((engine) => MODE_OF_ENGINE[engine])]
         const profile = active && row.ready ? core.managedTasks.modeProfile(id) : null
         const blockedReason = !active ? 'managed-admission-disabled' : !row.ready ? 'strategy-not-ready' : !profile ? 'mode-profile-unresolved' : null
         return { id, strategyId: row.id, ready: row.ready, submittable: blockedReason === null, blockedReason }
-      }),
+      })),
     })
+  }
+
+  // Nova Foundation tasks: the view is the journal-derived projection (read-only).
+  function novaRead(located) {
+    const r = core.nova.status(located.nova)
+    return r.ok ? { view: r.data } : { error: fail(r.code, r.message, Boolean(r.retryable), r.details) }
   }
 
   async function getStatus(principal, input) {
     const denied = authorize(principal, 'getStatus'); if (denied) return denied
     metrics.reads += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) { const n = novaRead(located); return n.error || ok(n.view) }
     await ensureHealth(located)
     return ok(await withReply(viewOf(located)))
   }
@@ -496,6 +522,7 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'getResult'); if (denied) return denied
     metrics.reads += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) { const n = novaRead(located); if (n.error) return n.error; return ok({ ...n.view, outcome: TERMINAL.has(n.view.status) ? n.view.status : 'pending', summary: null, artifacts: [] }) }
     await ensureHealth(located)
     const view = await withReply(viewOf(located))
     const outcome = TERMINAL.has(view.status) ? view.status : 'pending'
@@ -506,6 +533,18 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'follow'); if (denied) return denied
     metrics.follows += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) {
+      const after = input.afterRevision === undefined ? null : String(input.afterRevision)
+      if (after !== null && !/^\d+$/.test(after)) return fail('USAGE', 'afterRevision must be a decimal string.')
+      const deadline = Date.now() + Math.max(0, Math.min(Number.isFinite(input.waitMs) ? input.waitMs : 0, 30000))
+      for (;;) {
+        const n = novaRead(located); if (n.error) return n.error
+        if (after === null || n.view.revision !== after || TERMINAL.has(n.view.status)) return ok({ view: n.view, unchanged: false })
+        if (Date.now() >= deadline) return ok({ unchanged: true, revision: n.view.revision })
+        if (core.closed) return fail('HOST_NOT_READY', 'The Nexus Controller is shutting down.', true)
+        await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(1, deadline - Date.now()))))
+      }
+    }
     await ensureHealth(located)
     const after = input.afterRevision === undefined ? null : String(input.afterRevision)
     if (after !== null && !/^\d+$/.test(after)) return fail('USAGE', 'afterRevision must be a decimal string.')
@@ -550,6 +589,7 @@ function createTaskApi(options) {
     if (!input || typeof input !== 'object' || Object.keys(input).some((key) => !['taskId', 'idempotencyKey', 'prompt', 'expectedRevision'].includes(key))) return fail('USAGE', 'continueTask accepts taskId, idempotencyKey, prompt and expectedRevision only.')
     if (typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', 'continueTask needs a decimal expectedRevision (from getStatus).')
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'continueTask is not available for Nova Foundation tasks.', false, { reason: 'nova-continueTask-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The task\'s intake record is missing; no turn is possible until it is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'continue is available for Nexus-managed tasks only.', false, { reason: 'legacy-task' })
     await ensureHealth(located)
@@ -655,6 +695,7 @@ function createTaskApi(options) {
   async function cancel(principal, input) {
     const denied = authorize(principal, 'cancel'); if (denied) return denied
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'cancel is not available for Nova Foundation tasks.', false, { reason: 'nova-cancel-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'the task\'s intake record is missing; it is held until the record is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'cancel is available for Nexus-managed tasks only.', false, { reason: 'legacy-task' })
     const result = await core.managedTasks.cancel(located.record.taskId)
@@ -668,6 +709,7 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'respond'); if (denied) return denied
     if (!input || typeof input.actionId !== 'string' || typeof input.choiceId !== 'string' || typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', 'respond needs taskId, actionId, decimal expectedRevision and choiceId.')
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'respond is not available for Nova Foundation tasks.', false, { reason: 'nova-respond-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The task\'s intake record is missing; no action is possible until it is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record || !core.broker) return fail('NOT_FOUND', 'No such operator action.')
     const responder = principal.kind === 'internal' ? { kind: 'local-owner', via: 'internal', capabilities: ['tasks:respond'] } : principal
@@ -715,6 +757,49 @@ function createTaskApi(options) {
     return ok({ taskId: record.taskId, actionId: action.id, revision: projectManaged(record.taskId).revision, disposition: closed.disposition })
   }
 
+  // ── Nova Foundation (N04): the controlled lifecycle behind the shared API ──
+  // Every mutation: capability `nova:operate` -> enabled Foundation -> input
+  // validation -> workspace authorization -> the Foundation service (which uses
+  // the INTERNAL principal against the N01 journal). The caller identity is
+  // derived from the transport; a client cannot supply or widen it.
+  function novaActor(principal) { return { principalId: OWNER_PRINCIPAL_ID, operatorId: principal.kind === 'internal' ? 'internal' : OWNER_PRINCIPAL_ID + ':' + principal.via } }
+  function novaDisabled(principal, operation) {
+    metrics.refusedMutations += 1
+    return fail('REQUIRED_CAPABILITY_UNAVAILABLE', `${operation} is not available: the Nova Foundation is not enabled on this host.`, false, { reason: 'nova-foundation-disabled' })
+  }
+  const strictFields = (input, allowed) => input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).every((key) => allowed.includes(key))
+  const fromResult = (r) => r.ok ? ok(r.data) : fail(r.code, r.message, Boolean(r.retryable), r.details)
+
+  async function novaSubmit(principal, input) {
+    const denied = authorize(principal, 'novaSubmit'); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, 'novaSubmit')
+    if (!strictFields(input, ['idempotencyKey', 'workspace', 'prompt', 'budget'])) return fail('USAGE', 'novaSubmit accepts idempotencyKey, workspace, prompt and budget only.')
+    if (typeof input.idempotencyKey !== 'string' || !NOVA_KEY.test(input.idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 of letters, digits . _ : -.')
+    if (typeof input.workspace !== 'string' || !path.isAbsolute(input.workspace)) return fail('USAGE', 'workspace must be an absolute directory path.')
+    if (typeof input.prompt !== 'string' || input.prompt.trim() === '' || input.prompt.length > 4000) return fail('USAGE', 'prompt must be 1-4000 characters.')
+    if (input.budget !== undefined && !(strictFields(input.budget, ['engineerRequests', 'engineerTokens', 'reviewerRequests', 'reviewerTokens']) && Object.values(input.budget).every((n) => Number.isSafeInteger(n) && n >= 0))) return fail('USAGE', 'budget accepts non-negative integer engineerRequests, engineerTokens, reviewerRequests, reviewerTokens only.')
+    if (!(await workspaceAllowed(principal, { workspace: input.workspace }))) { metrics.notFound += 1; return fail('WORKSPACE_NOT_REGISTERED', 'The workspace is not registered with this host.') }
+    return fromResult(await core.nova.submit(novaActor(principal), { idempotencyKey: input.idempotencyKey, workspaceRoot: input.workspace, prompt: input.prompt, budget: input.budget }))
+  }
+
+  async function novaOperation(principal, operation, input, extra, run) {
+    const denied = authorize(principal, operation); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, operation)
+    if (!strictFields(input, ['taskId', 'expectedRevision', ...extra])) return fail('USAGE', `${operation} accepts taskId, expectedRevision${extra.length ? ', ' + extra.join(', ') : ''} only.`)
+    if (typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', `${operation} needs a decimal expectedRevision (from getStatus).`)
+    const located = await locate(principal, input); if (located.error) return located.error
+    if (!located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', `${operation} applies to Nova Foundation tasks only.`, false, { reason: 'not-a-nova-task' })
+    return fromResult(await run(novaActor(principal)))
+  }
+  const novaRun = (principal, input) => novaOperation(principal, 'novaRun', input, [], (actor) => core.nova.run(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaComplete = (principal, input) => novaOperation(principal, 'novaComplete', input, [], (actor) => core.nova.complete(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], (actor) => core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
+  const novaVerify = (principal, input) => {
+    if (input && typeof input === 'object' && input.checks !== undefined && !(Array.isArray(input.checks) && input.checks.length <= 16 && input.checks.every((id) => typeof id === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(id)))) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'checks must be up to 16 catalog check ids.'))
+    if (input && typeof input === 'object' && input.review !== undefined && !['required', 'none'].includes(input.review)) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'review must be required or none.'))
+    return novaOperation(principal, 'novaVerify', input, ['checks', 'review'], (actor) => core.nova.verify(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, checks: input.checks, review: input.review }))
+  }
+
   return Object.freeze({
     hello,
     listModes,
@@ -730,8 +815,13 @@ function createTaskApi(options) {
     checkSession,
     setCredential,
     unsetCredential,
+    novaSubmit,
+    novaRun,
+    novaVerify,
+    novaOverride,
+    novaComplete,
     metrics: () => ({ ...metrics }),
   })
 }
 
-module.exports = { createTaskApi, LEGACY_STATUS, MODE_OF_ENGINE, SCHEMA_MAJOR, CAPABILITY_OF, OWNER_PRINCIPAL_ID, DEFAULT_CREDENTIAL_REFS }
+module.exports = { createTaskApi, localOwnerPrincipal, OWNER_CAPABILITIES, LEGACY_STATUS, MODE_OF_ENGINE, SCHEMA_MAJOR, CAPABILITY_OF, OWNER_PRINCIPAL_ID, DEFAULT_CREDENTIAL_REFS }

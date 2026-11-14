@@ -57,6 +57,7 @@ const path = require('node:path')
 const C = require('./contracts.cjs')
 const evidenceModule = require('./evidence.cjs')
 const B = require('./budget.cjs')
+const completionPolicy = require('./completion-policy.cjs')
 
 const { NovaError } = C
 const MODE = /^[a-z][a-z0-9.-]{0,63}$/
@@ -87,7 +88,7 @@ function blankTask(taskId) {
     createdAt: null, updatedAt: null, state: null, seq: 0, headHash: C.ZERO_HASH, bytes: 0,
     attempts: new Map(), currentAttemptId: null, attemptOrdinal: 0,
     effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(), budgets: new Map(), verifications: new Map(),
-    hold: null, createdReceipt: null, integrity: [],
+    hold: null, completion: null, request: null, createdReceipt: null, integrity: [],
     health: 'ok', healthDetail: null, tornBytes: 0, tornDigest: null,
   }
 }
@@ -121,7 +122,7 @@ function reduce(task, r) {
       if (task.seq !== 0) bad('task already created')
       if (!C.ID_PATTERNS.taskInstance.test(r.taskInstanceId) || typeof r.principalId !== 'string' || !C.SHA256_HEX.test(String(r.intakeKeyHash)) ||
           !C.SHA256_HEX.test(String(r.fingerprint)) || !r.workspace || typeof r.workspace.id !== 'string' || typeof r.workspace.root !== 'string' || !MODE.test(String(r.mode))) bad('invalid task_created body')
-      Object.assign(task, { taskInstanceId: r.taskInstanceId, principalId: r.principalId, intakeKeyHash: r.intakeKeyHash, fingerprint: r.fingerprint, workspace: { id: r.workspace.id, root: r.workspace.root }, mode: r.mode, createdAt: r.at, state: 'prepared' })
+      Object.assign(task, { taskInstanceId: r.taskInstanceId, principalId: r.principalId, intakeKeyHash: r.intakeKeyHash, fingerprint: r.fingerprint, workspace: { id: r.workspace.id, root: r.workspace.root }, mode: r.mode, request: r.request === undefined ? null : r.request, createdAt: r.at, state: 'prepared' })
       return
     }
     case 'attempt_opened': {
@@ -292,6 +293,19 @@ function reduce(task, r) {
       plan.verdict = { outcome: r.outcome, reviewDisposition: r.reviewDisposition, reasons: r.reasons, results: r.results, verdictDigest: r.verdictDigest, seq: r.seq }
       return
     }
+    case 'completion_decided': {
+      // N04. The ONLY way into ready_to_complete / complete. The journal re-evaluates the
+      // Controller completion policy against its own reduced state on every append and replay.
+      const attempt = currentOpen()
+      const verdict = completionPolicy.evaluate(task, r.stage)
+      if (!verdict.allowed) bad('completion policy denies ' + r.stage + ': ' + verdict.reasons.join(','))
+      if (r.attemptId !== task.currentAttemptId || r.from !== task.state || r.to !== verdict.to) bad('completion record does not match the lifecycle')
+      if (r.policyDigest !== verdict.policyDigest || r.planId !== verdict.planId || r.candidateId !== verdict.candidateId || r.snapshotDigest !== verdict.snapshotDigest || r.reviewDisposition !== verdict.reviewDisposition) bad('completion record does not match the policy decision')
+      task.completion = { stage: r.stage, state: r.to, planId: r.planId, candidateId: r.candidateId, snapshotDigest: r.snapshotDigest, reviewDisposition: r.reviewDisposition, override: verdict.override, policyDigest: r.policyDigest, seq: r.seq, at: r.at }
+      if (r.to === 'complete') { attempt.open = false; attempt.closedReason = 'complete'; holdDangling(task, attempt.attemptId, 'attempt-closed-before-outcome') }
+      task.state = r.to
+      return
+    }
     case 'integrity_event': {
       if (!['tail-repaired', 'rollback-acknowledged'].includes(r.kind)) bad('unknown integrity event')
       task.integrity.push({ kind: r.kind, seq: r.seq, details: r.details || null })
@@ -306,7 +320,7 @@ function receiptOf(task, r) {
   if (r.attemptId) { receipt.attemptId = r.attemptId; receipt.attemptRevision = task.attempts.get(r.attemptId).revision }
   if (r.opId) receipt.opId = r.opId
   if (r.type === 'budget_allocated') receipt.budgetId = r.budgetId
-  if (r.type === 'verification_planned' || r.type === 'verification_verdict') receipt.planId = r.planId
+  if (r.type === 'verification_planned' || r.type === 'verification_verdict' || r.type === 'completion_decided') receipt.planId = r.planId
   if (r.evidence) receipt.evidenceId = r.evidence.evidenceId
   if (r.candidateId) receipt.candidateId = r.candidateId
   return Object.freeze(receipt)
@@ -623,7 +637,7 @@ function createTaskStore(options) {
     const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
     if (inside(realStore, realWorkspace) || inside(realWorkspace, realStore)) throw new NovaError('STATE_INSIDE_WORKSPACE', 'Nova authority state must live outside every workspace (and a workspace outside the authority root)')
     const task = blankTask(C.newTaskId())
-    return commit(task, 'task_created', { taskInstanceId: C.newTaskInstanceId(), principalId: input.principalId, intakeKeyHash: keyHash, fingerprint: fp, workspace: { id: workspace.id, root: realWorkspace }, mode: input.mode })
+    return commit(task, 'task_created', { taskInstanceId: C.newTaskInstanceId(), principalId: input.principalId, intakeKeyHash: keyHash, fingerprint: fp, workspace: { id: workspace.id, root: realWorkspace }, mode: input.mode, request })
   }
 
   /** Open the next attempt (first, or after repair_pending). Task-revision CAS. */
@@ -761,6 +775,38 @@ function createTaskStore(options) {
     return commit(task, 'verification_verdict', { ...body, verdictDigest: C.digest(body) }, { attemptId: plan.attemptId, opKey: input.opKey, fp })
   }
 
+  /**
+   * N04: preview the completion policy for a stage (read-only, no record).
+   */
+  function previewCompletion(principal, taskId, stage) {
+    authorizeRead(principal)
+    const task = lookup(taskId)
+    const v = completionPolicy.evaluate(task, stage)
+    return structuredClone({ allowed: v.allowed, reasons: v.reasons, stage, to: v.to, planId: v.planId, candidateId: v.candidateId, snapshotDigest: v.snapshotDigest, reviewDisposition: v.reviewDisposition, override: v.override })
+  }
+
+  /**
+   * N04: record the Controller's completion decision (`ready` then `complete`).
+   * The caller supplies NO outcome: the store evaluates the policy itself, refuses
+   * with COMPLETION_DENIED (and the reasons) when it does not hold, and the
+   * reducer re-checks it. Task-revision and exact-attempt CAS, idempotent receipt.
+   */
+  function decideCompletion(principal, input) {
+    authorizeWrite(principal)
+    checkOpKey(input.opKey)
+    const task = lookup(input.taskId)
+    const fp = fingerprint('decideCompletion', { taskId: task.taskId, stage: input.stage, attemptId: input.attemptId })
+    const replayed = replayOf(task, input.opKey, fp)
+    if (replayed) return replayed
+    assertHealthy(task); assertWritable()
+    checkRevision(task, input.expectedRevision)
+    checkAttempt(task, input.attemptId, input.expectedAttemptRevision)
+    if (!completionPolicy.STAGES[input.stage]) throw new NovaError('USAGE', 'stage must be ready or complete')
+    const verdict = completionPolicy.evaluate(task, input.stage)
+    if (!verdict.allowed) throw new NovaError('COMPLETION_DENIED', 'the completion policy denies ' + input.stage + ': ' + verdict.reasons.join(', '), { reasons: verdict.reasons })
+    return commit(task, 'completion_decided', { stage: input.stage, from: verdict.from, to: verdict.to, planId: verdict.planId, candidateId: verdict.candidateId, snapshotDigest: verdict.snapshotDigest, reviewDisposition: verdict.reviewDisposition, policyDigest: verdict.policyDigest, attemptId: input.attemptId }, { attemptId: input.attemptId, opKey: input.opKey, fp })
+  }
+
   /** Durable intent, recorded BEFORE the external effect is dispatched. */
   function beginEffect(principal, input) {
     authorizeWrite(principal)
@@ -863,9 +909,9 @@ function createTaskStore(options) {
   // ── reads ──
   function view(task) {
     return Object.freeze(structuredClone({
-      taskId: task.taskId, taskInstanceId: task.taskInstanceId, principalId: task.principalId, mode: task.mode, workspace: task.workspace, state: task.state, revision: task.seq,
+      taskId: task.taskId, taskInstanceId: task.taskInstanceId, principalId: task.principalId, mode: task.mode, request: task.request, workspace: task.workspace, state: task.state, revision: task.seq,
       hold: task.hold, health: task.health, healthDetail: task.healthDetail, headHash: task.headHash, createdAt: task.createdAt, updatedAt: task.updatedAt,
-      currentAttemptId: task.currentAttemptId, integrity: task.integrity,
+      currentAttemptId: task.currentAttemptId, integrity: task.integrity, completion: task.completion || null,
       budgets: [...task.budgets.values()].map((budget) => ({ ...budget })),
       verifications: [...task.verifications.values()].map((v) => ({ ...v })),
       attempts: [...task.attempts.values()].map((attempt) => ({ ...attempt })),
@@ -994,7 +1040,7 @@ function createTaskStore(options) {
     root, tasksDir, indexPath, epochPath, journalPath,
     open, close() { closed = true },
     createTask, openAttempt, registerCandidate, transition,
-    allocateBudget, planVerification, recordVerdict, beginEffect, settleEffect, resolveEffect,
+    allocateBudget, planVerification, recordVerdict, previewCompletion, decideCompletion, beginEffect, settleEffect, resolveEffect,
     recordClaim, recordObservation, recordAttestation,
     getTask, list, evidenceSummary, receiptFor,
     recover, acknowledgeRollback, rebuildIndex, reload, verifyIntegrity, health,

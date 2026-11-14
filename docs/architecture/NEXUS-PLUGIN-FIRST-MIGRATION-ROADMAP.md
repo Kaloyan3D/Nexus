@@ -21,7 +21,7 @@ Use private fixture installations, nonproduction ports, synthetic credentials an
 |---|---|---|
 | P1 | **Complete** | Pending; releases together with P2 |
 | P2 | **Complete**, GO ([closure report](NEXUS-PLUGIN-FIRST-P2-CLOSURE-REPORT.md)) | **Pending**: NO-GO on standard unpatched DSH; see the [P2 release-hardening backlog](#p2-release-hardening-backlog-does-not-block-p3) |
-| P3 | **N01 complete (GO)** ([N01 report](NEXUS-PLUGIN-FIRST-N01-REPORT.md)); **N02 complete (GO, live OpenCode Go campaign pending)** ([N02 report](NEXUS-PLUGIN-FIRST-N02-REPORT.md)); **N03 complete (GO, live reviewer campaign pending)** ([N03 report](NEXUS-PLUGIN-FIRST-N03-REPORT.md)); N04 not started | — |
+| P3 | **N01 complete (GO)** ([N01 report](NEXUS-PLUGIN-FIRST-N01-REPORT.md)); **N02 complete (GO, live OpenCode Go campaign pending)** ([N02 report](NEXUS-PLUGIN-FIRST-N02-REPORT.md)); **N03 complete (GO, live reviewer campaign validated)** ([N03 report](NEXUS-PLUGIN-FIRST-N03-REPORT.md)); **N04 complete (GO: Foundation integrated behind the Controller and Task API, disabled in the shipped host; N04 live campaign not run)** ([N04 report](NEXUS-PLUGIN-FIRST-N04-REPORT.md)) | — |
 
 ## P1 · Trusted Controller and plugin foundation
 
@@ -95,7 +95,7 @@ These items gate a **production** release of the managed CLI path. None of them 
 1. **N01** Add `config/nexus/{contracts,task-store,evidence}.cjs`. Implement the recommended Controller-owned journal for new Nova tasks with durable intake/effect records, unique task revision, exact attempt CAS, protected evidence and rebuildable index. Keep legacy records and cohort readers. Refuse Nova identities in `scripts/Task.ps1` and `scripts/TaskController.ps1:437`.
 2. **N02** Add `config/nexus/{admission,budget}.cjs`. Pin composition and authorized role resolution before inference. Extend existing `config/registry/modes/engineering-v3.json` and resolver validation, keeping Nova non-runnable until ready. Reserve/settle per-purpose budgets. Test revocation, retries and untracked auxiliary calls.
 3. **N03** Add `config/nexus/{snapshot,verification,review}.cjs`. Adapt `scripts/{Verify-Project,Project,Engineering}.ps1` to exact immutable snapshot receipts and trusted runner isolation. Test with a fake independent review process. Implement repair and completion transitions and failure states. Run fault injection on journal, evidence and external acknowledgements.
-4. **N04** Expose Nova through `config/nexus/task-api.cjs` and `ui/nexus-controller/lib/index.js` without changing v1 CLI semantics. Retest startup-only composition, default mode preferences, stale/fake evidence, lost writes, teardown and no shell/fs/PTC/MCP access to protected task state.
+4. **N04 (done, local branch `work/nova-n04`; see report)** Expose Nova through `config/nexus/task-api.cjs` and `ui/nexus-controller/lib/index.js` without changing v1 CLI semantics. Retest startup-only composition, default mode preferences, stale/fake evidence, lost writes, teardown and no shell/fs/PTC/MCP access to protected task state.
 
 **GO.** Exact authorized receipts, complete crash/replay coverage and zero false completion. **Rollback.** Disable Nova admission, retain journal and compatible readers. **Preserve.** Legacy task and registry contracts and the CLI's stable response schemas.
 

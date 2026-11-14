@@ -125,7 +125,7 @@ const VERDICTS = Object.freeze(['pass', 'fail', 'inconclusive'])
 const RECORD_TYPES = Object.freeze([
   'task_created', 'attempt_opened', 'candidate_registered', 'state_transition',
   'effect_intent', 'effect_outcome', 'effect_conflict', 'effect_resolution',
-  'evidence_recorded', 'budget_allocated', 'verification_planned', 'verification_verdict', 'integrity_event',
+  'evidence_recorded', 'budget_allocated', 'verification_planned', 'verification_verdict', 'completion_decided', 'integrity_event',
 ])
 
 // ── limits ──────────────────────────────────────────────────────────────────

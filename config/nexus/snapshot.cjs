@@ -235,6 +235,22 @@ function captureSnapshot(options) {
   }
 }
 
+/**
+ * Digest the workspace as it is NOW, with the same enumeration, read passes and
+ * manifest rules as `captureSnapshot`, but without writing anything (no blobs,
+ * no fsync, no store entry). N04 uses it for the completion freshness check:
+ * the work on disk must still be exactly the verified candidate.
+ */
+function workspaceDigest(root, options = {}) {
+  const limits = { ...DEFAULT_LIMITS, ...(options.limits || {}) }
+  let realRoot
+  try { realRoot = fs.realpathSync(root); if (!fs.statSync(realRoot).isDirectory()) throw new Error('x') } catch { throw new NovaError('SNAPSHOT_ROOT_INVALID', 'the workspace root does not exist') }
+  const listing = enumerate(realRoot, options.git)
+  const entries = pass(realRoot, listing, limits, null, null)
+  const base = listing.provenance.gitTree ? { kind: 'git-tree', digest: sha256(Buffer.from('git-tree:' + listing.provenance.gitTree)) } : { kind: 'empty', digest: null }
+  return C.snapshotDigest({ schema: 'nexus.snapshot-manifest/1', base, entries })
+}
+
 function verifyStoreDir(dir, expectedDigest) {
   let manifest
   try { manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')) } catch { throw new NovaError('SNAPSHOT_CORRUPT', 'the snapshot manifest is missing or unreadable') }
@@ -299,4 +315,4 @@ function materialize(snapshot, dest) {
   return { root, entries: expected.length }
 }
 
-module.exports = { captureSnapshot, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }
+module.exports = { captureSnapshot, workspaceDigest, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }
