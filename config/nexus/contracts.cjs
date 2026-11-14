@@ -40,10 +40,11 @@ const ID_PATTERNS = Object.freeze({
   operation: /^nop_[0-9a-f]{32}$/,
   evidence: /^ne_[0-9a-f]{32}$/,
   budget: /^nb_[0-9a-f]{32}$/,
+  plan: /^nvp_[0-9a-f]{32}$/,
   candidate: /^cand_[0-9a-f]{64}$/,
 })
 // Any value that is shaped like a Nova identity. Used by legacy refusal guards.
-const NOVA_IDENTITY = /^(nv|nova|na|nop|ne|nb)_[0-9a-f]{32}$|^cand_[0-9a-f]{64}$/
+const NOVA_IDENTITY = /^(nv|nova|na|nop|ne|nb|nvp)_[0-9a-f]{32}$|^cand_[0-9a-f]{64}$/
 const OP_KEY = /^[A-Za-z0-9._:-]{1,128}$/
 const SHA256_HEX = /^[0-9a-f]{64}$/
 const ZERO_HASH = '0'.repeat(64)
@@ -55,6 +56,7 @@ const newAttemptId = () => newId('na')
 const newOperationId = () => newId('nop')
 const newEvidenceId = () => newId('ne')
 const newBudgetId = () => newId('nb')
+const newPlanId = () => newId('nvp')
 const isNovaIdentity = (value) => typeof value === 'string' && NOVA_IDENTITY.test(value)
 
 // ── canonical JSON + digests ────────────────────────────────────────────────
@@ -123,7 +125,7 @@ const VERDICTS = Object.freeze(['pass', 'fail', 'inconclusive'])
 const RECORD_TYPES = Object.freeze([
   'task_created', 'attempt_opened', 'candidate_registered', 'state_transition',
   'effect_intent', 'effect_outcome', 'effect_conflict', 'effect_resolution',
-  'evidence_recorded', 'budget_allocated', 'integrity_event',
+  'evidence_recorded', 'budget_allocated', 'verification_planned', 'verification_verdict', 'integrity_event',
 ])
 
 // ── limits ──────────────────────────────────────────────────────────────────
@@ -235,9 +237,17 @@ function attestationSigningInput(binding) {
   return Buffer.from(ATTESTATION_DOMAIN + canonicalize(binding), 'utf8')
 }
 
+// ── N03 verification domain constants ───────────────────────────────────────
+const CHECK_KINDS = Object.freeze(['test', 'build', 'static', 'review', 'evidence-validation'])
+const CHECK_OUTCOMES = Object.freeze(['pass', 'fail', 'masked', 'error', 'unavailable', 'interrupted', 'invalid'])
+const VERDICT_OUTCOMES = Object.freeze(['passed', 'failed', 'incomplete', 'interrupted', 'unverifiable'])
+const REVIEW_DISPOSITIONS = Object.freeze(['independent-pass', 'not-required', 'operator-override'])
+const EVIDENCE_KINDS = Object.freeze({ started: 'check-started', result: 'check-result', override: 'operator-override', capture: 'snapshot-capture' })
+
 module.exports = {
+  CHECK_KINDS, CHECK_OUTCOMES, VERDICT_OUTCOMES, REVIEW_DISPOSITIONS, EVIDENCE_KINDS,
   SCHEMA, NovaError, ID_PATTERNS, NOVA_IDENTITY, OP_KEY, SHA256_HEX, ZERO_HASH, KIND, LIMITS,
-  newTaskId, newTaskInstanceId, newAttemptId, newOperationId, newEvidenceId, newBudgetId, isNovaIdentity,
+  newTaskId, newTaskInstanceId, newAttemptId, newOperationId, newEvidenceId, newBudgetId, newPlanId, isNovaIdentity,
   canonicalize, sha256Hex, digest,
   STATES, TRANSITIONS, TERMINAL, RESERVED_STATES, DEDICATED_ENTRY, ATTEMPT_CLOSING_STATES,
   EFFECT_STATES, EFFECT_OUTCOMES, EFFECT_RESOLUTIONS, REPLAY_POLICIES,

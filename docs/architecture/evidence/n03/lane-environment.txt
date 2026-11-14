@@ -1,0 +1,4 @@
+Same procedure and environment as evidence/n01 and n02 (APFS clone of the local 0.2.2-rc.1 test install + tree sources, throwaway git repo for closure preparation, Install-NexusPresets, isolated HOME/TMPDIR, egress proxied to 127.0.0.1:9, provider keys unset incl. OPENCODE_API_KEY).
+baseline: N02 lane at 4648551a (131/131), reused because N03 only adds files and the N01/N02 sources it extends are re-run by the same rows
+N03 window: 2026-11-14 ~10:5x - 11:16:39Z; diff -rq of scripts/tests/ui/config/skills against the lane root is empty
+patched-gateway (PoC) real-host suites: not re-run; live OpenCode Go reviewer calls: not run (no credential)

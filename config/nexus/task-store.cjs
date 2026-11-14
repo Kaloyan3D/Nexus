@@ -86,7 +86,7 @@ function blankTask(taskId) {
     taskId, taskInstanceId: null, principalId: null, intakeKeyHash: null, fingerprint: null, workspace: null, mode: null,
     createdAt: null, updatedAt: null, state: null, seq: 0, headHash: C.ZERO_HASH, bytes: 0,
     attempts: new Map(), currentAttemptId: null, attemptOrdinal: 0,
-    effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(), budgets: new Map(),
+    effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(), budgets: new Map(), verifications: new Map(),
     hold: null, createdReceipt: null, integrity: [],
     health: 'ok', healthDetail: null, tornBytes: 0, tornDigest: null,
   }
@@ -239,6 +239,59 @@ function reduce(task, r) {
       task.budgets.set(r.budgetId, { budgetId: r.budgetId, parentBudgetId: r.parentBudgetId, ownerAgentId: r.ownerAgentId, label: r.label ? String(r.label).slice(0, 80) : null, limits, seq: r.seq })
       return
     }
+    case 'verification_planned': {
+      // N03. An immutable plan binds required checks to ONE captured candidate.
+      const attempt = currentOpen()
+      if (!['candidate_frozen', 'verifying'].includes(task.state)) bad('verification is planned for a frozen candidate, not in ' + task.state)
+      if (!C.ID_PATTERNS.plan.test(r.planId) || task.verifications.has(r.planId)) bad('invalid or duplicate plan id')
+      if (!attempt.candidate || attempt.candidate.candidateId !== r.candidateId) bad('plan names a candidate the attempt does not have')
+      if (r.snapshotDigest !== attempt.candidate.identity.snapshotDigest) bad('plan snapshot is not the candidate snapshot')
+      if ([...task.verifications.values()].some((v) => v.candidateId === r.candidateId && !v.verdict)) bad('this candidate already has an active verification plan')
+      if (typeof r.implementerAgentId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(r.implementerAgentId)) bad('invalid implementer identity')
+      if (!Array.isArray(r.checks) || r.checks.length === 0 || r.checks.length > 64) bad('a plan needs 1-64 checks')
+      const seen = new Set()
+      for (const check of r.checks) {
+        if (!check || !/^[A-Za-z0-9._:-]{1,64}$/.test(String(check.checkId)) || seen.has(check.checkId) || !C.CHECK_KINDS.includes(check.kind) || typeof check.version !== 'string' || check.version === '' || typeof check.required !== 'boolean') bad('invalid check declaration')
+        seen.add(check.checkId)
+      }
+      if (C.digest({ candidateId: r.candidateId, implementerAgentId: r.implementerAgentId, snapshotDigest: r.snapshotDigest, checks: r.checks }) !== r.planDigest) bad('plan digest mismatch')
+      task.verifications.set(r.planId, { planId: r.planId, candidateId: r.candidateId, attemptId: r.attemptId, planDigest: r.planDigest, implementerAgentId: r.implementerAgentId, snapshotDigest: r.snapshotDigest, checks: r.checks, journalRevision: r.journalRevision, seq: r.seq, verdict: null })
+      return
+    }
+    case 'verification_verdict': {
+      const attempt = currentOpen()
+      const plan = task.verifications.get(r.planId)
+      if (!plan || plan.attemptId !== r.attemptId) bad('unknown plan for this attempt')
+      if (plan.verdict) bad('the plan already has a verdict')
+      if (!attempt.candidate || attempt.candidate.candidateId !== plan.candidateId) bad('the plan candidate is no longer the attempt candidate')
+      if (!C.VERDICT_OUTCOMES.includes(r.outcome) || !C.REVIEW_DISPOSITIONS.includes(r.reviewDisposition) || !Array.isArray(r.reasons) || !Array.isArray(r.results)) bad('invalid verdict body')
+      const body = { planId: r.planId, outcome: r.outcome, reviewDisposition: r.reviewDisposition, reasons: r.reasons, results: r.results }
+      if (C.digest(body) !== r.verdictDigest) bad('verdict digest mismatch')
+      const resultsOf = (checkId) => [...task.evidence.values()].filter((e) => e.trusted === true && e.kind === C.EVIDENCE_KINDS.result && e.payload && e.payload.planId === r.planId && e.payload.checkId === checkId)
+      if (r.outcome === 'passed') {
+        // The journal itself refuses a PASS that is not backed by one valid, trusted,
+        // candidate-bound result per required check. (Reviewer independence and the
+        // operator-override rule are part of that invariant.)
+        let independentReviews = 0
+        let overridden = 0
+        for (const check of plan.checks) {
+          if (!check.required) continue
+          const found = resultsOf(check.checkId)
+          const ok = found.length === 1 && found[0].trusted === true && found[0].candidateId === plan.candidateId && found[0].attemptId === plan.attemptId && found[0].payload.outcome === 'pass' && found[0].payload.candidateId === plan.candidateId
+          if (check.kind === 'review') {
+            const review = ok && found[0].payload.independent === true && found[0].payload.reviewer && found[0].payload.reviewer.agentId !== plan.implementerAgentId
+            if (review) { independentReviews += 1; continue }
+            const override = [...task.evidence.values()].find((e) => e.kind === C.EVIDENCE_KINDS.override && e.trusted === true && e.payload && e.payload.planId === r.planId && e.payload.checkId === check.checkId && e.candidateId === plan.candidateId)
+            if (override && check.overridable === true) { overridden += 1; continue }
+            bad('required review ' + check.checkId + ' has neither an independent pass nor an authorized override')
+          } else if (!ok) bad('required check ' + check.checkId + ' has no valid passing result for this candidate')
+        }
+        const expected = overridden ? 'operator-override' : independentReviews ? 'independent-pass' : 'not-required'
+        if (r.reviewDisposition !== expected) bad('review disposition ' + r.reviewDisposition + ' does not match the evidence (' + expected + ')')
+      }
+      plan.verdict = { outcome: r.outcome, reviewDisposition: r.reviewDisposition, reasons: r.reasons, results: r.results, verdictDigest: r.verdictDigest, seq: r.seq }
+      return
+    }
     case 'integrity_event': {
       if (!['tail-repaired', 'rollback-acknowledged'].includes(r.kind)) bad('unknown integrity event')
       task.integrity.push({ kind: r.kind, seq: r.seq, details: r.details || null })
@@ -253,6 +306,7 @@ function receiptOf(task, r) {
   if (r.attemptId) { receipt.attemptId = r.attemptId; receipt.attemptRevision = task.attempts.get(r.attemptId).revision }
   if (r.opId) receipt.opId = r.opId
   if (r.type === 'budget_allocated') receipt.budgetId = r.budgetId
+  if (r.type === 'verification_planned' || r.type === 'verification_verdict') receipt.planId = r.planId
   if (r.evidence) receipt.evidenceId = r.evidence.evidenceId
   if (r.candidateId) receipt.candidateId = r.candidateId
   return Object.freeze(receipt)
@@ -664,6 +718,49 @@ function createTaskStore(options) {
     return commit(task, 'budget_allocated', { budgetId: C.newBudgetId(), parentBudgetId, ownerAgentId: input.ownerAgentId, limits, label: input.label ? String(input.label).slice(0, 80) : undefined }, { opKey: input.opKey, fp })
   }
 
+  /**
+   * N03: record an immutable verification plan for the current attempt's
+   * candidate (task-revision CAS, exact attempt CAS, idempotent). Does not
+   * change the task lifecycle.
+   */
+  function planVerification(principal, input) {
+    authorizeWrite(principal)
+    checkOpKey(input.opKey)
+    const task = lookup(input.taskId)
+    const plan = input.plan || {}
+    const fp = fingerprint('planVerification', { taskId: task.taskId, attemptId: input.attemptId, plan })
+    const replayed = replayOf(task, input.opKey, fp)
+    if (replayed) return replayed
+    assertHealthy(task); assertWritable()
+    checkRevision(task, input.expectedRevision)
+    const attempt = checkAttempt(task, input.attemptId, input.expectedAttemptRevision)
+    if (!attempt.candidate) throw new NovaError('NO_CANDIDATE', 'the attempt has no registered candidate')
+    if (plan.candidateId !== attempt.candidate.candidateId) throw new NovaError('CANDIDATE_MISMATCH', 'the plan names a different candidate than the attempt registered')
+    const snapshotDigest = attempt.candidate.identity.snapshotDigest
+    const checks = (plan.checks || []).map((c) => ({ checkId: c.checkId, kind: c.kind, version: c.version, required: c.required, ...(c.overridable ? { overridable: true } : {}) }))
+    const planDigest = C.digest({ candidateId: plan.candidateId, implementerAgentId: plan.implementerAgentId, snapshotDigest, checks })
+    return commit(task, 'verification_planned', { planId: C.newPlanId(), candidateId: plan.candidateId, implementerAgentId: plan.implementerAgentId, snapshotDigest, checks, planDigest, journalRevision: attempt.candidate.registeredSeq }, { attemptId: input.attemptId, opKey: input.opKey, fp })
+  }
+
+  /** N03: record the authoritative verification verdict of a plan. The reducer re-checks every PASS against the evidence. */
+  function recordVerdict(principal, input) {
+    authorizeWrite(principal)
+    checkOpKey(input.opKey)
+    const task = lookup(input.taskId)
+    const v = input.verdict || {}
+    const fp = fingerprint('recordVerdict', { taskId: task.taskId, planId: input.planId, verdict: v })
+    const replayed = replayOf(task, input.opKey, fp)
+    if (replayed) return replayed
+    assertHealthy(task); assertWritable()
+    const plan = task.verifications.get(input.planId)
+    if (!plan) throw new NovaError('UNKNOWN_PLAN', 'no such verification plan')
+    if (plan.verdict) throw new NovaError('VERDICT_EXISTS', 'the plan already has a verdict')
+    const attempt = task.attempts.get(plan.attemptId)
+    if (!attempt.open || task.currentAttemptId !== plan.attemptId) throw new NovaError('STALE_ATTEMPT', 'the plan belongs to a closed attempt')
+    const body = { planId: input.planId, outcome: v.outcome, reviewDisposition: v.reviewDisposition, reasons: v.reasons || [], results: v.results || [] }
+    return commit(task, 'verification_verdict', { ...body, verdictDigest: C.digest(body) }, { attemptId: plan.attemptId, opKey: input.opKey, fp })
+  }
+
   /** Durable intent, recorded BEFORE the external effect is dispatched. */
   function beginEffect(principal, input) {
     authorizeWrite(principal)
@@ -770,6 +867,7 @@ function createTaskStore(options) {
       hold: task.hold, health: task.health, healthDetail: task.healthDetail, headHash: task.headHash, createdAt: task.createdAt, updatedAt: task.updatedAt,
       currentAttemptId: task.currentAttemptId, integrity: task.integrity,
       budgets: [...task.budgets.values()].map((budget) => ({ ...budget })),
+      verifications: [...task.verifications.values()].map((v) => ({ ...v })),
       attempts: [...task.attempts.values()].map((attempt) => ({ ...attempt })),
       effects: [...task.effects.values()].map(({ outcomeReceipt, ...effect }) => effect),
       evidence: [...task.evidence.values()].map(({ receipt, ...evidence }) => evidence),
@@ -896,7 +994,7 @@ function createTaskStore(options) {
     root, tasksDir, indexPath, epochPath, journalPath,
     open, close() { closed = true },
     createTask, openAttempt, registerCandidate, transition,
-    allocateBudget, beginEffect, settleEffect, resolveEffect,
+    allocateBudget, planVerification, recordVerdict, beginEffect, settleEffect, resolveEffect,
     recordClaim, recordObservation, recordAttestation,
     getTask, list, evidenceSummary, receiptFor,
     recover, acknowledgeRollback, rebuildIndex, reload, verifyIntegrity, health,
