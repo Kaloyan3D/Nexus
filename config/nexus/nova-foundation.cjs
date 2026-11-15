@@ -65,6 +65,9 @@ const SYNTHETIC_ENV_VALUE = 'isolated-test'
 // and it needs trusted-composition objects (adapter + DSH session ports + a protection attestation)
 // that no client request can supply.
 const EMV2_KIND = 'emv2-muse'
+// Nova Complex (orchestrator + one worker): a separate trusted-composition kind. The worker is the same EMv2 session path as
+// emv2-muse; the orchestrator is a Controller-side planner whose calls are N02-admitted (see nova-complex.cjs).
+const COMPLEX_KIND = 'nova-complex'
 const DEFAULT_LIMITS = Object.freeze({ maxRequests: 20, maxTokens: 400000 })
 
 const ok = (data) => ({ ok: true, data })
@@ -99,7 +102,7 @@ function createNovaFoundation(options) {
   const log = typeof options.log === 'function' ? options.log : () => {}
   const dataRoot = options.dataRoot
   const limits = { ...DEFAULT_LIMITS, ...(config.limits || {}) }
-  const agents = { engineer: { agentId: 'engineer-1', ...(config.agents && config.agents.engineer) }, reviewer: { agentId: 'reviewer-1', ...(config.agents && config.agents.reviewer) } }
+  const agents = { engineer: { agentId: 'engineer-1', ...(config.agents && config.agents.engineer) }, reviewer: { agentId: 'reviewer-1', ...(config.agents && config.agents.reviewer) }, orchestrator: { agentId: 'orchestrator-1', ...(config.agents && config.agents.orchestrator) } }
   const faultPoint = typeof config.faultPoint === 'function' ? config.faultPoint : () => {}
   const metrics = { submits: 0, runs: 0, verifies: 0, completions: 0, completionsDenied: 0, busy: 0, refused: 0, recoveries: 0 }
   const inFlight = new Set()
@@ -119,7 +122,7 @@ function createNovaFoundation(options) {
       const store = taskStoreModule.createTaskStore({ dataRoot, fence, log, faultPoint: config.storeFaultPoint })
       store.open()
       const models = modelEligibility.createModelPolicy({ catalog: config.models || [] })
-      const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] } } } })
+      const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] }, orchestrator: { operations: ['model-call'], tools: [] } } } })
       const snapshotsDir = path.join(store.root, 'snapshots')
       const scratchRoot = path.join(store.root, 'scratch'); fs.mkdirSync(scratchRoot, { recursive: true, mode: 0o700 })
       const verifier = verificationModule.createVerifier({ store, fence, snapshotsDir, catalog: config.checks || {}, scratchRoot, faultPoint: config.verifierFaultPoint })
@@ -171,7 +174,8 @@ function createNovaFoundation(options) {
 
   function executorGate() {
     const refuse = (reason, message) => { metrics.refused += 1; return fail('REQUIRED_CAPABILITY_UNAVAILABLE', message, { reason }) }
-    if (config.executorKind === EMV2_KIND) return emv2Gate(refuse)
+    if (config.executorKind === EMV2_KIND) return emv2Gate(refuse, config.emv2)
+    if (config.executorKind === COMPLEX_KIND) return complexGate(refuse)
     if (typeof config.executor !== 'function' || !config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: no controlled executor/transport is configured on this host.')
     if (config.executorKind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
     if (process.env[SYNTHETIC_ENV] !== SYNTHETIC_ENV_VALUE) return refuse('synthetic-executor-not-isolated', 'run is unavailable: a synthetic executor is accepted only in an isolated test process.')
@@ -181,8 +185,14 @@ function createNovaFoundation(options) {
     return null
   }
 
-  function emv2Gate(refuse) {
-    const e = config.emv2
+  function complexGate(refuse) {
+    const c = config.complex
+    if (!c || !c.driver || typeof c.driver.run !== 'function' || typeof c.driver.readiness !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the Nova Complex driver is not configured.')
+    if (!config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: Nova Complex needs a provider transport for the orchestrator and the reviewer.')
+    return emv2Gate(refuse, c)
+  }
+
+  function emv2Gate(refuse, e) {
     if (!e || !e.simple || !e.ports || typeof e.attest !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the EMv2 executor is not fully configured.')
     for (const name of ['createSession', 'prepare', 'prompt', 'awaitTurnEnd', 'cancelTurn']) if (typeof e.ports[name] !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the EMv2 session port ' + name + ' is missing.')
     let attested
@@ -194,6 +204,8 @@ function createNovaFoundation(options) {
     return null
   }
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
+  const sessionPorts = () => (config.executorKind === COMPLEX_KIND ? config.complex && config.complex.ports : config.emv2 && config.emv2.ports)
+  const complexHost = () => ({ INTERNAL, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config, faultPoint, live, metrics, ok, fail })
 
   // ── submit ──
   async function submit(actor, input) {
@@ -203,8 +215,10 @@ function createNovaFoundation(options) {
     const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) }
     const eng = { requests: input.budget && input.budget.engineerRequests !== undefined ? input.budget.engineerRequests : 2, tokens: input.budget && input.budget.engineerTokens !== undefined ? input.budget.engineerTokens : 20000 }
     const rev = { requests: input.budget && input.budget.reviewerRequests !== undefined ? input.budget.reviewerRequests : 1, tokens: input.budget && input.budget.reviewerTokens !== undefined ? input.budget.reviewerTokens : 20000 }
-    for (const n of [eng.requests, eng.tokens, rev.requests, rev.tokens]) if (!isCount(n)) return fail('USAGE', 'budget values must be non-negative integers.')
-    if (eng.requests + rev.requests > limits.maxRequests || eng.tokens + rev.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
+    if (config.executorKind !== COMPLEX_KIND && input.budget && (input.budget.orchestratorRequests !== undefined || input.budget.orchestratorTokens !== undefined)) return fail('USAGE', 'An orchestrator budget applies only to a Nova Complex task on this host.')
+    const orch = config.executorKind === COMPLEX_KIND ? { requests: input.budget && input.budget.orchestratorRequests !== undefined ? input.budget.orchestratorRequests : 4, tokens: input.budget && input.budget.orchestratorTokens !== undefined ? input.budget.orchestratorTokens : 80000 } : { requests: 0, tokens: 0 }
+    for (const n of [eng.requests, eng.tokens, rev.requests, rev.tokens, orch.requests, orch.tokens]) if (!isCount(n)) return fail('USAGE', 'budget values must be non-negative integers.')
+    if (eng.requests + rev.requests + orch.requests > limits.maxRequests || eng.tokens + rev.tokens + orch.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
     metrics.submits += 1
     let receipt
     try {
@@ -225,9 +239,10 @@ function createNovaFoundation(options) {
         return d.budgetId
       }
       void step
-      const root = ensureBudget('n04-budget-root', null, 'controller', { requests: eng.requests + rev.requests, tokens: eng.tokens + rev.tokens })
+      const root = ensureBudget('n04-budget-root', null, 'controller', { requests: eng.requests + rev.requests + orch.requests, tokens: eng.tokens + rev.tokens + orch.tokens })
       ensureBudget('n04-budget-engineer', root, agents.engineer.agentId, { requests: eng.requests, tokens: eng.tokens })
       ensureBudget('n04-budget-reviewer', root, agents.reviewer.agentId, { requests: rev.requests, tokens: rev.tokens })
+      if (config.executorKind === COMPLEX_KIND) ensureBudget('nc-budget-orchestrator', root, agents.orchestrator.agentId, { requests: orch.requests, tokens: orch.tokens })
       view = viewOf(taskId)
       return ok({ taskId, revision: String(view.revision), state: view.state, attemptId: view.currentAttemptId, replayed: Boolean(receipt.replayed) })
     })
@@ -238,6 +253,7 @@ function createNovaFoundation(options) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
     const gate = executorGate(); if (gate) return gate
     if (config.executorKind === EMV2_KIND) return exclusive(input.taskId, () => runEmv2(actor, input))
+    if (config.executorKind === COMPLEX_KIND) return exclusive(input.taskId, () => config.complex.driver.run(complexHost(), actor, input))
     return exclusive(input.taskId, async () => {
       const { store, admission, adapter } = parts
       let view = viewOf(input.taskId)
@@ -340,8 +356,8 @@ function createNovaFoundation(options) {
     // A stop request is a safety control: it is deliberately NOT revision-gated (the revision moves with every
     // model request of the running session). It targets the one live session of this task in this host.
     entry.cancelRequested = true
-    try { await config.emv2.ports.cancelTurn(entry.sessionId) } catch { /* the run observes the outcome */ }
-    return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId, note: 'The stop is confirmed only when the session ends; until then the outcome is unknown.' })
+    if (entry.sessionId) { try { await sessionPorts().cancelTurn(entry.sessionId) } catch { /* the run observes the outcome */ } }
+    return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId, note: entry.sessionId ? 'The stop is confirmed only when the session ends; until then the outcome is unknown.' : 'No worker session has started yet; the run stops before starting one.' })
   }
 
   // ── verify: capture -> plan -> checks -> review -> verdict (resumable) ──
@@ -358,6 +374,11 @@ function createNovaFoundation(options) {
       const requested = Array.isArray(input.checks) ? input.checks : []
       const reviewRequired = input.review !== 'none'
       if (reviewRequired && !reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'Independent review is required but no reviewer transport is configured.', { reason: 'nova-reviewer-not-configured' })
+      if (view.state === 'executing' && config.executorKind === COMPLEX_KIND) {
+        // The orchestrator's readiness only lets the Controller START verification; N03/N04 decide everything else.
+        const ready = config.complex.driver.readiness(view)
+        if (!ready.ready) return fail('ORCHESTRATOR_NOT_READY', 'The orchestrator has not judged the candidate ready for verification.', { decision: ready.decision, reason: 'no-ready-decision' })
+      }
       if (view.state === 'executing') {
         const execEffect = view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
         const executed = Boolean(execEffect)
@@ -525,8 +546,17 @@ function createNovaFoundation(options) {
       evidence: counts,
       hold: view.hold,
       integrity: view.integrity,
+      strategy: config.executorKind === COMPLEX_KIND ? 'complex' : config.executorKind === EMV2_KIND ? 'simple' : null,
+      agents: agentsView(view, budget),
+      orchestration: config.executorKind === COMPLEX_KIND && config.complex && config.complex.driver.orchestrationView ? config.complex.driver.orchestrationView(view) : null,
       operatorActions: [],
     }
+  }
+
+  /** Who is working on the task, in which role, on which route, and what each has consumed (from the N02 projection). */
+  function agentsView(view, budget) {
+    const row = (role, agent) => { const scope = budget.scopes.find((b) => b.ownerAgentId === agent.agentId); return scope ? { role, agentId: agent.agentId, route: agent.provider && agent.model ? agent.provider + '/' + agent.model : null, budgetId: scope.budgetId, limits: scope.limits, remaining: scope.remaining, usage: scope.ledger } : null }
+    return [config.executorKind === COMPLEX_KIND ? row('orchestrator', agents.orchestrator) : null, row('worker', agents.engineer), row('reviewer', agents.reviewer)].filter(Boolean)
   }
 
   function status(taskId) {
@@ -535,7 +565,7 @@ function createNovaFoundation(options) {
   }
 
   function health() {
-    return { enabled: true, executor: typeof config.executor === 'function' ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
+    return { enabled: true, executor: (typeof config.executor === 'function' || (config.executorKind === EMV2_KIND && config.emv2) || (config.executorKind === COMPLEX_KIND && config.complex)) ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
   }
 
   function workspaceOf(taskId) {

@@ -156,7 +156,9 @@ function project(view) {
       else if (disposition === 'cancelled-before-execution') state = 'cancelled'
       else if (disposition === 'settled-trusted' || disposition === 'settled-incomplete') {
         state = 'settled'
-        settlement = { disposition, usage: normalizeUsage(result.usage, { maxTotalTokens: p.maxTotalTokens }) }
+        // A model with no known context limit has maxTotalTokens null: that is "no bound", exactly as at settlement time
+        // (admission.settle maps null to undefined). Passing null through would make every usage "exceed" a limit of 0.
+        settlement = { disposition, usage: normalizeUsage(result.usage, { maxTotalTokens: p.maxTotalTokens === null ? undefined : p.maxTotalTokens }) }
       } else state = disposition === 'provider-error' ? 'provider-error' : 'interrupted'
     }
     const inflight = state === 'reserved' || state === 'running'

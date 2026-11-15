@@ -25,7 +25,7 @@ const INTERNAL = { kind: 'internal' }
 /**
  * @param {object} options
  * @param {object} options.admission the admission engine
- * @param {{call:(request:{provider:string,model:string,input:any,maxOutputTokens:number,sessionId?:string}, signal?:AbortSignal)=>Promise<{ok:boolean,status?:number,text?:string,usage?:object,providerRequestId?:string,reportedModel?:string,error?:string}>}} options.transport
+ * @param {{call:(request:{provider:string,model:string,input:any,maxOutputTokens:number,sessionId?:string,responseFormat?:'json_object'}, signal?:AbortSignal)=>Promise<{ok:boolean,status?:number,text?:string,usage?:object,providerRequestId?:string,reportedModel?:string,error?:string}>}} options.transport
  */
 function createModelCallAdapter(options) {
   const { admission, transport } = options
@@ -38,7 +38,7 @@ function createModelCallAdapter(options) {
     stats.calls += 1
     let response
     try {
-      response = await transport.call({ provider: permit.provider, model: permit.model, input: request.input, maxOutputTokens: Math.min(request.maxOutputTokens === undefined ? permit.maxOutputTokens : request.maxOutputTokens, permit.maxOutputTokens), sessionId: request.sessionId }, signal)
+      response = await transport.call({ provider: permit.provider, model: permit.model, input: request.input, maxOutputTokens: Math.min(request.maxOutputTokens === undefined ? permit.maxOutputTokens : request.maxOutputTokens, permit.maxOutputTokens), sessionId: request.sessionId, ...(request.responseFormat === 'json_object' ? { responseFormat: 'json_object' } : {}) }, signal)
     } catch (error) {
       if (error && error.notSent === true) {
         const settled = admission.settle(INTERNAL, permit, { outcome: 'interrupted', error: 'not-sent' })

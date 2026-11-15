@@ -777,7 +777,7 @@ function createTaskApi(options) {
     if (typeof input.idempotencyKey !== 'string' || !NOVA_KEY.test(input.idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 of letters, digits . _ : -.')
     if (typeof input.workspace !== 'string' || !path.isAbsolute(input.workspace)) return fail('USAGE', 'workspace must be an absolute directory path.')
     if (typeof input.prompt !== 'string' || input.prompt.trim() === '' || input.prompt.length > 4000) return fail('USAGE', 'prompt must be 1-4000 characters.')
-    if (input.budget !== undefined && !(strictFields(input.budget, ['engineerRequests', 'engineerTokens', 'reviewerRequests', 'reviewerTokens']) && Object.values(input.budget).every((n) => Number.isSafeInteger(n) && n >= 0))) return fail('USAGE', 'budget accepts non-negative integer engineerRequests, engineerTokens, reviewerRequests, reviewerTokens only.')
+    if (input.budget !== undefined && !(strictFields(input.budget, ['engineerRequests', 'engineerTokens', 'reviewerRequests', 'reviewerTokens', 'orchestratorRequests', 'orchestratorTokens']) && Object.values(input.budget).every((n) => Number.isSafeInteger(n) && n >= 0))) return fail('USAGE', 'budget accepts non-negative integer engineerRequests, engineerTokens, reviewerRequests, reviewerTokens, orchestratorRequests, orchestratorTokens only.')
     if (!(await workspaceAllowed(principal, { workspace: input.workspace }))) { metrics.notFound += 1; return fail('WORKSPACE_NOT_REGISTERED', 'The workspace is not registered with this host.') }
     return fromResult(await core.nova.submit(novaActor(principal), { idempotencyKey: input.idempotencyKey, workspaceRoot: input.workspace, prompt: input.prompt, budget: input.budget }))
   }

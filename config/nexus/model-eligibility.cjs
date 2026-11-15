@@ -22,7 +22,7 @@
 const C = require('./contracts.cjs')
 const { NovaError } = C
 
-const CAPABILITIES = Object.freeze(['tool-calling', 'reasoning', 'vision', 'streaming'])
+const CAPABILITIES = Object.freeze(['tool-calling', 'reasoning', 'vision', 'streaming', 'json-object'])
 const BILLING = Object.freeze(['metered', 'subscription', 'unknown'])
 const USAGE_REPORTING = Object.freeze(['provider', 'partial', 'none'])
 const NAME = /^[A-Za-z0-9._:/@+-]{1,128}$/

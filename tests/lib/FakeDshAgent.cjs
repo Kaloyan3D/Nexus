@@ -36,7 +36,7 @@ function createFakeCtx() {
  * One agent turn over a script. Each step: { provider?: fn(proposedRoute) -> {usage,text,failure,model}, tools?: [{write:[file,content]}|{read:file}] }.
  * `retry` decides whether a request-error listener chain may retry (the real retry plugin sits innermost).
  */
-async function runTurn({ ctx, sessionId, workspace, steps, route = { provider: 'p', model: 'eng' }, retryPlugin = true, maxAttempts = 3, onProviderCall }) {
+async function runTurn({ ctx, sessionId, workspace, steps, route = { provider: 'p', model: 'eng' }, retryPlugin = true, maxAttempts = 3, onProviderCall, turn = 1 }) {
   const session = { id: sessionId }
   const agent = { session }
   const record = { providerCalls: 0, toolRuns: 0, messages: 0, error: null }
@@ -45,16 +45,16 @@ async function runTurn({ ctx, sessionId, workspace, steps, route = { provider: '
       const spec = steps[step - 1]
       let done = false
       for (let attempt = 0; attempt < maxAttempts && !done; attempt += 1) {
-        const proposed = await ctx.waterfall('agent/request', { agent, turn: 1, step }, () => ({ ...route, reasoningEffort: spec.effort || 'medium' }))
+        const proposed = await ctx.waterfall('agent/request', { agent, turn, step }, () => ({ ...route, reasoningEffort: spec.effort || 'medium' }))
         const reply = await Promise.resolve(spec.provider ? spec.provider(proposed, attempt) : { usage: { inputTokens: 100, outputTokens: 20 }, text: 'ok' })
         record.providerCalls += 1
         if (onProviderCall) onProviderCall(proposed, attempt)
         if (reply.failure) {
-          const action = await ctx.waterfall('agent/request-error', { agent, turn: 1, step, provider: proposed.provider, failure: reply.failure }, () => (retryPlugin ? { kind: 'retry' } : undefined))
+          const action = await ctx.waterfall('agent/request-error', { agent, turn, step, provider: proposed.provider, failure: reply.failure }, () => (retryPlugin ? { kind: 'retry' } : undefined))
           if (action && action.kind === 'retry') continue
           throw Object.assign(new Error(reply.failure.message || 'request failed'), { code: reply.failure.code })
         }
-        ctx.emit('session/event', session, { type: 'assistant/message', data: { turn: 1, step, usage: reply.usage, interrupted: reply.interrupted === true, message: { source: { provider: proposed.provider, model: reply.model || proposed.model } } } })
+        ctx.emit('session/event', session, { type: 'assistant/message', data: { turn, step, usage: reply.usage, interrupted: reply.interrupted === true, message: { source: { provider: proposed.provider, model: reply.model || proposed.model } } } })
         record.messages += 1
         for (const tool of spec.tools || []) {
           record.toolRuns += 1

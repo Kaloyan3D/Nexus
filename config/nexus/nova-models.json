@@ -1,0 +1,227 @@
+{
+  "schema": "nexus.nova-models/1",
+  "description": "Provider-neutral model and role registry for Nexus Nova strategies. Eligibility (which routes MAY serve a role) is data here and is enforced by N02 (model-eligibility + admission); which route a role actually uses is the separate `roleRouting` selection. Only models whose availability is `verified` against the live provider connection may be routed. Adding a provider later = register it under `providers`, list its models with capabilities/accounting, authorize it for roles and strategies, and pass N02 admission; no strategy code changes.",
+  "providers": {
+    "opencode-go": {
+      "displayName": "OpenCode Go (existing subscription)",
+      "protocol": "openai-responses",
+      "baseURL": "https://opencode.ai/zen/go/v1",
+      "credentialRef": "OPENCODE_API_KEY",
+      "billing": "subscription",
+      "usageReporting": "provider",
+      "authorizedRoles": [
+        "classifier",
+        "orchestrator",
+        "primaryWorker",
+        "secondaryWorker",
+        "reviewer"
+      ],
+      "authorizedStrategies": [
+        "simple",
+        "complex",
+        "parallel"
+      ]
+    }
+  },
+  "activeProviders": {
+    "simple": [
+      "opencode-go"
+    ],
+    "complex": [
+      "opencode-go"
+    ],
+    "parallel": [
+      "opencode-go"
+    ]
+  },
+  "models": [
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "roles": [
+        "classifier",
+        "orchestrator",
+        "primaryWorker",
+        "secondaryWorker",
+        "reviewer"
+      ],
+      "capabilities": [
+        "tool-calling",
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": 1048576,
+        "maxOutputTokens": 131072
+      },
+      "reasoning": {
+        "configurable": true,
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json; live Nova Simple campaigns (S02)"
+      },
+      "notes": "The EMv2 Muse plane executes only this model (its Muse profile is the worker route); worker roles for other models need a matching Muse profile/registry entry and are not configured."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "roles": [
+        "classifier",
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Listed by the provider and answered on the Responses route. Limits are not published by /models: unknown stays unknown (N02 reservation still bounds each call). Tool use not verified: no worker role."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "roles": [
+        "classifier",
+        "orchestrator"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Fast; suitable for bounded classification/planning calls. No worker role."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "roles": [
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Slower on the probe (~7 s for a trivial answer); answered on the Responses route."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "roles": [
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      }
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "roles": [],
+      "capabilities": [],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "unavailable",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json (HTTP 400 invalid_request_error on the Responses route)"
+      },
+      "notes": "Listed by the provider but refused on the Responses route: recorded so it is not mistaken for an available model."
+    }
+  ],
+  "roleRouting": {
+    "classifier": {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash"
+    },
+    "orchestrator": {
+      "provider": "opencode-go",
+      "model": "glm-5.3"
+    },
+    "primaryWorker": {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor"
+    },
+    "secondaryWorker": {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor"
+    },
+    "reviewer": {
+      "provider": "opencode-go",
+      "model": "kimi-k3"
+    }
+  }
+}

@@ -148,6 +148,26 @@ These items gate a **production** release of the managed CLI path. None of them 
 
 **GO for lab.** Production deny byte-identical and valid replay with nonmutating CCv2 inputs. **NO-GO for durable production.** Missing writer/finalization proof, benchmarks or approval. **Rollback.** Use Basic for new sessions and preserve compatible readers. **Preserve.** V1 bridge, historical negative evidence and independent scheduling.
 
+## Approved dependency changes for the unified Nexus Nova delivery (2026-11-15)
+
+Package IDs are **not** renumbered. The owner directed the order below; this section records the dependency edits it implies and the blockers found when the roadmap's actual `Depends on` lines were checked. The original package texts above stay as written.
+
+**Direction.** (1) Nova Complex (P5), then (2) Nova Parallel (P6), then (3) automatic strategy selection, then (4) the unified single-mode "Nexus Nova" frontend, and **only afterwards** (5) Sentry (S01) as the **final independent verification stage of the common final-candidate pipeline**, then (6) S03 canaries and end-to-end qualification. N03 deterministic verification and the existing independent review stay active throughout. The public product exposes one mode, "Nexus Nova"; Simple, Complex and Parallel are internal strategies.
+
+| Package | Original dependency | Approved change | Blocker found / handling |
+|---|---|---|---|
+| **P5 Nova Complex** | X0 and P4 (S01 + S02 + S03) | X0 (re-scoped, see below) and **P4/S02 only** (plus P3) | S01/S03 no longer gate P5. **X04's "verify/Sentry" clause moves to the common final-candidate pipeline step** (below); P5's GO uses N03 deterministic checks + the existing independent review. |
+| **X0 / X02 activation path** | X00/X01 prove a DSH `ctx.subagents.startActivation` parent→child path | **X0 has not been run** (`tests/diagnostics/NovaActivationProbe.mjs` does not exist). The first Complex package does **not** use DSH child activation: the worker is a **Controller-owned session** created through the same session ports and bound by the same adapter that Nova Simple already proved (S02: per-request N02 admission, tool boundary, confined shell, recovery); the orchestrator is a Controller-side planner whose model calls are N02-admitted (like the N03 reviewer), not a DSH agent. | This avoids, rather than satisfies, X0's DSH-activation concern. If a later package wants DSH-native child agents, X0 is still the gate for that path only. |
+| **P6 Nova Parallel** | P5 and per-platform worktree isolation | unchanged | Needs P02 (worktree/isolated workspace decision) and a macOS-only confined shell caveat (Linux/Windows unsupported, fail closed). Not started. |
+| **Automatic strategy selection** | not in the original roadmap | new package after P6; must not run an always-on expensive classifier and must account for its own N02 usage | Not started. |
+| **Unified "Nexus Nova" frontend** | S03's registry/UI projections | after strategy selection; single public mode, authoritative state only through the shared Task API | Not started. |
+| **S01 Sentry** | P3, P2 parity, approved Sentry protocol/isolation/risk policy | **moves after P5, P6, strategy selection and the frontend**; common final-candidate stage for Simple, Complex and Parallel | Sentry protocol/isolation/risk policy approval is still outstanding (unchanged blocker). Findings must bind to the final integrated candidate. |
+| **S03 canaries** | S01 + S02 | after S01 and all three strategies | Unchanged acceptance criteria; widened to include Complex/Parallel and Sentry findings. |
+
+Verified status at this change: N01–N04 complete; S02 (Nova Simple) development GO on macOS only; the EMv2 Governor request-boundary defect fixed (`fe7f5dc5`); production enablement, Linux/Windows shell, held-task resolution and orphan cleanup remain open blockers for *any* public Nova execution.
+
+**Update — Nova Complex (P5, first package), branch `work/nova-complex`, local commit, not pushed.** Implemented as one orchestrator plus one primary worker over a provider-neutral model/role registry (OpenCode Go the only active provider). Evidence: deterministic, real-DSH-host and live OpenCode Go campaigns, all in `NEXUS-NOVA-COMPLEX-REPORT.md`. Verdict: **development/review GO on macOS only; NO-GO for any user-facing execution** (the open production blockers above are unchanged, and Complex's benefit over Simple is not yet demonstrated). Nova Parallel, strategy selection, the unified frontend, Sentry (S01) and canaries (S03) are **not started**; their order and dependencies are as recorded in this section.
+
 ## Two-developer critical path
 
 - **First milestone.** A owns B01/B03/B04 and B owns B02. Deliver pinned synthetic Dual and Muse traces, a Web-without-browser composition/readiness proof, the managed mutation inventory and task API/ownership fixture contracts. P1 is the first runtime code milestone.
