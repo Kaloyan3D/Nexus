@@ -149,6 +149,14 @@ async function useHost(kind, firstDir) {
   }
   assert.equal(cfg.ready, true, JSON.stringify(cfg)); console.log('HOST ' + kind + ' ROUTES ' + JSON.stringify(cfg.routes))
 }
+// every session: how long the pre-step gate chain took and what it decided; a session that did not end `completed` also gets the turn-end detail and the Controller's own refusal log lines
+async function sessionDiagnostics(sid, ev) {
+  const trace = (await ask({ op: 'preStepTrace', sessionId: sid })).entries || []
+  const out = { preStep: { steps: trace.length, maxMs: trace.reduce((m, e) => Math.max(m, e.ms || 0), 0), decisions: trace.reduce((o, e) => { o[e.decision] = (o[e.decision] || 0) + 1; return o }, {}) } }
+  const ends = ev.filter((e) => e.type === 'turn/end')
+  if (ends.some((e) => e.reason !== 'completed')) out.notCompleted = { turnEnds: ends.map((e) => ({ reason: e.reason, detail: e.reasonDetail && String(e.reasonDetail).slice(0, 240), at: e.at })), preStepTrace: trace.slice(0, 12), controllerLog: (await ask({ op: 'controllerLog', sessionIds: [sid], limit: 40 })).lines, legacy: await ask({ op: 'legacyStats' }) }
+  return out
+}
 const scopeSummary = (view) => view.budget.scopes.map((s) => ({ agentId: s.ownerAgentId, limits: { requests: s.limits.requests, tokens: s.limits.tokens }, authorizedCalls: s.ledger.authorizedCalls, reportedTokens: s.ledger.reportedTokens, unknownTokenCalls: s.ledger.unknownTokenCalls, remainingRequests: s.remaining.requests, remainingTokens: s.remaining.tokens }))
 const sessionFacts = (s) => s && ({ toolCalls: s.toolCalls.reduce((o, n) => { o[n] = (o[n] || 0) + 1; return o }, {}), llmCalls: s.llmCalls, turnEnds: s.turnEnds, deniedByNovaBoundary: (s.toolResultBodies || []).filter((b) => /Nova Simple:/.test(b)).length, ranTests: s.toolCalls.includes('bash') && (s.toolResultBodies || []).some((b) => /ok:|TESTS DONE|FAIL:/.test(b)), toolFailures: (s.toolResultBodies || []).filter((b) => /"isError":true|Error:/.test(b)).length })
 
@@ -166,9 +174,11 @@ try {
     assert.ok(created.taskId, JSON.stringify(created))
     const started = Date.now()
     const run = await ask({ op: 'run', taskId: created.taskId, expectedRevision: created.revision }); const runMs = Date.now() - started
-    let verify = null; let complete = null
+    let verify = null; let complete = null; let verifyMs = null
     if (!run.error) {
+      const verifyStarted = Date.now()
       verify = await ask({ op: 'verify', taskId: created.taskId, expectedRevision: run.revision, checks: [t.check] })
+      verifyMs = Date.now() - verifyStarted
       if (!verify.error && verify.verdict === 'passed') { const st = await ask({ op: 'task', taskId: created.taskId }); complete = await ask({ op: 'complete', taskId: created.taskId, expectedRevision: st.revision }) }
     }
     const totalMs = Date.now() - started
@@ -179,7 +189,7 @@ try {
       tokens: { orchestrator: (scopes.find((s) => s.agentId === 'orchestrator-1') || {}).reportedTokens || 0, workers: scopes.filter((s) => (t.host === 'complex' ? s.agentId === 'engineer-1' : s.agentId.startsWith('worker-'))).reduce((n, s) => n + s.reportedTokens, 0), reviewer: (scopes.find((s) => s.agentId === 'reviewer-1') || {}).reportedTokens || 0 }, scopes,
       orchestratorCalls: calls.map((c) => ({ kind: c.kind, model: c.model, fixedPlan: c.fixedPlan === true, liveSessionsAtCall: c.liveSessions, outcome: c.outcome })),
       runResult: run.error ? { code: run.error.code, message: String(run.error.message).slice(0, 200), details: { nodes: run.error.details && run.error.details.nodes, conflicts: run.error.details && run.error.details.conflicts, cancel: run.error.details && run.error.details.cancel, concurrency: run.error.details && run.error.details.concurrency } } : { decision: run.decision, rounds: run.rounds, nodes: run.nodes, concurrency: run.concurrency, workerRequests: run.workerRequests, orchestratorRequests: run.orchestratorRequests, published: run.published },
-      n03: verify && !verify.error ? { verdict: verify.verdict, reviewDisposition: verify.reviewDisposition } : (verify && verify.error) || null, reviewer: view.review && { outcome: view.review.outcome, reason: view.review.reason, independent: view.review.independent },
+      n03: verify && !verify.error ? { verdict: verify.verdict, reviewDisposition: verify.reviewDisposition } : (verify && verify.error) || null, verifyMs, reviewer: view.review && { outcome: view.review.outcome, reason: view.review.reason, independent: view.review.independent, inputTruncated: view.review.inputTruncated, policy: view.review.policy },
       completion: view.completion && view.completion.decided && { state: view.completion.decided.state, reviewDisposition: view.completion.decided.reviewDisposition } }
     if (view.orchestration && t.host !== 'complex') {
       row.orchestration = { plan: view.orchestration.plan && { summary: view.orchestration.plan.summary, nodes: view.orchestration.plan.nodes, topology: view.orchestration.plan.topology, model: view.orchestration.plan.model && view.orchestration.plan.model.model }, decisions: view.orchestration.decisions.map((d) => ({ round: d.round, decision: d.decision, reason: d.reason })), publish: view.orchestration.publish }
@@ -187,7 +197,7 @@ try {
       row.nodes = []
       for (const n of view.orchestration.nodes) {
         const sessions = []
-        for (let k = 1; k <= Math.max(1, n.attempts); k += 1) { if (n.attempts === 0) break; const sid = sessionIdOf(created.taskId, attemptId, n.id, k); const info = await ask({ op: 'inspect', sessionId: sid }); const ev = life.filter((e) => e.sessionId === sid); sessions.push({ attempt: k, ...sessionFacts(info), firstMessageAt: ev.find((e) => e.type === 'assistant/message') && ev.find((e) => e.type === 'assistant/message').at, turnEndAt: (ev.filter((e) => e.type === 'turn/end').pop() || {}).at }) }
+        for (let k = 1; k <= Math.max(1, n.attempts); k += 1) { if (n.attempts === 0) break; const sid = sessionIdOf(created.taskId, attemptId, n.id, k); const info = await ask({ op: 'inspect', sessionId: sid }); const ev = life.filter((e) => e.sessionId === sid); sessions.push({ attempt: k, ...sessionFacts(info), firstMessageAt: ev.find((e) => e.type === 'assistant/message') && ev.find((e) => e.type === 'assistant/message').at, turnEndAt: (ev.filter((e) => e.type === 'turn/end').pop() || {}).at, ...(await sessionDiagnostics(sid, ev)) }) }
         row.nodes.push({ id: n.id, title: n.title, dependsOn: n.dependsOn, state: n.state, attempts: n.attempts, workerRole: n.workerRole, route: n.route, changedFiles: n.changedFiles, conflicts: n.conflicts, merged: n.merged, scope: scopes.find((s) => s.agentId === n.agentId), sessions })
       }
     } else if (view.orchestration) {

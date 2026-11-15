@@ -251,6 +251,32 @@ async function main() {
     pass('false completion is impossible: a talk-only session has no candidate, a defective change fails verification and review, a candidate that drifts after verification is stale, an invalid reviewer reply never becomes a pass')
   }
 
+  // ───────────── 9b. the reviewer request policy (shared by Simple, Complex and Parallel through the Foundation) ─────────────
+  {
+    const POLICY = { maxOutputTokens: 4096, responseFormat: 'json_object', reasoningEffort: 'low', timeoutMs: 240000, fitInputToBudget: true }
+    const go = async (label, reviewMode, novaExtra) => {
+      const tstate = { calls: [], ...(reviewMode ? { reviewMode } : {}) }
+      const b = boot(label, { transport: H.makeTransport(tstate), novaExtra, steps: () => [{ tools: [{ write: ['add.js', H.GOOD] }] }] })
+      const s = await submit(b, 'k'); const r = await H.must(b.api, 'novaRun', P, { taskId: s.taskId, expectedRevision: s.revision })
+      const v = await H.must(b.api, 'novaVerify', P, { taskId: s.taskId, expectedRevision: r.revision, checks: ['unit'] })
+      return { b, s, v, review: tstate.calls.filter((x) => x.kind === 'review') }
+    }
+    let x = await go('policy-on', undefined, { reviewerPolicy: POLICY })
+    assert.deepEqual([x.v.verdict, x.v.reviewDisposition, x.review.length], ['passed', 'independent-pass', 1])
+    assert.deepEqual([x.review[0].maxOutputTokens, x.review[0].responseFormat, x.review[0].reasoningEffort, x.review[0].timeoutMs], [4096, 'json_object', 'low', 240000], 'the reviewer request carries the policy')
+    const st = await status(x.b.api, x.s.taskId); assert.equal(st.review.independent, true)
+    x = await go('policy-off', undefined, undefined)
+    assert.deepEqual([x.review[0].responseFormat, x.review[0].reasoningEffort, x.review[0].timeoutMs], [undefined, undefined, undefined], 'without a policy the reviewer request is unchanged')
+    for (const mode of ['truncated', 'prose', 'wrong-candidate', 'http']) {
+      const y = await go('policy-' + mode, mode, { reviewerPolicy: POLICY })
+      assert.notEqual(y.v.verdict, 'passed', mode + ': a malformed, truncated or unavailable review is never a pass under the policy'); assert.equal(y.review.length, 1, mode + ': one review request')
+      assert.equal((await y.b.api.novaComplete(P, { taskId: y.s.taskId, expectedRevision: y.v.revision })).error.code, 'COMPLETION_DENIED', mode)
+      await y.b.core.dispose()
+    }
+    await x.b.core.dispose()
+    pass('reviewer request policy through the Foundation: the review request carries the structured-output, effort, cap and timeout options; without a policy it is unchanged; truncated, prose, wrong-candidate and unavailable reviews never become a pass or a completion')
+  }
+
   // ───────────── 10. crash recovery, fencing and cancellation ─────────────
   {
     // (a) crash after the session intent / after bind: held on restart, charge kept, nothing re-run

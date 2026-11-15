@@ -44,6 +44,9 @@ const MAX_INPUT_CHARS = 16000
 // first live run hit a 400-token cap with no reply. Bounded, still N02-reserved.
 const DEFAULT_MAX_OUTPUT_TOKENS = 2048
 const MAX_FINDINGS = 20
+// With a reviewer policy the input is sized to the reviewer's OWN budget (never beyond it), up to this ceiling; without one the historical fixed cap applies.
+const INPUT_CHARS_CEILING = 120000
+const MIN_INPUT_CHARS = 2000
 
 const TEXT = /^[\x09\x0a\x0d\x20-\x7e -￿]*$/
 
@@ -134,16 +137,27 @@ function createReviewer(options) {
       if (!snapshot) { body = { outcome: 'unavailable', reason: 'snapshot-unavailable' } }
       else {
         const binding = { candidateId: p.candidateId, snapshotDigest: p.snapshotDigest }
-        const built = buildReviewInput(snapshot, binding, input.maxInputChars)
+        const maxOutputTokens = input.maxOutputTokens || DEFAULT_MAX_OUTPUT_TOKENS
+        // The review input is as large as the reviewer's remaining N02 budget allows (reservation = input upper bound + output cap): a larger candidate is
+        // shown in full where the budget permits and is otherwise truncated AND DISCLOSED, never silently cut at a fixed size that ignores the budget.
+        let maxChars = input.maxInputChars
+        if (input.fitInputToBudget === true) {
+          const scopeNow = admission.status(INTERNAL, input.taskId).budgets[reviewer.budgetId]
+          const remaining = scopeNow && scopeNow.remaining ? scopeNow.remaining.tokens : null
+          const ceiling = input.maxInputChars || INPUT_CHARS_CEILING
+          maxChars = remaining === null || remaining === undefined ? ceiling : Math.max(MIN_INPUT_CHARS, Math.min(ceiling, Math.floor((remaining - maxOutputTokens - 64) * 2 * 0.9)))
+        }
+        const built = buildReviewInput(snapshot, binding, maxChars)
+        const policy = { maxOutputTokens, responseFormat: input.responseFormat === 'json_object' ? 'json_object' : null, reasoningEffort: ['low', 'medium', 'high'].includes(input.reasoningEffort) ? input.reasoningEffort : null, timeoutMs: Number.isInteger(input.timeoutMs) ? input.timeoutMs : null, inputChars: built.chars, inputCharsAllowed: maxChars || MAX_INPUT_CHARS, fitInputToBudget: input.fitInputToBudget === true }
         const fresh = store.getTask(INTERNAL, input.taskId)
         const decision = admission.admit(INTERNAL, {
           taskId: input.taskId, attemptId: p.attemptId, expectedRevision: fresh.revision, idempotencyKey: 'rv-' + crypto.createHash('sha256').update(p.planId + ':' + check.checkId).digest('hex').slice(0, 40),
           principalId: reviewer.principalId || fresh.principalId, agent: { agentId: reviewer.agentId, role: reviewer.role }, budgetId: reviewer.budgetId, operation: 'model-call',
-          provider: reviewer.provider, model: reviewer.model, workspaceId: fresh.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(built.text) / 2), maxOutputTokens: input.maxOutputTokens || DEFAULT_MAX_OUTPUT_TOKENS },
+          provider: reviewer.provider, model: reviewer.model, workspaceId: fresh.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(built.text) / 2), maxOutputTokens },
         })
         if (decision.decision !== 'admitted') body = { outcome: 'unavailable', reason: 'admission:' + decision.decision + ':' + decision.reason }
         else {
-          const run = await adapter.run(decision.permit, { taskId: input.taskId, agentId: reviewer.agentId }, { input: built.text, sessionId: p.planId })
+          const run = await adapter.run(decision.permit, { taskId: input.taskId, agentId: reviewer.agentId }, { input: built.text, sessionId: p.planId, maxOutputTokens, ...(policy.responseFormat ? { responseFormat: policy.responseFormat } : {}), ...(policy.reasoningEffort ? { reasoningEffort: policy.reasoningEffort } : {}), ...(policy.timeoutMs ? { timeoutMs: policy.timeoutMs } : {}) })
           const identity = { agentId: reviewer.agentId, role: reviewer.role, provider: decision.permit.provider, model: decision.permit.model, permitId: decision.permit.permitId }
           if (run.ok) {
             const parsed = parseReview(run.text, binding)
@@ -155,6 +169,7 @@ function createReviewer(options) {
           } else if (run.code === 'outcome-uncertain') body = { outcome: 'interrupted', reason: 'review-outcome-uncertain', reviewer: identity, detail: run.detail }
           else if (run.stage === 'begin') body = { outcome: 'unavailable', reason: 'permit:' + run.code, reviewer: identity }
           else body = { outcome: 'unavailable', reason: 'provider:' + (run.code || 'error') + (run.status ? ':' + run.status : ''), reviewer: identity }
+          body.policy = policy   // what was asked of the reviewer, recorded with its result (audit and measurement)
         }
       }
     } catch (error) {

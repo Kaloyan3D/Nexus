@@ -93,7 +93,7 @@
         "levels": [
           "low"
         ],
-        "evidence": "docs/architecture/evidence/parallel/plan-probe.json"
+        "evidence": "docs/architecture/evidence/parallel/plan-probe.json ; docs/architecture/evidence/hardening/review-probe.json"
       },
       "pricing": null,
       "availability": {
@@ -146,8 +146,11 @@
         "maxOutputTokens": null
       },
       "reasoning": {
-        "configurable": false,
-        "levels": []
+        "configurable": true,
+        "levels": [
+          "low"
+        ],
+        "evidence": "docs/architecture/evidence/hardening/review-probe.json"
       },
       "pricing": null,
       "availability": {
@@ -155,7 +158,7 @@
         "verifiedAt": "2026-11-15",
         "evidence": "docs/architecture/evidence/complex/model-probe.json"
       },
-      "notes": "Slower on the probe (~7 s for a trivial answer); answered on the Responses route."
+      "notes": "Slower on the probe (~7 s for a trivial answer); answered on the Responses route. N03 reviewer: `reasoning.effort: low` + json_object verified on the Responses route (reviewer probe: 20/20 valid and substantively correct reviews in a median 4.6 s / ~420 output tokens, max 19.6 s / 815, versus 28-55 s / 3300-6700 output tokens at default effort; the 4096 default cap truncated 2/2 reviews of a 9.6K-char candidate)."
     },
     {
       "provider": "opencode-go",

@@ -346,6 +346,17 @@ async function main() {
     pass('N03 judges the integrated candidate, not the workers: workers that each succeeded but combine wrongly fail the deterministic check, a subtle defect only the independent reviewer sees fails the candidate (one review of one snapshot), an unavailable reviewer never counts as a pass, and completion is denied')
   }
 
+  // the registry-derived reviewer request policy applies to the ONE review of the integrated candidate; it changes the request only
+  {
+    const policy = P.ROLES.reviewerPolicy()
+    const on = boot(scratch, 'policy-on', { novaExtra: { reviewerPolicy: policy } }); const s = await submit(on, 'k'); const r = await run(on, s); const v = await verify(on, s.taskId, r.data.revision)
+    const review = on.state.calls.filter((c) => c.kind === 'review'); assert.deepEqual([v.data.verdict, review.length], ['passed', 1])
+    assert.deepEqual([review[0].maxOutputTokens, review[0].responseFormat, review[0].reasoningEffort, review[0].timeoutMs], [8192, 'json_object', 'low', 240000], 'the reviewer request of the integrated candidate carries the verified policy')
+    for (const mode of ['truncated', 'prose', 'http']) { const y = boot(scratch, 'policy-' + mode, { novaExtra: { reviewerPolicy: policy } }); y.state.reviewMode = mode; const ys = await submit(y, 'k'); const yr = await run(y, ys); const yv = await verify(y, ys.taskId, yr.data.revision); assert.notEqual(yv.data.verdict, 'passed', mode + ': never a pass under the policy'); assert.equal(yv.data.awaiting, 'review-resolution', mode); await y.core.dispose() }
+    await on.core.dispose()
+    pass('Parallel uses the registry-derived reviewer policy for the review of the integrated candidate; truncated, prose and unavailable reviews still never pass')
+  }
+
   // ───────────── 11. the destination is guarded: stale base, dirty workspace, in-process publish failure ─────────────
   {
     // the user edits the task workspace while the orchestrator is assessing: publish is refused, the edit survives, nothing is re-run

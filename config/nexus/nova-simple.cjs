@@ -410,13 +410,16 @@ function createNovaSimple(options) {
     disposers.push(ctx.on('session/event', (session, event) => {
       if (!session || !isBound(session.id) || !event) return
       const data = event.data || {}
+      // A session left bound after an unconfirmed outcome can still emit events after this host closed (or lost the store): that must never throw into the loop.
+      try {
       if (event.type === 'assistant/message') settleMessage({ sessionId: session.id, turn: data.turn, step: data.step, usage: data.usage, interrupted: data.interrupted === true, model: data.message && data.message.source && data.message.source.model })
       else if (event.type === 'turn/end') turnEnded(session.id)
+      } catch (error) { log({ event: 'nova-session-event-failed', type: event.type, error: String(error && error.code || error && error.message || error).slice(0, 120) }) }
     }))
     return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
   }
 
-  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, liveSessions: (taskId) => [...(byTask.get(taskId) || [])].map((id) => bindings.get(id)).filter(Boolean), admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES }

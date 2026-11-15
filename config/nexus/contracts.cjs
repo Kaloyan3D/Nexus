@@ -111,6 +111,13 @@ const RESERVED_STATES = Object.freeze(['ready_to_complete', 'complete'])
 /** Entered only through a dedicated API, never through the generic transition. */
 const DEDICATED_ENTRY = Object.freeze({ executing: 'openAttempt', candidate_frozen: 'registerCandidate' })
 const ATTEMPT_CLOSING_STATES = Object.freeze(['repair_pending', 'interrupted', 'complete'])
+/**
+ * A task held for an UNCERTAIN EFFECT may return to the state it was held from, but only through the dedicated `hold_released` record: every
+ * unresolved operation must have been resolved from trusted evidence first and a trusted `hold-release` observation must name the release.
+ * Holds for any other reason (a conflicting response, an interrupted verification, a test hold) are never released: they can only be abandoned.
+ */
+const HOLD_RELEASABLE_TO = Object.freeze(['executing', 'candidate_frozen', 'verifying', 'reviewing_or_exempt'])
+const HOLD_RELEASE_EVIDENCE_KIND = 'hold-release'
 const EFFECT_STATES = Object.freeze(['intended', 'succeeded', 'failed', 'held'])
 const EFFECT_OUTCOMES = Object.freeze(['succeeded', 'failed', 'uncertain'])
 const EFFECT_RESOLUTIONS = Object.freeze(['succeeded', 'failed'])
@@ -124,7 +131,7 @@ const TRUSTED_EVIDENCE_CLASSES = Object.freeze([EVIDENCE_CLASSES.observation, EV
 const VERDICTS = Object.freeze(['pass', 'fail', 'inconclusive'])
 const RECORD_TYPES = Object.freeze([
   'task_created', 'attempt_opened', 'candidate_registered', 'state_transition',
-  'effect_intent', 'effect_outcome', 'effect_conflict', 'effect_resolution',
+  'effect_intent', 'effect_outcome', 'effect_conflict', 'effect_resolution', 'hold_released',
   'evidence_recorded', 'budget_allocated', 'verification_planned', 'verification_verdict', 'completion_decided', 'integrity_event',
 ])
 
@@ -249,7 +256,7 @@ module.exports = {
   SCHEMA, NovaError, ID_PATTERNS, NOVA_IDENTITY, OP_KEY, SHA256_HEX, ZERO_HASH, KIND, LIMITS,
   newTaskId, newTaskInstanceId, newAttemptId, newOperationId, newEvidenceId, newBudgetId, newPlanId, isNovaIdentity,
   canonicalize, sha256Hex, digest,
-  STATES, TRANSITIONS, TERMINAL, RESERVED_STATES, DEDICATED_ENTRY, ATTEMPT_CLOSING_STATES,
+  STATES, TRANSITIONS, TERMINAL, RESERVED_STATES, DEDICATED_ENTRY, ATTEMPT_CLOSING_STATES, HOLD_RELEASABLE_TO, HOLD_RELEASE_EVIDENCE_KIND,
   EFFECT_STATES, EFFECT_OUTCOMES, EFFECT_RESOLUTIONS, REPLAY_POLICIES,
   EVIDENCE_CLASSES, TRUSTED_EVIDENCE_CLASSES, VERDICTS, RECORD_TYPES,
   validateManifest, snapshotDigest, candidateIdentity, candidateId,

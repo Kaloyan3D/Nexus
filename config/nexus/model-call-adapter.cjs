@@ -38,7 +38,7 @@ function createModelCallAdapter(options) {
     stats.calls += 1
     let response
     try {
-      response = await transport.call({ provider: permit.provider, model: permit.model, input: request.input, maxOutputTokens: Math.min(request.maxOutputTokens === undefined ? permit.maxOutputTokens : request.maxOutputTokens, permit.maxOutputTokens), sessionId: request.sessionId, ...(request.responseFormat === 'json_object' ? { responseFormat: 'json_object' } : {}), ...(['low', 'medium', 'high'].includes(request.reasoningEffort) ? { reasoningEffort: request.reasoningEffort } : {}) }, signal)
+      response = await transport.call({ provider: permit.provider, model: permit.model, input: request.input, maxOutputTokens: Math.min(request.maxOutputTokens === undefined ? permit.maxOutputTokens : request.maxOutputTokens, permit.maxOutputTokens), sessionId: request.sessionId, ...(request.responseFormat === 'json_object' ? { responseFormat: 'json_object' } : {}), ...(['low', 'medium', 'high'].includes(request.reasoningEffort) ? { reasoningEffort: request.reasoningEffort } : {}), ...(Number.isInteger(request.timeoutMs) && request.timeoutMs >= 1000 && request.timeoutMs <= 600000 ? { timeoutMs: request.timeoutMs } : {}) }, signal)
     } catch (error) {
       if (error && error.notSent === true) {
         const settled = admission.settle(INTERNAL, permit, { outcome: 'interrupted', error: 'not-sent' })

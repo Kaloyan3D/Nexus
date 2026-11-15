@@ -4,6 +4,8 @@ Branch `work/nova-parallel`, based on the approved Complex commit `fe2634af`. Lo
 Parallel is an **internal strategy**: it is not a public mode (the public product will expose only "Nexus Nova", which later chooses Simple, Complex or Parallel itself).
 Sentry (S01), automatic strategy selection, the unified frontend and the canaries (S03) are **not started**.
 
+> **Addendum (reliability hardening):** the held-task, reviewer, blocked-turn and regression-gate items raised in review are reported in `NEXUS-NOVA-PARALLEL-HARDENING-REPORT.md`. This report is otherwise unchanged and still records the first lane's timeout (§11).
+
 ## 1. What was asked, and what this package is
 
 Build real Nova Parallel on top of the approved Complex package: an explicit task DAG; one Controller-owned orchestrator coordinating several workers that really run at the same time; each worker with a stable identity, its own authorized workspace, its own N02 budget scope, a registry-routed model and a durable execution history; trusted integration of the workers' results with conflict detection; the **integrated** candidate verified by N03 (a worker's success is never task completion); safe recovery, cancellation, budgets and host fencing; OpenCode Go models only, behind the provider-neutral registry; real validation; measurements; documented verdict.

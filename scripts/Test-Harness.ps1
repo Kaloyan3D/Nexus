@@ -144,6 +144,8 @@ $suites = @(
     [ordered]@{ name='NexusNovaParallelRecovery'; script='tests/NexusNovaParallel.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaParallelRealHost'; script='tests/NexusNovaParallel.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaParallelHeavyTask'; script='tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaHold'; script='tests/NexusNovaHold.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaHoldParallel'; script='tests/NexusNovaHold.Parallel.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ControllerRequestBoundaryEffort'; script='tests/ControllerRequestBoundaryEffort.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseGovernorEffortRealHost'; script='tests/NexusMuseGovernorEffort.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     # P2-B2C session durability: format-v4 source kinds, protected-head notice ordering, identity ledger.

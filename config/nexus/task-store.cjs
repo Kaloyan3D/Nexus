@@ -88,7 +88,7 @@ function blankTask(taskId) {
     createdAt: null, updatedAt: null, state: null, seq: 0, headHash: C.ZERO_HASH, bytes: 0,
     attempts: new Map(), currentAttemptId: null, attemptOrdinal: 0,
     effects: new Map(), evidence: new Map(), attestationNonces: new Map(), opKeys: new Map(), budgets: new Map(), verifications: new Map(),
-    hold: null, completion: null, request: null, createdReceipt: null, integrity: [],
+    hold: null, holdReleases: [], completion: null, request: null, createdReceipt: null, integrity: [],
     health: 'ok', healthDetail: null, tornBytes: 0, tornDigest: null,
   }
 }
@@ -172,7 +172,7 @@ function reduce(task, r) {
       if (typeof r.kind !== 'string' || !C.KIND.test(r.kind) || !C.SHA256_HEX.test(String(r.paramsDigest))) bad('invalid effect body')
       if (!r.replay || !C.REPLAY_POLICIES.includes(r.replay.policy) || (r.replay.policy === 'safe-by-contract' && !(typeof r.replay.contractRef === 'string' && r.replay.contractRef))) bad('invalid replay declaration')
       if (r.candidateId !== null && (!attempt.candidate || attempt.candidate.candidateId !== r.candidateId)) bad('effect names a candidate the attempt does not have')
-      task.effects.set(r.opId, { opId: r.opId, opKey: r.opKey || null, kind: r.kind, attemptId: r.attemptId, candidateId: r.candidateId, paramsDigest: r.paramsDigest, params: r.params === undefined ? null : r.params, replay: { policy: r.replay.policy, contractRef: r.replay.contractRef || null }, state: 'intended', outcome: null, uncertain: false, conflict: false, heldReason: null, resolution: null, intentSeq: r.seq, outcomeReceipt: null })
+      task.effects.set(r.opId, { opId: r.opId, opKey: r.opKey || null, kind: r.kind, attemptId: r.attemptId, candidateId: r.candidateId, paramsDigest: r.paramsDigest, params: r.params === undefined ? null : r.params, replay: { policy: r.replay.policy, contractRef: r.replay.contractRef || null }, state: 'intended', outcome: null, uncertain: false, conflict: false, heldReason: null, resolution: null, intentSeq: r.seq, intentGen: r.gen || null, intentAt: r.at || null, outcomeReceipt: null })
       return
     }
     case 'effect_outcome': {
@@ -205,6 +205,20 @@ function reduce(task, r) {
       const evidence = task.evidence.get(r.evidenceId)
       if (!evidence || !evidence.trusted || evidence.operationId !== r.opId) bad('resolution needs trusted evidence bound to the operation')
       effect.state = r.resolution; effect.resolution = { resolution: r.resolution, evidenceId: r.evidenceId, seq: r.seq }; effect.uncertain = false
+      return
+    }
+    case 'hold_released': {
+      // The ONLY way out of `held` other than cancelling. Journal-enforced like the completion policy: replay and live commits apply the same rules.
+      const attempt = currentOpen()
+      if (task.state !== 'held' || !task.hold) bad('the task is not held')
+      if (!String(task.hold.reason).startsWith('uncertain-effect:')) bad('only a hold caused by an uncertain effect can be released')
+      if (!C.HOLD_RELEASABLE_TO.includes(task.hold.from) || r.to !== task.hold.from || r.from !== 'held') bad('a hold is released only back to the state it interrupted')
+      const unresolved = [...task.effects.values()].filter((e) => e.state === 'held' || (e.state === 'intended' && e.attemptId === attempt.attemptId))
+      if (unresolved.length) bad('operation ' + unresolved[0].opId + ' is unresolved')
+      const evidence = task.evidence.get(r.evidenceId)
+      if (!evidence || evidence.trusted !== true || evidence.kind !== C.HOLD_RELEASE_EVIDENCE_KIND || evidence.attemptId !== r.attemptId || evidence.operationId) bad('a release needs a trusted hold-release observation of this attempt')
+      task.holdReleases.push({ seq: r.seq, to: r.to, evidenceId: r.evidenceId, reason: task.hold.reason, at: r.at })
+      task.state = r.to; task.hold = null
       return
     }
     case 'evidence_recorded': {
@@ -863,6 +877,29 @@ function createTaskStore(options) {
     throw new NovaError('EFFECT_CONFLICT', 'a conflicting response was recorded; the operation and task are held', { receipt })
   }
 
+  /**
+   * Release a task held for an uncertain effect back to the state it was held from. N01 only records it: every unresolved operation must
+   * already be resolved from trusted evidence, and a trusted `hold-release` observation (operator provenance) must name the release.
+   */
+  function releaseHold(principal, input) {
+    authorizeWrite(principal)
+    checkOpKey(input.opKey)
+    const task = lookup(input.taskId)
+    const fp = fingerprint('releaseHold', { taskId: task.taskId, attemptId: input.attemptId, evidenceId: input.evidenceId })
+    const replayed = replayOf(task, input.opKey, fp)
+    if (replayed) return replayed
+    assertHealthy(task); assertWritable()
+    checkRevision(task, input.expectedRevision)
+    checkAttempt(task, input.attemptId, input.expectedAttemptRevision)
+    if (task.state !== 'held' || !task.hold) throw new NovaError('NOT_HELD', 'the task is not held')
+    if (!String(task.hold.reason).startsWith('uncertain-effect:') || !C.HOLD_RELEASABLE_TO.includes(task.hold.from)) throw new NovaError('HOLD_NOT_RELEASABLE', 'a hold for ' + String(task.hold.reason).split(':')[0] + ' cannot be released; it can only be abandoned', { reason: task.hold.reason })
+    const unresolved = [...task.effects.values()].filter((e) => e.state === 'held' || (e.state === 'intended' && e.attemptId === input.attemptId))
+    if (unresolved.length) throw new NovaError('UNRESOLVED_OPERATIONS', unresolved.length + ' operation(s) are still unresolved', { opIds: unresolved.slice(0, 20).map((e) => e.opId) })
+    const evidence = task.evidence.get(input.evidenceId)
+    if (!evidence || !evidence.trusted || evidence.kind !== C.HOLD_RELEASE_EVIDENCE_KIND || evidence.attemptId !== input.attemptId || evidence.operationId) throw new NovaError('EVIDENCE_UNTRUSTED', 'a release needs a trusted hold-release observation of this attempt')
+    return commit(task, 'hold_released', { attemptId: input.attemptId, from: 'held', to: task.hold.from, evidenceId: input.evidenceId }, { attemptId: input.attemptId, opKey: input.opKey, fp })
+  }
+
   /** Resolve a HELD operation from trusted evidence bound to it. Never from a claim. */
   function resolveEffect(principal, input) {
     authorizeWrite(principal)
@@ -910,7 +947,7 @@ function createTaskStore(options) {
   function view(task) {
     return Object.freeze(structuredClone({
       taskId: task.taskId, taskInstanceId: task.taskInstanceId, principalId: task.principalId, mode: task.mode, request: task.request, workspace: task.workspace, state: task.state, revision: task.seq,
-      hold: task.hold, health: task.health, healthDetail: task.healthDetail, headHash: task.headHash, createdAt: task.createdAt, updatedAt: task.updatedAt,
+      hold: task.hold, holdReleases: task.holdReleases, health: task.health, healthDetail: task.healthDetail, headHash: task.headHash, createdAt: task.createdAt, updatedAt: task.updatedAt,
       currentAttemptId: task.currentAttemptId, integrity: task.integrity, completion: task.completion || null,
       budgets: [...task.budgets.values()].map((budget) => ({ ...budget })),
       verifications: [...task.verifications.values()].map((v) => ({ ...v })),
@@ -1040,7 +1077,7 @@ function createTaskStore(options) {
     root, tasksDir, indexPath, epochPath, journalPath,
     open, close() { closed = true },
     createTask, openAttempt, registerCandidate, transition,
-    allocateBudget, planVerification, recordVerdict, previewCompletion, decideCompletion, beginEffect, settleEffect, resolveEffect,
+    allocateBudget, planVerification, recordVerdict, previewCompletion, decideCompletion, beginEffect, settleEffect, resolveEffect, releaseHold,
     recordClaim, recordObservation, recordAttestation,
     getTask, list, evidenceSummary, receiptFor,
     recover, acknowledgeRollback, rebuildIndex, reload, verifyIntegrity, health,

@@ -482,11 +482,13 @@ function createNovaParallel(options) {
       // can make no admitted request: that is a confirmed non-start (failed), not an uncertain effect that would hold the whole task.
       end = prompted ? { reason: 'unknown', error: text(error && error.message ? error.message : error, 200) } : { reason: 'aborted', error: 'setup-failed:' + text(error && error.message ? error.message : error, 160) }
     }
-    if (entry.cancelRequested && end && end.reason !== 'end' && end.reason !== 'aborted') { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } e.simple.unbindSession(sessionId) }
+    const confirmed = end && ['end', 'error', 'aborted'].includes(end.reason)
+    // An UNCONFIRMED session is stopped (best effort) and stays BOUND: it keeps passing through the Nova gates (no request is admitted while the task is
+    // held, tools stay default-deny and confined) instead of continuing unmanaged. Held-task resolution stops, observes and unbinds it.
+    if (!confirmed) { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
+    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmed) e.simple.unbindSession(sessionId) }
     entry.sessions.delete(sessionId); rc.active -= 1; slot.end = Date.now()
     fp('parallel:node-before-settle')
-    const confirmed = end && ['end', 'error', 'aborted'].includes(end.reason)
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
     jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: 'np-outcome-' + node.id + '-' + n, outcome, result: { nodeId: node.id, nodeAttempt: n, turnEnd: end && end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed' } : {}) })
     fp('parallel:node-after-settle')
@@ -614,7 +616,37 @@ function createNovaParallel(options) {
     return { ok: true, result: { writes: result.writes, deletes: result.deletes, digest: result.digest } }
   }
 
-  return Object.freeze({ strategy: STRATEGY, run, readiness, orchestrationView, stats: () => ({ orchestratorCalls: client.stats.orchestratorCalls, ...stats }), maxConcurrent, maxNodes, maxNodeAttempts })
+  // ── held-task resolution hooks (hold-resolution.cjs) ──────────────────────────────────────────────────────────────
+  /** What the Controller can observe about a held `workspace-publish`: where the destination is relative to the baseline and the integrated tree. */
+  async function classifyHeldEffect(host, view, effect) {
+    if (effect.kind !== 'workspace-publish') return null
+    try {
+      const attemptId = effect.attemptId; const jstore = host.parts().store
+      const baseEv = evidenceOf(view, BASELINE_KIND, attemptId).slice(-1)[0]
+      if (!baseEv) return { outcome: 'unknown', reason: 'there is no recorded baseline for this attempt', facts: {} }
+      const artifacts = W.createArtifactStore(path.join(jstore.root, 'parallel', view.taskId))
+      const baselineTree = W.treeOfManifest(artifacts.getJson('manifests', baseEv.payload.manifestDigest))
+      const tree = rebuildTree({ baselineTree, artifacts, attemptId, taskId: view.taskId }, view)
+      if (W.treeDigest(tree) !== effect.params.integratedTreeDigest) return { outcome: 'unknown', reason: 'the integrated tree rebuilt from the records is not the one this publish named', facts: {} }
+      const state = IN.classifyDestination(view.workspace.root, baselineTree, tree)
+      const facts = { destination: state, baselineTreeDigest: effect.params.baselineTreeDigest, integratedTreeDigest: effect.params.integratedTreeDigest }
+      if (state === 'integrated') return { outcome: 'confirmed-completed', basis: 'destination-equals-integrated-tree', reason: 'the task workspace is exactly the integrated tree: the publish took effect', facts }
+      if (state === 'baseline') return { outcome: 'confirmed-failed', basis: 'destination-equals-baseline', reason: 'the task workspace is exactly the baseline: nothing was published', facts }
+      let differing = []
+      try { differing = IN.diffTrees(W.scanTree(view.workspace.root), tree).slice(0, 20) } catch { differing = [] }
+      return { outcome: 'unknown', reason: 'the task workspace is neither the baseline nor the integrated tree (a partial publish, or edited since): restore or inspect it by hand, then abandon the task', facts: { ...facts, differsFromIntegrated: differing } }
+    } catch (error) { return { outcome: 'unknown', reason: 'the destination could not be classified: ' + text(error && error.code || error && error.message, 80), facts: {} } }
+  }
+  /** Every worker node must be accounted for before a Parallel hold is released: no node may still have an unresolved session. */
+  function releaseGuard(view) {
+    const planEv = evidenceOf(view, PLAN_KIND, view.currentAttemptId).slice(-1)[0]
+    if (!planEv) return []
+    const blockers = []
+    for (const n of planEv.payload.plan.nodes) { const last = sessionsOf(view, view.currentAttemptId, n.id).slice(-1)[0]; if (last && (last.state === 'held' || last.state === 'intended')) blockers.push('worker node ' + n.id + ' still has an unresolved session (' + last.state + ')') }
+    return blockers
+  }
+
+  return Object.freeze({ strategy: STRATEGY, run, readiness, orchestrationView, classifyHeldEffect, releaseGuard, stats: () => ({ orchestratorCalls: client.stats.orchestratorCalls, ...stats }), maxConcurrent, maxNodes, maxNodeAttempts })
 }
 
 module.exports = { createNovaParallel, parseAssessment, planPrompt, nodePrompt, assessPrompt, STRATEGY, PLAN_KIND, DECISION_KIND, BASELINE_KIND, NODE_RESULT_KIND, INTEGRATION_KIND, LIMITS }

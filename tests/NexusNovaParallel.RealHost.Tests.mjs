@@ -215,6 +215,65 @@ if (exitCode === 0 && (!only || only === 'F')) {
     assert.deepEqual(fs.readdirSync(t.ws).sort(), ['.git', 'README.md', 'add.js', 'shared.js'], 'the task workspace is untouched'); assert.ok(fs.readdirSync(path.join(wsRoot, t.taskId)).length === 2, 'both workers\' directories are retained (quarantined) for inspection')
     assert.equal((await ask({ op: 'verify', taskId: t.taskId, expectedRevision: st.revision, checks: ['unit'] })).error !== undefined, true); assert.equal((await ask({ op: 'complete', taskId: t.taskId, expectedRevision: st.revision })).error !== undefined, true)
     pass('F: SIGKILL of the host while two REAL worker sessions are live: the restarted host holds both unconfirmed sessions, admits nothing, re-runs nothing, leaves the task workspace untouched, keeps both worker directories, and refuses run, verify and complete')
+
+    // ───────────── G. the SAME held task, resolved by the authenticated operator: inspect -> confirm -> release -> resume on fresh sessions -> verify -> complete ─────────────
+    const insp = await ask({ op: 'inspectHold', taskId: t.taskId })
+    assert.deepEqual([insp.state, insp.releasable, insp.canRelease, insp.canAbandon], ['held', true, false, true], JSON.stringify([insp.hold, insp.releaseBlockers]))
+    const sessionOps = insp.heldOperations.filter((o) => o.kind === 'agent-session'); assert.equal(sessionOps.length, 2)
+    assert.ok(sessionOps.every((o) => o.issuedBy === 'previous-host-generation' && o.outcome === 'confirmed-failed' && o.allowed.includes('confirm')), 'both sessions belong to the dead host generation: the Controller can establish that nothing of them can still run: ' + JSON.stringify(sessionOps.map((o) => [o.outcome, o.basis])))
+    assert.ok(insp.heldOperations.every((o) => o.outcome !== 'unknown'), 'nothing is left unknown: ' + JSON.stringify(insp.heldOperations.map((o) => [o.kind, o.outcome])))
+    const remaining = (view) => view.budget.scopes.reduce((n, s) => n + s.remaining.tokens, 0)
+    const budgetBefore = remaining(await ask({ op: 'task', taskId: t.taskId }))
+    // the operator cannot release without resolving: nothing was replayed by merely asking
+    assert.equal((await ask({ op: 'metrics' })).simple.requestsAdmitted, 0, 'inspection admitted and started nothing')
+    const res = await ask({ op: 'resolveHold', taskId: t.taskId, expectedRevision: insp.revision, decisions: insp.heldOperations.map((o) => ({ opId: o.opId, decision: 'confirm' })), release: true, reason: 'the host was SIGKILLed under both workers; confirmed by the Controller' })
+    assert.ok(!res.error, JSON.stringify(res.error)); assert.ok(res.results.every((r) => r.ok), JSON.stringify(res.results)); assert.equal(res.release && res.release.released, true, JSON.stringify(res.release)); assert.equal(res.state, 'executing', 'released to where the hold came from')
+    const afterRelease = await ask({ op: 'task', taskId: t.taskId })
+    assert.ok(remaining(afterRelease) <= budgetBefore, 'resolution never refunds uncertain consumption without usage evidence'); assert.equal((await ask({ op: 'metrics' })).simple.requestsAdmitted, 0, 'releasing admitted nothing: no worker was replayed by the release')
+    const after = await ask({ op: 'inspectHold', taskId: t.taskId }); assert.equal(after.holdReleases, 1); assert.ok(after.holdEvidence.some((e) => e.kind === 'hold-release' && e.operatorId === 'dev-host') && after.holdEvidence.some((e) => e.kind === 'hold-resolution' && e.operatorId === 'dev-host'), 'the resolution and the release carry the operator provenance: ' + JSON.stringify(after.holdEvidence))
+    // the run resumes on FRESH worker sessions (attempt 2 of each node), never the dead ones; the plan is durable so the orchestrator is only asked to assess
+    await ask({ op: 'scriptNodes', scripts: { k1: [[tool('edit', { file_path: 'add.js', old_string: 'a - b', new_string: 'a + b' }), tool('write', { file_path: 'k1.txt', content: 'k1' }), { text: 'k1 done.' }]], k2: [[tool('write', { file_path: 'k2.txt', content: 'k2' }), { text: 'k2 done.' }]] } })
+    await ask({ op: 'scriptOrchestrator', assess: ['{"decision":"ready","reason":"both parts were redone after the operator resolved the hold"}'] })
+    const resumed = await ask({ op: 'run', taskId: t.taskId, expectedRevision: afterRelease.revision }); assert.ok(!resumed.error, JSON.stringify(resumed.error))
+    assert.deepEqual([resumed.decision, resumed.nodes.map((n) => n.state)], ['ready', ['integrated', 'integrated']], JSON.stringify(resumed))
+    assert.deepEqual(['add.js', 'k1.txt', 'k2.txt'].map((f) => fs.existsSync(path.join(t.ws, f))), [true, true, true], 'the integrated result was published')
+    assert.ok(read(t.ws, 'add.js').includes('a + b'))
+    const v2 = await ask({ op: 'verify', taskId: t.taskId, expectedRevision: resumed.revision, checks: ['unit'] }); assert.equal(v2.verdict, 'passed', JSON.stringify(v2))
+    const fin = await ask({ op: 'task', taskId: t.taskId }); const done = await ask({ op: 'complete', taskId: t.taskId, expectedRevision: fin.revision }); assert.equal(done.state, 'complete', JSON.stringify(done))
+    assert.equal((await ask({ op: 'metrics' })).open, 0, 'no admitted request is left open')
+    pass('G: the same SIGKILL-held task is inspected, resolved by the operator (both dead sessions confirmed by the Controller, budget not refunded, provenance recorded), released to running, resumed on fresh sessions without replaying the dead ones, integrated, published, verified and completed')
+  } catch (error) {
+    exitCode = 1
+    console.error('FAIL: ' + (error && error.stack ? error.stack : error)); try { console.error('host stderr tail: ' + host.stderr.slice(-3000)) } catch { /* none */ }
+  } finally { try { if (host) await host.stop() } catch { /* already gone */ } }
+}
+
+// ───────────── H. DIAGNOSTIC STRESS for the unexplained `blocked` worker turns: repeated concurrent three-worker starts on the real host ─────────────
+// A `blocked` turn end means a gate on agent/pre-step refused the step before any model request. The original live episode (two of three concurrent workers,
+// 114-128 s after start, no admitted request) was not reproduced anywhere. This group is the deterministic reproduction attempt on the REAL gate chain
+// (Controller host gate + legacy bridge + EMv2/Muse plane): several rounds of three simultaneous worker starts; the outermost pre-step recorder shows what
+// every gate chain decided and how long it took. A defect would show as a refusal, a thrown gate, a turn that is not `completed`, or a stalled chain.
+if (exitCode === 0 && (!only || only === 'H')) {
+  try {
+    await boot({ maxConcurrent: 3 })
+    const ROUNDS = Number(process.env.NEXUS_RH_ROUNDS || 4); const all = []
+    for (let round = 1; round <= ROUNDS; round += 1) {
+      const t = await newTask('h' + round)
+      const one = (id, file) => [[tool('write', { file_path: file, content: id + ' round ' + round + '\n' }), { text: id + ' done.' }]]
+      await ask({ op: 'scriptNodes', scripts: { w1: one('w1', 'w1.txt'), w2: one('w2', 'w2.txt'), w3: one('w3', 'w3.txt') } })
+      await ask({ op: 'scriptOrchestrator', plan: planOf([nodeOf('w1', { paths: ['w1.txt'] }), nodeOf('w2', { paths: ['w2.txt'] }), nodeOf('w3', { paths: ['w3.txt'] })]), assess: ['{"decision":"ready","reason":"three files written"}'] })
+      const run = await ask({ op: 'run', taskId: t.taskId, expectedRevision: t.revision }); assert.ok(!run.error, 'round ' + round + ': ' + JSON.stringify(run.error))
+      assert.deepEqual([run.decision, run.nodes.map((n) => n.state), run.concurrency.peak], ['ready', ['integrated', 'integrated', 'integrated'], 3], 'round ' + round + ': three real sessions in flight together and all integrated')
+      const attemptId = (await ask({ op: 'task', taskId: t.taskId })).attempt.attemptId
+      for (const id of ['w1', 'w2', 'w3']) { const s = await ask({ op: 'inspect', sessionId: sessionIdOf(t.taskId, attemptId, id, 1) }); assert.deepEqual(s.turnEnds, ['completed'], 'round ' + round + ' ' + id + ': the turn completed, it was not blocked'); all.push(sessionIdOf(t.taskId, attemptId, id, 1)) }
+    }
+    const trace = (await ask({ op: 'preStepTrace', limit: 600 })).entries.filter((e) => all.includes(e.sessionId))
+    assert.ok(trace.length >= all.length, 'the pre-step recorder saw every worker session: ' + trace.length)
+    const decisions = trace.reduce((o, e) => { o[e.decision] = (o[e.decision] || 0) + 1; return o }, {}); assert.deepEqual(Object.keys(decisions), ['enter'], 'every worker step was let through (decision enter); no gate refused or threw: ' + JSON.stringify(decisions))
+    const first = trace.filter((e) => e.step === 1); const maxFirst = Math.max(...first.map((e) => e.ms)); assert.ok(maxFirst < 30000, 'no first-step gate chain stalled: ' + maxFirst + ' ms')
+    const refusals = (await ask({ op: 'controllerLog', sessionIds: all, limit: 200 })).lines.filter((l) => /refused|inconclusive|held|blocked/i.test(String(l.event))); assert.deepEqual(refusals, [], 'the Controller logged no refusal for any worker session')
+    console.log('DIAG(H): ' + JSON.stringify({ rounds: ROUNDS, workerSessions: all.length, firstStepGateMs: { min: Math.min(...first.map((e) => e.ms)), max: maxFirst }, legacyBridge: await ask({ op: 'legacyStats' }) }))
+    pass('H: ' + ROUNDS + ' rounds of three simultaneous REAL worker starts: every first step passed the real gate chain (no refusal, no throw, no stall), every turn completed, nothing was blocked; the pre-step gate timings and legacy-bridge counters are recorded')
   } catch (error) {
     exitCode = 1
     console.error('FAIL: ' + (error && error.stack ? error.stack : error)); try { console.error('host stderr tail: ' + host.stderr.slice(-3000)) } catch { /* none */ }

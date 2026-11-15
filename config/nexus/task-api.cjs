@@ -67,7 +67,7 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
@@ -77,7 +77,7 @@ const OWNER_PRINCIPAL_ID = 'local-owner'
 // The ONE definition of the host-derived owner principal. The IPC transport
 // (CLI) and the GUI route both call this; neither lets a client choose it, and
 // both therefore carry exactly the same capabilities.
-const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate'])
+const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate', 'nova:resolve'])
 function localOwnerPrincipal(via) { return Object.freeze({ kind: 'local-owner', via, capabilities: OWNER_CAPABILITIES }) }
 const NOVA_TASK_ID = /^nv_[0-9a-f]{32}$/
 const NOVA_KEY = /^[A-Za-z0-9._:-]{1,100}$/
@@ -795,6 +795,32 @@ function createTaskApi(options) {
   const novaCancel = (principal, input) => novaOperation(principal, 'novaCancel', input, [], (actor) => core.nova.cancel(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaComplete = (principal, input) => novaOperation(principal, 'novaComplete', input, [], (actor) => core.nova.complete(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], (actor) => core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
+  // HELD-TASK RESOLUTION (authenticated, Controller-owned). Resolving or abandoning needs `nova:resolve`, which only the host-derived local-owner
+  // principal carries (never a plugin principal), and the operator named in the journal is derived HERE from that principal, never from the request.
+  const holdActor = (principal) => ({ ...novaActor(principal), via: principal.kind === 'internal' ? 'internal' : principal.via })
+  const DECISION_OPID = /^nop_[0-9a-f]{32}$/
+  async function novaInspectHold(principal, input) {
+    const denied = authorize(principal, 'novaInspectHold'); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, 'novaInspectHold')
+    if (!strictFields(input, ['taskId'])) return fail('USAGE', 'novaInspectHold accepts taskId only.')
+    const located = await locate(principal, input); if (located.error) return located.error
+    if (!located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'novaInspectHold applies to Nova Foundation tasks only.', false, { reason: 'not-a-nova-task' })
+    return fromResult(await core.nova.inspectHold(holdActor(principal), { taskId: input.taskId }))
+  }
+  const decisionsValid = (d) => Array.isArray(d) && d.length >= 0 && d.length <= 64 && d.every((x) => strictFields(x, ['opId', 'decision']) && typeof x.opId === 'string' && DECISION_OPID.test(x.opId) && ['confirm', 'assert-failed'].includes(x.decision))
+  const reasonValid = (r) => typeof r === 'string' && r.trim() !== '' && r.length <= 300
+  function novaResolveHold(principal, input) {
+    if (principal && principal.kind === 'local-owner' && !authorize(principal, 'novaResolveHold') && input && typeof input === 'object') {
+      if (!decisionsValid(input.decisions)) return Promise.resolve(fail('USAGE', 'decisions must be up to 64 of {opId, decision: confirm|assert-failed}.'))
+      if (!reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'a resolution needs a reason of 1-300 characters.'))
+      if (input.release !== undefined && typeof input.release !== 'boolean') return Promise.resolve(fail('USAGE', 'release must be true or false.'))
+    }
+    return novaOperation(principal, 'novaResolveHold', input, ['decisions', 'release', 'reason'], (actor) => core.nova.resolveHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, decisions: input.decisions, release: input.release === true, reason: input.reason }))
+  }
+  function novaAbandon(principal, input) {
+    if (principal && principal.kind === 'local-owner' && !authorize(principal, 'novaAbandon') && input && typeof input === 'object' && !reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'abandoning a task needs a reason of 1-300 characters.'))
+    return novaOperation(principal, 'novaAbandon', input, ['reason'], (actor) => core.nova.abandonHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
+  }
   const novaVerify = (principal, input) => {
     if (input && typeof input === 'object' && input.checks !== undefined && !(Array.isArray(input.checks) && input.checks.length <= 16 && input.checks.every((id) => typeof id === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(id)))) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'checks must be up to 16 catalog check ids.'))
     if (input && typeof input === 'object' && input.review !== undefined && !['required', 'none'].includes(input.review)) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'review must be required or none.'))
@@ -822,6 +848,9 @@ function createTaskApi(options) {
     novaOverride,
     novaComplete,
     novaCancel,
+    novaInspectHold,
+    novaResolveHold,
+    novaAbandon,
     metrics: () => ({ ...metrics }),
   })
 }

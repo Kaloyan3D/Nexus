@@ -45,6 +45,7 @@ const verificationModule = require('./verification.cjs')
 const reviewModule = require('./review.cjs')
 const snapshots = require('./snapshot.cjs')
 const { createModelCallAdapter } = require('./model-call-adapter.cjs')
+const holdModule = require('./hold-resolution.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const MODE = 'nova-foundation'
@@ -344,10 +345,13 @@ function createNovaFoundation(options) {
       if (error && error.name === 'SimulatedCrash') throw error
       end = { reason: 'unknown', error: String(error && error.message ? error.message : error).slice(0, 200) }
     }
-    if (entry.cancelRequested && end.reason !== 'end') {
+    const confirmedEnd = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted')
+    // A session whose end is NOT confirmed is stopped (best effort) and stays BOUND: it keeps passing through the Nova gates (no request is admitted
+    // while the task is held, tools stay default-deny and confined) instead of continuing unmanaged. Held-task resolution stops and unbinds it.
+    if (entry.cancelRequested ? end.reason !== 'end' : !confirmedEnd) {
       try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ }
     }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } e.simple.unbindSession(sessionId) }
+    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmedEnd) e.simple.unbindSession(sessionId) }
     live.delete(input.taskId)
     faultPoint('run:before-settle')
     // Only a confirmed turn end proves the agent stopped. Anything else leaves the effect UNCERTAIN (held, never re-run).
@@ -366,7 +370,7 @@ function createNovaFoundation(options) {
   async function cancel(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
     const entry = live.get(input.taskId)
-    if (!entry) return fail('NOT_CANCELLABLE', 'The task has no live session in this host. A held task cannot be cancelled or resolved in this version.', { reason: 'no-live-session' })
+    if (!entry) return fail('NOT_CANCELLABLE', 'The task has no live session in this host. A held task is inspected and resolved with novaInspectHold / novaResolveHold, or closed with novaAbandon (operator only).', { reason: 'no-live-session' })
     // A stop request is a safety control: it is deliberately NOT revision-gated (the revision moves with every
     // model request of the running session). It targets the one live session of this task in this host.
     entry.cancelRequested = true
@@ -374,6 +378,35 @@ function createNovaFoundation(options) {
     const liveSessions = entry.sessions ? [...entry.sessions] : entry.sessionId ? [entry.sessionId] : []
     for (const sessionId of liveSessions) { try { await sessionPorts().cancelTurn(sessionId) } catch { /* the run observes the outcome */ } }
     return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId || null, ...(entry.sessions ? { sessions: liveSessions.length } : {}), note: liveSessions.length ? 'The stop is confirmed only when each session ends; until then the outcome is unknown.' : 'No worker session has started yet; the run stops before starting one.' })
+  }
+
+  // ── held-task resolution: inspect / resolve / abandon (authenticated, Controller-owned; see hold-resolution.cjs) ──
+  function holdContext(view, actor) {
+    const cfg = STRATEGY_KINDS.has(config.executorKind) ? strategyConfig() : (config.executorKind === EMV2_KIND ? config.emv2 : null)
+    return { parts, view, taskId: view.taskId, generation: parts.generation, simple: cfg && cfg.simple, ports: cfg && cfg.ports, driver: cfg && cfg.driver, host: complexHost(), actor, faultPoint, attemptOf, viewOf: () => viewOf(view.taskId), stopTimeoutMs: config.holdStopTimeoutMs }
+  }
+  async function inspectHold(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    try { return ok(await holdModule.inspect(holdContext(loc.view, actor))) } catch (error) { return mapError(error) }
+  }
+  async function resolveHold(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const view = viewOf(input.taskId)
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+      const r = await holdModule.resolve(holdContext(view, actor), input)
+      return r.ok ? ok(r.data) : fail(r.code, r.message, r.details)
+    })
+  }
+  async function abandonHold(actor, input) {
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const view = viewOf(input.taskId)
+      const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+      const r = await holdModule.abandon(holdContext(view, actor), input)
+      return r.ok ? ok(r.data) : fail(r.code, r.message, r.details)
+    })
   }
 
   // ── verify: capture -> plan -> checks -> review -> verdict (resumable) ──
@@ -442,7 +475,7 @@ function createNovaFoundation(options) {
           const state = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
           if (!state || state.state === 'missing') {
             const reviewerBudget = viewOf(input.taskId).budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
-            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: agents.reviewer.provider, model: agents.reviewer.model }, maxOutputTokens: config.reviewerMaxOutputTokens })
+            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: agents.reviewer.provider, model: agents.reviewer.model }, maxOutputTokens: (config.reviewerPolicy && config.reviewerPolicy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(config.reviewerPolicy ? { responseFormat: config.reviewerPolicy.responseFormat || undefined, reasoningEffort: config.reviewerPolicy.reasoningEffort || undefined, timeoutMs: config.reviewerPolicy.timeoutMs || undefined, fitInputToBudget: config.reviewerPolicy.fitInputToBudget === true } : {}) })
             faultPoint('verify:after-review')
           }
           const after = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
@@ -562,7 +595,7 @@ function createNovaFoundation(options) {
       execution: { effects: view.effects.filter((e) => e.kind !== 'model-permit').map((e) => ({ opId: e.opId, kind: e.kind, state: e.state, executorKind: e.params && e.params.executorKind ? e.params.executorKind : null })), synthetic: view.effects.some((e) => e.kind === 'workspace-execution') },
       budget,
       verification,
-      review: { required: Boolean(reviewCheck && reviewCheck.required), outcome: reviewResult ? reviewResult.payload.outcome : null, reason: reviewResult ? reviewResult.payload.reason || null : null, independent: reviewResult ? reviewResult.payload.independent === true : null, disposition: plan && plan.verdict ? plan.verdict.reviewDisposition : null, override: overrideEvidence ? { operatorId: overrideEvidence.payload.operatorId, reason: overrideEvidence.payload.reason } : null },
+      review: { required: Boolean(reviewCheck && reviewCheck.required), outcome: reviewResult ? reviewResult.payload.outcome : null, reason: reviewResult ? reviewResult.payload.reason || null : null, independent: reviewResult ? reviewResult.payload.independent === true : null, disposition: plan && plan.verdict ? plan.verdict.reviewDisposition : null, inputTruncated: reviewResult ? reviewResult.payload.inputTruncated === true : null, policy: reviewResult && reviewResult.payload.policy ? reviewResult.payload.policy : null, override: overrideEvidence ? { operatorId: overrideEvidence.payload.operatorId, reason: overrideEvidence.payload.reason } : null },
       completion: { decided: view.completion || null, policy: preview },
       evidence: counts,
       hold: view.hold,
@@ -602,7 +635,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, workspaceOf, close, cancel, submit, run, verify, override, complete, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

@@ -55,7 +55,8 @@ function createResponsesTransport(options) {
       else if (['low', 'medium', 'high'].includes(request.reasoningEffort)) body.reasoning = { effort: request.reasoningEffort }   // per request: only for a model the registry marks reasoning-configurable
       if (options.jsonObject || request.responseFormat === 'json_object') body.text = { format: { type: 'json_object' } }   // per request: only for a model the registry marks json-object capable
       const headers = { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'x-opencode-session': request.sessionId || crypto.randomUUID(), ...(options.headers || {}) }
-      const timeout = AbortSignal.timeout(timeoutMs)
+      // a per-request timeout (bounded) lets a strategy give a slow reasoning reviewer more time than a short orchestrator call, without raising the global default
+      const timeout = AbortSignal.timeout(Number.isInteger(request.timeoutMs) && request.timeoutMs >= 1000 && request.timeoutMs <= 600000 ? request.timeoutMs : timeoutMs)
       let response
       stats.requests += 1
       try {

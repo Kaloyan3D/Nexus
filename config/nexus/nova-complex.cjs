@@ -288,8 +288,10 @@ function createNovaComplex(options) {
       if (error && error.name === 'SimulatedCrash') throw error
       end = { reason: 'unknown', error: String(error && error.message ? error.message : error).slice(0, 200) }
     }
-    if (entry.cancelRequested && (!end || end.reason !== 'end' || finalDecision === null || finalDecision.decision === 'continue')) { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } e.simple.unbindSession(sessionId) }
+    const confirmedEnd = Boolean(end) && ['end', 'error', 'aborted'].includes(end.reason)
+    // An unconfirmed session is stopped (best effort) and stays BOUND (still gated; held-task resolution stops and unbinds it) rather than running unmanaged.
+    if ((entry.cancelRequested && (!end || end.reason !== 'end' || finalDecision === null || finalDecision.decision === 'continue')) || !confirmedEnd) { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
+    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmedEnd) e.simple.unbindSession(sessionId) }
     host.faultPoint('complex:before-settle')
     const confirmed = end && ['end', 'error', 'aborted'].includes(end.reason)
     const heldByOrchestrator = orchestrationFailure && orchestrationFailure.code === 'OUTCOME_UNCERTAIN'

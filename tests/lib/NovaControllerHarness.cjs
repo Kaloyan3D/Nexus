@@ -32,7 +32,7 @@ const SUBTLE = 'exports.add = (a, b) => (a === 0 ? b : a + b) // reviewer-only d
 function makeTransport(state) {
   return {
     async call(request) {
-      state.calls.push({ model: request.model, kind: /candidateId: /.test(request.input) ? 'review' : 'engineer', maxOutputTokens: request.maxOutputTokens })
+      state.calls.push({ model: request.model, kind: /candidateId: /.test(request.input) ? 'review' : 'engineer', maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs })
       const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
       const m = /candidateId: (\S+)/.exec(request.input)
       if (!m) {
@@ -47,6 +47,7 @@ function makeTransport(state) {
       if (mode === 'drop') throw new Error('socket hang up')
       if (mode === 'prose') return { ok: true, text: 'looks fine to me', usage, reportedModel: request.model }
       if (mode === 'http') return { ok: false, status: 503, error: 'down' }
+      if (mode === 'truncated') return { ok: true, text: '', finish: { status: 'incomplete', reason: 'max_output_tokens', truncated: true }, usage: { tokens: { input: 100, output: 400, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
       if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId: 'cand_' + 'f'.repeat(64), snapshotDigest, verdict: 'pass' }) }
       if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'always-pass') return reply({ verdict: 'pass' })

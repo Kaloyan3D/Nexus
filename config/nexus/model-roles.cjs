@@ -26,6 +26,8 @@ const STRATEGIES = Object.freeze(['simple', 'complex', 'parallel'])
 const REQUIRED_ROLES = Object.freeze({ simple: ['primaryWorker', 'reviewer'], complex: ['orchestrator', 'primaryWorker', 'reviewer'], parallel: ['orchestrator', 'primaryWorker', 'secondaryWorker', 'reviewer'] })
 const STATUS = Object.freeze(['verified', 'unverified', 'unavailable'])
 const SCHEMA = 'nexus.nova-models/1'
+/** Bounded defaults of the reviewer policy (set from the live reviewer probe, docs/architecture/evidence/hardening/review-probe*.json). */
+const REVIEWER_DEFAULTS = Object.freeze({ maxOutputTokens: 8192, timeoutMs: 240000 })
 
 /**
  * @param {object} document the registry document (config/nexus/nova-models.json)
@@ -110,6 +112,24 @@ function loadModelRoles(document, options = {}) {
     return Object.freeze({ role, provider: r.provider, model: r.model })
   }
 
+  const routedModel = (role) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return m && m.availability && m.availability.status === 'verified' ? m : null }
+  /**
+   * The reusable N03 REVIEWER REQUEST POLICY for the model routed to the reviewer role: only options the registry VERIFIED for that model are asked
+   * for (structured output, a reasoning-effort level), a bounded output cap and call timeout, and review input sized to the reviewer's own budget.
+   * Simple, Complex and Parallel compositions all hand the same object to the Foundation (`config.reviewerPolicy`); a model without the verified
+   * options gets the unchanged request. The strict review schema and its fail-closed handling are not part of it and cannot be changed by it.
+   */
+  const reviewerPolicy = (o = {}) => {
+    const m = routedModel('reviewer'); const level = ['low', 'medium', 'high'].includes(o.reasoningEffort) ? o.reasoningEffort : 'low'
+    return Object.freeze({
+      maxOutputTokens: Number.isInteger(o.maxOutputTokens) && o.maxOutputTokens > 0 ? o.maxOutputTokens : REVIEWER_DEFAULTS.maxOutputTokens,
+      timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : REVIEWER_DEFAULTS.timeoutMs,
+      responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
+      reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),
+      fitInputToBudget: true,
+    })
+  }
+
   const frozenProblems = Object.freeze([...problems])
   return Object.freeze({
     ok: frozenProblems.length === 0, problems: frozenProblems, route, catalog,
@@ -118,6 +138,7 @@ function loadModelRoles(document, options = {}) {
     supports: (role, capability) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && (m.capabilities || []).includes(capability)) },
     /** May a reasoning-effort level be requested from the model currently routed for `role`? Only where the registry VERIFIED the model accepts it (reasoning.configurable + the level). Never throws. */
     reasoningEffort: (role, level) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level)) },
+    reviewerPolicy,
     /** The restriction handed to N02 so a strategy's calls can only reach its active provider pool. */
     restrictionsFor: (strategy) => ({ allowProviders: [...(active[strategy] || [])] }),
     /** Independence facts for review provenance: model-family independence is NOT implied by a separate session. */

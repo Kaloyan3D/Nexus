@@ -92,6 +92,16 @@ let detach = null
 const lifecycle = []
 const agentErrors = []
 ctx.on('agent/error', (payload) => { try { const e = payload && (payload.error || payload); agentErrors.push({ session: payload && payload.agent && payload.agent.session && payload.agent.session.id, message: String(e && e.message || e).replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 400), code: e && e.code }) } catch { /* diagnostics only */ } })
+// DIAGNOSTICS for a turn that ends `blocked` (a gate on agent/pre-step refused the step before any model request): the OUTERMOST pre-step wrapper records,
+// per session step, how long the whole gate chain took and what it decided (no content, no credential); with the Controller's own refusal log lines and the
+// legacy-CLI bridge statistics this tells which gate refused and whether the gate chain was slow or contended.
+const preStepTrace = []
+ctx.on('agent/pre-step', async (payload, next) => {
+  const session = payload && payload.agent && payload.agent.session
+  const entry = { sessionId: session && session.id, step: payload && payload.step, at: Date.now() }
+  try { entry.legacyInFlightAtStart = core && core.legacy && core.legacy.stats().inFlight } catch { /* diagnostics only */ }
+  try { const r = await next(); entry.ms = Date.now() - entry.at; entry.decision = (r && r.kind) || 'continue'; return r } catch (error) { entry.ms = Date.now() - entry.at; entry.decision = 'threw'; entry.thrown = String(error && (error.code || error.message) || error).slice(0, 160); throw error } finally { if (preStepTrace.length < 600) preStepTrace.push(entry) }
+}, { prepend: true })
 const turnEnds = new Map()   // sessionId -> { promise, resolve }
 const nodeScripts = {}       // Nova Parallel: nodeId -> [scripted steps of attempt 1, attempt 2, ...]
 ctx.on('session/event', (session, event) => {
@@ -148,6 +158,15 @@ async function inspectSession(sessionId) {
   }
 }
 
+/** The hold-resolution port: what the DURABLE DSH session record shows about a session. In this development host the agent loop lives in the host process, so a record without a turn end belongs to a dead loop: it is not reported (the restart rule applies). */
+async function recordOfSession(sessionId) {
+  const info = await inspectSession(sessionId)
+  if (info.turnEnds && info.turnEnds.length) { const last = info.turnEnds[info.turnEnds.length - 1]; return { status: 'ended', turnEnd: classifyKind(last) } }
+  if (!info.rawEvents) return { status: 'absent' }
+  return null
+}
+const classifyKind = (kind) => { const k = String(kind || '').toLowerCase(); return ['completed', 'end', 'done'].includes(k) ? 'completed' : k || 'unknown' }
+
 async function handle(msg) {
   switch (msg.op) {
     case 'configure': {
@@ -167,8 +186,9 @@ async function handle(msg) {
           async prompt(r) { await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
           async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
           async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
+          async inspectSession(sessionId) { return recordOfSession(sessionId) },
         }
-        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined) }
+        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy && typeof msg.reviewerPolicy === 'object' ? { reviewerPolicy: msg.reviewerPolicy } : {}) }
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -205,11 +225,12 @@ async function handle(msg) {
         },
         async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
         async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
+          async inspectSession(sessionId) { return recordOfSession(sessionId) },
         async progressDigest(sessionId) { const info = await inspectSession(sessionId); return { toolCalls: info.toolCalls.slice(-30), bashCommands: info.commands.slice(-8), lastMessage: info.lastText, turnsEnded: info.turnEnds.length } },
       }
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined),
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }),
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -247,10 +268,11 @@ async function handle(msg) {
         async prompt(r) { await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
         async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
         async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
+          async inspectSession(sessionId) { return recordOfSession(sessionId) },
       }
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -275,6 +297,17 @@ async function handle(msg) {
     case 'run': { const r = await foundation.run(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision }); return r.ok ? r.data : { error: r } }
     case 'verify': { const r = await foundation.verify(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision, checks: msg.checks }); return r.ok ? r.data : { error: r } }
     case 'complete': { const r = await foundation.complete(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision }); return r.ok ? r.data : { error: r } }
+    case 'preStepTrace': return { entries: preStepTrace.filter((e) => !msg.sessionId || e.sessionId === msg.sessionId).slice(-(msg.limit || 200)) }
+    case 'legacyStats': { try { return core && core.legacy ? core.legacy.stats() : { unavailable: true } } catch (error) { return { error: String(error && error.message || error).slice(0, 160) } } }
+    case 'controllerLog': {
+      // the Controller's own refusal/health log lines for the given sessions (bounded, credential-shaped text removed); never message content
+      const want = new Set(Array.isArray(msg.sessionIds) ? msg.sessionIds : []); const lines = []
+      try { for (const line of fs.readFileSync(path.join(process.env.DSH_HOME, 'logs', 'aih-controller.log'), 'utf8').split('\n')) { if (!line) continue; let e; try { e = JSON.parse(line) } catch { continue } if ((e.sessionId && want.has(e.sessionId)) || /refused|inconclusive|held|failed|blocked|error/i.test(String(e.event))) lines.push({ ts: e.ts, event: e.event, sessionId: e.sessionId, code: e.code, reason: e.reason, gate: e.gate, error: e.error ? String(e.error).replace(/sk-[A-Za-z0-9_-]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 200) : undefined }) } } catch { /* no log yet */ }
+      return { lines: lines.slice(-(msg.limit || 80)) }
+    }
+    case 'inspectHold': { const r = await foundation.inspectHold(ACTOR, { taskId: msg.taskId }); return r.ok ? r.data : { error: r } }
+    case 'resolveHold': { const r = await foundation.resolveHold(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision, decisions: msg.decisions, release: msg.release === true, reason: msg.reason }); return r.ok ? r.data : { error: r } }
+    case 'abandonHold': { const r = await foundation.abandonHold(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision, reason: msg.reason }); return r.ok ? r.data : { error: r } }
     case 'cancel': { const r = await foundation.cancel(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision }); return r.ok ? r.data : { error: r } }
     case 'task': return view(msg.taskId)
     case 'inspect': return await inspectSession(msg.sessionId)

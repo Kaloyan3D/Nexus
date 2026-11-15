@@ -616,6 +616,52 @@ async function main() {
     pass('reviewer FAIL, invalid replies (wrong candidate, wrong snapshot, not JSON, unauthorized answering model), provider error and interruption: never PASS, one provider request each, interruption holds the task')
   }
   {
+    // reviewer REQUEST POLICY (Simple/Complex/Parallel share it): forwarded to the transport, recorded with the evidence, input sized to the reviewer's own
+    // budget, and NOTHING about the strict schema or the fail-closed handling changes: a truncated or malformed reply under the policy is still never PASS.
+    const POLICY = { maxOutputTokens: 4096, responseFormat: 'json_object', reasoningEffort: 'low', timeoutMs: 240000, fitInputToBudget: true }
+    const evidenceOf = (env, t) => view(env, t.taskId).evidence.filter((e) => e.kind === 'check-result' && e.payload.checkId === 'review').pop().payload
+    const runPolicy = async (label, mode, over, taskOver, files) => {
+      const env = boot(label, files ? { empty: true } : {}); if (files) writeFiles(env.workspace, files)
+      const t = task(env, taskOver); const calls = []; const reviewer = reviewerFor(env, mode, calls)
+      env.verifier.captureCandidate(P, { taskId: t.taskId, attemptId: t.attemptId, git: false })
+      const pl = env.verifier.plan(P, { taskId: t.taskId, attemptId: t.attemptId, implementerAgentId: 'impl-agent', idempotencyKey: 'rp', checks: [{ checkId: 'review', kind: 'review', required: true }] })
+      await env.verifier.runCheck(P, { taskId: t.taskId, planId: pl.planId, checkId: 'candidate-integrity' })
+      const r = await reviewer.runReview(P, { taskId: t.taskId, planId: pl.planId, checkId: 'review', reviewer: REVIEWER(t), ...over })
+      const fin = env.verifier.finalize(P, { taskId: t.taskId, planId: pl.planId })
+      return { env, t, calls, r, fin, ev: evidenceOf(env, t) }
+    }
+    // (a) forwarded and recorded; the verdict path is unchanged
+    let x = await runPolicy('rp-forward', 'pass', POLICY)
+    assert.deepEqual([x.r.outcome, x.fin.outcome], ['pass', 'passed']); assert.equal(x.calls.length, 1)
+    assert.deepEqual([x.calls[0].maxOutputTokens, x.calls[0].responseFormat, x.calls[0].reasoningEffort, x.calls[0].timeoutMs], [4096, 'json_object', 'low', 240000], 'the policy reaches the transport request')
+    assert.deepEqual([x.ev.policy.maxOutputTokens, x.ev.policy.responseFormat, x.ev.policy.reasoningEffort, x.ev.policy.timeoutMs, x.ev.policy.fitInputToBudget], [4096, 'json_object', 'low', 240000, true], 'and is recorded with the review result')
+    // (b) no policy: the historical request (no format/effort/timeout options), the same 2048 allowance, still recorded as "not asked"
+    x = await runPolicy('rp-none', 'pass', {})
+    assert.deepEqual([x.calls[0].maxOutputTokens, x.calls[0].responseFormat, x.calls[0].reasoningEffort, x.calls[0].timeoutMs], [2048, undefined, undefined, undefined]); assert.deepEqual([x.ev.policy.responseFormat, x.ev.policy.reasoningEffort, x.ev.policy.timeoutMs, x.ev.policy.fitInputToBudget], [null, null, null, false])
+    // (c) a garbage option is not forwarded as given (only the allow-listed values are)
+    x = await runPolicy('rp-garbage', 'pass', { maxOutputTokens: 4096, responseFormat: 'text', reasoningEffort: 'maximum', timeoutMs: 'soon' })
+    assert.deepEqual([x.calls[0].responseFormat, x.calls[0].reasoningEffort, x.calls[0].timeoutMs], [undefined, undefined, undefined])
+    // (d) input sized to the reviewer's OWN budget: a candidate the fixed 16000-char cap would reserve beyond a 5000-token budget is refused WITHOUT the policy
+    // (admission, zero calls) and shown (truncated AND disclosed) with it; with an ample budget the larger candidate is shown in full
+    const BIG = { 'big.js': Array.from({ length: 1500 }, (_, i) => 'export const v' + i + ' = ' + i + '\n').join('') }
+    const tight = { reviewBudget: { requests: 2, tokens: 5000 } }
+    x = await runPolicy('rp-nofit', 'pass', { maxOutputTokens: 2048 }, tight, BIG)
+    assert.deepEqual([x.r.outcome, x.calls.length, x.fin.outcome === 'passed'], ['unavailable', 0, false], 'without budget fitting the reservation exceeds the reviewer budget: refused by admission, never silently passed')
+    x = await runPolicy('rp-fit', 'pass', { ...POLICY, maxOutputTokens: 2048 }, tight, BIG)
+    assert.deepEqual([x.r.outcome, x.calls.length, x.fin.outcome], ['pass', 1, 'passed']); assert.ok(x.ev.policy.inputChars <= x.ev.policy.inputCharsAllowed && x.ev.policy.inputCharsAllowed <= 5200, 'the input is within what the reviewer budget can reserve: ' + JSON.stringify(x.ev.policy))
+    assert.match(x.calls[0].input, /truncated/i, 'the cut is disclosed to the reviewer, not silent')
+    assert.ok(x.env.admission.status(P, x.t.taskId).budgets[x.t.reviewBudgetId].ledger.reportedTokens <= 5000, 'reviewer accounting stays inside the reviewer budget')
+    x = await runPolicy('rp-ample', 'pass', POLICY, { reviewBudget: { requests: 2, tokens: 200000 } }, BIG)
+    assert.equal(x.ev.policy.inputChars > 16000, true, 'an ample budget shows the larger candidate beyond the historical 16000-char cap'); assert.doesNotMatch(x.calls[0].input, /input was truncated/i)
+    // (e) the strict schema and fail-closed handling are untouched by the policy: truncated/prose/wrong-candidate/http replies are never PASS and are accounted
+    for (const [mode, outcome, reason] of [['truncated', 'invalid', 'review-reply-truncated'], ['prose', 'invalid', 'review-reply-no-json-object'], ['wrong-candidate', 'invalid', null], ['wrong-snapshot', 'invalid', null], ['http', 'unavailable', 'provider:provider-error:503']]) {
+      x = await runPolicy('rp-closed-' + mode, mode, POLICY)
+      assert.equal(x.r.outcome, outcome, mode); if (reason) assert.equal(x.r.reason, reason, mode); assert.notEqual(x.fin.outcome, 'passed', mode + ': never PASS'); assert.equal(x.calls.length, 1, mode + ': one request, no retry')
+      if (mode === 'truncated') assert.equal(x.env.admission.status(P, x.t.taskId).budgets[x.t.reviewBudgetId].ledger.reportedTokens, 500, 'a truncated reply is still accounted from provider usage under the policy')
+    }
+    pass('reviewer request policy: forwarded and recorded, budget-fitted input (disclosed truncation, no refusal where fitting suffices, larger candidates in full under an ample budget), allow-listed options only; truncated/malformed/wrong-candidate/provider-error replies stay non-PASS and accounted')
+  }
+  {
     const env = boot('review-refusals'); const t = task(env, { reviewBudget: { requests: 1, tokens: 5000 } }); const calls = []
     const reviewer = reviewerFor(env, 'pass', calls)
     env.verifier.captureCandidate(P, { taskId: t.taskId, attemptId: t.attemptId, git: false })

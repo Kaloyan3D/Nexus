@@ -47,7 +47,7 @@ function makeTransport(state, hooks) {
     async call(request) {
       const input = String(request.input)
       const kind = /You are the ORCHESTRATOR of a two-agent/.test(input) ? 'plan' : /The worker has just finished a turn/.test(input) ? 'assess' : 'review'
-      state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, workerRunning: state.workerRunning, input })
+      state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs, workerRunning: state.workerRunning, input })
       if (kind === 'review') { state.base.reviewMode = state.reviewMode; return base.call(request) }
       const n = state.calls.filter((c) => c.kind === kind).length
       const script = kind === 'plan' ? (hooks.plan || (() => ({ text: planText() }))) : (hooks.assess || (() => ({ text: JSON.stringify(READY) })))
@@ -312,6 +312,18 @@ async function main() {
     const bv = await verify(bad, bs.taskId, br.data.revision); assert.deepEqual([bv.ok, bv.data.awaiting], [true, 'review-resolution'], 'an unusable review is never a pass')
     await sub.core.dispose(); await bad.core.dispose()
     pass('N03 deterministic verification and the independent review are unchanged under Complex: a subtle defect only the reviewer sees fails the candidate, and an unavailable reviewer leaves the verdict open')
+  }
+
+  // ───────────── 7b. the registry-derived reviewer request policy (the same object Simple and Parallel use) ─────────────
+  {
+    const policy = ROLES.reviewerPolicy(); assert.deepEqual([policy.responseFormat, policy.reasoningEffort, policy.maxOutputTokens, policy.timeoutMs, policy.fitInputToBudget], ['json_object', 'low', 8192, 240000, true], 'the shipped registry verifies json_object and effort low for the routed reviewer')
+    const on = boot('policy-on', { novaExtra: { reviewerPolicy: policy } }); const os = await submit(on, 'k'); const orr = await run(on, os); const ov = await verify(on, os.taskId, orr.data.revision)
+    const review = on.state.calls.filter((c) => c.kind === 'review'); assert.deepEqual([ov.data.verdict, review.length], ['passed', 1])
+    assert.deepEqual([review[0].maxOutputTokens, review[0].responseFormat, review[0].reasoningEffort, review[0].timeoutMs], [8192, 'json_object', 'low', 240000], 'the reviewer request carries the verified policy under Complex')
+    assert.deepEqual(['plan', 'assess'].map((k) => on.state.calls.find((c) => c.kind === k).timeoutMs), [undefined, undefined], 'the orchestrator calls are not affected by the reviewer policy')
+    for (const mode of ['truncated', 'prose', 'http']) { const y = boot('policy-' + mode, { novaExtra: { reviewerPolicy: policy } }); y.state.reviewMode = mode; const ys = await submit(y, 'k'); const yr = await run(y, ys); const yv = await verify(y, ys.taskId, yr.data.revision); assert.notEqual(yv.data.verdict, 'passed', mode + ': never a pass under the policy'); assert.equal(yv.data.awaiting, 'review-resolution', mode); await y.core.dispose() }
+    await on.core.dispose()
+    pass('Complex uses the registry-derived reviewer policy: structured output, effort, cap and timeout reach the reviewer request only; truncated, prose and unavailable reviews still never pass')
   }
 
   // ───────────── 8. budgets: child scopes carved from a parent, bounded by the Controller limit ─────────────

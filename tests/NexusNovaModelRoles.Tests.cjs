@@ -97,11 +97,27 @@ function main() {
   const unrouted = clone(); delete unrouted.roleRouting.classifier; assert.equal(loadModelRoles(unrouted, { strategy: 'complex' }).supports('classifier', 'json-object'), false, 'an unrouted role supports nothing and never throws')
   const unavailable = clone(); unavailable.roleRouting.orchestrator = { provider: 'opencode-go', model: 'deepseek-v4-pro' }; assert.equal(loadModelRoles(unavailable, {}).supports('orchestrator', 'json-object'), false)
   // reasoning effort is a per-model VERIFIED option too: only the verified level of a model that has it, never for an unrouted/unavailable route
-  assert.deepEqual(['orchestrator', 'reviewer'].map((r) => complex.reasoningEffort(r, 'low')), [true, false], 'the routed orchestrator model has the verified option, the routed reviewer model does not'); assert.equal(complex.reasoningEffort('orchestrator', 'high'), false, 'an unverified level is not offered'); assert.equal(complex.reasoningEffort('classifier', 'low'), false)
+  assert.deepEqual(['orchestrator', 'reviewer'].map((r) => complex.reasoningEffort(r, 'low')), [true, true], 'the routed orchestrator and reviewer models both have the verified option (planner probe, reviewer probe)'); assert.equal(complex.reasoningEffort('orchestrator', 'high'), false, 'an unverified level is not offered'); assert.equal(complex.reasoningEffort('classifier', 'low'), false)
+  const reviewerUnverified = clone(); reviewerUnverified.models.find((m) => m.model === 'kimi-k3').reasoning = { configurable: false, levels: [] }; assert.equal(loadModelRoles(reviewerUnverified, { strategy: 'complex' }).reasoningEffort('reviewer', 'low'), false, 'a reviewer model without the verified option is never asked for it')
   const noEffort = clone(); noEffort.models.find((m) => m.model === 'glm-5.3').reasoning = { configurable: false, levels: [] }; assert.equal(loadModelRoles(noEffort, { strategy: 'complex' }).reasoningEffort('orchestrator', 'low'), false)
   assert.equal(loadModelRoles(unrouted, { strategy: 'complex' }).reasoningEffort('classifier', 'low'), false); assert.equal(loadModelRoles(unavailable, {}).reasoningEffort('orchestrator', 'low'), false)
   pass('json-object structured output is a per-model verified capability (probe evidence); an unrouted, unavailable or capability-less route reports false')
   pass('malformed registries are refused (schema, duplicates, unreliable pricing, invalid availability); results are frozen')
+
+  // 7. the reusable N03 reviewer request policy: only registry-VERIFIED options for the routed reviewer, bounded cap and timeout, budget-fitted input
+  for (const strategy of ['simple', 'complex', 'parallel']) {
+    const policy = loadModelRoles(DOC, { strategy }).reviewerPolicy()
+    assert.deepEqual({ ...policy }, { maxOutputTokens: 8192, timeoutMs: 240000, responseFormat: 'json_object', reasoningEffort: 'low', fitInputToBudget: true }, strategy + ': the same verified policy for every strategy'); assert.ok(Object.isFrozen(policy))
+  }
+  const noJsonReviewer = clone(); noJsonReviewer.models.find((m) => m.model === 'kimi-k3').capabilities = ['reasoning']
+  assert.equal(loadModelRoles(noJsonReviewer, { strategy: 'simple' }).reviewerPolicy().responseFormat, null, 'structured output is not requested from a reviewer model that is not verified to have it')
+  assert.equal(loadModelRoles(reviewerUnverified, { strategy: 'simple' }).reviewerPolicy().reasoningEffort, null, 'no reasoning effort for a reviewer model whose registry entry does not verify it')
+  const policyOptions = loadModelRoles(DOC, { strategy: 'simple' }).reviewerPolicy
+  assert.equal(policyOptions({ reasoningEffort: null }).reasoningEffort, null, 'the option can be disabled explicitly'); assert.equal(policyOptions({ reasoningEffort: 'high' }).reasoningEffort, null, 'a level the registry has not verified is never requested even when configured')
+  assert.deepEqual([policyOptions({ maxOutputTokens: -5, timeoutMs: 5 }).maxOutputTokens, policyOptions({ maxOutputTokens: -5, timeoutMs: 5 }).timeoutMs], [8192, 240000], 'an invalid cap or timeout falls back to the bounded defaults'); assert.equal(policyOptions({ maxOutputTokens: 4096, timeoutMs: 60000 }).maxOutputTokens, 4096)
+  assert.equal(policyOptions({ timeoutMs: 10 * 60 * 1000 + 1 }).timeoutMs, 240000, 'the timeout is bounded')
+  const unrouted2 = clone(); delete unrouted2.roleRouting.reviewer; const bare = loadModelRoles(unrouted2, { strategy: 'complex' }).reviewerPolicy(); assert.deepEqual([bare.responseFormat, bare.reasoningEffort], [null, null], 'an unrouted reviewer gets the unchanged request and never throws')
+  pass('the reviewer request policy is derived from verified registry facts only (structured output, effort level), bounded, identical for Simple/Complex/Parallel, and degrades to the unchanged request')
 }
 
 main(); console.log('NexusNovaModelRoles: ' + passed + ' assertion groups passed.')
