@@ -317,12 +317,19 @@ async function main() {
       ['git state', 'write', { file_path: '.git/hooks/pre-commit' }, 'path-is-protected-workspace-state'],
       ['nexus plane state', 'read', { file_path: '.ai-harness/state/tasks.json' }, 'path-is-protected-workspace-state'],
       ['cd out of the workspace', 'working_directory', { cd: '/' }, 'path-outside-task-workspace'],
+      ['glob absolute pattern', 'glob', { pattern: '/etc/**' }, 'path-outside-task-workspace'],
+      ['glob climbing pattern', 'glob', { pattern: '../../**/*' }, 'path-outside-task-workspace'],
+      ['glob home pattern', 'glob', { pattern: '~/.ssh/*' }, 'path-outside-task-workspace'],
+      ['grep include climbing', 'grep', { pattern: 'x', include: '../*' }, 'path-outside-task-workspace'],
+      ['session search of other tasks', 'session_search', { query: 'x' }, 'tool-not-available-in-nova-simple:session_search'],
+      ['run_code', 'run_code', { code: '1' }, 'tool-not-available-in-nova-simple:run_code'],
       ['paths array with one escape', 'grep', { paths: ['src', '../..'] }, 'path-outside-task-workspace'],
       ['non-string path', 'read', { file_path: { nested: true } }, 'tool-path-argument-invalid:file_path'],
       ['shell', 'bash', { command: 'ls' }, 'tool-not-available-in-nova-simple:bash'], ['powershell', 'pwsh', { command: 'ls' }, 'tool-not-available-in-nova-simple:pwsh'],
       ['web', 'web_fetch', { url: 'http://x' }, 'tool-not-available-in-nova-simple:web_fetch'], ['subagent', 'subagent', {}, 'tool-not-available-in-nova-simple:subagent'],
       ['patch with embedded paths', 'apply_patch', { patch: '*** Begin Patch' }, 'tool-not-available-in-nova-simple:apply_patch'], ['unknown tool', 'definitely_new_tool', {}, 'tool-not-available-in-nova-simple:definitely_new_tool'],
     ]) { const got = v(name, args); assert.ok(got && got.startsWith(reason.split(':')[0]) && got.includes(reason.includes(':') ? reason.split(':').slice(1).join(':') : ''), label + ': ' + got) }
+    assert.equal(v('glob', { pattern: 'src/**/*.js' }), null); assert.equal(v('grep', { pattern: 'x', path: 'src', include: '*.js' }), null)
     assert.equal(v('read', JSON.stringify({ file_path: path.join(outside, 'secret') })), 'path-outside-task-workspace', 'string-encoded arguments are parsed and checked')
     assert.equal(v('read', '{not json'), 'tool-arguments-unreadable')
     // the listener denies through the real waterfall shape and passes unbound sessions through

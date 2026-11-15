@@ -293,6 +293,24 @@ try {
     await prompt(ordinary, 'Ordinary.'); await turnEnd(ordinary); assert.equal(fs.existsSync(free), true, 'an unbound session is not affected by the Nova tool boundary')
     pass('worker tool surface: for a bound session the real tool pipeline refuses writes outside the workspace, relative escapes, VCS state, the Controller journal and every shell command, and allows an in-workspace write; an ordinary session on the same host is unrestricted as before')
   }
+  // 8. inventory: EVERY tool the installed DSH defines is either allowlisted-and-confined or denied for a bound session
+  {
+    const ns = createRequire(import.meta.url)(path.join(root, 'config', 'nexus', 'nova-simple.cjs'))
+    const base = path.join(root, 'app', 'node_modules', '@deepseek-ai'); const names = new Set(['run_code'])
+    for (const dir of fs.readdirSync(base).filter((d) => /^dsh-(experimental-)?tool-|^dsh-tools$/.test(d))) {
+      const lib = path.join(base, dir, 'lib'); if (!fs.existsSync(lib)) continue
+      for (const file of fs.readdirSync(lib).filter((f) => f.endsWith('.js'))) for (const m of fs.readFileSync(path.join(lib, file), 'utf8').matchAll(/name: ["']([a-z_]+)["']/g)) names.add(m[1])
+    }
+    for (const stale of ['tool', 'name']) names.delete(stale)
+    const allowed = ['edit', 'glob', 'grep', 'read', 'read_image', 'str_replace_editor', 'todo_write', 'working_directory', 'write']
+    const binding = { workspaceRoot: fs.realpathSync(workspace) }
+    const decisions = [...names].sort().map((n) => [n, ns.toolVerdict(binding, n, {}, [dataRoot]) === null])
+    const permitted = decisions.filter(([, ok]) => ok).map(([n]) => n)
+    assert.ok(names.size >= 40, 'the scan found the installed tool inventory (' + names.size + ')')
+    assert.deepEqual(permitted, allowed.filter((n) => names.has(n)), 'exactly the allowlisted file tools are permitted; every other installed tool (shell, terminal, web, MCP, sub-agent, team, schedule, goal, jobs, skill, session-query, cordis-inspect, run_code, apply_patch, worktree, present, ask-user, ...) is denied')
+    for (const dangerous of ['bash', 'pwsh', 'terminal_open', 'terminal_send', 'web_fetch', 'spawn_teammate', 'send_message', 'session_search', 'session_event_read', 'cordis_inspect_query', 'skill', 'schedule_create', 'create_worktree', 'run_code', 'apply_patch', 'job_output']) assert.ok(names.has(dangerous) && ns.toolVerdict(binding, dangerous, {}, []) !== null, dangerous + ' is installed and denied')
+    pass('tool inventory of the installed DSH (' + names.size + ' tools): exactly nine file/search/working-directory tools are permitted for a bound Nova session and every other tool, including shell, terminal, web, sub-agent/team, session-query, cordis-inspect, run_code and apply_patch, is denied')
+  }
   assert.equal(fs.existsSync(path.join(dataRoot, 'nexus', 'intake')) ? fs.readdirSync(path.join(dataRoot, 'nexus', 'intake')).length : 0, 0, 'no managed task or intake record was created: standard managed submission was neither used nor weakened')
 } catch (error) {
   exitCode = 1

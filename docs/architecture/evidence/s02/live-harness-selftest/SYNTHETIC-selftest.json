@@ -7,7 +7,7 @@
    "title": "functional bug fix",
    "mode": "SYNTHETIC (scripted model, harness self-test)",
    "route": "opencode-go/muse-spark-1.3-contributor",
-   "sessionId": "nova_e9e0c5b52fc9ee3ee03151998b595596",
+   "sessionId": "nova_51286786ade02cbf5a19039978dc4e6b",
    "workerModelRequests": 3,
    "reviewerModelRequests": 1,
    "permits": [
@@ -21,12 +21,15 @@
     "read",
     "edit"
    ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
    "toolFailures": 0,
    "corrections": 0,
    "providerReportedTokens": 30,
    "unknownUsageCalls": 0,
    "cost": "unknown (subscription; the provider reports no price)",
-   "durationMs": 4190,
+   "durationMs": 28599,
    "filesChanged": [
     "add.js"
    ],
@@ -60,7 +63,7 @@
    "title": "multi-step implementation",
    "mode": "SYNTHETIC (scripted model, harness self-test)",
    "route": "opencode-go/muse-spark-1.3-contributor",
-   "sessionId": "nova_0d921c62c0a6c04d6168c5a7c1835759",
+   "sessionId": "nova_a55de64eb03ee54311587af1b4c1ad08",
    "workerModelRequests": 5,
    "reviewerModelRequests": 1,
    "permits": [
@@ -78,12 +81,15 @@
     "write",
     "write"
    ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
    "toolFailures": 0,
    "corrections": 0,
    "providerReportedTokens": 50,
    "unknownUsageCalls": 0,
    "cost": "unknown (subscription; the provider reports no price)",
-   "durationMs": 4333,
+   "durationMs": 27985,
    "filesChanged": [
     "index.js",
     "inventory.js"
@@ -118,7 +124,7 @@
    "title": "budget-bounded failure",
    "mode": "SYNTHETIC (scripted model, harness self-test)",
    "route": "opencode-go/muse-spark-1.3-contributor",
-   "sessionId": "nova_15cb6d6f9bc4ecb1f7075fcda0422414",
+   "sessionId": "nova_bbe2e356684f75199c33a1bad83ba49f",
    "workerModelRequests": 1,
    "reviewerModelRequests": 0,
    "permits": [
@@ -128,12 +134,15 @@
    "toolCalls": [
     "read"
    ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
    "toolFailures": 0,
    "corrections": 0,
    "providerReportedTokens": 10,
    "unknownUsageCalls": 0,
    "cost": "unknown (subscription; the provider reports no price)",
-   "durationMs": 3687,
+   "durationMs": 27786,
    "filesChanged": [],
    "independentAcceptance": {
     "ok": false,
@@ -150,7 +159,7 @@
      "turnEnd": "error",
      "cancel": null,
      "modelRequests": 1,
-     "sessionId": "nova_15cb6d6f9bc4ecb1f7075fcda0422414"
+     "sessionId": "nova_bbe2e356684f75199c33a1bad83ba49f"
     }
    },
    "finalStatus": "running",

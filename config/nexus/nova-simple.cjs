@@ -63,7 +63,9 @@ function classifyTurnEnd(kind) {
 // touch must stay inside the task workspace (never the Controller's data root, never VCS or Nexus state).
 // Shell, terminal, web, MCP, sub-agent, workflow, scheduling and run-code tools are refused: a shell cannot be
 // confined by inspecting its arguments, so it stays unavailable until a verified sandbox is attested.
-const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'find', 'list', 'ls', 'working_directory', 'todo', 'todo_write'])
+const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'working_directory', 'todo_write'])
+// Glob-valued arguments are paths in disguise: they must be relative and must not climb out of the workspace.
+const GLOB_KEYS = { glob: ['pattern'], grep: ['include'] }
 const PATH_KEYS = ['file_path', 'path', 'paths', 'cd', 'directory', 'dir', 'cwd', 'root']
 const DENIED_SEGMENTS = new Set(['.git', '.ai-harness', '.ssh', '.gnupg'])
 
@@ -95,6 +97,12 @@ function toolVerdict(binding, name, args, protectedRoots = []) {
     if (typeof value === 'string') targets.push(value)
     else if (Array.isArray(value) && value.every((v) => typeof v === 'string')) targets.push(...value)
     else return 'tool-path-argument-invalid:' + key
+  }
+  for (const key of GLOB_KEYS[String(name)] || []) {
+    const g = parsed[key]
+    if (g === undefined) continue
+    if (typeof g !== 'string') return 'tool-glob-argument-invalid:' + key
+    if (path.isAbsolute(g) || g.startsWith('~') || g.split(/[\\/]/).includes('..')) return 'path-outside-task-workspace'
   }
   const root = binding.workspaceRoot
   for (const target of targets) {

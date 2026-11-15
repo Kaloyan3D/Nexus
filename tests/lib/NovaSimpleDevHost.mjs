@@ -154,6 +154,25 @@ async function handle(msg) {
     case 'task': return view(msg.taskId)
     case 'inspect': return await inspectSession(msg.sessionId)
     case 'metrics': return { simple: simple ? simple.metrics() : null, open: simple ? simple.openRequests() : null, lifecycle: lifecycle.slice(-20) }
+    case 'composition': {
+      const out = {}
+      for (const n of ['sandbox', 'sandboxPolicy', 'shell', 'fs', 'approval', 'permissionPresets']) { try { const v = ctx.get(n); out[n] = v ? { type: v.constructor && v.constructor.name, defaultMode: n === 'sandboxPolicy' ? v.defaultMode : undefined, presets: n === 'permissionPresets' ? (() => { try { return JSON.parse(JSON.stringify(v.config && v.config.presets || v.presets || null)) } catch { return 'unreadable' } })() : undefined, config: v.config ? JSON.parse(JSON.stringify(v.config)) : undefined } : null } catch (error) { out[n] = 'unavailable:' + String(error && error.message).slice(0, 60) } }
+      return out
+    }
+    case 'sandboxProbe': {
+      // Characterization of the REAL DSH sandbox provider on this host: confine an argv, run it, report effects only.
+      const sandbox = ctx.get('sandbox'); if (!sandbox) return { available: false }
+      const { spawnSync } = nodeRequire('node:child_process')
+      const out = { available: true, runs: [] }
+      for (const probe of msg.probes) {
+        let confined
+        try { confined = await sandbox.confine(['bash', '-c', probe.command], { mode: probe.mode, workspaceRoot: msg.workspace }) } catch (error) { out.runs.push({ label: probe.label, mode: probe.mode, confineError: String(error && error.code || error.message).slice(0, 80) }); continue }
+        const r = spawnSync(confined.argv[0], confined.argv.slice(1), { encoding: 'utf8', timeout: 20000, cwd: msg.workspace })
+        out.runs.push({ label: probe.label, mode: probe.mode, runner: confined.argv[0], profileHead: probe.label === 'write-outside-workspace' ? confined.argv.slice(1, 4).map((a) => String(a).slice(0, 700)) : undefined, enforcement: confined.enforcement, exit: r.status, signal: r.signal, marker: (r.stdout || '').includes('OK_MARKER'), denied: /operation not permitted|permission denied|read-only file system/i.test(r.stderr || '') })
+      }
+      return out
+    }
+    case 'sessionPolicy': { const live = ctx.get('sessions').get(msg.sessionId); const pol = ctx.get('sandboxPolicy'); return { resolved: pol.resolve({ session: live }), approval: ctx.get('approval').effectivePolicy(live) } }
     case 'unbind': simple.unbindSession(msg.sessionId); return { ok: true }
     default: return { error: 'unknown op' }
   }
