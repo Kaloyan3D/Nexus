@@ -68,6 +68,10 @@ const EMV2_KIND = 'emv2-muse'
 // Nova Complex (orchestrator + one worker): a separate trusted-composition kind. The worker is the same EMv2 session path as
 // emv2-muse; the orchestrator is a Controller-side planner whose calls are N02-admitted (see nova-complex.cjs).
 const COMPLEX_KIND = 'nova-complex'
+// Nova Parallel (one orchestrator + several concurrent workers in isolated workspaces + one integration owner): a third
+// trusted-composition kind with its own gate. Workers are the same EMv2 session path, one session per node.
+const PARALLEL_KIND = 'nova-parallel'
+const STRATEGY_KINDS = new Set([COMPLEX_KIND, PARALLEL_KIND])
 const DEFAULT_LIMITS = Object.freeze({ maxRequests: 20, maxTokens: 400000 })
 
 const ok = (data) => ({ ok: true, data })
@@ -175,7 +179,8 @@ function createNovaFoundation(options) {
   function executorGate() {
     const refuse = (reason, message) => { metrics.refused += 1; return fail('REQUIRED_CAPABILITY_UNAVAILABLE', message, { reason }) }
     if (config.executorKind === EMV2_KIND) return emv2Gate(refuse, config.emv2)
-    if (config.executorKind === COMPLEX_KIND) return complexGate(refuse)
+    if (config.executorKind === COMPLEX_KIND) return strategyGate(refuse, config.complex, 'Nova Complex')
+    if (config.executorKind === PARALLEL_KIND) return strategyGate(refuse, config.parallel, 'Nova Parallel')
     if (typeof config.executor !== 'function' || !config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: no controlled executor/transport is configured on this host.')
     if (config.executorKind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
     if (process.env[SYNTHETIC_ENV] !== SYNTHETIC_ENV_VALUE) return refuse('synthetic-executor-not-isolated', 'run is unavailable: a synthetic executor is accepted only in an isolated test process.')
@@ -185,11 +190,16 @@ function createNovaFoundation(options) {
     return null
   }
 
-  function complexGate(refuse) {
-    const c = config.complex
-    if (!c || !c.driver || typeof c.driver.run !== 'function' || typeof c.driver.readiness !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the Nova Complex driver is not configured.')
-    if (!config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: Nova Complex needs a provider transport for the orchestrator and the reviewer.')
-    return emv2Gate(refuse, c)
+  function strategyGate(refuse, c, label) {
+    if (!c || !c.driver || typeof c.driver.run !== 'function' || typeof c.driver.readiness !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the ' + label + ' driver is not configured.')
+    if (!config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: ' + label + ' needs a provider transport for the orchestrator and the reviewer.')
+    const gate = emv2Gate(refuse, c); if (gate) return gate
+    if (config.executorKind === PARALLEL_KIND) {
+      // Concurrent workers need isolated workspaces: a trusted root for them and an adapter that was composed to allow them.
+      if (typeof c.workspacesRoot !== 'string' || c.workspacesRoot === '') return refuse('nova-executor-not-configured', 'run is unavailable: Nova Parallel has no isolated workspaces root.')
+      if (typeof c.simple.isolationAvailable !== 'function' || !c.simple.isolationAvailable()) return refuse('nova-executor-not-configured', 'run is unavailable: the Nova Simple adapter is not composed for isolated worker workspaces.')
+    }
+    return null
   }
 
   function emv2Gate(refuse, e) {
@@ -204,8 +214,9 @@ function createNovaFoundation(options) {
     return null
   }
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
-  const sessionPorts = () => (config.executorKind === COMPLEX_KIND ? config.complex && config.complex.ports : config.emv2 && config.emv2.ports)
-  const complexHost = () => ({ INTERNAL, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config, faultPoint, live, metrics, ok, fail })
+  const strategyConfig = () => (config.executorKind === COMPLEX_KIND ? config.complex : config.executorKind === PARALLEL_KIND ? config.parallel : null)
+  const sessionPorts = () => (STRATEGY_KINDS.has(config.executorKind) ? strategyConfig() && strategyConfig().ports : config.emv2 && config.emv2.ports)
+  const complexHost = () => ({ INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config, faultPoint, live, metrics, ok, fail })
 
   // ── submit ──
   async function submit(actor, input) {
@@ -213,10 +224,12 @@ function createNovaFoundation(options) {
     const { store, admission } = parts
     const workspaceRoot = input.workspaceRoot
     const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) }
-    const eng = { requests: input.budget && input.budget.engineerRequests !== undefined ? input.budget.engineerRequests : 2, tokens: input.budget && input.budget.engineerTokens !== undefined ? input.budget.engineerTokens : 20000 }
+    // Under Nova Parallel the engineer scope is the WORKER POOL: the driver carves one child scope per node out of it after the plan.
+    const engDefault = config.executorKind === PARALLEL_KIND ? { requests: 9, tokens: 90000 } : { requests: 2, tokens: 20000 }
+    const eng = { requests: input.budget && input.budget.engineerRequests !== undefined ? input.budget.engineerRequests : engDefault.requests, tokens: input.budget && input.budget.engineerTokens !== undefined ? input.budget.engineerTokens : engDefault.tokens }
     const rev = { requests: input.budget && input.budget.reviewerRequests !== undefined ? input.budget.reviewerRequests : 1, tokens: input.budget && input.budget.reviewerTokens !== undefined ? input.budget.reviewerTokens : 20000 }
-    if (config.executorKind !== COMPLEX_KIND && input.budget && (input.budget.orchestratorRequests !== undefined || input.budget.orchestratorTokens !== undefined)) return fail('USAGE', 'An orchestrator budget applies only to a Nova Complex task on this host.')
-    const orch = config.executorKind === COMPLEX_KIND ? { requests: input.budget && input.budget.orchestratorRequests !== undefined ? input.budget.orchestratorRequests : 4, tokens: input.budget && input.budget.orchestratorTokens !== undefined ? input.budget.orchestratorTokens : 80000 } : { requests: 0, tokens: 0 }
+    if (!STRATEGY_KINDS.has(config.executorKind) && input.budget && (input.budget.orchestratorRequests !== undefined || input.budget.orchestratorTokens !== undefined)) return fail('USAGE', 'An orchestrator budget applies only to a Nova Complex or Nova Parallel task on this host.')
+    const orch = STRATEGY_KINDS.has(config.executorKind) ? { requests: input.budget && input.budget.orchestratorRequests !== undefined ? input.budget.orchestratorRequests : 4, tokens: input.budget && input.budget.orchestratorTokens !== undefined ? input.budget.orchestratorTokens : 80000 } : { requests: 0, tokens: 0 }
     for (const n of [eng.requests, eng.tokens, rev.requests, rev.tokens, orch.requests, orch.tokens]) if (!isCount(n)) return fail('USAGE', 'budget values must be non-negative integers.')
     if (eng.requests + rev.requests + orch.requests > limits.maxRequests || eng.tokens + rev.tokens + orch.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
     metrics.submits += 1
@@ -242,7 +255,7 @@ function createNovaFoundation(options) {
       const root = ensureBudget('n04-budget-root', null, 'controller', { requests: eng.requests + rev.requests + orch.requests, tokens: eng.tokens + rev.tokens + orch.tokens })
       ensureBudget('n04-budget-engineer', root, agents.engineer.agentId, { requests: eng.requests, tokens: eng.tokens })
       ensureBudget('n04-budget-reviewer', root, agents.reviewer.agentId, { requests: rev.requests, tokens: rev.tokens })
-      if (config.executorKind === COMPLEX_KIND) ensureBudget('nc-budget-orchestrator', root, agents.orchestrator.agentId, { requests: orch.requests, tokens: orch.tokens })
+      if (STRATEGY_KINDS.has(config.executorKind)) ensureBudget('nc-budget-orchestrator', root, agents.orchestrator.agentId, { requests: orch.requests, tokens: orch.tokens })
       view = viewOf(taskId)
       return ok({ taskId, revision: String(view.revision), state: view.state, attemptId: view.currentAttemptId, replayed: Boolean(receipt.replayed) })
     })
@@ -254,6 +267,7 @@ function createNovaFoundation(options) {
     const gate = executorGate(); if (gate) return gate
     if (config.executorKind === EMV2_KIND) return exclusive(input.taskId, () => runEmv2(actor, input))
     if (config.executorKind === COMPLEX_KIND) return exclusive(input.taskId, () => config.complex.driver.run(complexHost(), actor, input))
+    if (config.executorKind === PARALLEL_KIND) return exclusive(input.taskId, () => config.parallel.driver.run(complexHost(), actor, input))
     return exclusive(input.taskId, async () => {
       const { store, admission, adapter } = parts
       let view = viewOf(input.taskId)
@@ -356,8 +370,10 @@ function createNovaFoundation(options) {
     // A stop request is a safety control: it is deliberately NOT revision-gated (the revision moves with every
     // model request of the running session). It targets the one live session of this task in this host.
     entry.cancelRequested = true
-    if (entry.sessionId) { try { await sessionPorts().cancelTurn(entry.sessionId) } catch { /* the run observes the outcome */ } }
-    return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId, note: entry.sessionId ? 'The stop is confirmed only when the session ends; until then the outcome is unknown.' : 'No worker session has started yet; the run stops before starting one.' })
+    // Nova Parallel keeps SEVERAL live sessions in `entry.sessions`; every one of them is stopped, and the run observes each outcome.
+    const liveSessions = entry.sessions ? [...entry.sessions] : entry.sessionId ? [entry.sessionId] : []
+    for (const sessionId of liveSessions) { try { await sessionPorts().cancelTurn(sessionId) } catch { /* the run observes the outcome */ } }
+    return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId || null, ...(entry.sessions ? { sessions: liveSessions.length } : {}), note: liveSessions.length ? 'The stop is confirmed only when each session ends; until then the outcome is unknown.' : 'No worker session has started yet; the run stops before starting one.' })
   }
 
   // ── verify: capture -> plan -> checks -> review -> verdict (resumable) ──
@@ -374,16 +390,21 @@ function createNovaFoundation(options) {
       const requested = Array.isArray(input.checks) ? input.checks : []
       const reviewRequired = input.review !== 'none'
       if (reviewRequired && !reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'Independent review is required but no reviewer transport is configured.', { reason: 'nova-reviewer-not-configured' })
-      if (view.state === 'executing' && config.executorKind === COMPLEX_KIND) {
+      if (view.state === 'executing' && STRATEGY_KINDS.has(config.executorKind)) {
         // The orchestrator's readiness only lets the Controller START verification; N03/N04 decide everything else.
-        const ready = config.complex.driver.readiness(view)
+        const ready = strategyConfig().driver.readiness(view)
         if (!ready.ready) return fail('ORCHESTRATOR_NOT_READY', 'The orchestrator has not judged the candidate ready for verification.', { decision: ready.decision, reason: 'no-ready-decision' })
       }
       if (view.state === 'executing') {
-        const execEffect = view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
+        // Nova Parallel: a worker node's own success is NOT an execution to verify. Only the integrated candidate PUBLISHED to the task
+        // workspace is (a succeeded `workspace-publish` effect), so a task whose workers all succeeded but whose integration did not
+        // finish has nothing to verify.
+        const execEffect = config.executorKind === PARALLEL_KIND
+          ? view.effects.find((e) => e.kind === 'workspace-publish' && e.state === 'succeeded')
+          : view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
         const executed = Boolean(execEffect)
         if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
-        if (execEffect.kind === 'agent-session') {
+        if (execEffect.kind === 'agent-session' || execEffect.kind === 'workspace-publish') {
           // A final message is not proof of work: the real executor must have changed the workspace.
           let live2 = null
           try { live2 = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { live2 = null }
@@ -546,9 +567,9 @@ function createNovaFoundation(options) {
       evidence: counts,
       hold: view.hold,
       integrity: view.integrity,
-      strategy: config.executorKind === COMPLEX_KIND ? 'complex' : config.executorKind === EMV2_KIND ? 'simple' : null,
+      strategy: config.executorKind === COMPLEX_KIND ? 'complex' : config.executorKind === PARALLEL_KIND ? 'parallel' : config.executorKind === EMV2_KIND ? 'simple' : null,
       agents: agentsView(view, budget),
-      orchestration: config.executorKind === COMPLEX_KIND && config.complex && config.complex.driver.orchestrationView ? config.complex.driver.orchestrationView(view) : null,
+      orchestration: STRATEGY_KINDS.has(config.executorKind) && strategyConfig() && strategyConfig().driver.orchestrationView ? strategyConfig().driver.orchestrationView(view) : null,
       operatorActions: [],
     }
   }
@@ -556,6 +577,13 @@ function createNovaFoundation(options) {
   /** Who is working on the task, in which role, on which route, and what each has consumed (from the N02 projection). */
   function agentsView(view, budget) {
     const row = (role, agent) => { const scope = budget.scopes.find((b) => b.ownerAgentId === agent.agentId); return scope ? { role, agentId: agent.agentId, route: agent.provider && agent.model ? agent.provider + '/' + agent.model : null, budgetId: scope.budgetId, limits: scope.limits, remaining: scope.remaining, usage: scope.ledger } : null }
+    if (config.executorKind === PARALLEL_KIND) {
+      // One row per worker node (stable identity `worker-<node>`, its own carved scope and route); the pool they are carved from is not an agent.
+      const pool = budget.scopes.find((b) => b.ownerAgentId === agents.engineer.agentId)
+      const nodes = (config.parallel.driver.orchestrationView ? config.parallel.driver.orchestrationView(view).nodes : null) || []
+      const workers = budget.scopes.filter((b) => pool && b.parentBudgetId === pool.budgetId).map((scope) => { const n = nodes.find((x) => x.agentId === scope.ownerAgentId); return { role: 'worker', agentId: scope.ownerAgentId, nodeId: n ? n.id : null, route: n && n.route ? n.route : null, budgetId: scope.budgetId, limits: scope.limits, remaining: scope.remaining, usage: scope.ledger } })
+      return [row('orchestrator', agents.orchestrator), ...workers, row('reviewer', agents.reviewer)].filter(Boolean)
+    }
     return [config.executorKind === COMPLEX_KIND ? row('orchestrator', agents.orchestrator) : null, row('worker', agents.engineer), row('reviewer', agents.reviewer)].filter(Boolean)
   }
 
@@ -565,7 +593,7 @@ function createNovaFoundation(options) {
   }
 
   function health() {
-    return { enabled: true, executor: (typeof config.executor === 'function' || (config.executorKind === EMV2_KIND && config.emv2) || (config.executorKind === COMPLEX_KIND && config.complex)) ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
+    return { enabled: true, executor: (typeof config.executor === 'function' || (config.executorKind === EMV2_KIND && config.emv2) || (config.executorKind === COMPLEX_KIND && config.complex) || (config.executorKind === PARALLEL_KIND && config.parallel)) ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
   }
 
   function workspaceOf(taskId) {

@@ -47,7 +47,7 @@ function makeTransport(state, hooks) {
     async call(request) {
       const input = String(request.input)
       const kind = /You are the ORCHESTRATOR of a two-agent/.test(input) ? 'plan' : /The worker has just finished a turn/.test(input) ? 'assess' : 'review'
-      state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, workerRunning: state.workerRunning, input })
+      state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, workerRunning: state.workerRunning, input })
       if (kind === 'review') { state.base.reviewMode = state.reviewMode; return base.call(request) }
       const n = state.calls.filter((c) => c.kind === kind).length
       const script = kind === 'plan' ? (hooks.plan || (() => ({ text: planText() }))) : (hooks.assess || (() => ({ text: JSON.stringify(READY) })))
@@ -152,6 +152,7 @@ async function main() {
     assert.deepEqual(b.state.calls.map((c) => c.model), [ORCH.model, ORCH.model]); assert.ok(b.state.calls.every((c) => c.workerRunning === false), 'the orchestrator is never called while the worker executes')
     assert.ok(b.state.calls.every((c) => c.maxOutputTokens === 8192), 'every orchestrator call has an explicit output cap that leaves a reasoning model room')
     assert.ok(b.state.calls.every((c) => c.responseFormat === 'json_object'), 'orchestrator calls ask for structured output because the registry verified json-object for the routed model')
+    assert.ok(b.state.calls.every((c) => c.reasoningEffort === undefined), 'Complex asks for no reasoning effort by default: its behavior is unchanged (the option is opt-in)')
     const mid = await status(b.api, s.taskId)
     assert.deepEqual([mid.strategy, mid.status, mid.agents.map((a) => a.role)], ['complex', 'running', ['orchestrator', 'worker', 'reviewer']])
     const v = await verify(b, s.taskId, r.data.revision); assert.equal(v.ok, true, JSON.stringify(v.error)); assert.equal(v.data.verdict, 'passed')

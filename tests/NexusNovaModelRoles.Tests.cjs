@@ -96,6 +96,10 @@ function main() {
   const noJson = clone(); noJson.models.find((m) => m.model === 'glm-5.3').capabilities = ['reasoning']; assert.equal(loadModelRoles(noJson, { strategy: 'complex' }).supports('orchestrator', 'json-object'), false)
   const unrouted = clone(); delete unrouted.roleRouting.classifier; assert.equal(loadModelRoles(unrouted, { strategy: 'complex' }).supports('classifier', 'json-object'), false, 'an unrouted role supports nothing and never throws')
   const unavailable = clone(); unavailable.roleRouting.orchestrator = { provider: 'opencode-go', model: 'deepseek-v4-pro' }; assert.equal(loadModelRoles(unavailable, {}).supports('orchestrator', 'json-object'), false)
+  // reasoning effort is a per-model VERIFIED option too: only the verified level of a model that has it, never for an unrouted/unavailable route
+  assert.deepEqual(['orchestrator', 'reviewer'].map((r) => complex.reasoningEffort(r, 'low')), [true, false], 'the routed orchestrator model has the verified option, the routed reviewer model does not'); assert.equal(complex.reasoningEffort('orchestrator', 'high'), false, 'an unverified level is not offered'); assert.equal(complex.reasoningEffort('classifier', 'low'), false)
+  const noEffort = clone(); noEffort.models.find((m) => m.model === 'glm-5.3').reasoning = { configurable: false, levels: [] }; assert.equal(loadModelRoles(noEffort, { strategy: 'complex' }).reasoningEffort('orchestrator', 'low'), false)
+  assert.equal(loadModelRoles(unrouted, { strategy: 'complex' }).reasoningEffort('classifier', 'low'), false); assert.equal(loadModelRoles(unavailable, {}).reasoningEffort('orchestrator', 'low'), false)
   pass('json-object structured output is a per-model verified capability (probe evidence); an unrouted, unavailable or capability-less route reports false')
   pass('malformed registries are refused (schema, duplicates, unreliable pricing, invalid availability); results are frozen')
 }

@@ -139,6 +139,11 @@ $suites = @(
     [ordered]@{ name='NexusNovaModelRoles'; script='tests/NexusNovaModelRoles.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaComplex'; script='tests/NexusNovaComplex.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaComplexRealHost'; script='tests/NexusNovaComplex.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelCore'; script='tests/NexusNovaParallelCore.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallel'; script='tests/NexusNovaParallel.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelRecovery'; script='tests/NexusNovaParallel.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelRealHost'; script='tests/NexusNovaParallel.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelHeavyTask'; script='tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ControllerRequestBoundaryEffort'; script='tests/ControllerRequestBoundaryEffort.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseGovernorEffortRealHost'; script='tests/NexusMuseGovernorEffort.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     # P2-B2C session durability: format-v4 source kinds, protected-head notice ordering, identity ledger.

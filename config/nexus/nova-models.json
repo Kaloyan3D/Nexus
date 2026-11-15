@@ -89,8 +89,11 @@
         "maxOutputTokens": null
       },
       "reasoning": {
-        "configurable": false,
-        "levels": []
+        "configurable": true,
+        "levels": [
+          "low"
+        ],
+        "evidence": "docs/architecture/evidence/parallel/plan-probe.json"
       },
       "pricing": null,
       "availability": {
@@ -98,7 +101,7 @@
         "verifiedAt": "2026-11-15",
         "evidence": "docs/architecture/evidence/complex/model-probe.json"
       },
-      "notes": "Listed by the provider and answered on the Responses route. Limits are not published by /models: unknown stays unknown (N02 reservation still bounds each call). Tool use not verified: no worker role."
+      "notes": "Listed by the provider and answered on the Responses route. Limits are not published by /models: unknown stays unknown (N02 reservation still bounds each call). Tool use not verified: no worker role. `reasoning.effort: low` verified on the Responses route (Parallel plan probe): the same valid task graph in ~8 s / ~900 output tokens instead of 54-110 s / 6000-12000+ (default effort; one default run was truncated at a 12288 cap)."
     },
     {
       "provider": "opencode-go",

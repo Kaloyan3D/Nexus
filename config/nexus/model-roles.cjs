@@ -116,6 +116,8 @@ function loadModelRoles(document, options = {}) {
     routeProblem: (role, r, strategy) => routeProblem(role, r, strategy),
     /** Does the model currently routed for `role` have a verified capability (e.g. `json-object` structured output)? Never throws. */
     supports: (role, capability) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && (m.capabilities || []).includes(capability)) },
+    /** May a reasoning-effort level be requested from the model currently routed for `role`? Only where the registry VERIFIED the model accepts it (reasoning.configurable + the level). Never throws. */
+    reasoningEffort: (role, level) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level)) },
     /** The restriction handed to N02 so a strategy's calls can only reach its active provider pool. */
     restrictionsFor: (strategy) => ({ allowProviders: [...(active[strategy] || [])] }),
     /** Independence facts for review provenance: model-family independence is NOT implied by a separate session. */

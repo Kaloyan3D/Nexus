@@ -100,7 +100,7 @@ function createNovaShell(options = {}) {
       if (!binding) return original.call(this, argv, policy, signal)             // not a Nova session: DSH's own confinement, untouched
       if (!policy || policy.mode === 'danger-full-access') throw Object.assign(new Error('Nova sessions never run unconfined'), { code: 'SANDBOX_UNAVAILABLE' })
       const base = await original.call(this, ['/usr/bin/true'], policy, signal)  // keeps DSH's enforcement/denial vocabulary for the result
-      return { ...base, argv: confineArgv(argv, { workspaceRoot: binding.workspaceRoot, taskKey: binding.taskId, mode: policy.mode }), enforcement: 'full' }
+      return { ...base, argv: confineArgv(argv, { workspaceRoot: binding.workspaceRoot, taskKey: binding.tempKey || binding.taskId, mode: policy.mode }), enforcement: 'full' }
     }
     sandbox.confine = wrapped
     return () => { if (sandbox.confine === wrapped) sandbox.confine = original }

@@ -35,6 +35,14 @@ const ctx = booted.ctx
 
 const nodeRequire = createRequire(import.meta.url)
 const llm = { conversation: {}, auxiliary: 0, scripts: {}, observed: {} }
+// Rendezvous points for scripted model steps ({ barrier: 'name' }): a step waits until `count` sessions reached it, or fails after `timeoutMs`.
+// Satisfiable only if that many sessions are really in flight at the same time (a sequential run can never pass one).
+const barriers = new Map()
+function barrierFor(name) { const b = barriers.get(name); if (!b) throw new Error('unknown barrier ' + name); return b }
+function arriveAt(name) {
+  const b = barrierFor(name); b.arrived += 1; b.sessions.push(Date.now())
+  return new Promise((resolve, reject) => { b.waiters.push({ resolve, reject }); if (b.arrived >= b.count) { clearTimeout(b.timer); for (const w of b.waiters.splice(0)) w.resolve() } })
+}
 // Scripted model: per session, one step per conversational request. Step kinds:
 //   { text, usage }                      a final text answer
 //   { tool: { name, args }, usage }      one tool call (the REAL DSH tool executor runs it)
@@ -49,6 +57,8 @@ if (!LIVE) ctx.on('llm/stream', function scripted(options) {
   ;(llm.observed[sessionId] = llm.observed[sessionId] || []).push({ n, provider: options.provider, model: options.model, effort: options.reasoningEffort, messages: messages.length, toolResults: messages.filter((m) => m && m.role === 'tool').length })
   const step = (llm.scripts[sessionId] || [])[n - 1] || { text: 'Scripted reply.', usage: { inputTokens: 5, outputTokens: 5 } }
   return (async function* reply() {
+    if (step.barrier) await arriveAt(step.barrier)
+    if (step.delayMs) await sleep(step.delayMs)
     if (step.fail) { yield { type: 'finish', reason: { kind: 'error', failure: { code: step.fail, message: step.fail + ' (scripted)' } } }; return }
     if (step.tool) {
       const id = 'call_' + crypto.randomBytes(6).toString('hex'); const args = JSON.stringify(step.tool.args || {})
@@ -83,8 +93,9 @@ const lifecycle = []
 const agentErrors = []
 ctx.on('agent/error', (payload) => { try { const e = payload && (payload.error || payload); agentErrors.push({ session: payload && payload.agent && payload.agent.session && payload.agent.session.id, message: String(e && e.message || e).replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 400), code: e && e.code }) } catch { /* diagnostics only */ } })
 const turnEnds = new Map()   // sessionId -> { promise, resolve }
+const nodeScripts = {}       // Nova Parallel: nodeId -> [scripted steps of attempt 1, attempt 2, ...]
 ctx.on('session/event', (session, event) => {
-  if (event && ['turn/end', 'assistant/message'].includes(event.type)) lifecycle.push({ sessionId: session.id, type: event.type, reason: event.data && event.data.reason && event.data.reason.kind })
+  if (event && ['turn/end', 'assistant/message'].includes(event.type)) lifecycle.push({ sessionId: session.id, type: event.type, reason: event.data && event.data.reason && event.data.reason.kind, ...(event.type === 'turn/end' && event.data && event.data.reason && event.data.reason.kind !== 'completed' ? { reasonDetail: JSON.stringify(event.data.reason).replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 400) } : {}), at: Date.now() })
   if (event && event.type === 'turn/end' && turnEnds.has(session.id)) turnEnds.get(session.id).resolve(classifyTurnEnd(event.data && event.data.reason && event.data.reason.kind))
 })
 const LIVE_TRANSPORT = LIVE ? nodeRequire(path.join(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'), 'tests', 'lib', 'ResponsesTransport.cjs')).createResponsesTransport({ baseURL: process.env.NEXUS_NOVA_LIVE_BASE_URL || 'https://opencode.ai/zen/go/v1', getApiKey: () => process.env.OPENCODE_API_KEY, timeoutMs: 120000 }) : null
@@ -98,12 +109,13 @@ const REVIEW_TRANSPORT = LIVE ? LIVE_TRANSPORT : { async call(request) {
 const orch = { plan: null, assess: [], calls: [] }
 const ORCH_TRANSPORT = { async call(request, signal) {
   const input = String(request.input); const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
-  const kind = /You are the ORCHESTRATOR of a two-agent/.test(input) ? 'plan' : /The worker has just finished a turn/.test(input) ? 'assess' : 'review'
-  const entry = { kind, model: request.model, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, inputChars: input.length, sawChange: /(added|modified) /.test(input), at: Date.now(), workerTurnsEnded: lifecycle.filter((e) => e.type === 'turn/end').length }
+  const kind = /You are the ORCHESTRATOR of a two-agent|ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(input) ? 'plan' : /The worker has just finished a turn|All worker nodes have finished and their results were integrated/.test(input) ? 'assess' : 'review'
+  const entry = { kind, liveSessions: [...turnEnds.values()].filter((t) => !t.done).length, model: request.model, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, inputChars: input.length, sawChange: /(added|modified) /.test(input), at: Date.now(), workerTurnsEnded: lifecycle.filter((e) => e.type === 'turn/end').length }
   orch.calls.push(entry)
   let result
   try {
-  if (LIVE) result = await LIVE_TRANSPORT.call(request, signal)
+  if (LIVE && kind === 'plan' && orch.fixedPlan) { entry.fixedPlan = true; result = { ok: true, text: orch.fixedPlan, usage, reportedModel: request.model } }   // comparison control: the SAME plan for every condition
+  else if (LIVE) result = await LIVE_TRANSPORT.call(request, signal)
   else if (kind === 'review') result = await REVIEW_TRANSPORT.call(request)
   else result = { ok: true, text: kind === 'plan' ? orch.plan : (orch.assess.length ? orch.assess.shift() : '{"decision":"ready","reason":"scripted ready"}'), usage, reportedModel: request.model }
   } catch (error) { entry.outcome = { thrown: String(error && error.message || error).slice(0, 160), notSent: Boolean(error && error.notSent), ms: Date.now() - entry.at }; throw error }
@@ -175,7 +187,7 @@ async function handle(msg) {
       const roles = loadModelRoles(doc, { strategy: 'complex' })
       if (!roles.ok) return { error: roles.problems }
       const worker = roles.route('primaryWorker'); const reviewer = roles.route('reviewer'); const orchestrator = roles.route('orchestrator')
-      const driver = createNovaComplex({ roles, transport: ORCH_TRANSPORT, maxRounds: msg.maxRounds, callOutputTokens: msg.callOutputTokens })
+      const driver = createNovaComplex({ roles, transport: ORCH_TRANSPORT, maxRounds: msg.maxRounds, callOutputTokens: msg.callOutputTokens, orchestratorReasoningEffort: msg.orchestratorReasoningEffort })
       const complex = { driver, simple: null, attest: () => ({ ok: false, reason: 'not-composed' }), ports: null }
       complex.ports = {
         async createSession(r) {
@@ -197,7 +209,7 @@ async function handle(msg) {
       }
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined),
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined),
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -206,7 +218,53 @@ async function handle(msg) {
       detach = simple.attach(ctx)
       return { ready: foundation.ensure().ok, routes: { orchestrator: orchestrator.provider + '/' + orchestrator.model, worker: worker.provider + '/' + worker.model, reviewer: reviewer.provider + '/' + reviewer.model } }
     }
-    case 'scriptOrchestrator': { if (msg.plan !== undefined) orch.plan = msg.plan; if (msg.assess) orch.assess = [...msg.assess]; return { ok: true } }
+    case 'configureParallel': {
+      // Trusted development composition of Nova Parallel: the registry routes, ONE real EMv2/Muse session per DAG node, each in its own
+      // isolated directory registered as its own DSH workspace; the orchestrator is a Controller-side planner.
+      const { loadModelRoles } = nodeRequire(path.join(root, 'config', 'nexus', 'model-roles.cjs'))
+      const { createNovaParallel } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-parallel.cjs'))
+      const doc = JSON.parse(fs.readFileSync(path.join(root, 'config', 'nexus', 'nova-models.json'), 'utf8'))
+      Object.assign(doc.roleRouting, msg.routing || {})
+      const roles = loadModelRoles(doc, { strategy: 'parallel' })
+      if (!roles.ok) return { error: roles.problems }
+      const worker = roles.route('primaryWorker'); const reviewer = roles.route('reviewer'); const orchestrator = roles.route('orchestrator')
+      const driver = createNovaParallel({ roles, transport: ORCH_TRANSPORT, maxConcurrent: msg.maxConcurrent, maxNodes: msg.maxNodes, maxNodeAttempts: msg.maxNodeAttempts, callOutputTokens: msg.callOutputTokens, planOutputTokens: msg.planOutputTokens, assessOutputTokens: msg.assessOutputTokens, orchestratorReasoningEffort: msg.orchestratorReasoningEffort })
+      const wsRoot = msg.workspacesRoot
+      const parallel = { driver, simple: null, attest: () => ({ ok: false, reason: 'not-composed' }), ports: null, workspacesRoot: wsRoot }
+      const nodeAttempts = {}
+      parallel.ports = {
+        async createSession(r) {
+          const entry = { done: false, promise: null, resolve: null }
+          entry.promise = new Promise((res) => { entry.resolve = (v) => { entry.done = true; res(v) } }); turnEnds.set(r.sessionId, entry)
+          nodeAttempts[r.nodeId] = (nodeAttempts[r.nodeId] || 0) + 1
+          const script = nodeScripts[r.nodeId]; if (script) llm.scripts[r.sessionId] = script[Math.min(nodeAttempts[r.nodeId], script.length) - 1]
+          // the worker's isolated directory is its own DSH workspace: the real tool executor and sandbox resolve paths against it
+          const registered = await ctx.get('workspaceController').create({ path: r.workspaceRoot })
+          const created = await ctx.get('sessionController').create({ sessionId: r.sessionId, workspaceId: registered.workspace.workspaceId, agentPreset: r.agentPreset })
+          return created && created.sessionId
+        },
+        async prepare() {},
+        async prompt(r) { await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
+        async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
+        async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
+      }
+      const config = {
+        models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
+      }
+      foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
+      simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      parallel.simple = simple
+      parallel.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
+      detach = simple.attach(ctx)
+      return { ready: foundation.ensure().ok, routes: { orchestrator: orchestrator.provider + '/' + orchestrator.model, worker: worker.provider + '/' + worker.model, reviewer: reviewer.provider + '/' + reviewer.model } }
+    }
+    case 'journalEffects': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); return { effects: v.effects.filter((e) => e.kind === msg.kind).map((e) => ({ state: e.state, params: e.params })) } }
+    case 'scriptNodes': { for (const [id, attempts] of Object.entries(msg.scripts || {})) nodeScripts[id] = attempts; return { ok: true } }
+    case 'barrier': { barriers.set(msg.name, { count: msg.count, arrived: 0, sessions: [], waiters: [], timer: setTimeout(() => { const b = barriers.get(msg.name); for (const w of b.waiters.splice(0)) w.reject(new Error('barrier ' + msg.name + ' timed out')) }, msg.timeoutMs || 30000) }); return { ok: true } }
+    case 'barrierState': { const b = barriers.get(msg.name); return b ? { arrived: b.arrived, count: b.count, at: b.sessions } : null }
+    case 'lifecycle': return { events: lifecycle.filter((e) => !msg.sessionId || e.sessionId === msg.sessionId) }
+    case 'scriptOrchestrator': { if (msg.fixedPlan !== undefined) orch.fixedPlan = msg.fixedPlan; if (msg.plan !== undefined) orch.plan = msg.plan; if (msg.assess) orch.assess = [...msg.assess]; return { ok: true } }
     case 'orchestratorCalls': return { calls: orch.calls.map((c) => ({ ...c })) }
     case 'newTaskIn': { currentDshWorkspace = msg.dshWorkspaceId; const r = await foundation.submit({ principalId: 'local-owner' }, { idempotencyKey: msg.key, workspaceRoot: msg.workspace, prompt: msg.prompt || 'task', budget: msg.budget }); return r.ok ? r.data : { error: r } }
     case 'inspectTask': return { sessionId: null, toolCalls: [], toolResultBodies: [] }

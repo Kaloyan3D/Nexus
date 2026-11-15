@@ -143,11 +143,17 @@ function createNovaSimple(options) {
   const inputBound = options.perRequestInputTokens || 12000
   const outputBound = options.perRequestOutputTokens || 4096
   const protectedRoots = (options.protectedRoots || []).map((r) => { try { return fs.realpathSync(r) } catch { return path.resolve(r) } })
+  // Roots under which a trusted strategy (Nova Parallel) may allocate ISOLATED worker workspaces. Empty by default: without it no
+  // session can be bound anywhere but the task workspace, so Nova Simple/Complex behavior is exactly what it was.
+  const isolatedRootsConfigured = (options.isolatedRoots || []).map((r) => path.resolve(r))
+  // resolved at use: the strategy creates the root lazily, and a symlinked parent (macOS /var -> /private/var) must not make a real child look foreign
+  const resolveRoot = (r) => { try { return fs.realpathSync(r) } catch { return r } }
+  const currentIsolatedRoots = () => isolatedRootsConfigured.map(resolveRoot)
   let attachedCount = 0
   const shell = options.shell || null
-  const shellOps = new Map()    // callId -> { opId, taskId, attemptId }
+  const shellOps = new Map()    // `${sessionId}:${callId}` -> { opId, taskId, attemptId, sessionId }
   const bindings = new Map()    // sessionId -> binding
-  const byTask = new Map()      // taskId -> sessionId
+  const byTask = new Map()      // taskId -> Set<sessionId> (one for Simple/Complex; one per worker identity for Parallel)
   const open = new Map()        // `${sessionId}:${turn}:${step}` -> { permit, attempt }
   const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
   const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
@@ -173,18 +179,42 @@ function createNovaSimple(options) {
       if (existing.taskId === input.taskId && existing.attemptId === attempt.attemptId) return existing
       throw new NovaSimpleError('SESSION_BOUND_ELSEWHERE', 'the session is already bound to another task or attempt')
     }
-    if (byTask.has(input.taskId) && bindings.get(byTask.get(input.taskId)).attemptId === attempt.attemptId) throw new NovaSimpleError('TASK_HAS_SESSION', 'the attempt already has a live session')
-    if (input.workspaceRoot !== undefined && require('node:fs').realpathSync(input.workspaceRoot) !== view.workspace.root) throw new NovaSimpleError('WORKSPACE_MISMATCH', 'the session does not run in the task workspace')
+    const live = [...(byTask.get(input.taskId) || [])].map((id) => bindings.get(id)).filter((b) => b && b.attemptId === attempt.attemptId)
+    const isolated = input.isolated !== undefined
+    let root = view.workspace.root
+    if (!isolated) {
+      if (live.length) throw new NovaSimpleError('TASK_HAS_SESSION', 'the attempt already has a live session')
+      if (input.workspaceRoot !== undefined && fs.realpathSync(input.workspaceRoot) !== view.workspace.root) throw new NovaSimpleError('WORKSPACE_MISMATCH', 'the session does not run in the task workspace')
+    } else {
+      // ISOLATED WORKER WORKSPACE (Nova Parallel): a directory the Controller allocated under a trusted isolated root. It must be a real
+      // directory strictly inside such a root, unrelated to the task workspace and to every protected root, and one worker identity has at
+      // most one live session. The N02 binding (workspaceId, budget scope, route) is still the task's: only the files the tools may touch differ.
+      const isolatedRoots = currentIsolatedRoots()
+      if (!isolatedRoots.length) throw new NovaSimpleError('ISOLATION_NOT_CONFIGURED', 'this adapter has no isolated workspace roots')
+      if (live.some((b) => !b.isolated)) throw new NovaSimpleError('TASK_HAS_SESSION', 'the attempt already has a session in the task workspace')
+      if (live.some((b) => b.agentId === input.agentId)) throw new NovaSimpleError('AGENT_HAS_SESSION', 'the worker already has a live session')
+      let real
+      try { const st = fs.lstatSync(input.isolated.root); if (st.isSymbolicLink() || !st.isDirectory()) throw new Error('not a real directory'); real = fs.realpathSync(input.isolated.root) } catch { throw new NovaSimpleError('ISOLATION_INVALID', 'the isolated workspace is not a real directory') }
+      if (!isolatedRoots.some((r) => real !== r && inside(real, r))) throw new NovaSimpleError('ISOLATION_INVALID', 'the isolated workspace is not under a trusted isolated root')
+      if (inside(real, view.workspace.root) || inside(view.workspace.root, real)) throw new NovaSimpleError('ISOLATION_INVALID', 'the isolated workspace overlaps the task workspace')
+      if (protectedRoots.some((p) => inside(real, p) || inside(p, real))) throw new NovaSimpleError('ISOLATION_INVALID', 'the isolated workspace overlaps Controller state')
+      if (live.some((b) => inside(real, b.workspaceRoot) || inside(b.workspaceRoot, real))) throw new NovaSimpleError('ISOLATION_INVALID', 'the isolated workspace overlaps another worker\'s workspace')
+      root = real
+    }
     const budget = view.budgets.find((b) => b.ownerAgentId === input.agentId)
     if (!budget) throw new NovaSimpleError('NO_BUDGET', 'the agent has no budget scope on this task')
-    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: options.route.provider, model: options.route.model })
-    bindings.set(input.sessionId, binding); byTask.set(input.taskId, input.sessionId)
+    const route = input.route || options.route
+    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, isolated, tempKey: isolated ? input.sessionId : input.taskId })
+    bindings.set(input.sessionId, binding)
+    if (!byTask.has(input.taskId)) byTask.set(input.taskId, new Set())
+    byTask.get(input.taskId).add(input.sessionId)
     return binding
   }
   function unbindSession(sessionId) {
     const b = bindings.get(sessionId)
     if (!b) return
-    bindings.delete(sessionId); if (byTask.get(b.taskId) === sessionId) byTask.delete(b.taskId)
+    bindings.delete(sessionId)
+    const set = byTask.get(b.taskId); if (set) { set.delete(sessionId); if (set.size === 0) byTask.delete(b.taskId) }
     for (const key of [...open.keys()]) if (key.startsWith(sessionId + ':')) open.delete(key)
   }
   const isBound = (sessionId) => bindings.has(sessionId)
@@ -270,8 +300,9 @@ function createNovaSimple(options) {
   function turnEnded(sessionId) {
     metrics.turnEnds += 1
     const parts = ready()
-    for (const [callId, op] of [...shellOps.entries()]) {
-      if (bindings.get(sessionId) && bindings.get(sessionId).taskId === op.taskId) { shellOps.delete(callId); try { parts.store.settleEffect(INTERNAL, { taskId: op.taskId, attemptId: op.attemptId, opId: op.opId, opKey: 'ns-shell-out-' + op.opId, outcome: 'uncertain', reason: 'turn-ended-with-command-unsettled' }); metrics.shellUncertain += 1 } catch { /* held on restart */ } }
+    for (const [opKey, op] of [...shellOps.entries()]) {
+      // only THIS session's unsettled commands: with concurrent workers in one task, another worker's turn end must not touch them
+      if (op.sessionId === sessionId) { shellOps.delete(opKey); try { parts.store.settleEffect(INTERNAL, { taskId: op.taskId, attemptId: op.attemptId, opId: op.opId, opKey: 'ns-shell-out-' + op.opId, outcome: 'uncertain', reason: 'turn-ended-with-command-unsettled' }); metrics.shellUncertain += 1 } catch { /* held on restart */ } }
     }
     for (const [key, entry] of [...open.entries()]) {
       if (!key.startsWith(sessionId + ':')) continue
@@ -286,8 +317,8 @@ function createNovaSimple(options) {
     if (view.currentAttemptId !== binding.attemptId || view.state !== 'executing' || view.hold) throw Object.assign(new Error('task not executing'), { code: 'TASK_NOT_EXECUTING' })
     const parsed = typeof args === 'string' ? JSON.parse(args) : (args || {})
     const attempt = view.attempts.find((a) => a.attemptId === binding.attemptId)
-    const receipt = parts.store.beginEffect(INTERNAL, { taskId: binding.taskId, expectedRevision: view.revision, attemptId: binding.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'ns-shell-' + crypto.createHash('sha256').update(binding.sessionId + ':' + exec.callId).digest('hex').slice(0, 40), kind: 'shell-command', params: { callId: String(exec.callId), commandDigest: crypto.createHash('sha256').update(String(parsed.command)).digest('hex'), commandChars: String(parsed.command).length, workdir: parsed.workdir ? String(parsed.workdir).slice(0, 200) : null, confinement: 'nova-seatbelt-v1' }, replay: { policy: 'never' } })
-    shellOps.set(String(exec.callId), { opId: receipt.opId, taskId: binding.taskId, attemptId: binding.attemptId })
+    const receipt = parts.store.beginEffect(INTERNAL, { taskId: binding.taskId, expectedRevision: view.revision, attemptId: binding.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'ns-shell-' + crypto.createHash('sha256').update(binding.sessionId + ':' + exec.callId).digest('hex').slice(0, 40), kind: 'shell-command', params: { callId: String(exec.callId), agentId: binding.agentId, commandDigest: crypto.createHash('sha256').update(String(parsed.command)).digest('hex'), commandChars: String(parsed.command).length, workdir: parsed.workdir ? String(parsed.workdir).slice(0, 200) : null, confinement: 'nova-seatbelt-v1' }, replay: { policy: 'never' } })
+    shellOps.set(binding.sessionId + ':' + String(exec.callId), { opId: receipt.opId, taskId: binding.taskId, attemptId: binding.attemptId, sessionId: binding.sessionId })
     metrics.shellCommands += 1
   }
   /**
@@ -297,9 +328,9 @@ function createNovaSimple(options) {
    * settled. Anything unconfirmed (kill not observed, abort/cancel, unknown termination) settles UNCERTAIN (held).
    */
   async function settleShell(exec, result, ctx, sessionId) {
-    const op = shellOps.get(String(exec.callId))
+    const op = shellOps.get(sessionId + ':' + String(exec.callId))
     if (!op) return
-    shellOps.delete(String(exec.callId))
+    shellOps.delete(sessionId + ':' + String(exec.callId))
     const parts = ready()
     const text = JSON.stringify((result && result.content) || '').slice(0, 4000)
     const promoted = /moved to background job ([A-Za-z0-9_-]+)\]/.exec(text)
@@ -385,7 +416,7 @@ function createNovaSimple(options) {
     return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
   }
 
-  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES }

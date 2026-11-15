@@ -1,0 +1,5 @@
+ContextCompactionF2Prod re-run in isolation (same disposable root, same sources, nothing else of ours running)
+PASS lines: 69
+exit: 0
+elapsed: 194s
+The production lane run before it recorded this suite INCOMPLETE (480 s harness timeout, 27 passed / 0 failed) while an unrelated desktop app held the CPU (lane wall time 75 min vs 22 min for the previous package); the previous package recorded 69 passed in 207 s.

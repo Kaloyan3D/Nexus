@@ -58,7 +58,11 @@ async function runTurn({ ctx, sessionId, workspace, steps, route = { provider: '
         record.messages += 1
         for (const tool of spec.tools || []) {
           record.toolRuns += 1
-          if (tool.write) fs.writeFileSync(path.join(workspace, tool.write[0]), tool.write[1])
+          if (tool.write) { const file = path.join(workspace, tool.write[0]); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, tool.write[1]) }
+          if (tool.edit) { const file = path.join(workspace, tool.edit[0]); fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(tool.edit[1], tool.edit[2])) }
+          if (tool.delete) fs.rmSync(path.join(workspace, tool.delete), { force: true })
+          if (tool.chmod) fs.chmodSync(path.join(workspace, tool.chmod[0]), tool.chmod[1])
+          if (tool.symlink) fs.symlinkSync(tool.symlink[1], path.join(workspace, tool.symlink[0]))
           if (tool.read) fs.readFileSync(path.join(workspace, tool.read), 'utf8')
         }
         done = true

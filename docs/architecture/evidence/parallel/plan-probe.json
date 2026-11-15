@@ -1,0 +1,685 @@
+{
+ "note": "Nova Parallel PLAN probe: the driver's real plan prompt for the three-module fixture, sent to orchestrator-eligible OpenCode Go models through the trusted Responses transport (existing subscription). Only model, cap, effort option, latency, provider-reported usage, finish reason and the strict-parser verdict are recorded; raw replies are not. Samples are tiny: they justify a configuration (low effort for the planner on glm-5.3), they are not statistics.",
+ "rows": [
+  {
+   "model": "glm-5.3",
+   "cap": 12288,
+   "effort": null,
+   "ms": 54042,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 5955,
+    "total": 6464,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": null,
+   "ms": 90591,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 8548,
+    "total": 9057,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": null,
+   "ms": 62558,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 7845,
+    "total": 8354,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js",
+       "slugify.test.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js",
+       "chunk.test.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js",
+       "dedupe.test.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": null,
+   "ms": 93854,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 10337,
+    "total": 10846,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": "low",
+   "ms": 7984,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 827,
+    "total": 1336,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "entry",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": "low",
+   "ms": 8912,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 977,
+    "total": 1486,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "entry",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": "low",
+   "ms": 7993,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 893,
+    "total": 1402,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js",
+       "slugify.extra.test.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js",
+       "chunk.extra.test.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js",
+       "dedupe.extra.test.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "entry",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "cap": 24576,
+   "effort": "low",
+   "ms": 8172,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 871,
+    "total": 1380,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "entry",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "glm-5.3-flash",
+   "cap": 24576,
+   "effort": null,
+   "ms": 13562,
+   "http": 200,
+   "usage": {
+    "input": 509,
+    "output": 840,
+    "total": 1349,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "kimi-k3",
+   "cap": 24576,
+   "effort": null,
+   "ms": 34143,
+   "http": 200,
+   "usage": {
+    "input": 594,
+    "output": 1303,
+    "total": 1897,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js"
+      ],
+      "weight": 1
+     },
+     {
+      "id": "entry",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  },
+  {
+   "model": "qwen3.8-max",
+   "cap": 24576,
+   "effort": null,
+   "ms": 126537,
+   "http": 200,
+   "usage": {
+    "input": 580,
+    "output": 4621,
+    "total": 5201,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "parsed": {
+    "ok": true,
+    "nodes": [
+     {
+      "id": "slugify",
+      "dependsOn": [],
+      "paths": [
+       "slugify.js",
+       "slugify.test.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "chunk",
+      "dependsOn": [],
+      "paths": [
+       "chunk.js",
+       "chunk.test.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "dedupe",
+      "dependsOn": [],
+      "paths": [
+       "dedupe.js",
+       "dedupe.test.js"
+      ],
+      "weight": 2
+     },
+     {
+      "id": "index",
+      "dependsOn": [
+       "chunk",
+       "dedupe",
+       "slugify"
+      ],
+      "paths": [
+       "index.js"
+      ],
+      "weight": 1
+     }
+    ],
+    "width": 3,
+    "criticalPath": 2
+   }
+  }
+ ]
+}

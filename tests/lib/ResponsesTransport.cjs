@@ -52,6 +52,7 @@ function createResponsesTransport(options) {
       const body = { model: request.model, input: request.input, max_output_tokens: request.maxOutputTokens, store: false }
       // Opt-in, provider-support-dependent request options (never sent unless configured):
       if (options.reasoningEffort) body.reasoning = { effort: options.reasoningEffort }
+      else if (['low', 'medium', 'high'].includes(request.reasoningEffort)) body.reasoning = { effort: request.reasoningEffort }   // per request: only for a model the registry marks reasoning-configurable
       if (options.jsonObject || request.responseFormat === 'json_object') body.text = { format: { type: 'json_object' } }   // per request: only for a model the registry marks json-object capable
       const headers = { authorization: 'Bearer ' + key, 'content-type': 'application/json', 'x-opencode-session': request.sessionId || crypto.randomUUID(), ...(options.headers || {}) }
       const timeout = AbortSignal.timeout(timeoutMs)

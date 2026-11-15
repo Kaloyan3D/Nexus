@@ -34,7 +34,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const C = require('./contracts.cjs')
 const snapshots = require('./snapshot.cjs')
-const { createModelCallAdapter } = require('./model-call-adapter.cjs')
+const { createOrchestratorClient, extractJson, recordObservation, evidenceOf } = require('./nova-orchestrator.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const STRATEGY = 'complex'
@@ -48,12 +48,7 @@ const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const text = (v, max) => String(v === undefined || v === null ? '' : v).slice(0, max)
 
 // ── strict schemas (pure) ────────────────────────────────────────────────────────────────────────────────────────────
-function extractJson(source) {
-  const s = String(source || '')
-  const a = s.indexOf('{'); const b = s.lastIndexOf('}')
-  if (a < 0 || b <= a) return { error: 'no-json-object' }
-  try { const doc = JSON.parse(s.slice(a, b + 1)); return doc && typeof doc === 'object' && !Array.isArray(doc) ? { doc } : { error: 'not-an-object' } } catch { return { error: 'unparseable-json' } }
-}
+// (`extractJson` and the orchestrator call path live in nova-orchestrator.cjs, shared with Nova Parallel)
 
 /** The orchestrator's plan. Anything off-schema is refused, never coerced into a plan. */
 function parsePlan(reply) {
@@ -174,48 +169,18 @@ function assessPrompt({ objective, plan, round, maxRounds, digest }) {
  * @param {{call:Function}} options.transport provider transport for orchestrator calls (same trusted transport as the reviewer)
  * @param {number} [options.maxRounds] assessments per run (default 2; bounded)
  * @param {number} [options.callOutputTokens] output cap per orchestrator call (default 8192: a reasoning model can spend 4096 on reasoning alone and return no text)
+ * @param {'low'|'medium'|'high'} [options.orchestratorReasoningEffort] opt-in (default: not asked, behavior unchanged); sent only to a routed model the registry verified accepts it
  */
 function createNovaComplex(options) {
   const { roles, transport } = options
   const maxRounds = Number.isInteger(options.maxRounds) && options.maxRounds >= 1 && options.maxRounds <= 4 ? options.maxRounds : 2
-  const callOutputTokens = options.callOutputTokens || 8192
   if (!roles || typeof roles.route !== 'function') throw new Error('Nova Complex needs a role registry')
   if (!transport || typeof transport.call !== 'function') throw new Error('Nova Complex needs a provider transport for the orchestrator')
-  const stats = { orchestratorCalls: 0, plans: 0, assessments: 0, continuations: 0, abstentions: 0 }
-  let adapter = null
-
-  /** One N02-admitted orchestrator model call. Never throws; never retries; refusals make no provider contact. */
-  async function orchestratorCall(host, view, attempt, kind, input) {
-    const parts = host.parts()
-    const budget = view.budgets.find((b) => b.ownerAgentId === host.agents.orchestrator.agentId)
-    if (!budget) return { ok: false, code: 'BUDGET_INVALID', message: 'The task has no orchestrator budget scope.' }
-    const route = roles.route('orchestrator')
-    if (!adapter) adapter = createModelCallAdapter({ admission: parts.admission, transport })
-    const ordinal = parts.admission.status(INTERNAL, view.taskId).operations.filter((o) => o.agentId === host.agents.orchestrator.agentId).length
-    const decision = parts.admission.admit(INTERNAL, {
-      taskId: view.taskId, attemptId: attempt.attemptId, expectedRevision: view.revision,
-      idempotencyKey: 'oc-' + sha256(view.taskId + ':' + attempt.attemptId + ':' + kind + ':' + ordinal).slice(0, 40),
-      principalId: view.principalId, agent: { agentId: host.agents.orchestrator.agentId, role: 'orchestrator' }, budgetId: budget.budgetId, operation: 'model-call',
-      provider: route.provider, model: route.model, workspaceId: view.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(input) / 2) + 64, maxOutputTokens: callOutputTokens },
-    })
-    if (decision.decision !== 'admitted') return { ok: false, code: 'ORCHESTRATOR_REFUSED', message: 'Admission refused the orchestrator call before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
-    stats.orchestratorCalls += 1
-    // Structured output (json_object) only for a model the registry has VERIFIED for it: it removes the stray-bracket / extra-brace failures
-    // seen from plain-text replies. The strict schema parse below still decides; a model without the capability gets plain text + the same parse.
-    const structured = typeof roles.supports === 'function' && roles.supports('orchestrator', 'json-object')
-    const run = await adapter.run(decision.permit, { taskId: view.taskId, agentId: host.agents.orchestrator.agentId }, { input, sessionId: view.taskId + ':orchestrator', maxOutputTokens: callOutputTokens, ...(structured ? { responseFormat: 'json_object' } : {}) })
-    if (!run.ok) return run.code === 'outcome-uncertain'
-      ? { ok: false, code: 'OUTCOME_UNCERTAIN', message: 'The orchestrator call outcome is uncertain; the task is held and nothing is retried.', details: { stage: run.stage, providerContacted: run.providerContacted } }
-      : { ok: false, code: 'ORCHESTRATOR_UNAVAILABLE', message: 'The orchestrator call did not complete.', details: { stage: run.stage, code: run.code, providerContacted: run.providerContacted } }
-    if (run.finish && run.finish.truncated && !String(run.text || '').includes('}')) return { ok: false, code: 'ORCHESTRATOR_INVALID', message: 'The orchestrator reply was truncated.', details: { reason: 'reply-truncated', permitId: decision.permit.permitId } }
-    return { ok: true, text: String(run.text || ''), permitId: decision.permit.permitId, route }
-  }
-
-  function record(host, view, attempt, kind, opKey, payload) {
-    const parts = host.parts()
-    return parts.store.recordObservation(INTERNAL, { taskId: view.taskId, attemptId: attempt.attemptId, kind, opKey, subjectDigest: sha256(C.canonicalize(payload)), payload })
-  }
-  const evidenceOf = (view, kind, attemptId) => view.evidence.filter((e) => e.trusted && e.kind === kind && e.attemptId === attemptId)
+  const stats = { plans: 0, assessments: 0, continuations: 0, abstentions: 0 }
+  // The orchestrator call path (N02 admission, output cap, structured output, no retry) is shared with Nova Parallel.
+  const client = createOrchestratorClient({ roles, transport, callOutputTokens: options.callOutputTokens, reasoningEffort: options.orchestratorReasoningEffort })
+  const orchestratorCall = client.call
+  const record = recordObservation
 
   /** The Controller-side readiness fact for verification: the latest decision of the current attempt. */
   function readiness(view) {
@@ -343,7 +308,7 @@ function createNovaComplex(options) {
     return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, sessionId, strategy: STRATEGY, rounds, decision: finalDecision.decision, ...usage, turnEnd: end.reason })
   }
 
-  return Object.freeze({ strategy: STRATEGY, run, readiness, orchestrationView, stats: () => ({ ...stats }), maxRounds })
+  return Object.freeze({ strategy: STRATEGY, run, readiness, orchestrationView, stats: () => ({ orchestratorCalls: client.stats.orchestratorCalls, ...stats }), maxRounds })
 }
 
-module.exports = { createNovaComplex, parsePlan, parseDecision, planPrompt, workerPrompt, assessPrompt, listTree, diffTrees, progressDigest, shellFacts, workspaceSummary, STRATEGY, PLAN_KIND, DECISION_KIND, LIMITS }
+module.exports = { createNovaComplex, extractJson, parsePlan, parseDecision, planPrompt, workerPrompt, assessPrompt, listTree, diffTrees, progressDigest, shellFacts, workspaceSummary, STRATEGY, PLAN_KIND, DECISION_KIND, LIMITS }
