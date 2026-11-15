@@ -74,11 +74,14 @@ for (let i = 0; i < 300 && core && core.managedGates && core.managedGates.routeG
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
 const { createNovaFoundation } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-foundation.cjs'))
 const { createNovaSimple, classifyTurnEnd } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-simple.cjs'))
+const { createNovaShell } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-shell.cjs'))
 let foundation = null
 let currentDshWorkspace = null
 let simple = null
 let detach = null
 const lifecycle = []
+const agentErrors = []
+ctx.on('agent/error', (payload) => { try { const e = payload && (payload.error || payload); agentErrors.push({ session: payload && payload.agent && payload.agent.session && payload.agent.session.id, message: String(e && e.message || e).replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 400), code: e && e.code }) } catch { /* diagnostics only */ } })
 const turnEnds = new Map()   // sessionId -> { promise, resolve }
 ctx.on('session/event', (session, event) => {
   if (event && ['turn/end', 'assistant/message'].includes(event.type)) lifecycle.push({ sessionId: session.id, type: event.type, reason: event.data && event.data.reason && event.data.reason.kind })
@@ -105,7 +108,7 @@ async function inspectSession(sessionId) {
     turnEnds: events.filter((e) => e.type === 'turn/end').map((e) => e.data && e.data.reason && e.data.reason.kind),
     toolCalls: events.filter((e) => e.type === 'assistant/message').flatMap((e) => ((e.data.message && e.data.message.content) || []).filter((b) => b.type === 'tool-call').map((b) => b.name)),
     toolResults: events.filter((e) => e.type === 'tool/result').length,
-    toolResultBodies: events.filter((e) => e.type === 'tool/result').map((e) => JSON.stringify(e.data).slice(0, 400)),
+    toolResultBodies: events.filter((e) => e.type === 'tool/result').map((e) => JSON.stringify(e.data).slice(0, 1600)),
     usages: events.filter((e) => e.type === 'assistant/message').map((e) => e.data.usage || null),
     modelSelections: events.filter((e) => e.type === 'model/selection').map((e) => e.data && (e.data.provider + '/' + e.data.model)),
     llmCalls: llm.conversation[sessionId] || 0, observed: llm.observed[sessionId] || [],
@@ -132,10 +135,10 @@ async function handle(msg) {
           async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
           async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
         }
-        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: 400 }
+        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined) }
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
-      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot] })
+      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
       emv2.simple = simple
       emv2.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       detach = simple.attach(ctx)
@@ -173,6 +176,10 @@ async function handle(msg) {
       return out
     }
     case 'sessionPolicy': { const live = ctx.get('sessions').get(msg.sessionId); const pol = ctx.get('sandboxPolicy'); return { resolved: pol.resolve({ session: live }), approval: ctx.get('approval').effectivePolicy(live) } }
+    case 'agentErrors': return { errors: agentErrors.slice(-10) }
+    case 'holdTask': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); const a = v.attempts.find((x) => x.attemptId === v.currentAttemptId); foundation.parts().store.transition({ kind: 'internal' }, { taskId: msg.taskId, expectedRevision: v.revision, attemptId: a.attemptId, expectedAttemptRevision: a.revision, opKey: 'test-hold', to: 'held', reason: 'test-revocation' }); return { held: true } }
+    case 'cancelSession': { ctx.get('sessionController').cancel({ sessionId: msg.sessionId }); return { cancelled: true } }
+    case 'shellStatus': return { available: simple.shellAvailable() }
     case 'unbind': simple.unbindSession(msg.sessionId); return { ok: true }
     default: return { error: 'unknown op' }
   }

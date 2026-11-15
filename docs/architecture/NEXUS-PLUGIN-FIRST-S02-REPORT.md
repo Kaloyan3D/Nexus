@@ -207,3 +207,107 @@ NOVA_SIMPLE_LIVE=1 OPENCODE_API_KEY=… node tests/live/NexusNovaSimple.Live.mjs
 * **Security regression:** `NexusNovaSandbox.RealHost` (new, 2 groups: sandbox characterization with synthetic secrets; Seatbelt feasibility), `NexusNovaSimple` (tool policy extended with glob/grep/session-query/run_code cases), `NexusNovaSimple.RealHost` (new tool-inventory group: exactly nine tools permitted), plus all N01–N04 and P2 suites; production lane result: **139/139 rows PASS, 3,612 assertions, 0 failed, 0 skipped** on an otherwise idle machine (`evidence/s02/lane-s02-post-validation.json`); the new `NexusNovaSandboxRealHost` row (2 groups) and the extended `NexusNovaSimple` (12) / `NexusNovaSimpleRealHost` (9) rows pass. **Disclosure:** the first run of this lane was NOT green: `Intelligence.Concurrency` failed ("expensive observation starts deterministically") and `ContextCompactionF2Prod` timed out (480 s), 137/139 rows otherwise. Neither suite touches code changed here, the machine was running the CI source gate concurrently and the disk was at 99%. After freeing disk and running nothing else, both passed unchanged in the repeat lane (34.7 s and 207 s). I classify the first failure as load/disk sensitivity of timing-based suites, which is an inference from that repeat, not a proven root cause; if those two suites flake again they should be investigated on their own.
 * **Exact readiness verdict:** **Nova Simple is NOT ready for unrestricted real coding tasks.** It is ready for **file-tools-only, host-attested, development use**: the integration, mediation and confined tool surface are verified on a real DSH agent loop with a scripted model; **no real inference has been observed**, the worker cannot run commands, held-task resolution and post-restart cancellation do not exist, and the enablement composition is not shipped.
 * **Minimal requirements for safe Nova Simple enablement:** (1) run the live campaign and record real behavior (A/B/C); (2) a trusted composition row wiring adapter + DSH session ports + provider route + check catalog, with a production-grade protection attestation (verified gateway hook or equivalent); (3) a confined shell only via the per-session read-deny/no-network runner of §21, attested; (4) held-task resolution and cancellation after restart; (5) decide whether the read-exposure of ordinary Muse/Dual sessions (§19) is accepted or remediated for the product; (6) inspect the installed engine's sandbox mode and approval policy.
+
+---
+
+# Final validation: real inference, confined shell, worker-driven end-to-end
+
+## 24. Readiness verdicts (read this first)
+
+| Dimension | Verdict | Basis |
+|---|---|---|
+| **EMv2/Foundation integration** | **GO (development)** | adapter mediation verified on a real DSH loop; N01–N04 unchanged in meaning; production lane (§31) |
+| **Real model execution** | **VERIFIED, with a pre-existing EMv2 defect that blocks many runs** | 8 live campaigns on the real OpenCode Go route (`muse-spark-1.3-contributor`): Task B completed 7/8, Task A 2/8, Task C safely stopped 8/8; every Task A failure was the *existing* Muse-plane effort guard (§26), reproduced without Nova (control: 5/6 ordinary sessions) |
+| **Confined shell** | **GO for macOS Seatbelt in development; NOT proven on Linux/Windows** | 6 real-host groups through the actual DSH tool dispatch (§28); 25 escape probes, none succeeded |
+| **Worker-driven tests** | **VERIFIED** | in 8/8 campaigns the worker ran `node *.test.js` through the confined shell, read the output and (A, B) fixed the code; A/B completions carried N03 independent-pass |
+| **Production deployment** | **NO-GO** | §33 |
+
+## 25. Real OpenCode Go validation
+
+**Credential handling.** You placed the key in the repository's `.env` (gitignored; it contains only `OPENCODE_API_KEY`). It was read into the *process environment* of the test commands only, never printed, never written to evidence or a commit; every evidence file was scanned for the key value (none). The subscription endpoint only; no other provider; no purchase.
+
+**The harness is the real path.** `tests/live/NexusNovaSimple.Live.mjs` boots a real DSH host with the real EMv2 Muse plane (Governor, request boundary, tools, sessions), attaches the real Nova Simple adapter, runs the real Foundation with the real executor kind, and uses the real provider route (DSH's `llm-pi-ai` with `apiKeyEnv: OPENCODE_API_KEY`) for the worker and, through the Responses transport, for the independent N03 reviewer. No scripted model, no scripted patch.
+
+**Defects the live runs exposed (all fixed or reported):** (1) the harness hard-coded a dead egress proxy: the first live run made no provider contact (every request `TRANSPORT: Connection error`, settled *uncertain*, never retried: the fail-closed path worked); (2) my default-deny boundary denied the Muse Governor's own `muse_update_reasoning_state` tool, which would have broken the Governor: now allowlisted (state only) and covered by the inventory test; (3) the dev host forced the reviewer's output cap to 400 tokens (the N03 truncation defect): now 4096 for live runs; (4) **a pre-existing EMv2 defect** (§26).
+
+**Results, 8 campaigns with the confined shell** (`evidence/s02/live/confined-shell-run-1..8.json`; route `opencode-go/muse-spark-1.3-contributor`; N02 budgets: A 16/B 18 worker requests, 1 reviewer request; cost: subscription, provider reports no price):
+
+| | Task A bug fix | Task B multi-step | Task C bounded failure |
+|---|---|---|---|
+| Completed (N04) | **2 / 8** | **7 / 8** (1 verifying: reviewer reply truncated, fail-closed) | 0 / 8 (correct) |
+| Stopped by the existing effort guard | **6 / 8** (every non-completion) | 0 | — |
+| Worker model requests (completed runs) | 10, 10 | 8–10 (median 9) | 1 |
+| Worker shell commands | 3, 2 | 1–2 | 0 |
+| Provider-reported tokens (completed) | ≈ 11.6k, 12.0k | ≈ 12.3k (4.2k–20.6k) | ≈ 8.0k |
+| Wall clock (completed) | ≈ 25–27 s | ≈ 26–40 s | ≈ 5 s |
+| Independent acceptance (hidden, by harness and N03 check) | pass when completed | pass in 8/8 | fail (as intended) |
+| N03 / reviewer | independent-pass (distinct reviewer agent, real model) | independent-pass 7/8 | not reached |
+
+Task C: the worker's budget allows one request; the second is refused by N02 **before** the provider is contacted, the session fails, the task stays `executing` with its charge kept, nothing is verified, nothing completes, no evidence is forged.
+
+**Which tasks were limited by the missing shell:** none in this campaign (the shell was enabled). The earlier file-tools-only campaigns are kept as evidence and are *not* counted as worker-driven: `file-tools-only-run-A.json` (before the reviewer-allowance fix) shows A and B passing the hidden acceptance but stopped at `verifying` because the real reviewer's reply was truncated (invalid review ⇒ no completion: fail-closed); `file-tools-only-run-B.json` (after the fixes) shows B completed with an independent pass and A stopped by the effort guard (§26). In neither did the worker run a test.
+
+**Real session example (run 5, Task A, from the evidence):** 11 tool invocations including `glob`, `read`, 3 shell commands (`node add.test.js` failing, edit, `node add.test.js` passing), 2 Governor signals; 10 worker requests + 1 reviewer request, all permits settled from provider-reported usage; N03 `passed / independent-pass`; N04 `complete`.
+
+## 26. Pre-existing EMv2 defect found: the effort guard blocks sessions
+
+When the model calls the Governor's `muse_update_reasoning_state` tool and the Governor's effective effort then differs from the effort armed for the next step, the existing request boundary refuses the step: `Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) … nexus-execution-target-unavailable`, and the turn ends in error. **It is not caused by Nova:** the same task on ordinary Muse sessions with no Nova binding, no adapter and stock tools (control, `control-ordinary-muse.json`) was blocked in **5 of 6** runs; Nova Task A hit it in 6 of 8, Task B in 0 of 8. The module comments describe the behavior as fail-closed by design ("a mismatch fails closed; the arm that ran for the next step makes a retry converge") but there is no retry, so the turn fails. I did not change the Governor or the request boundary (out of scope and it would change ordinary Muse/Dual behavior). **Minimal remediation (not applied):** on this specific refusal, re-arm (`agent.model.select`) and re-evaluate once inside the boundary instead of failing the turn, or arm the effort after the tool result is observed. Product-level finding, independent of Nova.
+
+## 27. Confined runner architecture
+
+`config/nexus/nova-shell.cjs` (~110 lines) — **no new sandbox, executor, tool or job system.** DSH's own `bash` tool, `SandboxBashExecutor`, approval flow, timeouts and output handling run unchanged. The only seam used is DSH's `ctx.sandbox.confine(argv, policy)`; `policy.sessionId` is supplied by DSH. For a session the adapter has **bound**, the wrapper returns a Nova argv instead of DSH's; every other session gets DSH's own confinement untouched. The returned argv is `env -i PATH=… HOME=<private> TMPDIR=<private> … sandbox-exec -p <profile> -- <the command>`:
+
+* **reads:** only the task workspace, the task's private temp directory and the configured toolchain roots; `/Users`, `/private/tmp`, `/private/var/tmp`, `/private/var/folders`, `/Volumes`, Keychains are denied, and the Controller data root is denied again *last* (last match wins) so nothing can re-open it;
+* **writes:** only the workspace and the private temp (the shared temp area is **not** writable);
+* **network:** denied entirely (loopback and unix sockets included);
+* **environment:** replaced (`env -i`) with a closed list of five variables: no host credential reaches the command;
+* **children:** the Seatbelt profile is inherited by every child, interpreter and grandchild; nothing can drop it.
+Boundary checks the adapter adds (they only refuse calls that would route *around* the OS confinement, they are not the boundary): no `sandbox_permissions`/`justification` (escalation), no `run_in_background`, `timeoutMs` ≤ 10 min, `workdir` inside the workspace, and the session's effective mode must not be `danger-full-access` (DSH skips `confine` in that mode).
+
+**Fail closed:** unsupported platform, missing `sandbox-exec`, a provider that cannot be wrapped, or read roots that overlap a protected root or cover the user area ⇒ no shell, nothing installed, `bash` stays denied (unit-tested for linux/win32/freebsd). Enablement is by trusted composition code only (`createNovaSimple({ shell })`); no client field, environment variable or flag can turn it on.
+
+## 28. OS-level isolation evidence (real DSH tool dispatch)
+
+`tests/NexusNovaShell.RealHost.Tests.mjs` (macOS; synthetic secrets: a stand-in journal, credential file, host-environment variable, another workspace and a file under the real home directory). Commands are issued by a scripted model through the **actual** `bash` tool:
+
+* **authorized work:** read, write (on disk), `node` running workspace code, private temp; each command is one durable N01 operation (intent before dispatch, outcome after);
+* **25 escape probes, none succeeded** (the OS refused, and the harness requires the refusal to be visible in the result): direct journal/credential/home reads, other-workspace listing and read, symlinks to a credential, a private dir and the home directory, hard link then read, copy out, interpreter read (`node`), child process (`sh -c`), `cd`+relative, `cd ..` traversal, `/tmp`↔`/private/tmp` alias, dot-dot alias, directory enumeration, recursive grep over the data root, host environment dump (no secret variable present), writes to the shared temp / real home / Controller data root, network via bash, node and curl;
+* **routes around the confinement refused before dispatch:** escalation, background job, absurd timeout, `workdir` outside the workspace, a command for a held task (revoked binding: even the next model request is refused);
+* **legacy:** an unbound Muse session keeps DSH's stock sandboxed shell exactly as before.
+
+## 29. Timeout, cancellation, crash and recovery
+
+* **Timeout:** DSH *promotes* a foreground command that outlives its timeout to a background job instead of killing it. The Controller ends it through the existing job registry (`kill` then `wait`) and records a **failed** operation only when the job is confirmed settled; verified: no process of the command survives.
+* **Cancellation:** a cancelled command is never recorded as a success (its operation is held as unconfirmed termination); the confined process is gone.
+* **Host crash during a running command:** the durable intent survives; the restarted host holds the task; **the command is not run again**. A child that **outlived the Controller was still confined**: 4 probe iterations after the host died, 0 protected reads succeeded. **It is not terminated automatically** (limitation: orphans stay alive and confined until killed; the test cleans them up). A recovery-time sweep keyed on a recorded process-group id is the minimal fix.
+* **Not claimed:** exactly-once execution; Linux/Windows behavior.
+
+## 30. Performance and budget
+
+* **Confinement overhead:** building the argv ≈ 49 µs; a trivial command takes ≈ 14.4 ms confined vs ≈ 2.5 ms bare ⇒ **≈ 12 ms per command**, plus two durable N01 appends (≈ 33 ms) for the command's intent and outcome.
+* **N02 per model request:** ≈ 50 ms (unchanged from S02: reservation, durable start, settlement). Against real provider latency (≈ 2–4 s per request in these runs) the Foundation overhead is a few percent; do not read journal overhead as provider latency.
+* **Per task (completed, real):** ≈ 8–11 worker requests, 1 reviewer request, ≈ 12k provider-reported tokens, ≈ 25–40 s wall clock (including candidate capture, two deterministic checks, review and completion; their individual durations were not measured separately for these tiny repositories). Cost is not priced by the subscription and is recorded as unknown; no budget was exceeded; Task C shows enforcement.
+
+## 31. Regression results
+
+**Production lane (final source, idle machine): 140/140 rows PASS, 3,619 assertions, 0 failed, 0 skipped** (`evidence/s02/lane-s02-final.json`), including the new `NexusNovaShellRealHost` (6 groups, OS confinement through the real DSH tool dispatch), the extended `NexusNovaSimple` (13) and `NexusNovaSimpleRealHost` (9), `NexusNovaSandboxRealHost` (2), the unchanged N01–N04 rows and all P2/Muse/Dual rows. `Intelligence.Concurrency` and `ContextCompactionF2Prod` passed (the two suites that failed under load/disk pressure once before are watched, and did not recur). CI source gate: pass (`ci-source-gate.log`).
+
+**Disclosure of red runs:** one earlier lane run in this validation was red (139/140): `NexusNovaSimpleRealHost` failed on a **bug in my own new test** (an unsorted expected list after I added the Governor tool to the allowlist); fixed and re-run, not environmental. Kinds of evidence: deterministic unit suites; real-host/process suites (real DSH host); **OS-confinement tests** (macOS Seatbelt, real DSH tool dispatch, synthetic secrets); **real-provider campaigns** (§25, outside the lane, user's OpenCode Go subscription); unsupported platforms (Linux/Windows shell: fail-closed unit tests only, no protection claimed).
+
+## 32. Ordinary Muse/Dual security finding (separate, product-level, NOT resolved)
+
+* **Affected configurations:** every ordinary (unbound) Muse and Dual session on the pinned DSH 0.2.2-rc.1, in every sandbox mode: DSH's sandbox confines **writes** only; reads, network and process creation are unconfined by design.
+* **Exposure demonstrated (synthetic secrets):** a stock sandboxed shell and the stock `read` tool read a stand-in Controller journal, a credential file and another workspace, and open sockets; reconfirmed in this validation (group 4 of the shell suite: an unbound session reads the synthetic credential).
+* **Installed engine:** **not verified.** `Nexus.app` is a thin shell; its engine's sandbox mode and approval policy were not inspected.
+* **Minimal mitigation:** apply the §27 runner (read allowlist, no network, scrubbed environment) to all Nexus sessions, or run the engine as a separate OS user/container; neither is done here because it would change ordinary Muse/Dual behavior.
+* **Residual risk:** unchanged. The confined runner protects Nova-bound sessions only.
+
+## 33. Remaining platform limits, production blockers, rollback
+
+* **Limits:** confined shell implemented and tested on **macOS Seatbelt only** (`sandbox-exec` is deprecated by Apple); **Linux** equivalent would be a bwrap profile with a read allowlist and `--unshare-net` (the existing `runnerCommand` seam) — **not implemented, not tested, not claimed**; **Windows** ACL reads are unconfinable (DSH documents this); path *existence* of confined locations can be probed (content cannot); system locations outside the denied trees are readable; no CPU/memory/process-count limits; orphans survive a host crash (confined).
+* **Production blockers:** (1) a trusted enablement composition with a production-grade protection attestation (verified gateway hook or equivalent) — none ships and none is enabled; (2) the pre-existing effort guard (§26) makes Task-A-like runs unreliable until fixed in the Muse plane; (3) Linux/Windows shell story; (4) held-task resolution and cancellation after a restart; (5) orphan cleanup; (6) the ordinary Muse/Dual read exposure (§32) and verification of the installed engine; (7) reviewer-truncation resilience (one real run) — consider a larger reviewer allowance or an N03 retry policy that never replays an uncertain call.
+* **Rollback:** nothing is enabled in a shipped composition; revert the commit(s). The shell is inert without `createNovaSimple({ shell })` in trusted composition code.
+
+## 34. Final GO/NO-GO
+
+**Nova Simple: DEVELOPMENT GO** — a real EMv2 Muse agent, with real OpenCode Go inference, authorized file tools and an OS-confined shell, drove complete coding tasks (bug fix and multi-step implementation, worker-run tests, real reviewer, N03 independent-pass, N04 completion) through the trusted Foundation, with N01 recovery, N02 enforcement and fail-closed failure behavior demonstrated. **Not a production GO** (§33). **Not a statement about reliability or quality versus other harnesses:** 8 campaigns on 2 small tasks are integration evidence, and 6 of 8 Task A runs were stopped by an existing EMv2 defect.

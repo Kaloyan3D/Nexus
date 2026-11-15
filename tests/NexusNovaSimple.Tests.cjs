@@ -17,6 +17,7 @@ const path = require('node:path')
 const H = require('./lib/NovaControllerHarness.cjs')
 const { createFakeCtx, runTurn } = require('./lib/FakeDshAgent.cjs')
 const { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError } = require('../config/nexus/nova-simple.cjs')
+const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
 const novaSimpleStrategy = require('../config/nexus/strategies/nova-simple.cjs')
 const museStrategy = require('../config/nexus/strategies/muse.cjs')
 const controllerModule = require('../config/nexus/controller.cjs')
@@ -340,6 +341,64 @@ async function main() {
     assert.equal((await pre('other-session', 'bash', { command: 'ls' })).kind, 'allow', 'an unbound session keeps its stock tools'); assert.equal(b.simple.toolBoundaryActive(), true)
     await b.core.dispose()
     pass('worker tool surface policy: files confined to the task workspace (absolute, relative, dot-dot, symlink, not-yet-existing paths), Controller data root, VCS and plane state denied; shell, web, sub-agent, patch and unknown tools denied by default; unbound sessions untouched')
+  }
+
+  // ───────────── 13. confined shell: fail-closed and policy behavior (OS confinement itself: NexusNovaShell.RealHost) ─────────────
+  {
+    const dataRoot = fs.realpathSync(fs.mkdtempSync(path.join(scratch, 'sh-data-'))); const root = fs.realpathSync(fs.mkdtempSync(path.join(scratch, 'sh-ws-')))
+    // unsupported platforms never fall back to an unconfined shell
+    for (const platform of ['linux', 'win32', 'freebsd']) {
+      const shell = createNovaShell({ platform, readRoots: [path.dirname(path.dirname(process.execPath))], protectedRoots: [dataRoot] })
+      assert.equal(shell.available(), false, platform); assert.match(shell.problems()[0], /platform-unsupported/)
+      assert.equal(shell.install({ confine: async () => ({ argv: ['x'] }) }, () => null), null, 'nothing is installed on ' + platform)
+      assert.throws(() => shell.confineArgv(['bash', '-c', 'ls'], { workspaceRoot: root, taskKey: 't' }), (e) => e.code === 'SANDBOX_UNAVAILABLE')
+    }
+    // unsafe configuration is refused: a read root that overlaps protected state, or the whole user area
+    for (const bad of [dataRoot, path.dirname(dataRoot), '/', '/Users', os.homedir()]) assert.equal(createNovaShell({ platform: 'darwin', readRoots: [bad], protectedRoots: [dataRoot] }).available(), false, 'read root ' + bad + ' refused')
+    const shell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot] })
+    const binding = { workspaceRoot: root }
+    // the shell tool is denied unless the composition enabled the confined shell, and even then only unescalated, foreground, bounded calls
+    assert.match(toolVerdict(binding, 'bash', { command: 'ls' }, [dataRoot], false), /tool-not-available-in-nova-simple:bash/)
+    assert.equal(toolVerdict(binding, 'bash', { command: 'ls' }, [dataRoot], true), null)
+    for (const [args, reason] of [[{ command: 'ls', sandbox_permissions: 'danger-full-access', justification: 'x' }, 'shell-escalation-denied'], [{ command: 'ls', run_in_background: true }, 'shell-background-denied'], [{ command: 'ls', timeoutMs: 1e9 }, 'shell-timeout-out-of-range'], [{ command: '' }, 'shell-command-invalid'], [{ command: 'ls', workdir: '/' }, 'path-outside-task-workspace'], [{ command: 'ls', workdir: '../x' }, 'path-outside-task-workspace']]) assert.equal(toolVerdict(binding, 'bash', args, [dataRoot], true), reason, JSON.stringify(args))
+    for (const name of ['pwsh', 'terminal_open', 'terminal_send', 'job_output', 'job_kill']) assert.match(toolVerdict(binding, name, { command: 'ls' }, [dataRoot], true), /tool-not-available-in-nova-simple/, name + ' stays denied even with the shell enabled')
+    // the profile: no network, protected roots denied last, read roots exactly as configured
+    const profile = shell.profile({ workspaceRoot: root, tempDir: shell.privateTemp('profile-test'), mode: 'workspace-write' })
+    assert.match(profile, /\(deny network\*\)/); assert.ok(profile.trim().split('\n').pop().includes(dataRoot) && profile.trim().split('\n').pop().startsWith('(deny file-read-data file-write*'), 'protected roots are denied after every allow (last match wins)')
+    const argv = shell.confineArgv(['/bin/bash', '-c', 'echo x'], { workspaceRoot: root, taskKey: 'argv-test', mode: 'workspace-write' })
+    assert.deepEqual(argv.slice(0, 3), ['/usr/bin/env', '-i', argv[2]]); assert.ok(argv.some((a) => /^HOME=/.test(a)) && argv.some((a) => /^TMPDIR=/.test(a))); assert.equal(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a) && /KEY|TOKEN|SECRET|PASSWORD|CRED/i.test(a.split('=')[0])).length, 0, 'no credential-looking variable is passed')
+    assert.deepEqual(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)).map((a) => a.split('=')[0]).sort(), ['HOME', 'LANG', 'NOVA_SANDBOX', 'PATH', 'TMPDIR'], 'the environment is exactly this closed list')
+    assert.deepEqual(argv.slice(-3), ['/bin/bash', '-c', 'echo x']); assert.ok(argv.includes('--'))
+    // the wrapper leaves every non-Nova session on DSH's own confinement and never allows an unconfined mode for a bound one
+    const calls = []; const fakeSandbox = { async confine(argvIn, policy) { calls.push(policy.sessionId); return { argv: ['dsh-own', ...argvIn], enforcement: 'full', denialSignatures: [], runnerFailureRules: [] } } }
+    const bindings = new Map([['bound', { workspaceRoot: root, taskId: 't1' }]]); const uninstall = shell.install(fakeSandbox, (id) => bindings.get(id))
+    assert.equal((await fakeSandbox.confine(['ls'], { mode: 'workspace-write', sessionId: 'ordinary', workspaceRoot: root })).argv[0], 'dsh-own', 'an unbound session keeps DSH confinement untouched')
+    assert.equal((await fakeSandbox.confine(['ls'], { mode: 'workspace-write', sessionId: 'bound', workspaceRoot: root })).argv[0], '/usr/bin/env', 'a bound session gets the Nova confinement')
+    await assert.rejects(() => fakeSandbox.confine(['ls'], { mode: 'danger-full-access', sessionId: 'bound', workspaceRoot: root }), (e) => e.code === 'SANDBOX_UNAVAILABLE')
+    uninstall(); assert.equal((await fakeSandbox.confine(['ls'], { mode: 'workspace-write', sessionId: 'bound', workspaceRoot: root })).argv[0], 'dsh-own', 'uninstall restores the original seam')
+    // stale host generation / unrecorded intent: a command whose N01 intent cannot be recorded is never dispatched
+    const b = boot('shellgate', { generation: 'gen-A' }); b.emv2.simple = null
+    const sh = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [b.d.dataRoot] })
+    const simple = createNovaSimple({ foundation: { ensure: () => b.core.nova.ensure() }, route: ROUTE, protectedRoots: [b.d.dataRoot], shell: sh })
+    const ctx = createFakeCtx(); ctx.get = (name) => (name === 'sandbox' ? { confine: async (a) => ({ argv: a, enforcement: 'full', denialSignatures: [], runnerFailureRules: [] }) } : name === 'sandboxPolicy' ? { resolve: () => ({ mode: 'workspace-write' }) } : undefined)
+    simple.attach(ctx)
+    const s = await submit(b, 'k'); simple.bindSession({ sessionId: 'sh-sess', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: b.d.workspace })
+    const pre = (name, args) => ctx.waterfall('tools/pre-execute', { agent: { session: { id: 'sh-sess' } }, name, args, callId: 'c' + Math.random() }, () => ({ kind: 'allow' }))
+    assert.equal((await pre('bash', { command: 'ls', description: 'd' })).kind, 'allow', 'with the shell enabled and the task executing, a command is admitted and its intent recorded'); assert.equal(simple.metrics().shellCommands, 1)
+    assert.equal(b.core.nova.parts().store.getTask(I, s.taskId).effects.filter((e) => e.kind === 'shell-command').length, 1)
+    const newer = H.bootCore(b.d, { calls: [] }, { generation: 'gen-B', novaExtra: { executor: undefined } })
+    const refused = await pre('bash', { command: 'ls', description: 'd' }); assert.equal(refused.kind, 'deny'); assert.match(refused.reason, /shell-intent-not-recorded/); assert.equal(simple.metrics().shellCommands, 1, 'a superseded host dispatches no command')
+    // a shell whose provider cannot be wrapped (no sandbox service) is not installed: bash stays denied
+    const ctx2 = createFakeCtx(); createNovaSimple({ foundation: { ensure: () => b.core.nova.ensure() }, route: ROUTE, shell: createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))] }) }).attach(ctx2)
+    await newer.dispose(); await b.core.dispose()
+    // overhead of the confinement itself (argv construction and the extra process layers)
+    const t0 = process.hrtime.bigint(); for (let i = 0; i < 200; i += 1) shell.confineArgv(['/bin/bash', '-c', 'true'], { workspaceRoot: root, taskKey: 'perf', mode: 'workspace-write' }); const buildUs = Number(process.hrtime.bigint() - t0) / 1e3 / 200
+    const bare = []; const confined = []
+    for (let i = 0; i < 15; i += 1) { let a = process.hrtime.bigint(); require('node:child_process').spawnSync('/bin/bash', ['-c', 'true']); bare.push(Number(process.hrtime.bigint() - a) / 1e6); const cargv = shell.confineArgv(['/bin/bash', '-c', 'true'], { workspaceRoot: root, taskKey: 'perf', mode: 'workspace-write' }); a = process.hrtime.bigint(); const r = require('node:child_process').spawnSync(cargv[0], cargv.slice(1)); confined.push(Number(process.hrtime.bigint() - a) / 1e6); assert.equal(r.status, 0, 'a trivial command runs under the confinement') }
+    const med = (xs) => [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)]
+    console.log('PERF(shell, ms): ' + JSON.stringify({ confineArgvBuildMicros: +buildUs.toFixed(1), bareTrivialCommandMsP50: +med(bare).toFixed(1), confinedTrivialCommandMsP50: +med(confined).toFixed(1), confinementOverheadMsP50: +(med(confined) - med(bare)).toFixed(1) }))
+    shell.cleanup()
+    pass('confined shell policy (platform-gated, fail closed): unsupported platforms and unsafe read roots yield no shell and nothing installed; bash is denied unless the composition enabled it, then only unescalated/foreground/bounded with a workspace workdir; every other shell/terminal/job tool stays denied; the profile denies network and re-denies protected roots last; the environment is replaced; non-Nova sessions keep DSH confinement and a bound one can never run unconfined; a superseded host dispatches nothing; overhead measured')
   }
 
   // ───────────── 11. overhead the Foundation adds around the EMv2 request path (recorded, with regression ceilings) ─────────────

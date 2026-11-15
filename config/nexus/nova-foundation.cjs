@@ -520,7 +520,7 @@ function createNovaFoundation(options) {
       execution: { effects: view.effects.filter((e) => e.kind !== 'model-permit').map((e) => ({ opId: e.opId, kind: e.kind, state: e.state, executorKind: e.params && e.params.executorKind ? e.params.executorKind : null })), synthetic: view.effects.some((e) => e.kind === 'workspace-execution') },
       budget,
       verification,
-      review: { required: Boolean(reviewCheck && reviewCheck.required), outcome: reviewResult ? reviewResult.payload.outcome : null, independent: reviewResult ? reviewResult.payload.independent === true : null, disposition: plan && plan.verdict ? plan.verdict.reviewDisposition : null, override: overrideEvidence ? { operatorId: overrideEvidence.payload.operatorId, reason: overrideEvidence.payload.reason } : null },
+      review: { required: Boolean(reviewCheck && reviewCheck.required), outcome: reviewResult ? reviewResult.payload.outcome : null, reason: reviewResult ? reviewResult.payload.reason || null : null, independent: reviewResult ? reviewResult.payload.independent === true : null, disposition: plan && plan.verdict ? plan.verdict.reviewDisposition : null, override: overrideEvidence ? { operatorId: overrideEvidence.payload.operatorId, reason: overrideEvidence.payload.reason } : null },
       completion: { decided: view.completion || null, policy: preview },
       evidence: counts,
       hold: view.hold,

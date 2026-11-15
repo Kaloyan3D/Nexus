@@ -63,10 +63,13 @@ function classifyTurnEnd(kind) {
 // touch must stay inside the task workspace (never the Controller's data root, never VCS or Nexus state).
 // Shell, terminal, web, MCP, sub-agent, workflow, scheduling and run-code tools are refused: a shell cannot be
 // confined by inspecting its arguments, so it stays unavailable until a verified sandbox is attested.
-const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'working_directory', 'todo_write'])
+const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'working_directory', 'todo_write',
+  // the existing Muse plane's own Adaptive Reasoning Governor signal tool (state only, no filesystem or process access):
+  // denying it would break the Governor, so it is part of the EMv2 behavior Nova Simple preserves
+  'muse_update_reasoning_state'])
 // Glob-valued arguments are paths in disguise: they must be relative and must not climb out of the workspace.
 const GLOB_KEYS = { glob: ['pattern'], grep: ['include'] }
-const PATH_KEYS = ['file_path', 'path', 'paths', 'cd', 'directory', 'dir', 'cwd', 'root']
+const PATH_KEYS = ['file_path', 'path', 'paths', 'cd', 'directory', 'dir', 'cwd', 'root', 'workdir']
 const DENIED_SEGMENTS = new Set(['.git', '.ai-harness', '.ssh', '.gnupg'])
 
 function realpathLoose(p) {
@@ -84,8 +87,9 @@ function realpathLoose(p) {
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
 
 /** null when the call is allowed, else a stable refusal reason. Pure over (binding, tool, args). */
-function toolVerdict(binding, name, args, protectedRoots = []) {
-  if (!FILE_TOOLS.has(String(name))) return 'tool-not-available-in-nova-simple:' + String(name)
+function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = false) {
+  const isShell = String(name) === 'bash'
+  if (!FILE_TOOLS.has(String(name)) && !(isShell && shellEnabled)) return 'tool-not-available-in-nova-simple:' + String(name)
   let parsed = args
   if (typeof args === 'string') { try { parsed = JSON.parse(args) } catch { return 'tool-arguments-unreadable' } }
   if (parsed === undefined || parsed === null) parsed = {}
@@ -97,6 +101,13 @@ function toolVerdict(binding, name, args, protectedRoots = []) {
     if (typeof value === 'string') targets.push(value)
     else if (Array.isArray(value) && value.every((v) => typeof v === 'string')) targets.push(...value)
     else return 'tool-path-argument-invalid:' + key
+  }
+  if (isShell) {
+    // The OS confinement (nova-shell) is the boundary; these checks only refuse the calls that would route AROUND it.
+    if (parsed.sandbox_permissions !== undefined || parsed.justification !== undefined) return 'shell-escalation-denied'
+    if (parsed.run_in_background === true) return 'shell-background-denied'
+    if (parsed.timeoutMs !== undefined && !(Number.isFinite(parsed.timeoutMs) && parsed.timeoutMs > 0 && parsed.timeoutMs <= 600000)) return 'shell-timeout-out-of-range'
+    if (typeof parsed.command !== 'string' || parsed.command === '') return 'shell-command-invalid'
   }
   for (const key of GLOB_KEYS[String(name)] || []) {
     const g = parsed[key]
@@ -133,11 +144,13 @@ function createNovaSimple(options) {
   const outputBound = options.perRequestOutputTokens || 4096
   const protectedRoots = (options.protectedRoots || []).map((r) => { try { return fs.realpathSync(r) } catch { return path.resolve(r) } })
   let attachedCount = 0
+  const shell = options.shell || null
+  const shellOps = new Map()    // callId -> { opId, taskId, attemptId }
   const bindings = new Map()    // sessionId -> binding
   const byTask = new Map()      // taskId -> sessionId
   const open = new Map()        // `${sessionId}:${turn}:${step}` -> { permit, attempt }
   const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
-  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0 }
+  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
 
   const ready = () => { const r = foundation.ensure(); if (!r.ok) throw new NovaSimpleError('HOST_NOT_READY', 'the Nova Foundation is not ready: ' + (r.message || r.code)); return r.data }
   const taskView = (parts, taskId) => parts.store.getTask(INTERNAL, taskId)
@@ -189,7 +202,7 @@ function createNovaSimple(options) {
     if (!binding) return null
     const parts = ready()
     const view = taskView(parts, binding.taskId)
-    const refuse = (code, message, details) => { metrics.requestsRefused += 1; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
+    const refuse = (code, message, details) => { metrics.requestsRefused += 1; metrics.lastRefusal = { code, message: String(message).slice(0, 200), at: new Date().toISOString() }; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
     if (view.health !== 'ok') refuse('TASK_UNHEALTHY', 'the task journal is ' + view.health)
     if (view.currentAttemptId !== binding.attemptId) refuse('STALE_ATTEMPT', 'the session belongs to a closed attempt')
     if (view.state !== 'executing') refuse('TASK_NOT_EXECUTING', 'the task is ' + view.state)
@@ -240,6 +253,8 @@ function createNovaSimple(options) {
     if (!entry) return 'defer'
     const parts = ready()
     const code = String(event.failure && event.failure.code || 'UNKNOWN').toUpperCase()
+    // sanitized diagnostic (no long opaque tokens, bounded): never the request, never headers
+    metrics.lastFailure = { code, message: String(event.failure && event.failure.message || '').replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 200), at: new Date().toISOString() }
     open.delete(key)
     if (DEFINITE_FAILURES.has(code)) {
       parts.admission.settle(INTERNAL, entry.permit, { outcome: 'provider-error', error: code })
@@ -255,10 +270,54 @@ function createNovaSimple(options) {
   function turnEnded(sessionId) {
     metrics.turnEnds += 1
     const parts = ready()
+    for (const [callId, op] of [...shellOps.entries()]) {
+      if (bindings.get(sessionId) && bindings.get(sessionId).taskId === op.taskId) { shellOps.delete(callId); try { parts.store.settleEffect(INTERNAL, { taskId: op.taskId, attemptId: op.attemptId, opId: op.opId, opKey: 'ns-shell-out-' + op.opId, outcome: 'uncertain', reason: 'turn-ended-with-command-unsettled' }); metrics.shellUncertain += 1 } catch { /* held on restart */ } }
+    }
     for (const [key, entry] of [...open.entries()]) {
       if (!key.startsWith(sessionId + ':')) continue
       parts.admission.settleUncertain(INTERNAL, entry.permit, 'turn-ended-without-response'); open.delete(key); metrics.uncertain += 1
     }
+  }
+
+  /** N01: a shell command is an external effect. Durable intent BEFORE dispatch; it is never replayed. */
+  function beginShell(binding, exec, args) {
+    const parts = ready()
+    const view = taskView(parts, binding.taskId)
+    if (view.currentAttemptId !== binding.attemptId || view.state !== 'executing' || view.hold) throw Object.assign(new Error('task not executing'), { code: 'TASK_NOT_EXECUTING' })
+    const parsed = typeof args === 'string' ? JSON.parse(args) : (args || {})
+    const attempt = view.attempts.find((a) => a.attemptId === binding.attemptId)
+    const receipt = parts.store.beginEffect(INTERNAL, { taskId: binding.taskId, expectedRevision: view.revision, attemptId: binding.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'ns-shell-' + crypto.createHash('sha256').update(binding.sessionId + ':' + exec.callId).digest('hex').slice(0, 40), kind: 'shell-command', params: { callId: String(exec.callId), commandDigest: crypto.createHash('sha256').update(String(parsed.command)).digest('hex'), commandChars: String(parsed.command).length, workdir: parsed.workdir ? String(parsed.workdir).slice(0, 200) : null, confinement: 'nova-seatbelt-v1' }, replay: { policy: 'never' } })
+    shellOps.set(String(exec.callId), { opId: receipt.opId, taskId: binding.taskId, attemptId: binding.attemptId })
+    metrics.shellCommands += 1
+  }
+  /**
+   * The command's result is known. DSH's bash tool PROMOTES a foreground command that outlives its timeout to a
+   * background job instead of killing it; a Nova worker has no job tools, so the Controller ends such a job itself
+   * (the existing job registry's `kill`, then `wait`) and records a FAILED operation only when the job is confirmed
+   * settled. Anything unconfirmed (kill not observed, abort/cancel, unknown termination) settles UNCERTAIN (held).
+   */
+  async function settleShell(exec, result, ctx, sessionId) {
+    const op = shellOps.get(String(exec.callId))
+    if (!op) return
+    shellOps.delete(String(exec.callId))
+    const parts = ready()
+    const text = JSON.stringify((result && result.content) || '').slice(0, 4000)
+    const promoted = /moved to background job ([A-Za-z0-9_-]+)\]/.exec(text)
+    let outcome = 'succeeded'; let reason
+    let detail = { isError: Boolean(result && result.isError), outputDigest: crypto.createHash('sha256').update(text).digest('hex'), outputChars: text.length }
+    if (promoted) {
+      let confirmed = false
+      try {
+        const jobs = ctx.get('jobs')
+        jobs.kill(promoted[1], sessionId, 'nova-simple: command exceeded its timeout')
+        const view = await jobs.wait(promoted[1], 8000, sessionId)
+        confirmed = Boolean(view && ['killed', 'completed', 'failed'].includes(view.status))
+      } catch { confirmed = false }
+      detail = { ...detail, timedOut: true, terminatedByController: confirmed }
+      if (confirmed) outcome = 'failed'; else { outcome = 'uncertain'; reason = 'command-outlived-timeout-termination-unconfirmed' }
+    } else if (result && result.isError && /aborted|cancel|stopped|killed|signal/i.test(text)) { outcome = 'uncertain'; reason = 'shell-command-termination-unconfirmed' }
+    parts.store.settleEffect(INTERNAL, { taskId: op.taskId, attemptId: op.attemptId, opId: op.opId, opKey: 'ns-shell-out-' + op.opId, outcome, ...(reason ? { reason } : {}), result: detail })
+    if (outcome === 'uncertain') metrics.shellUncertain += 1; else metrics.shellSettled += 1
   }
 
   /**
@@ -282,13 +341,38 @@ function createNovaSimple(options) {
       return verdict === 'stop' ? { kind: 'stop' } : next()
     }, { prepend: true }))
     // The worker's tool surface: default deny, files confined to the task workspace (see toolVerdict).
+    let shellActive = false
+    if (shell && shell.available() && typeof ctx.get === 'function') {
+      let sandbox = null
+      try { sandbox = ctx.get('sandbox') } catch { sandbox = null }
+      const uninstall = shell.install(sandbox, (sessionId) => bindings.get(sessionId))
+      if (uninstall) { disposers.push(uninstall); shellActive = true }
+    }
+    const shellReady = () => shellActive
     disposers.push(ctx.on('tools/pre-execute', (exec, next) => {
       const sessionId = exec && exec.agent && exec.agent.session && exec.agent.session.id
       const binding = sessionId ? bindings.get(sessionId) : null
       if (!binding) return next()
-      const reason = toolVerdict(binding, exec.name, exec.args !== undefined ? exec.args : exec.arguments, protectedRoots)
+      const args = exec.args !== undefined ? exec.args : exec.arguments
+      let reason = toolVerdict(binding, exec.name, args, protectedRoots, shellReady())
+      if (reason === null && exec.name === 'bash') {
+        // `danger-full-access` makes DSH skip confinement altogether: a bound session must never run in that mode.
+        let mode = null
+        try { mode = ctx.get('sandboxPolicy').resolve({ session: exec.agent.session }).mode } catch { mode = null }
+        if (mode === null || mode === 'danger-full-access') reason = 'shell-requires-confined-session-mode'
+        else {
+          try { beginShell(binding, exec, args) } catch (error) { reason = 'shell-intent-not-recorded:' + String(error && error.code || 'error') }
+        }
+      }
       if (reason !== null) { metrics.toolsRefused += 1; return { kind: 'deny', reason: 'Nova Simple: ' + reason, info: { novaSimple: reason } } }
       metrics.toolsAllowed += 1
+      return next()
+    }, { prepend: true }))
+    disposers.push(ctx.on('tools/post-execute', async (exec, result, next) => {
+      const sessionId = exec && exec.agent && exec.agent.session && exec.agent.session.id
+      if (exec && exec.name === 'bash' && sessionId && bindings.has(sessionId)) {
+        try { await settleShell(exec, result, ctx, sessionId) } catch (error) { log({ event: 'nova-shell-settle-failed', error: String(error && error.message || error) }) }
+      }
       return next()
     }, { prepend: true }))
     attachedCount += 1
@@ -301,7 +385,7 @@ function createNovaSimple(options) {
     return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
   }
 
-  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES }
