@@ -1,0 +1,192 @@
+{
+ "mode": "control",
+ "route": "opencode-go/muse-spark-1.3-contributor",
+ "results": [
+  {
+   "control": true,
+   "run": 1,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "todo_write",
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "bash",
+    "muse_update_reasoning_state",
+    "todo_write",
+    "edit",
+    "todo_write",
+    "bash",
+    "muse_update_reasoning_state",
+    "todo_write"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 2,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "read",
+    "bash",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "edit",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 3,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "edit",
+    "muse_update_reasoning_state",
+    "bash"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 4,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "edit",
+    "muse_update_reasoning_state",
+    "bash"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 5,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "edit",
+    "muse_update_reasoning_state",
+    "bash"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 6,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "working_directory",
+    "bash",
+    "read",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "muse_update_reasoning_state",
+    "edit",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 7,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "edit",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 8,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "bash",
+    "muse_update_reasoning_state",
+    "edit",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  }
+ ]
+}

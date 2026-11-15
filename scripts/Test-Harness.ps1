@@ -135,6 +135,8 @@ $suites = @(
     [ordered]@{ name='NexusNovaSimpleRealHost'; script='tests/NexusNovaSimple.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaSandboxRealHost'; script='tests/NexusNovaSandbox.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaShellRealHost'; script='tests/NexusNovaShell.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='ControllerRequestBoundaryEffort'; script='tests/ControllerRequestBoundaryEffort.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='MuseGovernorEffortRealHost'; script='tests/NexusMuseGovernorEffort.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     # P2-B2C session durability: format-v4 source kinds, protected-head notice ordering, identity ledger.
     [ordered]@{ name='NexusSessionDurability'; script='tests/NexusSessionDurability.Tests.cjs'; executable=$layout.Node; kind='node' },
     # P2-B2C real host: fresh Dual/Muse sessions (first message armed at claim) survive full restarts.

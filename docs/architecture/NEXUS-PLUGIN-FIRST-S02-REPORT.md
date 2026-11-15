@@ -311,3 +311,8 @@ Boundary checks the adapter adds (they only refuse calls that would route *aroun
 ## 34. Final GO/NO-GO
 
 **Nova Simple: DEVELOPMENT GO** — a real EMv2 Muse agent, with real OpenCode Go inference, authorized file tools and an OS-confined shell, drove complete coding tasks (bug fix and multi-step implementation, worker-run tests, real reviewer, N03 independent-pass, N04 completion) through the trusted Foundation, with N01 recovery, N02 enforcement and fail-closed failure behavior demonstrated. **Not a production GO** (§33). **Not a statement about reliability or quality versus other harnesses:** 8 campaigns on 2 small tasks are integration evidence, and 6 of 8 Task A runs were stopped by an existing EMv2 defect.
+
+
+## 35. Update: the §26 effort-guard defect is fixed
+
+The pre-existing EMv2 defect of §26 was root-caused (the request boundary compared an in-flight request with the arm made for the *following* step) and fixed in `config/Controller-RequestBoundary.cjs`; see [NEXUS-EMV2-GOVERNOR-EFFORT-FIX-REPORT.md](NEXUS-EMV2-GOVERNOR-EFFORT-FIX-REPORT.md). After the fix, real OpenCode Go runs: ordinary Muse 8/8 completed (before 1/6), Nova Simple Task A 6/6 (before 2/8), Task B 6/6, Task C safe 6/6; production lane 142/142 rows, 3,627 assertions. The §33 production blocker (2) is resolved; all other blockers stand.
