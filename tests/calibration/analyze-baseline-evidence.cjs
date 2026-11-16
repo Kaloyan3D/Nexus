@@ -35,12 +35,7 @@ for (const t of ['A', 'B', 'C1', 'C2']) for (const a of ['simple', 'complex', 'r
   breakdown.push({ task: t, arm: a, n: cs.length, strategies: [...new Set(cs.map((c) => c.r.strategy))], median: m, perRunRunS: cs.map((c) => Math.round(c.f.runS)), perRunTokens: cs.map((c) => c.f.tokTotal) })
 }
 // exact two-sided permutation test on the difference of medians' proxy (difference of means), complete enumeration
-function permutation(a, b) {
-  const all = a.concat(b); const n = a.length; const obs = Math.abs(a.reduce((x, y) => x + y, 0) / a.length - b.reduce((x, y) => x + y, 0) / b.length)
-  let count = 0; let total = 0
-  const idx = (k, start, chosen) => { if (chosen.length === k) { const sa = chosen.map((i) => all[i]); const sb = all.filter((_, i) => !chosen.includes(i)); const d = Math.abs(sa.reduce((x, y) => x + y, 0) / sa.length - sb.reduce((x, y) => x + y, 0) / sb.length); total += 1; if (d >= obs - 1e-9) count += 1; return } for (let i = start; i < all.length; i += 1) idx(k, i + 1, chosen.concat(i)) }
-  idx(n, 0, []); return { p: count / total, minPossibleP: 1 / total, combinations: total }
-}
+const { permutation } = require('./stats.cjs')
 const tests = []
 for (const t of ['A', 'B', 'C1', 'C2']) {
   // forced arms only (the router arm contains the same strategies plus classification)
@@ -66,4 +61,4 @@ if (require.main === module) {
   for (const b of breakdown) console.log(b.task.padEnd(3), b.arm.padEnd(8), 'n', b.n, 'run', b.median.runS, 'worker', b.median.workerS, 'plan', b.median.plannerS, 'assess', b.median.assessS, 'cls', b.median.classifyS, 'verify', b.median.verifyS, 'review', b.median.reviewS, '| tok W', b.median.tokWorkers, 'P', b.median.tokPlanner, 'A', b.median.tokAssess, 'R', b.median.tokReviewer, 'tot', b.median.tokTotal, '| wreq', b.median.workerRequests, 'tools', b.median.toolCalls, 'tok/req', b.median.tokPerWorkerRequest, 'tool/req', b.median.toolsPerWorkerRequest, 'tests', b.median.ranTests)
   for (const t of tests) console.log(JSON.stringify(t))
 }
-module.exports = { permutation }
+module.exports = {}
