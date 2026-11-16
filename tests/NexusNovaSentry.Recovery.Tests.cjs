@@ -259,6 +259,16 @@ async function main() {
     pass('recovery while Sentry is unreachable concludes nothing and holds nothing (retryable); once reachable it reconciles to the same single run')
   }
 
+  // ═══ 6b. recovery never starts new paid work ═══
+  {
+    const ctx = setup({ label: 'noinflight' })
+    const planned = ctx.v.plan({ featureId: ctx.featureId, taskId: ctx.tasks[0].taskId, attemptId: ctx.tasks[0].attemptId, candidate: ctx.kit.store.candidate(BASE()), prompt: 'p' })
+    assert.equal(planned.ok, true)
+    const vr = restart(ctx); const rr = await vr.recover(ctx.featureId)
+    assert.equal(rr.ok, true); assert.deepEqual(rr.data.resumed, [], 'a merely planned attempt waits for its caller'); assert.equal(ctx.kit.fake.calls().length, 0, 'recovery made no Sentry call at all'); assert.equal(attemptOf(ctx, 0, vr).conclusion, null); assert.equal(attemptOf(ctx, 0, vr).revisionId, null)
+    pass('recovery resumes only attempts that were already in flight; a planned attempt starts no import and no run')
+  }
+
   // ═══ 7. torn ledger, monitor read errors, a revision removed behind Nexus ═══
   {
     const ctx = setup({ label: 'torn' }); await verify(ctx, 0, ctx.kit.store.candidate(BASE())); accept(ctx, 0)

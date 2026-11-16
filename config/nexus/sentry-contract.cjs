@@ -97,9 +97,10 @@ function parseEnvelope(stdout) {
 function interpret(command, run) {
   const mutating = MUTATING.includes(command)
   if (!run || run.spawnError) return { kind: mutating ? 'uncertain' : 'failed', cause: 'spawn-error' }
+  // an over-limit output is why the child was killed: it takes precedence over the signal it caused
+  if (run.truncated) return { kind: 'too-large', cause: 'cli-output-over-limit' }
   if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }
   if (run.signal) return { kind: mutating ? 'uncertain' : 'failed', cause: 'signal:' + clip(run.signal, 16) }
-  if (run.truncated) return { kind: 'too-large', cause: 'cli-output-over-limit' }
   const parsed = parseEnvelope(run.stdout)
   if (!parsed.ok) return { kind: mutating ? 'uncertain' : 'failed', cause: 'malformed:' + parsed.reason, exitCode: run.exitCode }
   const env = parsed.envelope

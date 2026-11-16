@@ -145,6 +145,16 @@ async function main() {
     await bad.b.core.dispose()
     // ownership: once the host stops, no ledger write is possible
     await b.core.dispose()
+    // an interrupted verification leaves a frozen candidate whose N03 plan has no final verdict: it is not sent to Sentry either
+    let armed = false
+    const mid = await boot({ hooks: { faultPoint: (point) => { if (armed && point === 'verify:after-checks') { armed = false; throw new Error('verification interrupted') } } } })
+    const s7 = await submit(mid.b, 'k4f'); const r7 = await mid.b.api.novaRun(PR, { taskId: s7.taskId, expectedRevision: s7.revision }); assert.equal(r7.ok, true)
+    armed = true
+    await mid.b.api.novaVerify(PR, { taskId: s7.taskId, expectedRevision: r7.data.revision, checks: ['unit'] }).catch(() => undefined)
+    const tv7 = task(mid.b, s7.taskId); const open7 = tv7.attempts.find((a) => a.attemptId === tv7.currentAttemptId)
+    assert.ok(open7 && open7.open && open7.candidate, 'a frozen candidate of an open attempt exists'); assert.ok(!tv7.verifications.some((v) => v.verdict && v.verdict.outcome === 'passed'), 'but N03 has no passed verdict')
+    assert.equal((await mid.shadow.verifyTask({ taskId: s7.taskId })).code, 'N03_NOT_PASSED'); assert.equal(Object.keys(mid.fake.state().projects).length, 0)
+    await mid.b.core.dispose()
     const own = await boot(); const t6 = await verifiedTask(own.b, 'k4d'); await own.b.core.dispose()
     assert.throws(() => own.shadow.ledger.append('ft_' + 'a'.repeat(24), 'feature_created', { by: { kind: 'controller' } }), (e) => ['NOT_OWNER', 'STALE_GENERATION', 'STORE_CLOSED'].includes(e.code))
     void t6

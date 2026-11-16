@@ -236,6 +236,27 @@ async function main() {
     assert.equal(ctx3.v.view(ctx3.featureId).holds.length, 1)
     pass('exclusive ownership: a Sentry project changed outside Nexus (unrecorded revision/current revision) is held, never updated or scanned')
 
+    // each single sign of a change made outside Nexus is enough on its own: (a) only the current-revision pointer moved to an older recorded revision
+    const ptr = setup({ label: 'pointer', tasks: 3 })
+    await verify(ptr, 0, ptr.kit.store.candidate(BASE())); accept(ptr, 0); await verify(ptr, 1, ptr.kit.store.candidate({ ...BASE(), 'src/m1.js': 'x\n' })); accept(ptr, 1)
+    ptr.kit.fake.repointCurrent(ptr.v.view(ptr.featureId).projectId, 0)
+    const callsP = ptr.kit.fake.calls().length
+    const rp1 = await verify(ptr, 2, ptr.kit.store.candidate({ ...BASE(), 'src/m1.js': 'x\n', 'src/m2.js': 'y\n' }))
+    assert.equal(rp1.code, 'SENTRY_PROJECT_CHANGED'); assert.equal(rp1.details.recorded !== rp1.details.observed, true); assert.ok(!ptr.kit.fake.calls().slice(callsP).some((c) => /^(project update|run start)/.test(c)))
+    // (b) a revision Nexus never recorded appeared while the current pointer did not move
+    const stray = setup({ label: 'stray', tasks: 2 }); await verify(stray, 0, stray.kit.store.candidate(BASE())); accept(stray, 0)
+    stray.kit.fake.addStrayRevision(stray.v.view(stray.featureId).projectId)
+    const callsS = stray.kit.fake.calls().length
+    const rs1 = await verify(stray, 1, stray.kit.store.candidate({ ...BASE(), 'src/m1.js': 'x\n' }))
+    assert.equal(rs1.code, 'SENTRY_PROJECT_CHANGED'); assert.equal(rs1.details.count, 1); assert.ok(!stray.kit.fake.calls().slice(callsS).some((c) => /^(project update|run start)/.test(c)))
+    pass('exclusive ownership, each sign alone: a moved current-revision pointer or an unrecorded revision (with the pointer unmoved) stops everything before any update or run')
+
+    // a result whose run does not carry the Nexus correlation nonce is another run's result, never adopted
+    const nn = setup({ label: 'nonce', tasks: 1, multiTask: false }); nn.kit.fake.fault('resultInstructionsStripped', true)
+    const rn = await verify(nn, 0, nn.kit.store.candidate(BASE()))
+    assert.equal(rn.ok, true); assert.equal(rn.data.disposition, 'evidence-rejected'); assert.ok(rn.data.evidence.reasons.includes('correlation-nonce-missing')); assert.equal(rn.data.usable, false)
+    pass('a canonical result without the run\'s correlation nonce is rejected (it could be another run\'s result)')
+
     // cross-feature / cross-project confusion
     // two features of one Controller sharing one ledger root: B's import must never adopt A's project
     const shared = Kit.createKit({ label: 'confShared' })

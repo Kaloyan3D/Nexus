@@ -231,6 +231,18 @@ async function main() {
     sc = S.deriveScope({ prev: pr.t, cur: cr.t, prevGraph: pr.g, curGraph: cr.g }); assert.ok(sc.unsafe.includes('scope-over-path-limit')); assert.deepEqual(sc.paths, [])
     pass('scope: more than 100 paths broaden to directories when that fits, otherwise the scope is unsafe (Full QA)')
 
+    // more than 100 paths in more than 100 distinct directories can neither be listed nor broadened: unsafe
+    const wide = {}; for (let i = 0; i < 130; i += 1) wide['d' + i + '/f.js'] = 'v' + i
+    const pw = graphOf(wide); const nw = {}; for (const k of Object.keys(wide)) nw[k] = wide[k] + '!'
+    const cw = graphOf(nw)
+    sc = S.deriveScope({ prev: pw.t, cur: cw.t, prevGraph: pw.g, curGraph: cw.g }); assert.ok(sc.unsafe.includes('scope-over-path-limit'), 'neither files nor directories fit in 100 paths'); assert.deepEqual(sc.paths, []); assert.equal(sc.broadened, false)
+    // golden vector: the contentHash REAL Sentry 2.0.1 recorded for exactly this tree (import of a materialized copy, checked against its own scanner)
+    {
+      const g = { 'README.md': '# x\n', 'a/x.js': 'module.exports=1', 'a.b': 'dot', 'a-b/y.txt': 'y', 'src/index.js': "require('./lib')", 'src/lib.js': '1', 'docs/only.log': 'log', 'node_modules/p/i.js': 'i', 'dist/o.js': 'o', '__pycache__/c.pyc': 'c', '.DS_Store': 'd', build: 'a-file-named-build', 'empty-after/keep.tmp.log': 'z', '.cache/z': 'z', 'Zeta.txt': 'z', 'é.txt': 'e' }
+      const gl = { 'link-internal': 'src/lib.js', 'link-broken': 'missing-target', 'link-dir': 'a', 'link-to-excluded': 'node_modules/p/i.js' }
+      assert.equal(S.expectedContentHash(S.importedTree(tree(g, gl))), '1d956bc2a3a02886bd9f292486e10604ce97e631a5ffda02cf4d998800f3e6ba', 'the hash must equal the one real Sentry computed (verified live against its own import)')
+      const iv = S.importedTree(tree(g, gl)); assert.equal(S.resolveLink('link-broken', 'missing-target', iv), null); assert.equal(S.resolveLink('link-to-excluded', 'node_modules/p/i.js', iv), null, 'a link into an excluded folder is broken in the managed copy'); assert.deepEqual(S.resolveLink('link-internal', 'src/lib.js', iv), { kind: 'file', path: 'src/lib.js' }); assert.deepEqual(S.resolveLink('link-dir', 'a', iv), { kind: 'dir', path: 'a' })
+    }
     const imp = S.importedTree(tree({ 'src/a.js': '1', 'src/b/c.js': '2', 'node_modules/x/i.js': 'x', 'a\\b.js': 'w' }))
     for (const [p, reason] of [['', 'empty'], ['/abs', 'absolute'], ['C:/x', 'absolute'], ['src/', 'trailing-slash'], ['src/../x', 'non-canonical-segment'], ['./src', 'non-canonical-segment'], ['src//a.js', 'non-canonical-segment'], ['src/missing.js', 'not-in-snapshot'], ['node_modules/x/i.js', 'excluded-from-import'], ['a\\b.js', 'illegal-character'], ['x'.repeat(501), 'too-long']]) assert.equal(S.pathProblem(p, imp), reason, JSON.stringify(p.slice(0, 20)))
     assert.equal(S.pathProblem('src/a.js', imp), null); assert.equal(S.pathProblem('src/b', imp), null, 'a directory is a valid target'); assert.equal(S.pathProblem('src', imp), null)
@@ -331,6 +343,11 @@ async function main() {
     assert.deepEqual(Object.keys(mutating).filter((k) => /retest|wait|export|delete|settings|toolchain/i.test(k)), [], 'no retest, wait, export, delete, settings or toolchain call exists')
     pass('cli: run start is expressible only as allowlisted, validated arguments (explicit revision, depth, agents, nonce; no retest/web/tools/wait; commas and traversal in paths refused)')
 
+    // an output over the adapter's bound is evidence that could not be retrieved: the child is killed and the answer is `too-large`
+    const flood = path.join(kit.dir, 'flood', 'sentry'); fs.mkdirSync(path.dirname(flood)); fs.writeFileSync(flood, '#!/bin/sh\nyes xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | head -c 100000\n', { mode: 0o755 })
+    const fl = await K.createSentryCli({ executable: flood, baseEnv: { PATH: process.env.PATH }, maxOutputBytes: 1000 }).runResult(ULID('run', 'A'))
+    assert.equal(fl.kind, 'too-large'); assert.equal(fl.cause, 'cli-output-over-limit')
+    assert.equal((await K.createSentryCli({ executable: flood, baseEnv: { PATH: process.env.PATH }, maxOutputBytes: 1000000 }).runResult(ULID('run', 'A'))).kind, 'failed', 'below the bound the (non-JSON) output is simply malformed for a read-only command')
     // bounds: timeout kills, over-limit output is "too large", a spawn failure on a mutating call is uncertain — exercised with the real spawn runner
     const real = K.createSentryCli({ executable: kit.fake.executable, baseEnv: { PATH: process.env.PATH } })
     const caps = await real.capabilities()
@@ -410,6 +427,17 @@ async function main() {
     throwsCode(() => ledger.append(f3, 'revision_reused', { attemptKey: t3 + '/na_33', revisionId: ULID('rev', 'M') }), 'RULE_VIOLATION')
     pass('ledger: a hash-mismatched revision is recorded as Sentry\'s current revision but never binds an attempt and can never be reused')
 
+    // the final QA is planned only after the feature was completed; acceptance needs the N03 verdict
+    {
+      const f7 = L.newFeatureId(); ledger.append(f7, 'feature_created', { by: { kind: 'controller' } }); const t7 = Kit.taskId(); ledger.append(f7, 'task_registered', { taskId: t7 })
+      throwsCode(() => ledger.append(f7, 'plan_recorded', plan(t7, 71, { taskId: null, positionKind: 'feature-final', profile: 'full-full', attemptKey: 'final/0' })), 'RULE_VIOLATION')
+      ledger.append(f7, 'plan_recorded', plan(t7, 72, { positionKind: 'standalone', profile: 'deterministic-only' })); const k7 = t7 + '/na_72'
+      ledger.append(f7, 'verification_concluded', { attemptKey: k7, disposition: 'not-required', reason: 'deterministic' })
+      throwsCode(() => ledger.append(f7, 'candidate_accepted', { attemptKey: k7 }), 'RULE_VIOLATION')
+      throwsCode(() => ledger.append(f7, 'candidate_accepted', { attemptKey: k7, n03: { outcome: 'failed' } }), 'RULE_VIOLATION')
+      ledger.append(f7, 'candidate_accepted', { attemptKey: k7, n03: { outcome: 'passed', verdictDigest: sha('d') } })
+      assert.equal(ledger.view(f7).accepted.length, 1)
+    }
     // acceptance, baseline, completion authority
     const f4 = L.newFeatureId(); ledger.append(f4, 'feature_created', { by: { kind: 'controller' } }); const ta = Kit.taskId(); const tb = Kit.taskId(); ledger.append(f4, 'task_registered', { taskId: ta }); ledger.append(f4, 'task_registered', { taskId: tb })
     ledger.append(f4, 'plan_recorded', plan(ta, 41)); const ka = ta + '/na_41'

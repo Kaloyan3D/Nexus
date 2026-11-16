@@ -75,7 +75,7 @@ const M = [
   ['L13 ledger: a reuse of a hash-mismatched revision is allowed', SL, "need(s.revisions[r.revisionId] && s.revisions[r.revisionId].hashMatches !== false, 'unknown or hash-mismatched revision')", "need(s.revisions[r.revisionId], 'x')"],
   // ── verifier ──
   ['V1 verifier: capabilities are not enforced', SV, "if (!verdict.ok) return fail('CAPABILITY_MISMATCH'", "if (false) return fail('CAPABILITY_MISMATCH'"],
-  ['V2 verifier: the runtime configuration is not required to be verifiable', SV, "if (!runtimeProbe) return fail('RUNTIME_CONFIG_UNVERIFIED'", "if (false) return fail('RUNTIME_CONFIG_UNVERIFIED'"],
+  ['V2 verifier: the runtime configuration is not required to be verifiable', SV, "if (!runtimeProbe) return fail('RUNTIME_CONFIG_UNVERIFIED'", "if (!runtimeProbe) return ok({ runtime: 'unchecked' }) || fail('RUNTIME_CONFIG_UNVERIFIED'"],
   ['V3 verifier: SENTRY_IMPORT_INCLUDE_ALL=1 is accepted', SV, "if (!probe || !['unset', '0'].includes(String(probe.includeAllImport))) return fail('RUNTIME_CONFIG_INCOMPATIBLE'", "if (false) return fail('RUNTIME_CONFIG_INCOMPATIBLE'"],
   ['V4 verifier: a revision with a different hash is reused', SV, "if (current && current.hashMatches !== false && current.expectedHash === material.expectedHash) {", "if (current && current.hashMatches !== false) {"],
   ['V5 verifier: a hash mismatch still starts a run', SV, "if (!matches) return fail('REVISION_HASH_MISMATCH'", "if (false) return fail('REVISION_HASH_MISMATCH'"],
@@ -99,21 +99,26 @@ const M = [
   ['V23 verifier: the task journal may refuse and Sentry is called anyway', SV, "const refused = journalRefuses(a)\n      if (refused) return fail(", "const refused = null\n      if (refused) return fail("],
   ['V24 verifier: a project already bound to another feature is adopted', SV, "if (owner && owner !== featureId) { ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'sentry-project-bound-to-another-feature' })", "if (false) { ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'sentry-project-bound-to-another-feature' })"],
   ['V25 verifier: the development readiness skip needs no fake evidence', SV, "if (skipAgentReadiness && !allowFakeEvidence) throw", "if (false) throw"],
-  ['V26 verifier: a run is started for a revision not verified by hash', SV, "if (!revision || revision.hashMatches === false) return fail('REVISION_NOT_BOUND'", "if (!revision) return fail('REVISION_NOT_BOUND'"],
+  // V26 (startRun's own hashMatches check) is defense in depth: the ledger reducer already refuses to bind an attempt to a hash-mismatched revision (L9), so the branch is unreachable and a mutant there is equivalent by invariant.
   // ── integration with the Controller ──
   ['I1 integration: a task whose N03 verification did not pass is verified by Sentry', SI, "if (!plan || !plan.verdict || plan.verdict.outcome !== 'passed' || plan.snapshotDigest !== attempt.candidate.identity.snapshotDigest) return", "if (false) return"],
   ['I2 integration: the Foundation never asks the Sentry hold hook', F, "String(effect && effect.kind).startsWith('sentry-') ?", "false ?"],
   ['I3 integration: the Lima probe treats an empty value as unset', SI, "return { includeAllImport: m ? (m[1] === '' ? 'unknown' : m[1].slice(0, 12)) : 'unknown', via: 'limactl' }", "return { includeAllImport: m ? (m[1] === '' ? 'unset' : m[1].slice(0, 12)) : 'unknown', via: 'limactl' }"],
 ]
+// a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
+let applied = null
+const restore = () => { if (applied) { try { fs.writeFileSync(applied.path, applied.original) } catch { /* nothing more to do */ } applied = null } }
+process.on('exit', restore); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { restore(); process.exit(130) }); process.on('uncaughtException', (e) => { restore(); console.error(e); process.exit(1) })
 let escaped = 0; let missing = 0; let caughtCount = 0
 const only = process.argv[2] ? new RegExp(process.argv[2]) : null
 for (const [name, file, from, to] of M) {
   if (only && !only.test(name)) continue
   const p = path.join(root, file); const original = fs.readFileSync(p, 'utf8')
   if (!original.includes(from)) { console.log('ANCHOR MISSING: ' + name); missing += 1; continue }
+  applied = { path: p, original }
   fs.writeFileSync(p, original.replace(from, to))
   const caught = []
-  try { for (const s of SUITES) { const r = cp.spawnSync(process.execPath, [path.join(root, s)], { cwd: root, encoding: 'utf8', timeout: 300000 }); if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original) }
+  try { for (const s of SUITES) { const r = cp.spawnSync(process.execPath, [path.join(root, s)], { cwd: root, encoding: 'utf8', timeout: 300000 }); if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original); applied = null }
   if (caught.length) { caughtCount += 1; console.log('CAUGHT  ' + name + '  by ' + caught.join(',')) } else { escaped += 1; console.log('ESCAPED ' + name) }
 }
 console.log('mutants caught: ' + caughtCount + ', escaped: ' + escaped + ', stale anchors: ' + missing)

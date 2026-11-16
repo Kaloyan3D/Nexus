@@ -101,13 +101,14 @@ function createSentryCli(options) {
   const now = options.now || (() => Date.now())
   const cwd = options.cwd || os.tmpdir()
   const timeouts = { ...TIMEOUTS, ...(options.timeouts || {}) }
+  const maxOutput = Number.isInteger(options.maxOutputBytes) && options.maxOutputBytes >= 256 ? options.maxOutputBytes : C.LIMITS.maxCliOutputBytes
   const stats = { calls: 0, mutating: 0, byCommand: {} }
 
   async function call(command, args, { mutating = false, timeoutMs } = {}) {
     stats.calls += 1; if (mutating) stats.mutating += 1; stats.byCommand[command] = (stats.byCommand[command] || 0) + 1
     const argv = ['cli', ...args, '--json']
     const startedAt = now()
-    const run = await runner({ executable: exe.path, argv, env, cwd, timeoutMs: timeoutMs || (mutating ? timeouts.mutate : timeouts.read), maxOutputBytes: C.LIMITS.maxCliOutputBytes })
+    const run = await runner({ executable: exe.path, argv, env, cwd, timeoutMs: timeoutMs || (mutating ? timeouts.mutate : timeouts.read), maxOutputBytes: maxOutput })
     const interpreted = C.interpret(command, run)
     return { command, argvDigest: sha256(JSON.stringify(argv)), durationMs: now() - startedAt, ...interpreted, exitCode: run && run.exitCode, rawBytes: run && typeof run.stdout === 'string' ? Buffer.byteLength(run.stdout, 'utf8') : 0, ...(interpreted.kind === 'ok' ? { data: interpreted.envelope.data } : {}) }
   }

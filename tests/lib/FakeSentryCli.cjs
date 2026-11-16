@@ -185,6 +185,7 @@ function main(argv) {
     if (s.faults.resultMissing) run.missing = true
     if (s.faults.wrongRevisionInResult) run.wrongRevisionInResult = true
     if (s.faults.mixedAdapters) run.mixed = true
+    if (s.faults.resultInstructionsStripped) run.stripNonce = true
     p.runs[id] = run
     if (consume(s, 'startLostResponse')) return err('run.start', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1)
     if (consume(s, 'startDroppedSilently')) { saveState(stateFile, s); release(); process.exit(1) }
@@ -219,7 +220,7 @@ function main(argv) {
     const findings = run.scenario === 'findings' ? agentRuns.map((a, i) => ({ schemaVersion: 1, id: 'find_' + sha256(run.id + i).slice(0, 26).toUpperCase().replace(/[ILOU]/g, '0'), qaRunId: run.id, agentRunId: a.id, sourceAgentStackId: a.agentStackId, category: 'logic', title: 'Possible defect ' + i + ' in /Users/someone/secret/path/file.js', severity: i === 0 ? 'high' : 'low', confidence: 'probable', description: 'x', locations: [{ relativePath: (run.paths[0] || 'src/a.js'), startLine: 3 }], evidenceIds: [] })) : []
     const doc = {
       schemaVersion: 1, exportKind: 'sentry.agent-run',
-      qaRun: { schemaVersion: 1, id: run.id, projectId: p.id, snapshotId: run.snapshotId, executionKind: 'production', status: run.status, mode: run.mode, configuration: { agentStackIds: run.agents.map((a) => a.agentStackId), instructions: { message: run.instructions }, executionSafeguards: { runTimeoutMs: run.runTimeoutMs, ...(run.depth ? { depth: run.depth } : {}) } }, createdAt: run.createdAt },
+      qaRun: { schemaVersion: 1, id: run.id, projectId: p.id, snapshotId: run.snapshotId, executionKind: 'production', status: run.status, mode: run.mode, configuration: { agentStackIds: run.agents.map((a) => a.agentStackId), instructions: { message: run.stripNonce ? 'a result without the correlation nonce' : run.instructions }, executionSafeguards: { runTimeoutMs: run.runTimeoutMs, ...(run.depth ? { depth: run.depth } : {}) } }, createdAt: run.createdAt },
       projectRevision: { schemaVersion: 1, id: rev.revisionId, projectId: p.id, sourcePath: rev.sourcePath, importedAt: rev.importedAt, contentHash: rev.contentHash, hashVersion: s.hashVersion === null ? undefined : s.hashVersion, stats: rev.counts },
       projectSnapshot: { schemaVersion: 1, id: run.snapshotId, projectId: p.id, projectRevisionId: snapRev.revisionId, createdAt: run.createdAt, sourceState: {}, manifest: { entryCount: rev.files.length + rev.dirs.length, fileCount: rev.files.length, directoryCount: rev.dirs.length, symlinkCount: 0, totalBytes: 0, artifactId: 'art_x' }, contentHash: snapRev.contentHash },
       projectContextSnapshot: null, agentRuns, investigationPlans: [], emergentHypotheses: [], runActivities: [], harnessEvents: [], findings, evidence: [],
@@ -249,6 +250,10 @@ function install(dir, options = {}) {
     calls: () => loadState(stateFile).calls,
     /** Somebody else (the operator in Sentry Desktop) updates the project behind Nexus's back. */
     externalUpdate(projectId, dir) { this.mutate((s) => { const p = s.projects[projectId]; const imp = importDir(dir); const rid = nid(s, 'rev'); p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, sourcePath: dir }); p.currentRevisionId = rid }) },
+    /** The operator moves Sentry's current-revision pointer to an OLDER, recorded revision (nothing new is created). */
+    repointCurrent(projectId, index) { this.mutate((s) => { const p = s.projects[projectId]; p.currentRevisionId = p.revisions[index].revisionId }) },
+    /** A revision Nexus never recorded appears in Sentry WITHOUT changing the current-revision pointer. */
+    addStrayRevision(projectId) { this.mutate((s) => { const p = s.projects[projectId]; const last = p.revisions[p.revisions.length - 1]; p.revisions.push({ ...last, revisionId: nid(s, 'rev'), importedAt: tick(s) }) }) },
     /** Sentry's runtime restarts: every active run ends failed with interrupted agents. */
     runtimeRestart() { this.mutate((s) => { for (const p of Object.values(s.projects)) for (const r of Object.values(p.runs)) if (!TERMINAL.includes(r.status)) { r.status = 'failed'; r.agents = r.agents.map((a) => ({ ...a, status: 'failed', failure: { code: 'RUNTIME_RESTARTED', retryable: true } })) } }) },
   }
