@@ -4,6 +4,8 @@ Branch `work/nova-strategy-router` (worktree `Nexus-nova-router`), local commits
 Package: the **automatic strategy selection** package the roadmap records after P6 (`NEXUS-PLUGIN-FIRST-MIGRATION-ROADMAP.md`, "Approved direction"); it has no phase number and none was invented.
 Not started, by instruction: Sentry (S01), the unified frontend, canaries (S03), new providers, production enablement.
 
+> **Superseded in part (calibration, branch `work/nova-router-calibration`).** The default policy is now `nexus.strategy-policy/1.2.0` (the classifier's assessment is used as given; the grounded-risk override of 1.1.0/1.1.1 is off). 1.1.1 remains replayable through `previousConfig('1.1.1')`. This report describes the baseline `305bb1ec` as shipped; see `NEXUS-NOVA-ROUTER-CALIBRATION-REPORT.md` for the evidence and the verdict (development GO, production NO-GO). The roadmap defines no N05.
+
 **Verdict (details in §17): development GO on macOS only; user-facing and production execution remain NO-GO.** Final lane: 157/157 suites, 3,740 assertions (a first attempt on the same sources was red from an unrelated `pwsh` crash window and is reported, §15). The router does what it was asked: one trusted decision per task, durable, budget-bounded, dispatching to the three existing strategies unchanged, verified end to end on a real DSH host and on real OpenCode Go inference. It also produced honest counterexamples (§11) and a list of defects found by the live runs (§12) that the reader should weigh before relying on its choices.
 
 ---
