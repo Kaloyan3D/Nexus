@@ -137,7 +137,7 @@ let ledger = openLedger()
 const mkCli = () => SentryCli.createSentryCli({ executable: join(B, 'sentry'), baseEnv: { PATH: process.env.PATH }, env: { HOME: D_HOME, TMPDIR: D_TMP + '/' } })
 const cli = mkCli()
 const probe = Integration.createLimaRuntimeProbe({ instance: INSTANCE })
-const mkVerifier = (o = {}) => Verifier.createSentryVerifier({ cli, ledger, candidates: store, importRoot: IMPORT_ROOT, journal, runtimeProbe: probe, allowFakeEvidence: true, skipAgentReadiness: true, agents: ['opencode'], timing: { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, runTimeoutMs: 600000, ...(o.timing || {}) }, faultPoint, ...o.extra })
+const mkVerifier = (o = {}) => Verifier.createSentryVerifier({ cli, ledger, candidates: o.candidates || store, importRoot: IMPORT_ROOT, journal, runtimeProbe: probe, allowFakeEvidence: true, skipAgentReadiness: true, agents: ['opencode'], timing: { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, runTimeoutMs: 600000, ...(o.timing || {}) }, faultPoint, ...o.extra })
 const modules = (n) => { const f = {}; for (let i = 0; i < n; i += 1) f['src/m' + i + '.js'] = 'module.exports = ' + i + '\n'; return f }
 const BASE = () => ({ ...modules(12), 'src/app.js': "const u = require('./util')\nmodule.exports = u\n", 'src/util.js': 'module.exports = 1\n', 'src/types.js': 'module.exports = {}\n', 'src/svc/a.js': "require('../util')\n", 'src/svc/b.js': "require('../util')\n", 'README.md': '# f\n', 'package.json': '{"name":"f"}\n' })
 function newFeature(v, tasks) { const f = v.registerFeature({ principal: { kind: 'controller' } }).data.featureId; const ts = []; for (let i = 0; i < tasks; i += 1) { const taskId = Kit.taskId(); v.registerTask(f, taskId); ts.push({ taskId, attemptId: Kit.attemptId() }) } return { f, ts } }
@@ -321,6 +321,22 @@ try {
     const r2 = await v5.recover(ctx.f)
     rec('L9b.after-the-stale-window-the-next-boot-terminalizes-the-run', C.TERMINAL_RUN.includes(after.status) && after.status !== 'completed', { status: after.status })
     rec('L9b.nexus-concludes-it-as-rejected-non-clean-evidence', r2.ok && r2.data.resumed[0].disposition === 'evidence-rejected' && (await runsOf(pid)).length === 1, r2.ok ? { disposition: r2.data.resumed[0].disposition } : r2)
+  }
+
+  // ═══ L10. the REAL N03 snapshot store and its materialization feed the real Sentry import (permissions across the read-only Lima mount, internal links, exclusions) ═══
+  {
+    const Snapshot = require(NX + 'snapshot.cjs')
+    const ws = join(D, 'ws'); mkdirSync(join(ws, 'src'), { recursive: true })
+    writeFileSync(join(ws, 'src/a.js'), 'module.exports = 1\n'); writeFileSync(join(ws, 'src/b.js'), "require('./a')\n"); writeFileSync(join(ws, 'README.md'), '# real snapshot\n'); writeFileSync(join(ws, 'run.log'), 'noise\n')
+    mkdirSync(join(ws, 'node_modules/dep'), { recursive: true }); writeFileSync(join(ws, 'node_modules/dep/i.js'), 'x\n')
+    require('node:fs').symlinkSync('src/a.js', join(ws, 'link-a'))
+    const snapDir = join(D, 'snapshots'); const snap = Snapshot.captureSnapshot({ root: ws, storeDir: snapDir, git: false })
+    const vReal = mkVerifier({ candidates: Integration.createSnapshotCandidateSource({ snapshotsDir: snapDir }) })
+    const ctx = newFeature(vReal, 1)
+    const cand = { candidateId: 'cand_' + sha(snap.snapshotDigest), snapshotDigest: snap.snapshotDigest, manifestDigest: null }
+    const r = await vReal.verify({ featureId: ctx.f, taskId: ctx.ts[0].taskId, attemptId: ctx.ts[0].attemptId, candidate: cand, prompt: 'p' })
+    const rv = r.ok ? ledger.view(ctx.f).revisions[r.data.revisionId] : null
+    rec('L10.real-snapshot-materialization-is-imported-by-the-real-sentry', r.ok && r.data.disposition === 'evidence-accepted' && rv && rv.hashMatches === true, r.ok ? { disposition: r.data.disposition, hashMatches: rv && rv.hashMatches } : r)
   }
 
   const operatorAfter = operatorSnapshot(); results.operatorAfter = operatorAfter
