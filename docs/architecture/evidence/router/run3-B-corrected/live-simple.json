@@ -1,0 +1,284 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "simple"
+ ],
+ "tasks": [
+  "B"
+ ],
+ "summary": [
+  {
+   "task": "B",
+   "arm": "simple",
+   "n": 2,
+   "strategies": [
+    "simple",
+    "simple"
+   ],
+   "completed": 2,
+   "acceptancePassed": 2,
+   "totalMs": [
+    64704,
+    56701
+   ],
+   "medianTotalMs": 60702.5,
+   "runMs": [
+    56417,
+    42879
+   ],
+   "tokens": [
+    36485,
+    41580
+   ],
+   "medianTokens": 39032.5,
+   "modelCalls": [
+    18,
+    16
+   ],
+   "toolCalls": [
+    21,
+    19
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    0,
+    0
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "B",
+   "label": "B.simple.1",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "policyConfigDigest": "58fdc572462acdae0281d85d47c00eda5872f590bad4172e2a3263e2ece0f474",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~31000 tokens, ~113 s, cost 128.5 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (151.5).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 60,
+      "tokens": 850000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 56417,
+   "verifyMs": 8243,
+   "totalMs": 64704,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 60 passed"
+   },
+   "completed": true,
+   "filesChanged": [
+    "src/format/index.js",
+    "src/parse/index.js",
+    "src/rules/index.js"
+   ],
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass",
+    "reasons": []
+   },
+   "runResult": {
+    "strategy": "simple",
+    "modelRequests": 17
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 17,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 34218,
+    "reviewer": 2267,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 21,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 1,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 7889
+   },
+   "providerCalls": [
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 7889,
+     "usage": {
+      "input": 1981,
+      "output": 286,
+      "total": 2267,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 1
+  },
+  {
+   "task": "B",
+   "label": "B.simple.2",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "policyConfigDigest": "58fdc572462acdae0281d85d47c00eda5872f590bad4172e2a3263e2ece0f474",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~31000 tokens, ~113 s, cost 128.5 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (151.5).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 60,
+      "tokens": 850000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 42879,
+   "verifyMs": 13783,
+   "totalMs": 56701,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 60 passed"
+   },
+   "completed": true,
+   "filesChanged": [
+    "src/format/index.js",
+    "src/parse/index.js",
+    "src/rules/index.js"
+   ],
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass",
+    "reasons": []
+   },
+   "runResult": {
+    "strategy": "simple",
+    "modelRequests": 15
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 15,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 39402,
+    "reviewer": 2178,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 19,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 1,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 13448
+   },
+   "providerCalls": [
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 13448,
+     "usage": {
+      "input": 1953,
+      "output": 225,
+      "total": 2178,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 2
+  }
+ ],
+ "excludedAttempts": [],
+ "scenarios": []
+}

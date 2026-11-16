@@ -1,0 +1,625 @@
+{
+ "note": "Valid live runs only: run2 (A, C1, C2 on every arm), run3-B (corrected B), extra-pass (router and simple arms, all tasks), run5 (forced Parallel on B, C1, C2 with 24 requests per node). Medians of 2-4 runs per cell are measurements, not statistics. The first forced-Parallel rows (12 requests per node; 2 of 6 runs died on node-scope request exhaustion and one planner reply was invalid) are listed under earlierParallelAllocation.",
+ "cells": [
+  {
+   "task": "A",
+   "arm": "router",
+   "strategies": {
+    "simple": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 22,
+    "min": 20,
+    "max": 25
+   },
+   "totalS": {
+    "median": 23
+   },
+   "tokens": {
+    "median": 23279,
+    "min": 6336,
+    "max": 24750
+   },
+   "modelCalls": {
+    "median": 11
+   },
+   "toolCalls": {
+    "median": 11
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "A",
+   "arm": "simple",
+   "strategies": {
+    "simple": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 21,
+    "min": 17,
+    "max": 30
+   },
+   "totalS": {
+    "median": 25
+   },
+   "tokens": {
+    "median": 18220,
+    "min": 13177,
+    "max": 24057
+   },
+   "modelCalls": {
+    "median": 9
+   },
+   "toolCalls": {
+    "median": 9
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "A",
+   "arm": "complex",
+   "strategies": {
+    "complex": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 45,
+    "min": 38,
+    "max": 53
+   },
+   "totalS": {
+    "median": 47
+   },
+   "tokens": {
+    "median": 22409,
+    "min": 14800,
+    "max": 30018
+   },
+   "modelCalls": {
+    "median": 14.5
+   },
+   "toolCalls": {
+    "median": 12
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "A",
+   "arm": "parallel",
+   "strategies": {
+    "parallel": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 33,
+    "min": 33,
+    "max": 33
+   },
+   "totalS": {
+    "median": 40
+   },
+   "tokens": {
+    "median": 15004,
+    "min": 14753,
+    "max": 15254
+   },
+   "modelCalls": {
+    "median": 10
+   },
+   "toolCalls": {
+    "median": 8
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "B",
+   "arm": "router",
+   "strategies": {
+    "complex": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 72,
+    "min": 58,
+    "max": 92
+   },
+   "totalS": {
+    "median": 80
+   },
+   "tokens": {
+    "median": 29666,
+    "min": 21458,
+    "max": 40360
+   },
+   "modelCalls": {
+    "median": 18.5
+   },
+   "toolCalls": {
+    "median": 19
+   },
+   "classificationS": 3.3,
+   "failures": []
+  },
+  {
+   "task": "B",
+   "arm": "simple",
+   "strategies": {
+    "simple": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 57,
+    "min": 43,
+    "max": 59
+   },
+   "totalS": {
+    "median": 62
+   },
+   "tokens": {
+    "median": 36933,
+    "min": 25961,
+    "max": 41580
+   },
+   "modelCalls": {
+    "median": 17
+   },
+   "toolCalls": {
+    "median": 20
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "B",
+   "arm": "complex",
+   "strategies": {
+    "complex": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 80,
+    "min": 51,
+    "max": 108
+   },
+   "totalS": {
+    "median": 88
+   },
+   "tokens": {
+    "median": 32065,
+    "min": 26659,
+    "max": 37470
+   },
+   "modelCalls": {
+    "median": 18.5
+   },
+   "toolCalls": {
+    "median": 21.5
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "B",
+   "arm": "parallel",
+   "strategies": {
+    "parallel": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 105,
+    "min": 104,
+    "max": 106
+   },
+   "totalS": {
+    "median": 109
+   },
+   "tokens": {
+    "median": 76340,
+    "min": 74523,
+    "max": 78157
+   },
+   "modelCalls": {
+    "median": 40.5
+   },
+   "toolCalls": {
+    "median": 46
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C1",
+   "arm": "router",
+   "strategies": {
+    "simple": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 155,
+    "min": 135,
+    "max": 217
+   },
+   "totalS": {
+    "median": 163
+   },
+   "tokens": {
+    "median": 69211,
+    "min": 47170,
+    "max": 93326
+   },
+   "modelCalls": {
+    "median": 25
+   },
+   "toolCalls": {
+    "median": 25
+   },
+   "classificationS": 4.6,
+   "failures": []
+  },
+  {
+   "task": "C1",
+   "arm": "simple",
+   "strategies": {
+    "simple": 4
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 148,
+    "min": 117,
+    "max": 171
+   },
+   "totalS": {
+    "median": 167
+   },
+   "tokens": {
+    "median": 67176,
+    "min": 47206,
+    "max": 87616
+   },
+   "modelCalls": {
+    "median": 26.5
+   },
+   "toolCalls": {
+    "median": 28.5
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C1",
+   "arm": "complex",
+   "strategies": {
+    "complex": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 97,
+    "min": 96,
+    "max": 99
+   },
+   "totalS": {
+    "median": 116
+   },
+   "tokens": {
+    "median": 42935,
+    "min": 42660,
+    "max": 43209
+   },
+   "modelCalls": {
+    "median": 17.5
+   },
+   "toolCalls": {
+    "median": 16.5
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C1",
+   "arm": "parallel",
+   "strategies": {
+    "parallel": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 133,
+    "min": 125,
+    "max": 140
+   },
+   "totalS": {
+    "median": 151
+   },
+   "tokens": {
+    "median": 94880,
+    "min": 89165,
+    "max": 100595
+   },
+   "modelCalls": {
+    "median": 39
+   },
+   "toolCalls": {
+    "median": 42
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C2",
+   "arm": "router",
+   "strategies": {
+    "complex": 3,
+    "simple": 1
+   },
+   "n": 4,
+   "completed": 4,
+   "acceptance": 4,
+   "nCompletedForFigures": 4,
+   "runS": {
+    "median": 328,
+    "min": 231,
+    "max": 381
+   },
+   "totalS": {
+    "median": 342
+   },
+   "tokens": {
+    "median": 86720,
+    "min": 75032,
+    "max": 116158
+   },
+   "modelCalls": {
+    "median": 25.5
+   },
+   "toolCalls": {
+    "median": 26
+   },
+   "classificationS": 10.9,
+   "failures": []
+  },
+  {
+   "task": "C2",
+   "arm": "simple",
+   "strategies": {
+    "simple": 3
+   },
+   "n": 3,
+   "completed": 3,
+   "acceptance": 3,
+   "nCompletedForFigures": 3,
+   "runS": {
+    "median": 295,
+    "min": 263,
+    "max": 301
+   },
+   "totalS": {
+    "median": 317
+   },
+   "tokens": {
+    "median": 80194,
+    "min": 74588,
+    "max": 118137
+   },
+   "modelCalls": {
+    "median": 28
+   },
+   "toolCalls": {
+    "median": 31
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C2",
+   "arm": "complex",
+   "strategies": {
+    "complex": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 252,
+    "min": 215,
+    "max": 289
+   },
+   "totalS": {
+    "median": 260
+   },
+   "tokens": {
+    "median": 81898,
+    "min": 73395,
+    "max": 90401
+   },
+   "modelCalls": {
+    "median": 23
+   },
+   "toolCalls": {
+    "median": 22.5
+   },
+   "classificationS": 0,
+   "failures": []
+  },
+  {
+   "task": "C2",
+   "arm": "parallel",
+   "strategies": {
+    "parallel": 2
+   },
+   "n": 2,
+   "completed": 2,
+   "acceptance": 2,
+   "nCompletedForFigures": 2,
+   "runS": {
+    "median": 194,
+    "min": 194,
+    "max": 194
+   },
+   "totalS": {
+    "median": 217
+   },
+   "tokens": {
+    "median": 164794,
+    "min": 154021,
+    "max": 175566
+   },
+   "modelCalls": {
+    "median": 47
+   },
+   "toolCalls": {
+    "median": 49
+   },
+   "classificationS": 0,
+   "failures": []
+  }
+ ],
+ "earlierParallelAllocation": [
+  {
+   "label": "C1.parallel.1",
+   "completed": false,
+   "acceptance": false,
+   "runS": 7,
+   "tokens": 1530,
+   "error": "ORCHESTRATOR_INVALID"
+  },
+  {
+   "label": "C1.parallel.2",
+   "completed": true,
+   "acceptance": true,
+   "runS": 111,
+   "tokens": 90326
+  },
+  {
+   "label": "C2.parallel.1",
+   "completed": false,
+   "acceptance": false,
+   "runS": 203,
+   "tokens": 187074,
+   "error": "PARALLEL_INCOMPLETE",
+   "nodes": [
+    {
+     "id": "semver",
+     "state": "integrated",
+     "attempts": 1
+    },
+    {
+     "id": "csv",
+     "state": "failed",
+     "attempts": 1,
+     "reason": "session-error"
+    },
+    {
+     "id": "lru",
+     "state": "failed",
+     "attempts": 1,
+     "reason": "session-error"
+    },
+    {
+     "id": "glob",
+     "state": "integrated",
+     "attempts": 1
+    },
+    {
+     "id": "ini",
+     "state": "failed",
+     "attempts": 1,
+     "reason": "session-error"
+    },
+    {
+     "id": "index",
+     "state": "blocked",
+     "attempts": 0,
+     "reason": "blocked-by-failed-dependency"
+    }
+   ]
+  },
+  {
+   "label": "C2.parallel.2",
+   "completed": true,
+   "acceptance": true,
+   "runS": 241,
+   "tokens": 161492
+  },
+  {
+   "label": "B.parallel.1",
+   "completed": false,
+   "acceptance": false,
+   "runS": 150,
+   "tokens": 96675,
+   "error": "PARALLEL_INCOMPLETE",
+   "nodes": [
+    {
+     "id": "parse",
+     "state": "integrated",
+     "attempts": 1
+    },
+    {
+     "id": "rules",
+     "state": "integrated",
+     "attempts": 1
+    },
+    {
+     "id": "wire",
+     "state": "integrated",
+     "attempts": 1
+    },
+    {
+     "id": "verify",
+     "state": "failed",
+     "attempts": 1,
+     "reason": "session-error"
+    }
+   ]
+  },
+  {
+   "label": "B.parallel.2",
+   "completed": true,
+   "acceptance": true,
+   "runS": 115,
+   "tokens": 72577
+  }
+ ],
+ "runsUsed": 47
+}

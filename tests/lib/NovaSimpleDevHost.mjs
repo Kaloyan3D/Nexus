@@ -86,6 +86,7 @@ const { createNovaFoundation } = nodeRequire(path.join(root, 'config', 'nexus', 
 const { createNovaSimple, classifyTurnEnd } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-simple.cjs'))
 const { createNovaShell } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-shell.cjs'))
 let foundation = null
+let adaptiveRouter = null
 let currentDshWorkspace = null
 let simple = null
 let detach = null
@@ -116,18 +117,20 @@ const REVIEW_TRANSPORT = LIVE ? LIVE_TRANSPORT : { async call(request) {
 } }
 // Nova Complex: the ORCHESTRATOR's provider (scripted unless NOVA_DEV_LIVE). It answers plan and assessment prompts from scripts
 // the test sets with `scriptOrchestrator`; review prompts go to the reviewer transport. It records every call (no credential).
-const orch = { plan: null, assess: [], calls: [] }
+const orch = { plan: null, planByStrategy: {}, assess: [], calls: [], classify: null, classifyFail: null }
 const ORCH_TRANSPORT = { async call(request, signal) {
   const input = String(request.input); const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
-  const kind = /You are the ORCHESTRATOR of a two-agent|ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(input) ? 'plan' : /The worker has just finished a turn|All worker nodes have finished and their results were integrated/.test(input) ? 'assess' : 'review'
-  const entry = { kind, liveSessions: [...turnEnds.values()].filter((t) => !t.done).length, model: request.model, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, inputChars: input.length, sawChange: /(added|modified) /.test(input), at: Date.now(), workerTurnsEnded: lifecycle.filter((e) => e.type === 'turn/end').length }
+  const kind = /STRATEGY CLASSIFIER/.test(input) ? 'classify' : /You are the ORCHESTRATOR of a two-agent|ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(input) ? 'plan' : /The worker has just finished a turn|All worker nodes have finished and their results were integrated/.test(input) ? 'assess' : 'review'
+  const planStrategy = kind === 'plan' ? (/ORCHESTRATOR of a parallel coding team/.test(input) ? 'parallel' : 'complex') : undefined
+  const entry = { kind, planStrategy, liveSessions: [...turnEnds.values()].filter((t) => !t.done).length, model: request.model, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, inputChars: input.length, sawChange: /(added|modified) /.test(input), at: Date.now(), workerTurnsEnded: lifecycle.filter((e) => e.type === 'turn/end').length }
   orch.calls.push(entry)
   let result
   try {
   if (LIVE && kind === 'plan' && orch.fixedPlan) { entry.fixedPlan = true; result = { ok: true, text: orch.fixedPlan, usage, reportedModel: request.model } }   // comparison control: the SAME plan for every condition
   else if (LIVE) result = await LIVE_TRANSPORT.call(request, signal)
   else if (kind === 'review') result = await REVIEW_TRANSPORT.call(request)
-  else result = { ok: true, text: kind === 'plan' ? orch.plan : (orch.assess.length ? orch.assess.shift() : '{"decision":"ready","reason":"scripted ready"}'), usage, reportedModel: request.model }
+  else if (kind === 'classify') { if (orch.classifyFail === 'drop') throw new Error('socket hang up'); result = orch.classifyFail === 'http' ? { ok: false, status: 503, error: 'down' } : { ok: true, text: orch.classify === null ? 'no classification scripted' : orch.classify, usage, reportedModel: request.model } }
+  else result = { ok: true, text: kind === 'plan' ? ((orch.planByStrategy && orch.planByStrategy[planStrategy]) || orch.plan) : (orch.assess.length ? orch.assess.shift() : '{"decision":"ready","reason":"scripted ready"}'), usage, reportedModel: request.model }
   } catch (error) { entry.outcome = { thrown: String(error && error.message || error).slice(0, 160), notSent: Boolean(error && error.notSent), ms: Date.now() - entry.at }; throw error }
   // evidence about the call, never its content: outcome, size, finish reason, usage, bounded provider diagnostics
   entry.outcome = { ok: Boolean(result && result.ok), status: result && result.status, replyChars: String(result && result.text || '').length, finish: result && result.finish, usage: result && result.usage && result.usage.tokens, diagnostics: result && result.diagnostics ? JSON.stringify(result.diagnostics).slice(0, 400) : undefined, ms: Date.now() - entry.at }
@@ -281,6 +284,68 @@ async function handle(msg) {
       detach = simple.attach(ctx)
       return { ready: foundation.ensure().ok, routes: { orchestrator: orchestrator.provider + '/' + orchestrator.model, worker: worker.provider + '/' + worker.model, reviewer: reviewer.provider + '/' + reviewer.model } }
     }
+    case 'configureAdaptive': {
+      // Trusted development composition of the ADAPTIVE Nexus Nova: ONE host, ONE Foundation, the strategy router and all three existing strategies
+      // (the real EMv2/Muse worker sessions, the Complex orchestrator, the Parallel orchestrator with isolated worker directories). A task runs under the
+      // strategy the router recorded for it. `msg.force` is the TRUSTED-composition evaluation seam (baselines through the identical harness); the router
+      // still enforces every hard constraint. Nothing here is reachable from a request.
+      const { loadModelRoles } = nodeRequire(path.join(root, 'config', 'nexus', 'model-roles.cjs'))
+      const { createNovaComplex } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-complex.cjs'))
+      const { createNovaParallel } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-parallel.cjs'))
+      const { createStrategyRouter } = nodeRequire(path.join(root, 'config', 'nexus', 'strategy-router.cjs'))
+      const doc = JSON.parse(fs.readFileSync(path.join(root, 'config', 'nexus', 'nova-models.json'), 'utf8'))
+      Object.assign(doc.roleRouting, msg.routing || {})
+      const regs = { simple: loadModelRoles(doc, { strategy: 'simple' }), complex: loadModelRoles(doc, { strategy: 'complex' }), parallel: loadModelRoles(doc, { strategy: 'parallel' }) }
+      for (const [k, r] of Object.entries(regs)) if (!r.ok) return { error: k + ': ' + r.problems.join('; ') }
+      const roles = regs.parallel
+      const worker = roles.route('primaryWorker'); const reviewer = roles.route('reviewer'); const orchestrator = roles.route('orchestrator'); const classifier = roles.route('classifier')
+      const wsRoot = msg.workspacesRoot
+      const complexDriver = createNovaComplex({ roles: regs.complex, transport: ORCH_TRANSPORT, maxRounds: msg.maxRounds, callOutputTokens: msg.callOutputTokens, orchestratorReasoningEffort: msg.orchestratorReasoningEffort })
+      const parallelDriver = createNovaParallel({ roles: regs.parallel, transport: ORCH_TRANSPORT, maxConcurrent: msg.maxConcurrent, maxNodes: msg.maxNodes, maxNodeAttempts: msg.maxNodeAttempts, callOutputTokens: msg.callOutputTokens, planOutputTokens: msg.planOutputTokens, assessOutputTokens: msg.assessOutputTokens, orchestratorReasoningEffort: msg.orchestratorReasoningEffort })
+      const router = createStrategyRouter({ registries: regs, roles, transport: ORCH_TRANSPORT, policy: msg.policy, force: msg.force || null })
+      const nodeAttempts = {}
+      const ports = {
+        async createSession(r) {
+          const entry = { done: false, promise: null, resolve: null }
+          entry.promise = new Promise((res) => { entry.resolve = (v) => { entry.done = true; res(v) } }); turnEnds.set(r.sessionId, entry)
+          if (r.nodeId) {
+            nodeAttempts[r.nodeId] = (nodeAttempts[r.nodeId] || 0) + 1
+            const script = nodeScripts[r.nodeId]; if (script) llm.scripts[r.sessionId] = script[Math.min(nodeAttempts[r.nodeId], script.length) - 1]
+            const registered = await ctx.get('workspaceController').create({ path: r.workspaceRoot })
+            const created = await ctx.get('sessionController').create({ sessionId: r.sessionId, workspaceId: registered.workspace.workspaceId, agentPreset: r.agentPreset })
+            return created && created.sessionId
+          }
+          if (llm.nextScript) { llm.scripts[r.sessionId] = llm.nextScript; llm.nextScript = null }
+          const created = await ctx.get('sessionController').create({ sessionId: r.sessionId, workspaceId: currentDshWorkspace || msg.dshWorkspaceId, agentPreset: r.agentPreset })
+          return created && created.sessionId
+        },
+        async prepare() {},
+        async prompt(r) {
+          const prior = turnEnds.get(r.sessionId)
+          if (prior && prior.done) { const entry = { done: false, promise: null, resolve: null }; entry.promise = new Promise((res) => { entry.resolve = (v) => { entry.done = true; res(v) } }); turnEnds.set(r.sessionId, entry) }
+          await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
+        },
+        async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
+        async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
+        async inspectSession(sessionId) { return recordOfSession(sessionId) },
+        async progressDigest(sessionId) { const info = await inspectSession(sessionId); return { toolCalls: info.toolCalls.slice(-30), bashCommands: info.commands.slice(-8), lastMessage: info.lastText, turnsEnded: info.turnEnds.length } },
+      }
+      simple = createNovaSimple({ foundation: { ensure: () => foundation.ensure() }, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      const attest = () => (msg.attestFail ? { ok: false, reason: 'test-protection-not-verified' } : simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
+      const strategies = { simple: { simple, attest, ports }, complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } }
+      for (const [name, off] of Object.entries(msg.disable || {})) if (off) delete strategies[name]
+      const config = {
+        models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model }, classifier: { provider: classifier.provider, model: classifier.model } },
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-adaptive', adaptive: { router, strategies, defaultBudget: msg.defaultBudget || { requests: 150, tokens: 3000000 } }, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 200, maxTokens: 4000000 },
+      }
+      foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
+      detach = simple.attach(ctx)
+      adaptiveRouter = router
+      return { ready: foundation.ensure().ok, routes: { classifier: classifier.provider + '/' + classifier.model, orchestrator: orchestrator.provider + '/' + orchestrator.model, worker: worker.provider + '/' + worker.model, reviewer: reviewer.provider + '/' + reviewer.model }, policyVersion: router.policyVersion, policyConfigDigest: router.policyConfigDigest, forced: router.forced }
+    }
+    case 'routerStats': return { stats: adaptiveRouter ? adaptiveRouter.stats() : null }
+    case 'scriptClassifier': { if (msg.text !== undefined) orch.classify = msg.text; if (msg.fail !== undefined) orch.classifyFail = msg.fail; return { ok: true } }
+    case 'scriptPlans': { if (msg.complex !== undefined) orch.planByStrategy.complex = msg.complex; if (msg.parallel !== undefined) orch.planByStrategy.parallel = msg.parallel; return { ok: true } }
     case 'journalEffects': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); return { effects: v.effects.filter((e) => e.kind === msg.kind).map((e) => ({ state: e.state, params: e.params })) } }
     case 'scriptNodes': { for (const [id, attempts] of Object.entries(msg.scripts || {})) nodeScripts[id] = attempts; return { ok: true } }
     case 'barrier': { barriers.set(msg.name, { count: msg.count, arrived: 0, sessions: [], waiters: [], timer: setTimeout(() => { const b = barriers.get(msg.name); for (const w of b.waiters.splice(0)) w.reject(new Error('barrier ' + msg.name + ' timed out')) }, msg.timeoutMs || 30000) }); return { ok: true } }

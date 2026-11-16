@@ -28,6 +28,8 @@ const STATUS = Object.freeze(['verified', 'unverified', 'unavailable'])
 const SCHEMA = 'nexus.nova-models/1'
 /** Bounded defaults of the reviewer policy (set from the live reviewer probe, docs/architecture/evidence/hardening/review-probe*.json). */
 const REVIEWER_DEFAULTS = Object.freeze({ maxOutputTokens: 8192, timeoutMs: 240000 })
+/** Bounded defaults of the strategy CLASSIFIER policy (a short structured answer; set from the classifier probe, docs/architecture/evidence/router/classifier-probe.json). */
+const CLASSIFIER_DEFAULTS = Object.freeze({ maxOutputTokens: 4096, timeoutMs: 90000 })
 
 /**
  * @param {object} document the registry document (config/nexus/nova-models.json)
@@ -130,6 +132,20 @@ function loadModelRoles(document, options = {}) {
     })
   }
 
+  /**
+   * The request policy for the model routed to the CLASSIFIER role (Stage B of the strategy router): a bounded output cap and call timeout, structured
+   * output and a reasoning-effort level only where the registry VERIFIED the routed model accepts them. Same shape as `reviewerPolicy`.
+   */
+  const classifierPolicy = (o = {}) => {
+    const m = routedModel('classifier'); const level = ['low', 'medium', 'high'].includes(o.reasoningEffort) ? o.reasoningEffort : 'low'
+    return Object.freeze({
+      maxOutputTokens: Number.isInteger(o.maxOutputTokens) && o.maxOutputTokens > 0 ? o.maxOutputTokens : CLASSIFIER_DEFAULTS.maxOutputTokens,
+      timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : CLASSIFIER_DEFAULTS.timeoutMs,
+      responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
+      reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),
+    })
+  }
+
   const frozenProblems = Object.freeze([...problems])
   return Object.freeze({
     ok: frozenProblems.length === 0, problems: frozenProblems, route, catalog,
@@ -139,6 +155,7 @@ function loadModelRoles(document, options = {}) {
     /** May a reasoning-effort level be requested from the model currently routed for `role`? Only where the registry VERIFIED the model accepts it (reasoning.configurable + the level). Never throws. */
     reasoningEffort: (role, level) => { const r = routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level)) },
     reviewerPolicy,
+    classifierPolicy,
     /** The restriction handed to N02 so a strategy's calls can only reach its active provider pool. */
     restrictionsFor: (strategy) => ({ allowProviders: [...(active[strategy] || [])] }),
     /** Independence facts for review provenance: model-family independence is NOT implied by a separate session. */
@@ -147,4 +164,4 @@ function loadModelRoles(document, options = {}) {
   })
 }
 
-module.exports = { loadModelRoles, ROLES, STRATEGIES, REQUIRED_ROLES, ADMISSION_ROLE }
+module.exports = { loadModelRoles, CLASSIFIER_DEFAULTS, ROLES, STRATEGIES, REQUIRED_ROLES, ADMISSION_ROLE }

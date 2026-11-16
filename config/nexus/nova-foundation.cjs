@@ -73,6 +73,11 @@ const COMPLEX_KIND = 'nova-complex'
 // trusted-composition kind with its own gate. Workers are the same EMv2 session path, one session per node.
 const PARALLEL_KIND = 'nova-parallel'
 const STRATEGY_KINDS = new Set([COMPLEX_KIND, PARALLEL_KIND])
+// ADAPTIVE (the unified "Nexus Nova"): ONE trusted composition holds all three strategies and the Controller-owned strategy router; each task runs under the
+// strategy the router recorded for it (a trusted `strategy-decision` observation), never under a request field and never under a different one later.
+const ADAPTIVE_KIND = 'nova-adaptive'
+const KIND_OF_STRATEGY = Object.freeze({ simple: EMV2_KIND, complex: COMPLEX_KIND, parallel: PARALLEL_KIND })
+const STRATEGY_OF_KIND = Object.freeze({ [EMV2_KIND]: 'simple', [COMPLEX_KIND]: 'complex', [PARALLEL_KIND]: 'parallel' })
 const DEFAULT_LIMITS = Object.freeze({ maxRequests: 20, maxTokens: 400000 })
 
 const ok = (data) => ({ ok: true, data })
@@ -107,10 +112,27 @@ function createNovaFoundation(options) {
   const log = typeof options.log === 'function' ? options.log : () => {}
   const dataRoot = options.dataRoot
   const limits = { ...DEFAULT_LIMITS, ...(config.limits || {}) }
-  const agents = { engineer: { agentId: 'engineer-1', ...(config.agents && config.agents.engineer) }, reviewer: { agentId: 'reviewer-1', ...(config.agents && config.agents.reviewer) }, orchestrator: { agentId: 'orchestrator-1', ...(config.agents && config.agents.orchestrator) } }
+  const agents = { engineer: { agentId: 'engineer-1', ...(config.agents && config.agents.engineer) }, reviewer: { agentId: 'reviewer-1', ...(config.agents && config.agents.reviewer) }, orchestrator: { agentId: 'orchestrator-1', ...(config.agents && config.agents.orchestrator) }, classifier: { agentId: 'classifier-1', ...(config.agents && config.agents.classifier) } }
   const faultPoint = typeof config.faultPoint === 'function' ? config.faultPoint : () => {}
   const metrics = { submits: 0, runs: 0, verifies: 0, completions: 0, completionsDenied: 0, busy: 0, refused: 0, recoveries: 0 }
   const inFlight = new Set()
+  const adaptive = config.executorKind === ADAPTIVE_KIND
+  const adaptiveCfg = adaptive ? (config.adaptive || null) : null
+  const router = adaptiveCfg ? adaptiveCfg.router : null
+  const scopedConfigs = new Map()
+  /** The execution kind of a task: under the adaptive host the strategy the router RECORDED for it (null until routed), otherwise the host's single kind. */
+  function kindOf(view) {
+    if (!adaptive) return config.executorKind
+    const d = router ? router.decisionOf(view) : null
+    return d ? KIND_OF_STRATEGY[d.strategy] : null
+  }
+  /** The configuration the existing strategy drivers see: the host config itself, or (adaptive) the host config narrowed to ONE strategy's composition. */
+  function scopedConfig(kind) {
+    if (!adaptive) return config
+    if (!kind) return null
+    if (!scopedConfigs.has(kind)) { const S = (adaptiveCfg && adaptiveCfg.strategies) || {}; scopedConfigs.set(kind, Object.freeze({ ...config, executorKind: kind, emv2: S.simple, complex: S.complex, parallel: S.parallel })) }
+    return scopedConfigs.get(kind)
+  }
 
   let parts = null          // { store, admission, verifier, reviewer, adapter, snapshotsDir, generation }
   let initProblem = null
@@ -127,7 +149,7 @@ function createNovaFoundation(options) {
       const store = taskStoreModule.createTaskStore({ dataRoot, fence, log, faultPoint: config.storeFaultPoint })
       store.open()
       const models = modelEligibility.createModelPolicy({ catalog: config.models || [] })
-      const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] }, orchestrator: { operations: ['model-call'], tools: [] } } } })
+      const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] }, orchestrator: { operations: ['model-call'], tools: [] }, classifier: { operations: ['model-call'], tools: [] } } } })
       const snapshotsDir = path.join(store.root, 'snapshots')
       const scratchRoot = path.join(store.root, 'scratch'); fs.mkdirSync(scratchRoot, { recursive: true, mode: 0o700 })
       const verifier = verificationModule.createVerifier({ store, fence, snapshotsDir, catalog: config.checks || {}, scratchRoot, faultPoint: config.verifierFaultPoint })
@@ -177,13 +199,17 @@ function createNovaFoundation(options) {
     try { return { view: viewOf(taskId) } } catch (error) { return { error: error && error.code === 'UNKNOWN_TASK' ? fail('NOT_FOUND', 'No authorized task with that id.') : mapError(error) } }
   }
 
-  function executorGate() {
+  function executorGate(kind = config.executorKind) {
     const refuse = (reason, message) => { metrics.refused += 1; return fail('REQUIRED_CAPABILITY_UNAVAILABLE', message, { reason }) }
-    if (config.executorKind === EMV2_KIND) return emv2Gate(refuse, config.emv2)
-    if (config.executorKind === COMPLEX_KIND) return strategyGate(refuse, config.complex, 'Nova Complex')
-    if (config.executorKind === PARALLEL_KIND) return strategyGate(refuse, config.parallel, 'Nova Parallel')
+    return gateFor(kind, scopedConfig(kind) || config, refuse)
+  }
+  function gateFor(kind, cfg, refuse) {
+    if (kind === EMV2_KIND) return emv2Gate(refuse, cfg.emv2)
+    if (kind === COMPLEX_KIND) return strategyGate(refuse, cfg.complex, 'Nova Complex', kind)
+    if (kind === PARALLEL_KIND) return strategyGate(refuse, cfg.parallel, 'Nova Parallel', kind)
+    if (adaptive) return refuse('nova-executor-not-configured', 'run is unavailable: the adaptive host has no strategy for this task yet.')
     if (typeof config.executor !== 'function' || !config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: no controlled executor/transport is configured on this host.')
-    if (config.executorKind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
+    if (kind !== SYNTHETIC_KIND) return refuse('executor-kind-unsupported', 'run is unavailable: this build has no production executor; only an isolated synthetic test executor exists.')
     if (process.env[SYNTHETIC_ENV] !== SYNTHETIC_ENV_VALUE) return refuse('synthetic-executor-not-isolated', 'run is unavailable: a synthetic executor is accepted only in an isolated test process.')
     let inside = false
     try { const tmp = fs.realpathSync(os.tmpdir()); const data = fs.realpathSync(dataRoot); inside = data === tmp || data.startsWith(tmp.endsWith(path.sep) ? tmp : tmp + path.sep) } catch { inside = false }
@@ -191,11 +217,11 @@ function createNovaFoundation(options) {
     return null
   }
 
-  function strategyGate(refuse, c, label) {
+  function strategyGate(refuse, c, label, kind) {
     if (!c || !c.driver || typeof c.driver.run !== 'function' || typeof c.driver.readiness !== 'function') return refuse('nova-executor-not-configured', 'run is unavailable: the ' + label + ' driver is not configured.')
     if (!config.transport) return refuse('nova-executor-not-configured', 'run is unavailable: ' + label + ' needs a provider transport for the orchestrator and the reviewer.')
     const gate = emv2Gate(refuse, c); if (gate) return gate
-    if (config.executorKind === PARALLEL_KIND) {
+    if (kind === PARALLEL_KIND) {
       // Concurrent workers need isolated workspaces: a trusted root for them and an adapter that was composed to allow them.
       if (typeof c.workspacesRoot !== 'string' || c.workspacesRoot === '') return refuse('nova-executor-not-configured', 'run is unavailable: Nova Parallel has no isolated workspaces root.')
       if (typeof c.simple.isolationAvailable !== 'function' || !c.simple.isolationAvailable()) return refuse('nova-executor-not-configured', 'run is unavailable: the Nova Simple adapter is not composed for isolated worker workspaces.')
@@ -215,9 +241,42 @@ function createNovaFoundation(options) {
     return null
   }
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
-  const strategyConfig = () => (config.executorKind === COMPLEX_KIND ? config.complex : config.executorKind === PARALLEL_KIND ? config.parallel : null)
-  const sessionPorts = () => (STRATEGY_KINDS.has(config.executorKind) ? strategyConfig() && strategyConfig().ports : config.emv2 && config.emv2.ports)
-  const complexHost = () => ({ INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config, faultPoint, live, metrics, ok, fail })
+  const strategyConfig = (kind = config.executorKind) => { const c = scopedConfig(kind); return c ? (kind === COMPLEX_KIND ? c.complex : kind === PARALLEL_KIND ? c.parallel : null) : null }
+  const sessionPorts = (kind = config.executorKind) => { const c = scopedConfig(kind); return STRATEGY_KINDS.has(kind) ? strategyConfig(kind) && strategyConfig(kind).ports : c && c.emv2 && c.emv2.ports }
+  const complexHost = (kind = config.executorKind) => ({ INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
+
+  // ── adaptive routing: the facade the strategy router sees (it can read, record and carve scopes; it cannot run, verify or complete) ──
+  function availabilityOf() {
+    const out = {}
+    for (const strategy of Object.keys(KIND_OF_STRATEGY)) {
+      const kind = KIND_OF_STRATEGY[strategy]; const reasons = []
+      const sc = adaptiveCfg && adaptiveCfg.strategies && adaptiveCfg.strategies[strategy]
+      if (!sc) reasons.push('strategy-not-composed')
+      else {
+        const gate = gateFor(kind, scopedConfig(kind), (reason, message) => ({ reason, message }))
+        if (gate) reasons.push(gate.reason)
+        if (adaptiveCfg.requireConfinedShell === true && !(sc.simple && typeof sc.simple.shellAvailable === 'function' && sc.simple.shellAvailable())) reasons.push('confined-shell-unavailable-on-this-platform')
+      }
+      reasons.push(...router.registryProblems(strategy))
+      out[strategy] = { available: reasons.length === 0, reasons }
+    }
+    return out
+  }
+  function parallelLimitsOf() { const p = adaptiveCfg && adaptiveCfg.strategies && adaptiveCfg.strategies.parallel; const d = p && p.driver; return d && Number.isInteger(d.maxConcurrent) ? { slots: d.maxConcurrent, nodes: d.maxNodes } : undefined }
+  function classifierAdmissibleOf() {
+    const r = router.classifierRoute(); if (!r || !parts) return false
+    return parts.models.check({ provider: r.provider, model: r.model, role: 'classifier', maxOutputTokens: router.classifierPolicy.maxOutputTokens, inputTokensUpperBound: 4700 }).ok === true
+  }
+  function routerHost(taskId) {
+    return { ...complexHost(null), availability: availabilityOf, parallelLimits: parallelLimitsOf, classifierAdmissible: classifierAdmissibleOf, ensureScope: (opKey, parentBudgetId, ownerAgentId, lim) => {
+      const view = viewOf(taskId)
+      const existing = view.budgets.find((b) => b.ownerAgentId === ownerAgentId && b.parentBudgetId === parentBudgetId)
+      if (existing) return existing.budgetId
+      const d = parts.admission.allocate(INTERNAL, { taskId, expectedRevision: view.revision, opKey, parentBudgetId, ownerAgentId, limits: lim })
+      if (d.decision !== 'admitted' && !d.budgetId) throw new NovaError('BUDGET_INVALID', 'budget allocation refused: ' + d.reason)
+      return d.budgetId
+    } }
+  }
 
   // ── submit ──
   async function submit(actor, input) {
@@ -225,6 +284,8 @@ function createNovaFoundation(options) {
     const { store, admission } = parts
     const workspaceRoot = input.workspaceRoot
     const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) }
+    if (adaptive) return submitAdaptive(actor, input)
+    if (input.budget && (input.budget.totalRequests !== undefined || input.budget.totalTokens !== undefined)) return fail('USAGE', 'totalRequests and totalTokens apply only to an adaptive Nova host.')
     // Under Nova Parallel the engineer scope is the WORKER POOL: the driver carves one child scope per node out of it after the plan.
     const engDefault = config.executorKind === PARALLEL_KIND ? { requests: 9, tokens: 90000 } : { requests: 2, tokens: 20000 }
     const eng = { requests: input.budget && input.budget.engineerRequests !== undefined ? input.budget.engineerRequests : engDefault.requests, tokens: input.budget && input.budget.engineerTokens !== undefined ? input.budget.engineerTokens : engDefault.tokens }
@@ -262,9 +323,63 @@ function createNovaFoundation(options) {
     })
   }
 
+  /**
+   * Adaptive submit: the task gets ONE parent budget (the authorized total) and nothing else. Which scopes exist, and how big each is, is decided by the
+   * router AFTER it picks a strategy, and only out of this parent: the router can never enlarge it.
+   */
+  async function submitAdaptive(actor, input) {
+    const { store, admission } = parts
+    if (!router || !adaptiveCfg || !adaptiveCfg.strategies) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'submit is unavailable: the adaptive host has no router.', { reason: 'nova-executor-not-configured' })
+    const b = input.budget || {}
+    if (Object.keys(b).some((k) => !['totalRequests', 'totalTokens'].includes(k))) return fail('USAGE', 'On the adaptive Nova host the budget is the task\'s parent budget: totalRequests and totalTokens only; the router decides the split.')
+    const d = adaptiveCfg.defaultBudget || { requests: 120, tokens: 3000000 }
+    const total = { requests: b.totalRequests !== undefined ? b.totalRequests : d.requests, tokens: b.totalTokens !== undefined ? b.totalTokens : d.tokens }
+    if (!isCount(total.requests) || !isCount(total.tokens)) return fail('USAGE', 'budget values must be non-negative integers.')
+    if (total.requests > limits.maxRequests || total.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
+    metrics.submits += 1
+    let receipt
+    try {
+      const real = fs.realpathSync(input.workspaceRoot)
+      receipt = store.createTask(INTERNAL, { principalId: actor.principalId, idempotencyKey: input.idempotencyKey, mode: MODE, workspace: { id: 'ws_' + sha256(real).slice(0, 32), root: real }, request: { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) } })
+    } catch (error) { return error && error.code === 'ENOENT' ? fail('WORKSPACE_INVALID', 'The workspace does not exist.') : mapError(error) }
+    const taskId = receipt.taskId
+    return exclusive(taskId, async () => {
+      let view = viewOf(taskId)
+      if (view.attempts.length === 0) store.openAttempt(INTERNAL, { taskId, expectedRevision: view.revision, opKey: 'n04-attempt-1' })
+      view = viewOf(taskId)
+      if (!view.budgets.some((x) => x.parentBudgetId === null)) {
+        const r = admission.allocate(INTERNAL, { taskId, expectedRevision: view.revision, opKey: 'n04-budget-root', parentBudgetId: null, ownerAgentId: 'controller', limits: total })
+        if (r.decision !== 'admitted' && !r.budgetId) throw new NovaError('BUDGET_INVALID', 'budget allocation refused: ' + r.reason)
+      }
+      view = viewOf(taskId)
+      return ok({ taskId, revision: String(view.revision), state: view.state, attemptId: view.currentAttemptId, replayed: Boolean(receipt.replayed) })
+    })
+  }
+
+  /**
+   * Adaptive run: ROUTE (idempotent, durable), then hand the task to the strategy the router recorded. The caller's `expectedRevision` is checked against the
+   * task as the caller saw it; the routing steps advance the revision, so the strategy receives the new one.
+   */
+  async function runAdaptive(actor, input) {
+    if (!router || !adaptiveCfg || !adaptiveCfg.strategies) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'run is unavailable: the adaptive host has no router.', { reason: 'nova-executor-not-configured' })
+    let view = viewOf(input.taskId)
+    const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+    const routed = await router.route(routerHost(input.taskId), input.taskId)
+    if (!routed.ok) { if (routed.code === 'STRATEGY_REFUSED') metrics.refused += 1; return routed }
+    const strategy = routed.data.decision.strategy
+    const kind = KIND_OF_STRATEGY[strategy]
+    const gate = executorGate(kind); if (gate) return gate
+    view = viewOf(input.taskId)
+    const next = { ...input, expectedRevision: String(view.revision) }
+    const sc = scopedConfig(kind)
+    const result = kind === EMV2_KIND ? await runEmv2(actor, next, sc) : await (kind === COMPLEX_KIND ? sc.complex : sc.parallel).driver.run(complexHost(kind), actor, next)
+    return result.ok ? ok({ ...result.data, strategy, routing: router.summarize(routed.data.decision), routingReplayed: routed.data.replayed }) : { ...result, details: { ...(result.details || {}), strategy } }
+  }
+
   // ── run: one controlled execution step ──
   async function run(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    if (adaptive) return exclusive(input.taskId, () => runAdaptive(actor, input))
     const gate = executorGate(); if (gate) return gate
     if (config.executorKind === EMV2_KIND) return exclusive(input.taskId, () => runEmv2(actor, input))
     if (config.executorKind === COMPLEX_KIND) return exclusive(input.taskId, () => config.complex.driver.run(complexHost(), actor, input))
@@ -311,9 +426,9 @@ function createNovaFoundation(options) {
   }
 
   // ── run (real): one EMv2 Muse session, every model request admitted by N02 through the adapter ──
-  async function runEmv2(actor, input) {
+  async function runEmv2(actor, input, cfg = config) {
     const { store } = parts
-    const e = config.emv2
+    const e = cfg.emv2
     let view = viewOf(input.taskId)
     const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
     if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
@@ -340,7 +455,7 @@ function createNovaFoundation(options) {
       e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: agents.engineer.agentId, workspaceRoot: view.workspace.root }); bound = true
       faultPoint('run:after-bind')
       await e.ports.prompt({ sessionId, requestId: 'nova-' + sha256(sessionId).slice(0, 24), text: prompt })
-      end = await e.ports.awaitTurnEnd(sessionId, { timeoutMs: config.sessionTimeoutMs || 15 * 60 * 1000 })
+      end = await e.ports.awaitTurnEnd(sessionId, { timeoutMs: cfg.sessionTimeoutMs || 15 * 60 * 1000 })
     } catch (error) {
       if (error && error.name === 'SimulatedCrash') throw error
       end = { reason: 'unknown', error: String(error && error.message ? error.message : error).slice(0, 200) }
@@ -376,14 +491,15 @@ function createNovaFoundation(options) {
     entry.cancelRequested = true
     // Nova Parallel keeps SEVERAL live sessions in `entry.sessions`; every one of them is stopped, and the run observes each outcome.
     const liveSessions = entry.sessions ? [...entry.sessions] : entry.sessionId ? [entry.sessionId] : []
-    for (const sessionId of liveSessions) { try { await sessionPorts().cancelTurn(sessionId) } catch { /* the run observes the outcome */ } }
+    for (const sessionId of liveSessions) { try { await sessionPorts(kindOf(loc.view)).cancelTurn(sessionId) } catch { /* the run observes the outcome */ } }
     return ok({ taskId: input.taskId, requested: true, sessionId: entry.sessionId || null, ...(entry.sessions ? { sessions: liveSessions.length } : {}), note: liveSessions.length ? 'The stop is confirmed only when each session ends; until then the outcome is unknown.' : 'No worker session has started yet; the run stops before starting one.' })
   }
 
   // ── held-task resolution: inspect / resolve / abandon (authenticated, Controller-owned; see hold-resolution.cjs) ──
   function holdContext(view, actor) {
-    const cfg = STRATEGY_KINDS.has(config.executorKind) ? strategyConfig() : (config.executorKind === EMV2_KIND ? config.emv2 : null)
-    return { parts, view, taskId: view.taskId, generation: parts.generation, simple: cfg && cfg.simple, ports: cfg && cfg.ports, driver: cfg && cfg.driver, host: complexHost(), actor, faultPoint, attemptOf, viewOf: () => viewOf(view.taskId), stopTimeoutMs: config.holdStopTimeoutMs }
+    const kind = kindOf(view)
+    const cfg = STRATEGY_KINDS.has(kind) ? strategyConfig(kind) : (kind === EMV2_KIND ? (scopedConfig(kind) || {}).emv2 : null)
+    return { parts, view, taskId: view.taskId, generation: parts.generation, simple: cfg && cfg.simple, ports: cfg && cfg.ports, driver: cfg && cfg.driver, host: complexHost(kind), actor, faultPoint, attemptOf, viewOf: () => viewOf(view.taskId), stopTimeoutMs: config.holdStopTimeoutMs }
   }
   async function inspectHold(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
@@ -418,21 +534,26 @@ function createNovaFoundation(options) {
       const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
       if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
       if (!['executing', 'candidate_frozen', 'verifying'].includes(view.state)) return fail('TASK_NOT_VERIFIABLE', 'verify needs an executing or verifying task, not ' + view.state + '.', { state: view.state })
+      const kind = kindOf(view)
+      if (adaptive) {
+        if (!kind) return fail('STRATEGY_NOT_SELECTED', 'The task has no recorded strategy decision; run it first.', { reason: 'no-strategy-decision' })
+        if (!router.consistent(view, router.decisionOf(view))) return fail('ROUTING_MISMATCH', 'A recorded execution of this task does not belong to its decided strategy.', { decided: STRATEGY_OF_KIND[kind] })
+      }
       metrics.verifies += 1
       const attempt = attemptOf(view)
       const requested = Array.isArray(input.checks) ? input.checks : []
       const reviewRequired = input.review !== 'none'
       if (reviewRequired && !reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'Independent review is required but no reviewer transport is configured.', { reason: 'nova-reviewer-not-configured' })
-      if (view.state === 'executing' && STRATEGY_KINDS.has(config.executorKind)) {
+      if (view.state === 'executing' && STRATEGY_KINDS.has(kind)) {
         // The orchestrator's readiness only lets the Controller START verification; N03/N04 decide everything else.
-        const ready = strategyConfig().driver.readiness(view)
+        const ready = strategyConfig(kind).driver.readiness(view)
         if (!ready.ready) return fail('ORCHESTRATOR_NOT_READY', 'The orchestrator has not judged the candidate ready for verification.', { decision: ready.decision, reason: 'no-ready-decision' })
       }
       if (view.state === 'executing') {
         // Nova Parallel: a worker node's own success is NOT an execution to verify. Only the integrated candidate PUBLISHED to the task
         // workspace is (a succeeded `workspace-publish` effect), so a task whose workers all succeeded but whose integration did not
         // finish has nothing to verify.
-        const execEffect = config.executorKind === PARALLEL_KIND
+        const execEffect = kind === PARALLEL_KIND
           ? view.effects.find((e) => e.kind === 'workspace-publish' && e.state === 'succeeded')
           : view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
         const executed = Boolean(execEffect)
@@ -600,24 +721,26 @@ function createNovaFoundation(options) {
       evidence: counts,
       hold: view.hold,
       integrity: view.integrity,
-      strategy: config.executorKind === COMPLEX_KIND ? 'complex' : config.executorKind === PARALLEL_KIND ? 'parallel' : config.executorKind === EMV2_KIND ? 'simple' : null,
-      agents: agentsView(view, budget),
-      orchestration: STRATEGY_KINDS.has(config.executorKind) && strategyConfig() && strategyConfig().driver.orchestrationView ? strategyConfig().driver.orchestrationView(view) : null,
+      strategy: STRATEGY_OF_KIND[kindOf(view)] || null,
+      routing: router ? router.routingView(view) : null,
+      agents: agentsView(view, budget, kindOf(view)),
+      orchestration: STRATEGY_KINDS.has(kindOf(view)) && strategyConfig(kindOf(view)) && strategyConfig(kindOf(view)).driver.orchestrationView ? strategyConfig(kindOf(view)).driver.orchestrationView(view) : null,
       operatorActions: [],
     }
   }
 
   /** Who is working on the task, in which role, on which route, and what each has consumed (from the N02 projection). */
-  function agentsView(view, budget) {
+  function agentsView(view, budget, kind) {
     const row = (role, agent) => { const scope = budget.scopes.find((b) => b.ownerAgentId === agent.agentId); return scope ? { role, agentId: agent.agentId, route: agent.provider && agent.model ? agent.provider + '/' + agent.model : null, budgetId: scope.budgetId, limits: scope.limits, remaining: scope.remaining, usage: scope.ledger } : null }
-    if (config.executorKind === PARALLEL_KIND) {
+    if (kind === PARALLEL_KIND) {
       // One row per worker node (stable identity `worker-<node>`, its own carved scope and route); the pool they are carved from is not an agent.
       const pool = budget.scopes.find((b) => b.ownerAgentId === agents.engineer.agentId)
-      const nodes = (config.parallel.driver.orchestrationView ? config.parallel.driver.orchestrationView(view).nodes : null) || []
+      const pdriver = strategyConfig(kind).driver
+      const nodes = (pdriver.orchestrationView ? pdriver.orchestrationView(view).nodes : null) || []
       const workers = budget.scopes.filter((b) => pool && b.parentBudgetId === pool.budgetId).map((scope) => { const n = nodes.find((x) => x.agentId === scope.ownerAgentId); return { role: 'worker', agentId: scope.ownerAgentId, nodeId: n ? n.id : null, route: n && n.route ? n.route : null, budgetId: scope.budgetId, limits: scope.limits, remaining: scope.remaining, usage: scope.ledger } })
-      return [row('orchestrator', agents.orchestrator), ...workers, row('reviewer', agents.reviewer)].filter(Boolean)
+      return [row('classifier', agents.classifier), row('orchestrator', agents.orchestrator), ...workers, row('reviewer', agents.reviewer)].filter(Boolean)
     }
-    return [config.executorKind === COMPLEX_KIND ? row('orchestrator', agents.orchestrator) : null, row('worker', agents.engineer), row('reviewer', agents.reviewer)].filter(Boolean)
+    return [row('classifier', agents.classifier), kind === COMPLEX_KIND ? row('orchestrator', agents.orchestrator) : null, row('worker', agents.engineer), row('reviewer', agents.reviewer)].filter(Boolean)
   }
 
   function status(taskId) {
@@ -626,7 +749,7 @@ function createNovaFoundation(options) {
   }
 
   function health() {
-    return { enabled: true, executor: (typeof config.executor === 'function' || (config.executorKind === EMV2_KIND && config.emv2) || (config.executorKind === COMPLEX_KIND && config.complex) || (config.executorKind === PARALLEL_KIND && config.parallel)) ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
+    return { enabled: true, executor: (typeof config.executor === 'function' || (adaptive && adaptiveCfg && adaptiveCfg.strategies && router) || (config.executorKind === EMV2_KIND && config.emv2) || (config.executorKind === COMPLEX_KIND && config.complex) || (config.executorKind === PARALLEL_KIND && config.parallel)) ? String(config.executorKind || 'unsupported') : 'none', ready: Boolean(parts), problem: initProblem, generation: parts ? parts.generation : null, recovery: recoveryReport ? { durationMs: recoveryReport.durationMs, interrupted: recoveryReport.verifier.interrupted.length } : null }
   }
 
   function workspaceOf(taskId) {
