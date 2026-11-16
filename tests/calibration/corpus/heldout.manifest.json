@@ -1,0 +1,33 @@
+{
+ "schema": "nexus.router-calibration-heldout-manifest/1",
+ "note": "Digests of the held-out tasks (repository snapshot, prompt, hidden acceptance, reference, mutants, budget). Written when the held-out set was complete and validated, BEFORE any routing-policy change and BEFORE any run of these tasks. A change to a held-out task changes its digest and fails the corpus test.",
+ "frozenAt": "2026-11-16T17:05:23.718Z",
+ "frozenBeforePolicyChange": true,
+ "frozenBeforeAnyRun": true,
+ "tasks": {
+  "T02": {
+   "family": "F1-small-localized-defect",
+   "digest": "651939e96dabed0ce87e021d25dd0ceb15555e4f0f54b7110aa99a1e12982ac4"
+  },
+  "T04": {
+   "family": "F2-multi-file-simple",
+   "digest": "6b8d9a5ba0bf8cb4d6ea49854777fb2f2b2577b6f28c55311d2c33d29537a250"
+  },
+  "T06": {
+   "family": "F3-coupled-refactor",
+   "digest": "7c81fc3711a5fa2876d60d7c74b5e616d0297b632ab481c8940aa9aca876c1d7"
+  },
+  "T08": {
+   "family": "F4-independent-modules-shared-contract",
+   "digest": "35f9a98c7ed0ae04ea11aeaee1c4bc781b8c1855eecfe485c93e2e66a26b84f8"
+  },
+  "T10": {
+   "family": "F5-misleading-complexity",
+   "digest": "0293aa944612ca377db43e3a792f6b11f6838e7691fabfd619ed65355cd38e9b"
+  },
+  "T12": {
+   "family": "F6-constrained-or-error-prone",
+   "digest": "fcdd7b5422b36e620f292805b0af423e0d22db1233c9a1d889f74db8f0bc91cd"
+  }
+ }
+}

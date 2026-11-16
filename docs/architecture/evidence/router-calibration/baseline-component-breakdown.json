@@ -1,0 +1,644 @@
+{
+ "note": "Medians over valid, completed, hidden-acceptance-passing runs of the recorded router evidence. workerS is run time minus router/planner/assessment calls (worker turns including tool execution and start-up; tool time is not separately instrumented). n per cell is 2-4.",
+ "breakdown": [
+  {
+   "task": "A",
+   "arm": "simple",
+   "n": 4,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 21.5,
+    "verifyS": 5.6,
+    "classifyS": 0,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 5.3,
+    "workerS": 21.5,
+    "tokClassify": 0,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 17346.5,
+    "tokReviewer": 883,
+    "tokTotal": 18219.5,
+    "workerRequests": 8,
+    "toolCalls": 9,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1985.9,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    17,
+    21,
+    21,
+    30
+   ],
+   "perRunTokens": [
+    22350,
+    13177,
+    14089,
+    24057
+   ]
+  },
+  {
+   "task": "A",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex"
+   ],
+   "median": {
+    "runS": 45.5,
+    "verifyS": 1.8,
+    "classifyS": 0,
+    "plannerS": 14.2,
+    "assessS": 3.1,
+    "reviewS": 1.5,
+    "workerS": 28.2,
+    "tokClassify": 0,
+    "tokPlanner": 950.5,
+    "tokAssess": 1535,
+    "tokWorkers": 19047,
+    "tokReviewer": 876.5,
+    "tokTotal": 22409,
+    "workerRequests": 11,
+    "toolCalls": 12,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1724.1,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    53,
+    38
+   ],
+   "perRunTokens": [
+    30018,
+    14800
+   ]
+  },
+  {
+   "task": "A",
+   "arm": "router",
+   "n": 4,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 21.5,
+    "verifyS": 1.8,
+    "classifyS": 0,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 1.5,
+    "workerS": 21.5,
+    "tokClassify": 0,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 22425,
+    "tokReviewer": 864.5,
+    "tokTotal": 23278.5,
+    "workerRequests": 10,
+    "toolCalls": 11,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2242.5,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    21,
+    22,
+    25,
+    20
+   ],
+   "perRunTokens": [
+    22766,
+    24750,
+    23791,
+    6336
+   ]
+  },
+  {
+   "task": "A",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel"
+   ],
+   "median": {
+    "runS": 33.1,
+    "verifyS": 6.7,
+    "classifyS": 0,
+    "plannerS": 12.4,
+    "assessS": 2.2,
+    "reviewS": 6.3,
+    "workerS": 18.4,
+    "tokClassify": 0,
+    "tokPlanner": 1003,
+    "tokAssess": 812.5,
+    "tokWorkers": 12339.5,
+    "tokReviewer": 848.5,
+    "tokTotal": 15003.5,
+    "workerRequests": 7,
+    "toolCalls": 8,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1762.8,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    33,
+    33
+   ],
+   "perRunTokens": [
+    15254,
+    14753
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "simple",
+   "n": 4,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 57,
+    "verifyS": 8.1,
+    "classifyS": 0,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 7.8,
+    "workerS": 57,
+    "tokClassify": 0,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 34740.5,
+    "tokReviewer": 2222.5,
+    "tokTotal": 36933,
+    "workerRequests": 16,
+    "toolCalls": 20,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2043.6,
+    "toolsPerWorkerRequest": 1.2
+   },
+   "perRunRunS": [
+    56,
+    43,
+    59,
+    57
+   ],
+   "perRunTokens": [
+    36485,
+    41580,
+    25961,
+    37381
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex"
+   ],
+   "median": {
+    "runS": 79.6,
+    "verifyS": 8.4,
+    "classifyS": 0,
+    "plannerS": 8.9,
+    "assessS": 7.9,
+    "reviewS": 8,
+    "workerS": 62.8,
+    "tokClassify": 0,
+    "tokPlanner": 1750.5,
+    "tokAssess": 3071,
+    "tokWorkers": 25010,
+    "tokReviewer": 2233,
+    "tokTotal": 32064.5,
+    "workerRequests": 15,
+    "toolCalls": 21.5,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1716.3,
+    "toolsPerWorkerRequest": 1.5
+   },
+   "perRunRunS": [
+    51,
+    108
+   ],
+   "perRunTokens": [
+    26659,
+    37470
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "router",
+   "n": 4,
+   "strategies": [
+    "complex"
+   ],
+   "median": {
+    "runS": 72.4,
+    "verifyS": 8.1,
+    "classifyS": 3.3,
+    "plannerS": 7.5,
+    "assessS": 6.3,
+    "reviewS": 7.7,
+    "workerS": 58.1,
+    "tokClassify": 1666,
+    "tokPlanner": 1631,
+    "tokAssess": 1974,
+    "tokWorkers": 22131,
+    "tokReviewer": 2373.5,
+    "tokTotal": 29665.5,
+    "workerRequests": 14.5,
+    "toolCalls": 19,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1694.4,
+    "toolsPerWorkerRequest": 1.3
+   },
+   "perRunRunS": [
+    58,
+    84,
+    92,
+    61
+   ],
+   "perRunTokens": [
+    26372,
+    32959,
+    40360,
+    21458
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel"
+   ],
+   "median": {
+    "runS": 104.8,
+    "verifyS": 4.1,
+    "classifyS": 0,
+    "plannerS": 20.3,
+    "assessS": 4.2,
+    "reviewS": 3.7,
+    "workerS": 80.3,
+    "tokClassify": 0,
+    "tokPlanner": 2210,
+    "tokAssess": 2010,
+    "tokWorkers": 69876.5,
+    "tokReviewer": 2243.5,
+    "tokTotal": 76340,
+    "workerRequests": 37.5,
+    "toolCalls": 46,
+    "workerSessions": 4,
+    "ranTests": 4,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 1863.1,
+    "toolsPerWorkerRequest": 1.2
+   },
+   "perRunRunS": [
+    106,
+    104
+   ],
+   "perRunTokens": [
+    78157,
+    74523
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "simple",
+   "n": 4,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 147.8,
+    "verifyS": 18.1,
+    "classifyS": 0,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 17.8,
+    "workerS": 147.8,
+    "tokClassify": 0,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 61466.5,
+    "tokReviewer": 5470,
+    "tokTotal": 67175.5,
+    "workerRequests": 25.5,
+    "toolCalls": 28.5,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2321.6,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    157,
+    117,
+    171,
+    138
+   ],
+   "perRunTokens": [
+    47206,
+    65326,
+    87616,
+    69025
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex"
+   ],
+   "median": {
+    "runS": 97.4,
+    "verifyS": 18.4,
+    "classifyS": 0,
+    "plannerS": 9.2,
+    "assessS": 2.2,
+    "reviewS": 18,
+    "workerS": 86,
+    "tokClassify": 0,
+    "tokPlanner": 1520,
+    "tokAssess": 2243.5,
+    "tokWorkers": 33683,
+    "tokReviewer": 5488,
+    "tokTotal": 42934.5,
+    "workerRequests": 14.5,
+    "toolCalls": 16.5,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2326.9,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    96,
+    99
+   ],
+   "perRunTokens": [
+    43209,
+    42660
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "router",
+   "n": 4,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 155.2,
+    "verifyS": 6.8,
+    "classifyS": 4.6,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 6.4,
+    "workerS": 150.5,
+    "tokClassify": 1916,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 61823.5,
+    "tokReviewer": 5410,
+    "tokTotal": 69210.5,
+    "workerRequests": 23,
+    "toolCalls": 25,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2688,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    217,
+    156,
+    155,
+    135
+   ],
+   "perRunTokens": [
+    93326,
+    86456,
+    51965,
+    47170
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel"
+   ],
+   "median": {
+    "runS": 132.6,
+    "verifyS": 18.4,
+    "classifyS": 0,
+    "plannerS": 21.1,
+    "assessS": 2.1,
+    "reviewS": 18,
+    "workerS": 109.4,
+    "tokClassify": 0,
+    "tokPlanner": 2236.5,
+    "tokAssess": 2347.5,
+    "tokWorkers": 85179,
+    "tokReviewer": 5117,
+    "tokTotal": 94880,
+    "workerRequests": 36,
+    "toolCalls": 42,
+    "workerSessions": 4,
+    "ranTests": 4,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2364.2,
+    "toolsPerWorkerRequest": 1.2
+   },
+   "perRunRunS": [
+    140,
+    125
+   ],
+   "perRunTokens": [
+    100595,
+    89165
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "simple",
+   "n": 3,
+   "strategies": [
+    "simple"
+   ],
+   "median": {
+    "runS": 294.5,
+    "verifyS": 26.8,
+    "classifyS": 0,
+    "plannerS": 0,
+    "assessS": 0,
+    "reviewS": 26.5,
+    "workerS": 294.5,
+    "tokClassify": 0,
+    "tokPlanner": 0,
+    "tokAssess": 0,
+    "tokWorkers": 69337,
+    "tokReviewer": 10517,
+    "tokTotal": 80194,
+    "workerRequests": 27,
+    "toolCalls": 31,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 2785.7,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    295,
+    263,
+    301
+   ],
+   "perRunTokens": [
+    80194,
+    74588,
+    118137
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex"
+   ],
+   "median": {
+    "runS": 251.9,
+    "verifyS": 8.5,
+    "classifyS": 0,
+    "plannerS": 18.9,
+    "assessS": 3.4,
+    "reviewS": 8.1,
+    "workerS": 229.6,
+    "tokClassify": 0,
+    "tokPlanner": 1652.5,
+    "tokAssess": 2406.5,
+    "tokWorkers": 68115.5,
+    "tokReviewer": 9723.5,
+    "tokTotal": 81898,
+    "workerRequests": 20,
+    "toolCalls": 22.5,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 3405.8,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    215,
+    289
+   ],
+   "perRunTokens": [
+    73395,
+    90401
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "router",
+   "n": 4,
+   "strategies": [
+    "complex",
+    "simple"
+   ],
+   "median": {
+    "runS": 328.3,
+    "verifyS": 14.1,
+    "classifyS": 10.9,
+    "plannerS": 12.5,
+    "assessS": 1.7,
+    "reviewS": 13.7,
+    "workerS": 303.9,
+    "tokClassify": 2763,
+    "tokPlanner": 1507,
+    "tokAssess": 2364,
+    "tokWorkers": 72220.5,
+    "tokReviewer": 10020.5,
+    "tokTotal": 86720,
+    "workerRequests": 21.5,
+    "toolCalls": 26,
+    "workerSessions": 1,
+    "ranTests": 1,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 3321.2,
+    "toolsPerWorkerRequest": 1.2
+   },
+   "perRunRunS": [
+    381,
+    231,
+    279,
+    378
+   ],
+   "perRunTokens": [
+    116158,
+    75032,
+    83052,
+    90388
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel"
+   ],
+   "median": {
+    "runS": 194,
+    "verifyS": 23.1,
+    "classifyS": 0,
+    "plannerS": 8,
+    "assessS": 2.7,
+    "reviewS": 22.6,
+    "workerS": 183.2,
+    "tokClassify": 0,
+    "tokPlanner": 2046.5,
+    "tokAssess": 3333,
+    "tokWorkers": 148037.5,
+    "tokReviewer": 11376.5,
+    "tokTotal": 164793.5,
+    "workerRequests": 44,
+    "toolCalls": 49,
+    "workerSessions": 6,
+    "ranTests": 6,
+    "reviewCalls": 1,
+    "tokPerWorkerRequest": 3415.6,
+    "toolsPerWorkerRequest": 1.1
+   },
+   "perRunRunS": [
+    194,
+    194
+   ],
+   "perRunTokens": [
+    175566,
+    154021
+   ]
+  }
+ ]
+}
