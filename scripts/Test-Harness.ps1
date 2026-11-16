@@ -150,6 +150,7 @@ $suites = @(
     [ordered]@{ name='NexusNovaRouter'; script='tests/NexusNovaRouter.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaRouterRecovery'; script='tests/NexusNovaRouter.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaRouterCampaignFixtures'; script='tests/NexusNovaRouter.CampaignFixtures.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaCalibrationCorpus'; script='tests/NexusNovaCalibrationCorpus.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaRouterRealHost'; script='tests/NexusNovaRouter.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ControllerRequestBoundaryEffort'; script='tests/ControllerRequestBoundaryEffort.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseGovernorEffortRealHost'; script='tests/NexusMuseGovernorEffort.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },

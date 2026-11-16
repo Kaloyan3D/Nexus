@@ -21,6 +21,7 @@ let counter = 0
 const mk = (files) => { const d = path.join(scratch, 'w' + (++counter)); fs.mkdirSync(d, { recursive: true }); for (const [rel, text] of Object.entries(files)) { const f = path.join(d, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) } return fs.realpathSync(d) }
 const lines = (n) => 'x\n'.repeat(n)
 const CFG = P.normalizeConfig({}).config
+const PREV = P.normalizeConfig(P.previousConfig('1.1.1')).config   // the preserved baseline (305bb1ec): the grounded-risk override is on
 const OPEN = Object.fromEntries(P.STRATEGIES.map((s) => [s, { available: true, reasons: [] }]))
 const BIG = { requests: 400, tokens: 6000000 }
 const prof = (prompt, files) => { const sig = S.collectSignals({ root: mk(files), prompt }); return { sig, profile: P.profileFromSignals(sig) } }
@@ -205,33 +206,42 @@ function main() {
     assert.equal(merged.coupling, 'high'); assert.equal(merged.width, 1); assert.notEqual(ev(merged).choice, 'parallel', 'the classifier cannot widen what the import graph grounds')
     // a cyclic structure is coupling high whatever the model says
     assert.equal(P.profileFromClassification(c({}), base).source, 'classification')
-    // a classifier cannot talk the policy OUT of a grounded architectural risk, but may raise the assessment
+    // under the PREVIOUS policy (1.1.1) a classifier cannot talk the policy OUT of a grounded architectural risk, but may raise the assessment
     const arch = { ...base, difficulty: 'high', planningNeed: 'required' }
-    const lowered = P.profileFromClassification(c({ recommendedStrategy: 'simple', difficulty: 'low', planningNeed: 'none', components: [{ id: 'a', title: 'A', size: 'm', dependsOn: [] }] }), arch)
+    const lowered = P.profileFromClassification(c({ recommendedStrategy: 'simple', difficulty: 'low', planningNeed: 'none', components: [{ id: 'a', title: 'A', size: 'm', dependsOn: [] }] }), arch, PREV)
     assert.deepEqual([lowered.difficulty, lowered.planningNeed, lowered.groundedOverrides], ['high', 'required', ['difficulty', 'planningNeed']], 'a "small" answer for a task that states an architectural change is not believed')
-    assert.equal(ev(lowered).evaluated.simple.admissible, false, 'so Simple is inadequate for it (not small) and Complex is chosen'); assert.equal(ev(lowered).choice, 'complex')
-    const raised = P.profileFromClassification(c({ difficulty: 'high', planningNeed: 'required' }), { ...base, difficulty: 'unknown', planningNeed: 'none' }); assert.deepEqual([raised.difficulty, raised.planningNeed, raised.groundedOverrides], ['high', 'required', []], 'the classifier may raise the assessment')
-    const ungrounded = P.profileFromClassification(c({ difficulty: 'low', planningNeed: 'none' }), { ...base, difficulty: 'unknown', planningNeed: 'helpful' }); assert.deepEqual([ungrounded.difficulty, ungrounded.planningNeed], ['low', 'none'], 'only a grounded HIGH / REQUIRED is kept; unknown or mild signals do not override the answer')
+    assert.equal(ev(lowered, { config: PREV }).evaluated.simple.admissible, false, 'so Simple is inadequate for it (not small) and Complex is chosen'); assert.equal(ev(lowered, { config: PREV }).choice, 'complex')
+    const raised = P.profileFromClassification(c({ difficulty: 'high', planningNeed: 'required' }), { ...base, difficulty: 'unknown', planningNeed: 'none' }, PREV); assert.deepEqual([raised.difficulty, raised.planningNeed, raised.groundedOverrides], ['high', 'required', []], 'the classifier may raise the assessment')
+    const ungrounded = P.profileFromClassification(c({ difficulty: 'low', planningNeed: 'none' }), { ...base, difficulty: 'unknown', planningNeed: 'helpful' }, PREV); assert.deepEqual([ungrounded.difficulty, ungrounded.planningNeed], ['low', 'none'], 'only a grounded HIGH / REQUIRED is kept; unknown or mild signals do not override the answer')
     pass('classifier recommendation is an input: small pieces and grounded coupling override it')
   }
 
-  // ───────────── 9b. the EXPERIMENTAL calibration configuration is inactive by default and changes exactly one thing ─────────────
+  // ───────────── 9b. the 1.2.0 default (calibration) and the preserved 1.1.1 baseline ─────────────
   {
-    assert.equal(CFG.classification.groundedRiskOverride, true, 'baseline keeps the grounded-risk override')
-    const exp = P.normalizeConfig(P.experimentalConfig('1.2.0-exp.1')); assert.equal(exp.ok, true); assert.equal(exp.config.version, 'nexus.strategy-policy/1.2.0-exp.1'); assert.equal(exp.config.classification.groundedRiskOverride, false)
-    assert.notEqual(exp.digest, P.normalizeConfig({}).digest, 'the experimental configuration has its own digest'); assert.equal(P.POLICY_VERSION, 'nexus.strategy-policy/1.1.1', 'the baseline version is unchanged')
+    assert.equal(P.POLICY_VERSION, 'nexus.strategy-policy/1.2.0'); assert.equal(CFG.classification.groundedRiskOverride, false, 'the default no longer overrides the classifier')
+    assert.equal(PREV.version, 'nexus.strategy-policy/1.1.1'); assert.equal(PREV.classification.groundedRiskOverride, true); assert.notEqual(P.normalizeConfig({}).digest, P.normalizeConfig(P.previousConfig('1.1.1')).digest, 'each version has its own digest')
     for (const bad of [{ classification: { groundedRiskOverride: 'no' } }, { classification: { other: true } }, { classification: true }]) assert.equal(P.normalizeConfig(bad).ok, false, JSON.stringify(bad))
-    assert.throws(() => P.experimentalConfig('nope'), /unknown experimental policy/)
-    // the same classification, the same grounded signals: the baseline keeps the stated architectural risk, the experiment does not
+    assert.throws(() => P.previousConfig('nope'), /unknown previous policy/)
+    // the same classification and grounded signals: 1.1.1 keeps the stated architectural risk, 1.2.0 uses the classifier's assessment
     const base = { ...prof('x', { 'a.js': lines(10) }).profile, difficulty: 'high', planningNeed: 'required', depsKnown: true }
     const cls = K.parseClassification(JSON.stringify({ recommendedStrategy: 'simple', rationale: 'r', difficulty: 'low', planningNeed: 'none', couplingRisk: 'low', components: [{ id: 'a', title: 'A', size: 'm', dependsOn: [] }] })).classification
-    const kept = P.profileFromClassification(cls, base, CFG); const used = P.profileFromClassification(cls, base, exp.config)
+    const kept = P.profileFromClassification(cls, base, PREV); const used = P.profileFromClassification(cls, base, CFG)
     assert.deepEqual([kept.difficulty, kept.planningNeed, kept.groundedOverrides], ['high', 'required', ['difficulty', 'planningNeed']]); assert.deepEqual([used.difficulty, used.planningNeed, used.groundedOverrides], ['low', 'none', []])
-    assert.equal(ev(kept).choice, 'complex'); assert.equal(ev(used, { config: exp.config }).choice, 'simple')
-    assert.deepEqual(P.profileFromClassification(cls, base), kept, 'no configuration given: the baseline behavior')
-    // nothing else differs: with no grounded risk both settings give identical profiles and decisions
-    const calm = { ...base, difficulty: 'unknown', planningNeed: 'none' }; assert.deepEqual(P.profileFromClassification(cls, calm, CFG), P.profileFromClassification(cls, calm, exp.config))
-    pass('the experimental configuration is inactive by default, has its own version and digest, and changes only whether a classifier may lower a grounded architectural risk')
+    assert.equal(ev(kept, { config: PREV }).choice, 'complex'); assert.equal(ev(used).choice, 'simple')
+    assert.deepEqual(P.profileFromClassification(cls, base), used, 'no configuration given: the current behavior (no override)')
+    const calm = { ...base, difficulty: 'unknown', planningNeed: 'none' }; assert.deepEqual(P.profileFromClassification(cls, calm, CFG), P.profileFromClassification(cls, calm, PREV))
+    pass('policy 1.2.0 uses the classifier assessment as given; the 1.1.1 baseline (override on) stays replayable with its own version and digest; only that one behavior differs')
+  }
+
+  // ───────────── 9c. replay of the recorded calibration decisions (deterministic) ─────────────
+  {
+    // C1/C2 and their recorded costs (router evidence, policy 1.1.x): the cost model is unchanged by 1.2.0, so the replay reproduces them exactly under both configurations
+    const comp2 = (id, size, deps = []) => ({ id, size, deps })
+    const C1 = [comp2('c1', 'm'), comp2('c2', 'm'), comp2('c3', 'm'), comp2('c4', 'xs', ['c1', 'c2', 'c3'])]; const C2 = [comp2('c1', 'm'), comp2('c2', 's'), comp2('c3', 's'), comp2('c4', 'm'), comp2('c5', 'm'), comp2('c6', 'xs', ['c1', 'c2', 'c3', 'c4', 'c5'])]
+    for (const [name, comps, d, simple, complex, choice] of [['C1 medium', C1, 'medium', 156, 179, 'simple'], ['C2 medium', C2, 'medium', 207, 230, 'simple'], ['C2 high', C2, 'high', 310.5, 230, 'complex']]) for (const cfg of [CFG, PREV]) { const r = ev(profileOf(comps, { difficulty: d, planningNeed: 'helpful' }), { config: cfg }); assert.deepEqual([r.evaluated.simple.estimate.cost, r.evaluated.complex.estimate.cost, r.choice], [simple, complex, choice], name + ' ' + cfg.version) }
+    // the C2 instability is the classifier's categorical difficulty label crossing the 'risky' multiplier boundary (1.11), nothing else
+    const flips = [1, 1.05, 1.1, 1.11, 1.12, 1.5].map((m) => ev(profileOf(C2, { difficulty: 'high', planningNeed: 'helpful' }), { config: P.normalizeConfig({ riskyMultiplier: m }).config }).choice); assert.deepEqual(flips, ['simple', 'simple', 'simple', 'simple', 'complex', 'complex'])
+    pass('the recorded C1/C2 decisions and costs are reproduced exactly; the C2 flip is the difficulty label crossing the risky-multiplier boundary at about 1.11')
   }
 
   // ───────────── 10. the classifier prompt is bounded and separates data from instructions ─────────────

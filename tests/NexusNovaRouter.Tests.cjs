@@ -306,16 +306,16 @@ async function main() {
   }
 }
 
-async function experimentalGroup() {
-  // ───────────── 13. the experimental policy, selected only by a trusted composition, routes differently from the baseline on the same task and records its own version ─────────────
+async function policyGroup() {
+  // ───────────── 13. policy 1.2.0 (default) vs the preserved 1.1.1 baseline: the same task and the same classification route differently, and each decision records its own version and digest ─────────────
   const { TASKS } = require('./live/router-tasks.cjs'); const Pol = require('../config/nexus/strategy-policy.cjs')
   const simpleClassification = () => ({ text: A.classification({ recommendedStrategy: 'simple', difficulty: 'low', planningNeed: 'none', components: [A.comp('c1', 'm')] }) })
   const files = { 'README.md': TASKS.B.files['README.md'], 'add.js': H.BAD, ...Object.fromEntries(Object.entries(TASKS.B.files).filter(([f]) => f.startsWith('src/'))) }
   const decide = async (policy) => { const b = boot({ files, classify: simpleClassification, ...(policy ? { policy } : {}) }); const s = await submit(b, 'x1', TASKS.B.prompt); const r = must(await run(b, s)); const d = trusted(b, s.taskId, 'strategy-decision')[0].payload; await b.core.dispose(); return { strategy: r.strategy, version: d.policyVersion, digest: d.policyConfigDigest, overrides: d.assessment.groundedOverrides || [] } }
-  const baseline = await decide(); const experimental = await decide(Pol.experimentalConfig('1.2.0-exp.1'))
-  assert.equal(baseline.strategy, 'complex'); assert.deepEqual(baseline.overrides, ['difficulty', 'planningNeed']); assert.equal(baseline.version, 'nexus.strategy-policy/1.1.1')
-  assert.equal(experimental.strategy, 'simple'); assert.deepEqual(experimental.overrides, []); assert.equal(experimental.version, 'nexus.strategy-policy/1.2.0-exp.1'); assert.notEqual(experimental.digest, baseline.digest)
-  pass('with the experimental configuration the same task and the same classification route to Simple (baseline: Complex), and the decision records the experimental version and digest')
+  const current = await decide(); const previous = await decide(Pol.previousConfig('1.1.1'))
+  assert.equal(current.strategy, 'simple'); assert.deepEqual(current.overrides, []); assert.equal(current.version, 'nexus.strategy-policy/1.2.0')
+  assert.equal(previous.strategy, 'complex'); assert.deepEqual(previous.overrides, ['difficulty', 'planningNeed']); assert.equal(previous.version, 'nexus.strategy-policy/1.1.1'); assert.notEqual(previous.digest, current.digest)
+  pass('with the 1.2.0 default the task routes to Simple, with the preserved 1.1.1 configuration to Complex; each decision records its own policy version and digest')
 }
 
 async function ipcGroup() {
@@ -338,4 +338,4 @@ async function ipcGroup() {
   pass('over the real authenticated IPC: submit takes totals only, the decision is observable through getStatus, a client cannot name a strategy, and the routed Complex task is verified and completed')
 }
 
-main().then(experimentalGroup).then(ipcGroup).then(() => console.log(`NexusNovaRouter: ${passed} assertion groups passed.`)).catch((error) => { console.error('FAIL: ' + (error && error.stack ? error.stack : error)); process.exitCode = 1 }).finally(() => fs.rmSync(scratch, { recursive: true, force: true }))
+main().then(policyGroup).then(ipcGroup).then(() => console.log(`NexusNovaRouter: ${passed} assertion groups passed.`)).catch((error) => { console.error('FAIL: ' + (error && error.stack ? error.stack : error)); process.exitCode = 1 }).finally(() => fs.rmSync(scratch, { recursive: true, force: true }))

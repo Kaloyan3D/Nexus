@@ -27,7 +27,7 @@
 const crypto = require('node:crypto')
 const C = require('./contracts.cjs')
 
-const POLICY_VERSION = 'nexus.strategy-policy/1.1.1'
+const POLICY_VERSION = 'nexus.strategy-policy/1.2.0'
 const STRATEGIES = Object.freeze(['simple', 'complex', 'parallel'])   // tie-break order: the simplest sufficient strategy wins
 const SIZES = Object.freeze(['xs', 's', 'm', 'l', 'xl'])
 const sizeRank = (s) => SIZES.indexOf(s)
@@ -62,9 +62,9 @@ const DEFAULTS = Object.freeze({
   }),
   // A cheaper strategy may stand in for the preferred one only if it is still ADMISSIBLE (never `inadequate`): that rule is structural (quality()).
   // When a decision needs a model-assisted assessment and none is available, the deterministic ranking applies with Parallel excluded (it needs a confirmed structure).
-  // How a classification may change the grounded assessment. `groundedRiskOverride: true` (baseline, 1.1.x): a risk the task text itself states (architectural wording over >=3 components) is kept and the
-  // classifier may only RAISE it. `false` (experimental): the classifier's assessment is used as given.
-  classification: Object.freeze({ groundedRiskOverride: true }),
+  // How a classification may change the grounded assessment. `groundedRiskOverride: false` (1.2.0): the classifier's difficulty / planning assessment is used as given. `true` (1.1.x, see PREVIOUS):
+  // a risk the task text itself states (architectural wording over >=3 components) is kept and the classifier may only RAISE it. Changed in 1.2.0 on calibration evidence (router calibration report).
+  classification: Object.freeze({ groundedRiskOverride: false }),
   clarity: Object.freeze({ simpleMaxComponents: 2, simpleMaxItems: 3, simpleMaxSize: 'm', complexMinComponents: 3, complexMinSize: 'm' }),
 })
 
@@ -156,7 +156,7 @@ function profileFromClassification(c, base, cfg) {
   // task, and that evidence was later voided (the hidden acceptance asserted something its README did not state). What it costs is reported with the corrected rerun.
   const overrides = []
   let difficulty = c.difficulty; let planningNeed = c.planningNeed
-  const keepGroundedRisk = !cfg || !cfg.classification || cfg.classification.groundedRiskOverride !== false
+  const keepGroundedRisk = Boolean(cfg && cfg.classification && cfg.classification.groundedRiskOverride === true)
   if (keepGroundedRisk && base && base.difficulty === 'high' && difficulty !== 'high') { difficulty = 'high'; overrides.push('difficulty') }
   if (keepGroundedRisk && base && base.planningNeed === 'required' && planningNeed !== 'required') { planningNeed = 'required'; overrides.push('planningNeed') }
   return { source: 'classification', components: comps, width: groundedCoupled ? Math.min(width, base.width) : width, depth, coupling: groundedCoupled ? 'high' : cyclic ? 'high' : c.couplingRisk, difficulty, planningNeed, groundedOverrides: overrides, size: totalSize(comps), depsKnown: true, unknowns: [], declaredDeliverables: base ? base.declaredDeliverables : 0, items: base ? base.items : 0 }
@@ -318,11 +318,11 @@ function clarity(profile, cfg) {
 }
 
 /**
- * EXPERIMENTAL, INACTIVE policy configurations (calibration, docs/architecture/NEXUS-NOVA-ROUTER-CALIBRATION-PLAN.md). Nothing selects them by default: a trusted composition must pass one
- * explicitly as the router's `policy`. The baseline (`DEFAULTS`) is unchanged.
- *   1.2.0-exp.1  the classifier's difficulty / planning assessment is used as given (no grounded-risk override)
+ * PREVIOUS policy configurations, kept so a decision made under an earlier version can be replayed and compared (router calibration). Nothing selects them by default: a trusted composition
+ * must pass one explicitly as the router's `policy`.
+ *   1.1.1  the grounded-risk override is on (a risk the task text states cannot be lowered by the classifier): the baseline preserved at commit 305bb1ec
  */
-const EXPERIMENTAL = Object.freeze({ '1.2.0-exp.1': Object.freeze({ version: 'nexus.strategy-policy/1.2.0-exp.1', classification: Object.freeze({ groundedRiskOverride: false }) }) })
-function experimentalConfig(name) { if (!Object.prototype.hasOwnProperty.call(EXPERIMENTAL, name)) throw new Error('unknown experimental policy ' + name); return JSON.parse(JSON.stringify(EXPERIMENTAL[name])) }
+const PREVIOUS = Object.freeze({ '1.1.1': Object.freeze({ version: 'nexus.strategy-policy/1.1.1', classification: Object.freeze({ groundedRiskOverride: true }) }) })
+function previousConfig(name) { if (!Object.prototype.hasOwnProperty.call(PREVIOUS, name)) throw new Error('unknown previous policy ' + name); return JSON.parse(JSON.stringify(PREVIOUS[name])) }
 
-module.exports = { EXPERIMENTAL, experimentalConfig, POLICY_VERSION, STRATEGIES, SIZES, DEFAULTS, normalizeConfig, profileFromSignals, profileFromClassification, quality, estimate, costOf, fitResources, evaluate, idealChoice, clarity, levelsOf, makespan, totalSize, sizeRank }
+module.exports = { PREVIOUS, previousConfig, POLICY_VERSION, STRATEGIES, SIZES, DEFAULTS, normalizeConfig, profileFromSignals, profileFromClassification, quality, estimate, costOf, fitResources, evaluate, idealChoice, clarity, levelsOf, makespan, totalSize, sizeRank }
