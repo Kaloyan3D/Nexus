@@ -53,6 +53,9 @@ function createSentryVerifier(options) {
   const faultPoint = options.faultPoint || (() => {})
   const holderBase = options.holder || 'nexus-controller'
   const allowFakeEvidence = options.allowFakeEvidence === true
+  // development only: the disposable harness runs fake agents in a Sentry that has no provider credentials, so `agent list` reports them unconfigured
+  const skipAgentReadiness = options.skipAgentReadiness === true
+  if (skipAgentReadiness && !allowFakeEvidence) throw new Error('skipAgentReadiness is a development option and needs allowFakeEvidence (fake agents) to be enabled')
   const runtimeProbe = options.runtimeProbe || null
   const stats = { plans: 0, imports: 0, reuses: 0, runsStarted: 0, reconciliations: 0, holds: 0, evidence: 0, cliCalls: 0 }
   let seqCounter = 0
@@ -73,9 +76,13 @@ function createSentryVerifier(options) {
   const candidateOf = (c) => ({ candidateId: c.candidateId, snapshotDigest: c.snapshotDigest, manifestDigest: c.manifestDigest || null })
 
   // ── journal facade (optional) ───────────────────────────────────────────────────────────────────────────────────────────────
-  const observe = (a, kind, opKey, payload) => { if (journal && a.taskId) { try { journal.observe({ taskId: a.taskId, attemptId: a.attemptId, kind, opKey, payload }) } catch (error) { return { error: clip(error && error.message, 160) } } } return null }
-  const jBegin = (a, opKey, kind, params) => (journal && a.taskId ? journal.beginEffect({ taskId: a.taskId, attemptId: a.attemptId, opKey: 'sj-' + opKey + '-i', kind: KINDS.effect[kind], params }) : null)
+  const observe = (a, kind, opKey, payload) => { if (journal && a.taskId) { try { journal.observe({ taskId: a.taskId, attemptId: a.attemptId, kind, opKey, payload, candidateId: a.candidate.candidateId }) } catch (error) { return { error: clip(error && error.message, 160) } } } return null }
+  const jBegin = (a, opKey, kind, params) => (journal && a.taskId ? journal.beginEffect({ taskId: a.taskId, attemptId: a.attemptId, opKey: 'sj-' + opKey + '-i', kind: KINDS.effect[kind], params, candidateId: a.candidate.candidateId }) : null)
   const jSettle = (a, opKey, handle, outcome, result, reason) => { if (journal && a.taskId && handle) journal.settleEffect({ taskId: a.taskId, attemptId: a.attemptId, opId: handle.opId, opKey: 'sj-' + opKey + '-o', outcome, result, reason }) }
+  /** The task journal admits no effect while the task is held (an uncertain effect) or in a state that admits none. Only tasks carry a journal; the final QA does not. */
+  const EFFECT_STATES = ['executing', 'candidate_frozen', 'verifying', 'reviewing_or_exempt']
+  const journalRefuses = (a) => (journal && a.taskId && !EFFECT_STATES.includes(journal.taskState(a.taskId)) ? journal.taskState(a.taskId) : null)
+  const pausedForJournal = (a, what, extra) => (journal && a.taskId && journal.taskState(a.taskId) === 'held' ? fail('TASK_HELD', 'The task is held in its journal after an uncertain Sentry ' + what + '. Verification continues from the feature ledger once an authenticated operator has resolved and released the hold (novaInspectHold / novaResolveHold).', { kind: what, ...(extra || {}) }) : null)
 
   // ── feature and task registration ───────────────────────────────────────────────────────────────────────────────────────────
   function registerFeature({ multiTask = true, principal } = {}) {
@@ -146,7 +153,7 @@ function createSentryVerifier(options) {
     ledger.append(input.featureId, 'plan_recorded', { attemptKey: key, taskId: input.taskId, attemptId: input.attemptId, candidate: cand, expectedHash: material.expectedHash, positionKind, profile: profile.id, policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: baseline ? { candidateId: baseline.candidateId, snapshotDigest: baseline.snapshotDigest } : null, plan: body }, 'plan-' + sha256(key).slice(0, 40))
     stats.plans += 1
     const a = ledger.view(input.featureId).attempts[key]
-    observe({ taskId: input.taskId, attemptId: input.attemptId }, KINDS.plan, 'sv-plan-' + sha256(key).slice(0, 24), { schema: 'nexus.sentry-verification-plan/1', featureId: input.featureId, candidateId: cand.candidateId, profile: profile.id, policyVersion: decision.policyVersion, positionKind, escalations: decision.escalations.slice(0, 10), baselineCandidateId: baseline ? baseline.candidateId : null, scopeDigest: body.scope && body.scope.digest, pathCount: body.scope ? body.scope.paths.length : 0 })
+    observe({ taskId: input.taskId, attemptId: input.attemptId, candidate: cand }, KINDS.plan, 'sv-plan-' + sha256(key).slice(0, 24), { schema: 'nexus.sentry-verification-plan/1', featureId: input.featureId, candidateId: cand.candidateId, profile: profile.id, policyVersion: decision.policyVersion, positionKind, escalations: decision.escalations.slice(0, 10), baselineCandidateId: baseline ? baseline.candidateId : null, scopeDigest: body.scope && body.scope.digest, pathCount: body.scope ? body.scope.paths.length : 0 })
     return ok({ plan: a, replayed: false })
   }
 
@@ -166,13 +173,13 @@ function createSentryVerifier(options) {
     const al = await read(() => cli.agentList())
     if (al.kind !== 'ok') return fail('SENTRY_UNAVAILABLE', 'the agent list could not be read', {}, true)
     const have = new Map((al.data.agents || []).map((x) => [x.id, x]))
-    const missing = a.plan.agents.filter((id) => !(have.get(id) && have.get(id).configured === true))
+    const missing = skipAgentReadiness ? [] : a.plan.agents.filter((id) => !(have.get(id) && have.get(id).configured === true))
     if (missing.length) return fail('AGENT_NOT_CONFIGURED', 'a requested agent is not configured in Sentry: ' + missing.join(','), { missing })
     if (!runtimeProbe) return fail('RUNTIME_CONFIG_UNVERIFIED', 'the runtime-side import configuration cannot be verified: no runtime probe is configured (the host environment says nothing about the Lima guest)')
     let probe
     try { probe = await runtimeProbe() } catch (error) { return fail('RUNTIME_CONFIG_UNVERIFIED', 'the runtime probe failed: ' + clip(error && error.message, 120), {}, true) }
     if (!probe || !['unset', '0'].includes(String(probe.includeAllImport))) return fail('RUNTIME_CONFIG_INCOMPATIBLE', 'SENTRY_IMPORT_INCLUDE_ALL is not unset/0 in the Sentry runtime (' + clip(probe && probe.includeAllImport, 12) + '): revision hashes would not be hashVersion 2', { includeAllImport: probe ? probe.includeAllImport : null })
-    return ok({ capabilities: verdict.facts, agents: a.plan.agents, runtime: { includeAllImport: String(probe.includeAllImport) } })
+    return ok({ capabilities: verdict.facts, agents: a.plan.agents, agentReadiness: skipAgentReadiness ? 'skipped-development' : 'configured', runtime: { includeAllImport: String(probe.includeAllImport) } })
   }
 
   // ── lease ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -198,8 +205,11 @@ function createSentryVerifier(options) {
 
   // ── effects ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   function intend(featureId, holder, a, opKey, kind, params, pre, nonce) {
+    // the task journal may refuse (held task, a state that admits no effect): then NOTHING is recorded and nothing is called
+    let handle
+    try { handle = jBegin(a, opKey, kind, { opKey, featureId, attemptKey: a.key, ...params }) } catch (error) { throw Object.assign(new Error('the task journal refuses the effect: ' + clip(error && error.message, 160)), { name: 'JournalRefusal' }) }
+    faultPoint('verifier:after-journal-intent:' + kind)
     ledger.append(featureId, 'effect_intent', { opKey, kind, attemptKey: a.key, holder, params, pre, ...(nonce ? { nonce } : {}) })
-    const handle = jBegin(a, opKey, kind, { opKey, featureId, attemptKey: a.key, ...params })
     faultPoint('verifier:after-intent:' + kind)
     return handle
   }
@@ -369,8 +379,8 @@ function createSentryVerifier(options) {
     // uncertain: record, reconcile, never retry
     settle(featureId, a, opKey, handle, 'uncertain', { cause: r.cause || r.code || r.kind }, 'uncertain:' + clip(r.cause || r.code || r.kind, 60))
     const rec = await reconcile(featureId, opKey)
-    if (rec.resolved && rec.verdict === 'done') { jResolve(a, opKey, handle, 'succeeded', rec.facts); return bindObserved(featureId, a, kind, rec.facts, material) }
-    if (rec.resolved && rec.verdict === 'not-done') { jResolve(a, opKey, handle, 'failed', rec.facts); return fail('IMPORT_NOT_COMMITTED', 'the Sentry ' + kind + ' did not commit (the project is quiescent and no new revision exists); nothing was retried — verify again to issue a new, separately recorded attempt', { opKey }, true) }
+    if (rec.resolved && rec.verdict === 'done') { jResolve(a, opKey, handle, 'succeeded', rec.facts); const bound = await bindObserved(featureId, a, kind, rec.facts, material); return bound.ok ? (pausedForJournal(a, kind, { reconciled: 'done' }) || bound) : bound }
+    if (rec.resolved && rec.verdict === 'not-done') { jResolve(a, opKey, handle, 'failed', rec.facts); return pausedForJournal(a, kind, { reconciled: 'not-done' }) || fail('IMPORT_NOT_COMMITTED', 'the Sentry ' + kind + ' did not commit (the project is quiescent and no new revision exists); nothing was retried — verify again to issue a new, separately recorded attempt', { opKey }, true) }
     return heldResult(a, ledger.view(featureId).effects[opKey], rec)
   }
   /** Journal side of a reconciled resolution: the task journal's own hold-resolution handles an operator; a reconciliation is recorded as the Controller's observation. */
@@ -444,8 +454,9 @@ function createSentryVerifier(options) {
     if (rec.resolved && rec.verdict === 'done') {
       jResolve(a, opKey, handle, 'succeeded', rec.facts)
       ledger.append(featureId, 'run_registered', { attemptKey: a.key, runId: rec.facts.runId, revisionId: a.revisionId, mode: a.plan.mode, depth: a.plan.depth, opKey, status: String(rec.facts.status || 'agents_running') })
-      return ok({ runId: rec.facts.runId, reconciled: true })
+      return pausedForJournal(a, 'run-start', { reconciled: 'done', runId: rec.facts.runId }) || ok({ runId: rec.facts.runId, reconciled: true })
     }
+    if (rec.resolved && rec.verdict === 'not-done') return pausedForJournal(a, 'run-start', { reconciled: 'not-done' }) || fail('RUN_NOT_STARTED', 'the run provably did not start', { opKey }, true)
     return heldResult(a, ledger.view(featureId).effects[opKey], rec)
   }
 
@@ -475,7 +486,7 @@ function createSentryVerifier(options) {
     const r = await cli.runCancel(runId)
     if (r.kind === 'ok') settle(featureId, a, opKey, handle, 'succeeded', { status: r.data.status }, null)
     else if (r.kind === 'refused') settle(featureId, a, opKey, handle, 'failed', { code: r.code }, 'refused:' + r.code)
-    else { settle(featureId, a, opKey, handle, 'uncertain', { cause: r.cause || r.code }, 'uncertain'); const rec = await reconcile(featureId, opKey); if (!rec.resolved) return heldResult(a, ledger.view(featureId).effects[opKey], rec) }
+    else { settle(featureId, a, opKey, handle, 'uncertain', { cause: r.cause || r.code }, 'uncertain'); const rec = await reconcile(featureId, opKey); if (!rec.resolved) return heldResult(a, ledger.view(featureId).effects[opKey], rec); const pause = pausedForJournal(a, 'run-cancel', { reconciled: rec.verdict }); if (pause) return pause }
     // cancellation is asynchronous: wait for the terminal state, never assume it
     let waited = 0
     for (;;) {
@@ -535,6 +546,8 @@ function createSentryVerifier(options) {
     const holder = lease.holder
     try {
       // before ANY mutation: the installation must satisfy the contract (a mismatch must never cost a project import)
+      const refused = journalRefuses(a)
+      if (refused) return fail('TASK_STATE_REFUSES_SENTRY', 'the task journal admits no Sentry effect in state ' + refused + (refused === 'held' ? ': an authenticated operator resolves and releases the hold first' : ''), { state: refused })
       const pf = await preflight(a)
       if (!pf.ok) return pf
       for (let guard = 0; guard < 12; guard += 1) {
@@ -553,6 +566,7 @@ function createSentryVerifier(options) {
       return ok(summary(featureId, attemptKey))
     } catch (error) {
       if (error && error.name === 'LedgerError') return fail('LEDGER_REFUSED', clip(error.message, 200), { code: error.code })
+      if (error && error.name === 'JournalRefusal') return fail('TASK_STATE_REFUSES_SENTRY', clip(error.message, 200), {})
       throw error
     } finally { release(featureId, holder) }
   }

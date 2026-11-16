@@ -20,7 +20,8 @@ const REQUIRED = Object.freeze({
   ipcProtocolVersion: 1,
   productVersions: Object.freeze(['2.0.1']),
   hashVersion: 2,
-  features: Object.freeze(['projectLifecycle', 'targetedExecution', 'runDepth', 'asyncRunStart', 'runResultExport', 'runCancellation']),
+  // `features` as the real `capabilities` document lists them; `asyncRunStart` and `runResultExport` are TOP-LEVEL fields there (checked separately)
+  features: Object.freeze(['projectLifecycle', 'targetedExecution', 'runDepth', 'runCancellation', 'realAgentExecution']),
 })
 const LIMITS = Object.freeze({
   maxPaths: 100, maxPathChars: 500, maxInstructionsChars: 5000, maxCliOutputBytes: 40 * 1024 * 1024, canonicalExportBytes: 6000000,
@@ -158,7 +159,10 @@ function validateRunResult(doc, exp) {
   const depth = run.configuration && run.configuration.executionSafeguards && run.configuration.executionSafeguards.depth
   if (exp.depth && depth !== exp.depth) bad('depth-mismatch:' + String(depth))
   const specs = Array.isArray(doc.targetSpecs) ? doc.targetSpecs : []
-  if (exp.mode === 'targeted') {
+  // a run that failed before any agent started never persisted its TargetSpec (observed against the real runtime): its scope is not judged, its outcome is
+  const failedBeforeAgents = run.status === 'failed' && (Array.isArray(doc.agentRuns) ? doc.agentRuns : []).length === 0
+  if (exp.mode === 'targeted' && failedBeforeAgents) { if (specs.length > 1) bad('target-spec-count:' + specs.length) }
+  else if (exp.mode === 'targeted') {
     if (specs.length !== 1) bad('target-spec-count:' + specs.length)
     else {
       const s = specs[0]

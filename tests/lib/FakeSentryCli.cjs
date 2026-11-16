@@ -33,7 +33,9 @@ const errEnv = (command, code, message, exit, retryable = false) => out({ schema
 
 const DEFAULT_STATE = () => ({
   v: 1, counter: 0, clock: 1700000000, productVersion: '2.0.1', cliContractVersion: 1, ipcProtocolVersion: 1,
-  features: { projectLifecycle: true, targetedExecution: true, runDepth: true, asyncRunStart: true, runResultExport: true, runCancellation: true, retest: true },
+  // the shape of the real `capabilities` document (audit evidence): asyncRunStart / runResultExport are top-level fields, not `features`
+  features: { projectLifecycle: true, runInspection: true, fakeRunSimulation: true, realAgentExecution: true, runCancellation: true, targetedExecution: true, retest: true, findingsByRevision: true, runDepth: true, settings: true, projectProfile: true, toolchains: true },
+  topLevel: { asyncRunStart: true, runResultExport: true },
   runtimeIncludeAll: 'unset', hashVersion: 2, adapterId: 'fake-harness', resultBytesPad: 0,
   faults: {}, projects: {}, calls: [],
 })
@@ -111,7 +113,7 @@ function main(argv) {
   const p0 = parse(args.slice(2))
 
   if (cmd === 'capabilities') {
-    const data = { cliContractVersion: s.cliContractVersion, features: { ...s.features }, agentStacks: [], runResultExport: s.features.runResultExport !== false, asyncRunStart: s.features.asyncRunStart !== false, ipcProtocolVersion: s.ipcProtocolVersion, ...(s.productVersion ? { productVersion: s.productVersion } : {}), productionCommands: { runSimulation: false, realRunExecution: true, runResult: true, runExport: true } }
+    const data = { cliContractVersion: s.cliContractVersion, features: { ...s.features }, agentStacks: [], runResultExport: s.topLevel.runResultExport !== false, asyncRunStart: s.topLevel.asyncRunStart !== false, ipcProtocolVersion: s.ipcProtocolVersion, ...(s.productVersion ? { productVersion: s.productVersion } : {}), productionCommands: { runSimulation: false, realRunExecution: true, runResult: true, runExport: true } }
     return ok('capabilities', data)
   }
   if (cmd === 'agent' && sub === 'list') return ok('agent.list', { agents: ['opencode', 'deepseek', 'glm', 'chatgpt'].map((id) => ({ id, displayName: id, harness: id, available: true, configured: !s.faults.agentsUnconfigured, binaryAvailable: true, runtimeVerified: false, status: 'configured', modelEnvironmentVariable: 'X' })) })

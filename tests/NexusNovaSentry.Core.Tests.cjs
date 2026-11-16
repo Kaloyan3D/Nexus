@@ -32,7 +32,7 @@ const graphOf = (files, links) => { const t = tree(files, links); const g = S.bu
 async function main() {
   // ═══ 1. contract ═══
   {
-    const goodCaps = { schemaVersion: 1, ok: true, command: 'capabilities', data: { cliContractVersion: 1, ipcProtocolVersion: 1, productVersion: '2.0.1', asyncRunStart: true, runResultExport: true, features: { projectLifecycle: true, targetedExecution: true, runDepth: true, asyncRunStart: true, runResultExport: true, runCancellation: true }, productionCommands: { realRunExecution: true } } }
+    const goodCaps = { schemaVersion: 1, ok: true, command: 'capabilities', data: { cliContractVersion: 1, ipcProtocolVersion: 1, productVersion: '2.0.1', asyncRunStart: true, runResultExport: true, features: { projectLifecycle: true, runInspection: true, realAgentExecution: true, targetedExecution: true, runDepth: true, runCancellation: true, retest: true }, productionCommands: { realRunExecution: true } } }
     assert.equal(C.validateCapabilities(goodCaps).ok, true)
     const mutate = (fn) => { const c = structuredClone(goodCaps); fn(c.data); return C.validateCapabilities(c) }
     assert.ok(mutate((d) => { d.cliContractVersion = 2 }).problems.includes('cli-contract-version:2'))
@@ -41,6 +41,10 @@ async function main() {
     assert.ok(mutate((d) => { delete d.productVersion }).problems.includes('product-version-missing-not-from-broker'), 'a missing productVersion means the CLI did not talk to the broker (direct transport)')
     assert.ok(mutate((d) => { d.features.targetedExecution = false }).problems.includes('capability-missing:targetedExecution'))
     assert.ok(mutate((d) => { d.features.runCancellation = false }).problems.includes('capability-missing:runCancellation'))
+    assert.ok(mutate((d) => { d.asyncRunStart = false }).problems.includes('capability-missing:asyncRunStart-top-level')); assert.ok(mutate((d) => { delete d.runResultExport }).problems.includes('capability-missing:runResultExport-top-level'))
+    assert.ok(mutate((d) => { d.features.realAgentExecution = false }).problems.includes('capability-missing:realAgentExecution'))
+    // the audited real document validates (its shape, not the shape the fake first assumed)
+    assert.equal(C.validateCapabilities(JSON.parse(JSON.stringify({ schemaVersion: 1, command: 'capabilities', ok: true, data: { cliContractVersion: 1, features: { projectLifecycle: true, runInspection: true, fakeRunSimulation: true, realAgentExecution: true, runCancellation: true, targetedExecution: true, retest: true, findingsByRevision: true, runDepth: true, settings: true, projectProfile: true, toolchains: true }, agentStacks: [], runResultExport: true, asyncRunStart: true, ipcProtocolVersion: 1, productVersion: '2.0.1', productionCommands: { runSimulation: false, realRunExecution: true, runResult: true, runExport: true } } }))).ok, true)
     assert.ok(mutate((d) => { d.productionCommands.realRunExecution = false }).problems.includes('capability-missing:realRunExecution'))
     assert.equal(C.validateCapabilities({ ok: false }).ok, false)
     pass('contract: capabilities need contract/IPC version 1, an approved broker-reported product version and every required feature (each gap reported)')
@@ -117,6 +121,8 @@ async function main() {
     // outcomes: only a completed, fully bound run is acceptable; everything else is a distinct non-clean outcome
     for (const [status, outcome] of [['partial', 'partial'], ['failed', 'failed'], ['cancelled', 'cancelled']]) { const d = mk(); d.qaRun.status = status; if (status !== 'completed') d.agentRuns[0].status = 'failed'; const r = C.validateRunResult(d, exp); assert.equal(r.accepted, false); assert.equal(r.outcome, outcome) }
     { const d = mk(); d.qaRun.status = 'failed'; d.agentRuns = []; const r = C.validateRunResult(d, { ...exp, agents: [] }); assert.equal(r.outcome, 'pre-execution-failure'); assert.equal(r.accepted, false) }
+    { const d = mk(); d.qaRun.mode = 'targeted'; d.qaRun.status = 'failed'; d.agentRuns = []; d.targetSpecs = []; const r = C.validateRunResult(d, { ...exp, mode: 'targeted', paths: ['src/gone.js'], agents: ['opencode'] }); assert.equal(r.outcome, 'pre-execution-failure', r.reasons.join()); assert.equal(r.accepted, false) /* observed against the real runtime: no TargetSpec was persisted */ }
+    { const d = mk(); d.qaRun.mode = 'targeted'; d.qaRun.status = 'failed'; d.agentRuns = []; d.projectRevision.id = ULID('rev', 'Z'); const r = C.validateRunResult(d, { ...exp, mode: 'targeted', paths: ['src/gone.js'], agents: ['opencode'] }); assert.equal(r.outcome, 'evidence-invalid', 'a pre-execution failure is still bound to the right revision') }
     { const d = mk(); d.qaRun.status = 'agents_running'; assert.equal(C.validateRunResult(d, exp).accepted, false) }
     { const d = mk(); d.agentRuns[0].status = 'failed'; const r = C.validateRunResult(d, exp); assert.equal(r.accepted, false); assert.ok(r.reasons.includes('completed-run-with-unfinished-agents')) }
     { const d = mk(); d.agentRuns.push({ id: ULID('arun', 'G'), agentStackId: 'stack_glm_main', status: 'completed', runtimeIdentity: { adapterId: 'fake-harness' } }); const r = C.validateRunResult(d, { ...exp, agents: ['opencode', 'glm'], allowFakeEvidence: true }); assert.equal(r.accepted, false); assert.ok(r.reasons.includes('mixed-adapter-classes')) }
@@ -446,6 +452,19 @@ async function main() {
     const gen = kit.restartHost(); void gen; throwsCode(() => ledger.append(f5, 'task_registered', { taskId: Kit.taskId() }), 'STALE_GENERATION')
     assert.doesNotThrow(() => kit.ledger.append(f5, 'task_registered', { taskId: Kit.taskId() }))
     pass('ledger: writable only while the host holds the installation lock under the generation it opened with (lost lock and superseded generation refuse writes)')
+  }
+
+  // ═══ 7b. the runtime-side import configuration probe ═══
+  {
+    const I = require(path.join(NX, 'sentry-integration.cjs'))
+    const probeOf = (r) => I.createLimaRuntimeProbe({ instance: 'nexus-a1-linux', run: async () => r })
+    assert.deepEqual(await probeOf({ code: 0, out: 'unset' })(), { includeAllImport: 'unset', via: 'limactl' })
+    assert.equal((await probeOf({ code: 0, out: 'set:1' })()).includeAllImport, '1'); assert.equal((await probeOf({ code: 0, out: 'set:0' })()).includeAllImport, '0')
+    assert.equal((await probeOf({ code: 0, out: 'set:' })()).includeAllImport, 'unknown', 'an empty value is not "unset"'); assert.equal((await probeOf({ code: 255, out: '' })()).includeAllImport, 'unknown'); assert.equal((await probeOf({ code: 0, out: 'garbage' })()).includeAllImport, 'unknown')
+    assert.throws(() => I.createLimaRuntimeProbe({ instance: 'x; rm -rf /' }), /invalid Lima instance/)
+    const seen = []; await I.createLimaRuntimeProbe({ instance: 'inst', run: async (cmd, args) => { seen.push([cmd, args]); return { code: 0, out: 'unset' } } })()
+    assert.equal(seen[0][0], 'limactl'); assert.deepEqual(seen[0][1].slice(0, 5), ['shell', '--workdir', '/tmp', 'inst', 'sh']); assert.ok(!/rm |>|curl/.test(seen[0][1][6]), 'one fixed read-only command')
+    pass('runtime probe: the Lima guest environment (not the host) is read with one fixed read-only command; empty, failing or unparsable answers are unknown (never "unset")')
   }
 
   // ═══ 8. source guards ═══

@@ -496,10 +496,17 @@ function createNovaFoundation(options) {
   }
 
   // ── held-task resolution: inspect / resolve / abandon (authenticated, Controller-owned; see hold-resolution.cjs) ──
+  // Trusted-composition option (absent = byte-for-byte the previous behavior): a held Sentry effect (`sentry-*`) is classified by the Sentry verifier's own
+  // READ-ONLY observation; every other effect kind keeps the strategy driver's classification.
+  const sentryHold = config.sentryHold && typeof config.sentryHold.classifyHeldEffect === 'function' ? config.sentryHold : null
+  function withSentryHold(driver) {
+    if (!sentryHold) return driver
+    return Object.create(driver || null, { classifyHeldEffect: { value: async (h, v, effect) => (String(effect && effect.kind).startsWith('sentry-') ? sentryHold.classifyHeldEffect(h, v, effect) : (driver && typeof driver.classifyHeldEffect === 'function' ? driver.classifyHeldEffect(h, v, effect) : null)) } })
+  }
   function holdContext(view, actor) {
     const kind = kindOf(view)
     const cfg = STRATEGY_KINDS.has(kind) ? strategyConfig(kind) : (kind === EMV2_KIND ? (scopedConfig(kind) || {}).emv2 : null)
-    return { parts, view, taskId: view.taskId, generation: parts.generation, simple: cfg && cfg.simple, ports: cfg && cfg.ports, driver: cfg && cfg.driver, host: complexHost(kind), actor, faultPoint, attemptOf, viewOf: () => viewOf(view.taskId), stopTimeoutMs: config.holdStopTimeoutMs }
+    return { parts, view, taskId: view.taskId, generation: parts.generation, simple: cfg && cfg.simple, ports: cfg && cfg.ports, driver: withSentryHold(cfg && cfg.driver), host: complexHost(kind), actor, faultPoint, attemptOf, viewOf: () => viewOf(view.taskId), stopTimeoutMs: config.holdStopTimeoutMs }
   }
   async function inspectHold(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error

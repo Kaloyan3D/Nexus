@@ -58,13 +58,22 @@ function createCandidateStore() {
 function createJournalStub() {
   const log = { effects: [], observations: [], held: new Set() }
   const states = new Map()
+  const ADMIT = ['executing', 'candidate_frozen', 'verifying', 'reviewing_or_exempt']
+  const stateOf = (id) => (states.has(id) ? states.get(id) : 'reviewing_or_exempt')
   let n = 0
   return {
     log, states,
-    beginEffect(i) { const opId = 'nop_' + (++n); log.effects.push({ ...i, opId, state: 'intended' }); return { opId } },
-    settleEffect(i) { const e = log.effects.find((x) => x.opId === i.opId); e.state = i.outcome; e.result = i.result; if (i.outcome === 'uncertain') log.held.add(i.taskId) },
+    beginEffect(i) {
+      if (!ADMIT.includes(stateOf(i.taskId))) throw new Error('state ' + stateOf(i.taskId) + ' admits no external effect')
+      const opId = 'nop_' + (++n); log.effects.push({ ...i, opId, state: 'intended', preState: stateOf(i.taskId) }); return { opId }
+    },
+    settleEffect(i) { const e = log.effects.find((x) => x.opId === i.opId); e.state = i.outcome; e.result = i.result; if (i.outcome === 'uncertain') { log.held.add(i.taskId); states.set(i.taskId, 'held') } },
     observe(i) { log.observations.push(i) },
-    taskState(id) { return states.has(id) ? states.get(id) : 'complete' },
+    taskState: stateOf,
+    /** N01 recovery: an intent without an outcome becomes an uncertain, held effect and the task is held. */
+    recoverAfterCrash() { for (const e of log.effects) if (e.state === 'intended') { e.state = 'uncertain'; log.held.add(e.taskId); states.set(e.taskId, 'held') } },
+    /** The authenticated operator resolved every held effect and released the task back to the state it was held from. */
+    releaseAll() { for (const id of [...log.held]) { for (const e of log.effects) if (e.taskId === id && e.state === 'uncertain') e.state = 'resolved'; states.set(id, 'reviewing_or_exempt'); log.held.delete(id) } },
   }
 }
 
@@ -100,7 +109,7 @@ function createKit(options = {}) {
     crash(point) { crashed = true; const e = new Error('simulated crash at ' + point); e.simulatedCrash = true; throw e },
     fault(point) { if (kit.faultAt && kit.faultAt === point) { kit.faultAt = null; kit.crash(point) } },
     /** A new host generation: the old process is gone; the ledger is re-opened under the new fence generation. */
-    restartHost() { crashed = false; generation = 'gen-' + (++counter + 1); writeEpoch(); ledger = openLedger(); return ledger },
+    restartHost() { crashed = false; generation = 'gen-' + (++counter + 1); writeEpoch(); ledger = openLedger(); if (journal) journal.recoverAfterCrash(); return ledger },
     loseOwnership() { held = false },
     regainOwnership() { held = true },
   }
