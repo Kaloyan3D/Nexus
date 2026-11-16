@@ -62,6 +62,9 @@ const DEFAULTS = Object.freeze({
   }),
   // A cheaper strategy may stand in for the preferred one only if it is still ADMISSIBLE (never `inadequate`): that rule is structural (quality()).
   // When a decision needs a model-assisted assessment and none is available, the deterministic ranking applies with Parallel excluded (it needs a confirmed structure).
+  // How a classification may change the grounded assessment. `groundedRiskOverride: true` (baseline, 1.1.x): a risk the task text itself states (architectural wording over >=3 components) is kept and the
+  // classifier may only RAISE it. `false` (experimental): the classifier's assessment is used as given.
+  classification: Object.freeze({ groundedRiskOverride: true }),
   clarity: Object.freeze({ simpleMaxComponents: 2, simpleMaxItems: 3, simpleMaxSize: 'm', complexMinComponents: 3, complexMinSize: 'm' }),
 })
 
@@ -141,7 +144,7 @@ function totalSize(components) {
 }
 
 /** A classifier answer (already schema-validated by strategy-classifier) turned into the same profile shape. */
-function profileFromClassification(c, base) {
+function profileFromClassification(c, base, cfg) {
   const comps = c.components.map((x) => ({ id: x.id, size: x.size, existing: null, deps: x.dependsOn.slice() }))
   const { width, depth, cyclic } = levelsOf(comps)
   // the classifier cannot widen what the workspace GROUNDS: where the import graph shows coupling the profile keeps it
@@ -153,8 +156,9 @@ function profileFromClassification(c, base) {
   // task, and that evidence was later voided (the hidden acceptance asserted something its README did not state). What it costs is reported with the corrected rerun.
   const overrides = []
   let difficulty = c.difficulty; let planningNeed = c.planningNeed
-  if (base && base.difficulty === 'high' && difficulty !== 'high') { difficulty = 'high'; overrides.push('difficulty') }
-  if (base && base.planningNeed === 'required' && planningNeed !== 'required') { planningNeed = 'required'; overrides.push('planningNeed') }
+  const keepGroundedRisk = !cfg || !cfg.classification || cfg.classification.groundedRiskOverride !== false
+  if (keepGroundedRisk && base && base.difficulty === 'high' && difficulty !== 'high') { difficulty = 'high'; overrides.push('difficulty') }
+  if (keepGroundedRisk && base && base.planningNeed === 'required' && planningNeed !== 'required') { planningNeed = 'required'; overrides.push('planningNeed') }
   return { source: 'classification', components: comps, width: groundedCoupled ? Math.min(width, base.width) : width, depth, coupling: groundedCoupled ? 'high' : cyclic ? 'high' : c.couplingRisk, difficulty, planningNeed, groundedOverrides: overrides, size: totalSize(comps), depsKnown: true, unknowns: [], declaredDeliverables: base ? base.declaredDeliverables : 0, items: base ? base.items : 0 }
 }
 
@@ -313,4 +317,12 @@ function clarity(profile, cfg) {
   return { clear: false, reason: comps + ' components, width ' + profile.width + ', difficulty ' + profile.difficulty + ', planning need ' + profile.planningNeed + ': a deterministic rule does not settle it' }
 }
 
-module.exports = { POLICY_VERSION, STRATEGIES, SIZES, DEFAULTS, normalizeConfig, profileFromSignals, profileFromClassification, quality, estimate, costOf, fitResources, evaluate, idealChoice, clarity, levelsOf, makespan, totalSize, sizeRank }
+/**
+ * EXPERIMENTAL, INACTIVE policy configurations (calibration, docs/architecture/NEXUS-NOVA-ROUTER-CALIBRATION-PLAN.md). Nothing selects them by default: a trusted composition must pass one
+ * explicitly as the router's `policy`. The baseline (`DEFAULTS`) is unchanged.
+ *   1.2.0-exp.1  the classifier's difficulty / planning assessment is used as given (no grounded-risk override)
+ */
+const EXPERIMENTAL = Object.freeze({ '1.2.0-exp.1': Object.freeze({ version: 'nexus.strategy-policy/1.2.0-exp.1', classification: Object.freeze({ groundedRiskOverride: false }) }) })
+function experimentalConfig(name) { if (!Object.prototype.hasOwnProperty.call(EXPERIMENTAL, name)) throw new Error('unknown experimental policy ' + name); return JSON.parse(JSON.stringify(EXPERIMENTAL[name])) }
+
+module.exports = { EXPERIMENTAL, experimentalConfig, POLICY_VERSION, STRATEGIES, SIZES, DEFAULTS, normalizeConfig, profileFromSignals, profileFromClassification, quality, estimate, costOf, fitResources, evaluate, idealChoice, clarity, levelsOf, makespan, totalSize, sizeRank }

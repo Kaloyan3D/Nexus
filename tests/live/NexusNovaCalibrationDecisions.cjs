@@ -19,6 +19,7 @@ const ids = arg('tasks', corpus.dev.map((t) => t.id).join(',')).split(','); cons
 const policyOverrides = arg('policy') ? JSON.parse(arg('policy')) : undefined
 const norm = P.normalizeConfig(policyOverrides); if (!norm.ok) { console.error(norm.problems.join('; ')); process.exit(2) }
 const cfg = norm.config
+const expNorm = P.normalizeConfig(P.experimentalConfig('1.2.0-exp.1')); const expCfg = expNorm.config   // evaluated on the SAME classification, for the A/B comparison of decisions
 const doc = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'config', 'nexus', 'nova-models.json'), 'utf8'))
 const roles = loadModelRoles(doc, { strategy: 'parallel' }); const route = roles.route('classifier'); const policy = roles.classifierPolicy()
 const open = Object.fromEntries(P.STRATEGIES.map((s) => [s, { available: true, reasons: [] }]))
@@ -34,7 +35,7 @@ async function main() {
     const input = K.classifierPrompt({ prompt: t.prompt, signals, readme: S.readmeExcerpt(dir, K.LIMITS.readmeChars) })
     for (let k = 1; k <= repeats; k += 1) {
       const row = { task: id, set: t.set, family: t.family, repeat: k, policyVersion: cfg.version, policyConfigDigest: norm.digest, stageA: { clear: clar.clear, clearChoice: clar.choice || null, deterministicChoice: stageA.choice, components: base.components.length, width: base.width, coupling: base.coupling, difficulty: base.difficulty, planningNeed: base.planningNeed, size: base.size, unknowns: base.unknowns }, signalsDigest: signals.digest }
-      if (clar.clear && stageA.choice === clar.choice) { row.stage = 'A'; row.choice = clar.choice; row.estimates = Object.fromEntries(P.STRATEGIES.map((s) => [s, stageA.evaluated[s].estimate])); row.classifier = { used: false }; rows.push(row); console.log(JSON.stringify(row)); continue }
+      if (clar.clear && stageA.choice === clar.choice) { row.stage = 'A'; row.choice = clar.choice; row.choices = { baseline: clar.choice, 'experimental-1.2.0-exp.1': clar.choice }; row.estimates = Object.fromEntries(P.STRATEGIES.map((s) => [s, stageA.evaluated[s].estimate])); row.classifier = { used: false }; rows.push(row); console.log(JSON.stringify(row)); continue }
       const transport = createResponsesTransport({ baseURL: 'https://opencode.ai/zen/go/v1', getApiKey: () => KEY, timeoutMs: policy.timeoutMs })
       const t0 = Date.now()
       try {
@@ -42,12 +43,13 @@ async function main() {
         const parsed = r.ok ? K.parseClassification(r.text) : { ok: false, reason: 'http-' + r.status }
         row.classifier = { used: true, ms: Date.now() - t0, tokens: r.usage && r.usage.tokens && r.usage.tokens.total, valid: parsed.ok, invalidReason: parsed.ok ? null : parsed.reason }
         if (parsed.ok) {
-          const c = parsed.classification; const prof = P.profileFromClassification(c, base); const d = P.evaluate({ profile: prof, availability: open, remaining, confirmed: true, config: cfg, parallelLimits: limits })
+          const c = parsed.classification; const prof = P.profileFromClassification(c, base, cfg); const d = P.evaluate({ profile: prof, availability: open, remaining, confirmed: true, config: cfg, parallelLimits: limits })
+          const profX = P.profileFromClassification(c, base, expCfg); const dX = P.evaluate({ profile: profX, availability: open, remaining, confirmed: true, config: expCfg, parallelLimits: limits }); row.choices = { baseline: d.choice, 'experimental-1.2.0-exp.1': dX.choice }
           row.stage = 'B'; row.choice = d.choice; row.classification = { recommended: c.recommendedStrategy, difficulty: c.difficulty, planningNeed: c.planningNeed, couplingRisk: c.couplingRisk, components: c.components.map((x) => x.id + ':' + x.size + (x.dependsOn.length ? '<-' + x.dependsOn.join('+') : '')), confidence: c.selfReportedConfidence }
           row.profile = { components: prof.components.length, width: prof.width, coupling: prof.coupling, difficulty: prof.difficulty, planningNeed: prof.planningNeed, size: prof.size, groundedOverrides: prof.groundedOverrides }
           row.estimates = Object.fromEntries(P.STRATEGIES.map((s) => [s, d.evaluated[s].estimate])); row.admissible = Object.fromEntries(P.STRATEGIES.map((s) => [s, d.evaluated[s].admissible]))
           const costs = d.ranking.map((s) => d.evaluated[s].estimate.cost); row.relativeMargin = costs.length > 1 ? Math.round((costs[1] - costs[0]) / costs[0] * 1000) / 10 + '%' : null
-        } else { const d = P.evaluate({ profile: base, availability: open, remaining, confirmed: false, config: cfg, parallelLimits: limits }); row.stage = 'A-fallback'; row.choice = d.choice }
+        } else { const d = P.evaluate({ profile: base, availability: open, remaining, confirmed: false, config: cfg, parallelLimits: limits }); row.stage = 'A-fallback'; row.choice = d.choice; row.choices = { baseline: d.choice, 'experimental-1.2.0-exp.1': d.choice } }
       } catch (error) { row.classifier = { used: true, ms: Date.now() - t0, error: String(error && error.message || error).split(KEY).join('<redacted>').slice(0, 120) }; row.stage = 'infrastructure-failure' }
       rows.push(row); console.log(JSON.stringify(row))
     }

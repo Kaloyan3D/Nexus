@@ -177,7 +177,7 @@ function createStrategyRouter(options) {
       const canBuy = client && route && cheapest.length > 0 && availability && (remainingNow.requests >= reserve.requests && remainingNow.tokens >= reserve.tokens) && host.classifierAdmissible()
       if (prior && prior.outcome === 'valid') {
         classifier = { used: true, outcome: 'valid', reason: 'reused-recorded-classification', permitId: prior.permitId, model: prior.model, usage: prior.usage, classificationDigest: prior.classificationDigest, recommendedStrategy: prior.classification.recommendedStrategy, selfReportedConfidence: prior.classification.selfReportedConfidence, agreement: null }
-        profile = policyModule.profileFromClassification(prior.classification, profileA); confirmed = true; stage = 'B'
+        profile = policyModule.profileFromClassification(prior.classification, profileA, cfg); confirmed = true; stage = 'B'
       } else if (ledger.length > 0 || prior) {
         // a chargeable classification already happened for this attempt and left no usable answer: NEVER buy a second one
         classifier = { used: true, outcome: prior ? prior.outcome : 'lost', reason: prior ? (prior.reason || 'previous-classification-unusable') : 'classification-result-not-recorded', permitId: prior ? prior.permitId : ledger[0].opId }
@@ -211,7 +211,7 @@ function createStrategyRouter(options) {
           recordObservation(host, cview, host.attemptOf(cview), CLASSIFICATION_KIND, 'ns-classification-' + attempt.attemptId, payload)
           host.faultPoint('router:after-classification')
           classifier = { used: true, outcome, reason, permitId: payload.permitId, model: payload.model, usage: payload.usage, classificationDigest: payload.classificationDigest, recommendedStrategy: classification ? classification.recommendedStrategy : null, selfReportedConfidence: classification ? classification.selfReportedConfidence : null }
-          if (classification) { profile = policyModule.profileFromClassification(classification, profileA); confirmed = true; stage = 'B' }
+          if (classification) { profile = policyModule.profileFromClassification(classification, profileA, cfg); confirmed = true; stage = 'B' }
           else { fallbacks.push({ kind: 'classifier', reason: 'the classification was ' + outcome + (reason ? ' (' + reason + ')' : '') + '; the conservative choice applies' }); stage = 'A-fallback' }
         }
       }
