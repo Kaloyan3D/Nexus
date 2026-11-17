@@ -340,7 +340,7 @@ async function main() {
     refuse({ ...t, paths: ['a', 'a'] }, 'ARG_PATHS_DUPLICATE')
     const targeted = mutating._runStartArgs({ ...t, paths: ['src/a.js', 'src/b'] }); assert.equal(targeted[targeted.indexOf('--paths') + 1], 'src/a.js,src/b')
     assert.throws(() => mutating.projectAdd('relative/dir'), (e) => e.code === 'ARG_PATH'); assert.throws(() => mutating.projectUpdate('proj_x', '/abs'), (e) => e.code === 'ARG_PROJECT'); assert.throws(() => mutating.runShow('nope'), (e) => e.code === 'ARG_RUN')
-    assert.deepEqual(Object.keys(mutating).filter((k) => /retest|wait|export|delete|settings|toolchain/i.test(k)), [], 'no retest, wait, export, delete, settings or toolchain call exists')
+    assert.deepEqual(Object.keys(mutating).filter((k) => /wait|export|delete|settings|toolchain/i.test(k)), [], 'no wait, export, delete, settings or toolchain call exists')
     pass('cli: run start is expressible only as allowlisted, validated arguments (explicit revision, depth, agents, nonce; no retest/web/tools/wait; commas and traversal in paths refused)')
 
     // an output over the adapter's bound is evidence that could not be retrieved: the child is killed and the answer is `too-large`
@@ -506,11 +506,12 @@ async function main() {
     assert.ok(/shell:\s*false/.test(cliSrc))
     for (const file of ['sentry-contract.cjs', 'sentry-scope.cjs', 'sentry-policy.cjs', 'sentry-cli.cjs', 'sentry-ledger.cjs', 'sentry-verifier.cjs']) {
       const src = fs.readFileSync(path.join(NX, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-      for (const forbidden of [/sqlite/i, /sentry\.db/, /demo-data/, /\.local\/share\/sentry/, /\.decideCompletion\(/, /\.recordVerdict\(/, /\.recordAttestation\(/, /\.recordClaim\(/, /retest/i]) assert.ok(!forbidden.test(src), file + ' must not reference ' + forbidden)
+      for (const forbidden of [/sqlite/i, /sentry\.db/, /demo-data/, /\.local\/share\/sentry/, /\.decideCompletion\(/, /\.recordVerdict\(/, /\.recordAttestation\(/, /\.recordClaim\(/]) assert.ok(!forbidden.test(src), file + ' must not reference ' + forbidden)
+      assert.ok(file === 'sentry-cli.cjs' || !/--retest|retest-with/.test(src), file + ': the --retest argument exists only in the adapter (no direct broker access, no free-form retest)')
     }
     const verifierSrc = fs.readFileSync(path.join(NX, 'sentry-verifier.cjs'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     assert.ok(!/policy\.selectProfile\([^)]*strateg/i.test(verifierSrc), 'the verifier does not feed a strategy into the verification policy')
-    pass('source guards: pure layers have no process/fs/network/clock/randomness; the adapter has no shell; nothing reads Sentry\'s database or data root; nothing completes a task, records a verdict or requests a retest')
+    pass('source guards: pure layers have no process/fs/network/clock/randomness; the adapter has no shell; nothing reads Sentry\'s database or data root; nothing completes a task or records an N03 verdict; the retest argument exists only in the adapter')
   }
 }
 

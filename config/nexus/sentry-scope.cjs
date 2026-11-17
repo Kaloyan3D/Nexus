@@ -137,12 +137,28 @@ function expectedContentHash(imported) {
   return aggregate.digest('hex')
 }
 
+/**
+ * Sentry's contentHash does NOT cover file modes, so two candidates can have the same hash and different executable behavior. The import identity of
+ * a candidate is therefore the pair (contentHash, modeDigest): a revision may be reused only when BOTH are equal.
+ */
+function modeDigestOf(imported) {
+  const lines = [...imported.files.entries()].sort((a, b) => byteCompare(a[0], b[0])).map(([p, e]) => p + '\0' + e.mode + '\n')
+  return sha256(lines.join(''))
+}
+/** The identity of a candidate's CONTENT (paths, modes, blobs, link targets), independent of the snapshot base (git-tree or empty). */
+function treeDigestOf(manifest) {
+  return sha256(JSON.stringify(manifest.entries.map((e) => [e.path, e.deleted === true, e.mode || null, e.blob || null, e.target === undefined ? null : e.target])))
+}
+const isExec = (mode) => mode === '100755'
+
 // ── diff ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Differences between two candidate trees (previous accepted candidate vs current). Renames = a unique deleted/added pair with the same content digest. */
 function diffTrees(prev, cur) {
   const added = []; const modified = []; const deleted = []; const modeOnly = []
+  const modeChanged = []
   for (const [p, e] of cur.files) {
     const old = prev.files.get(p)
+    if (old && old.mode !== e.mode && (isExec(old.mode) !== isExec(e.mode) || old.type !== e.type)) modeChanged.push(p)
     if (!old) added.push(p)
     else if (old.type !== e.type || old.blob !== e.blob || (e.type === 'symlink' && old.target !== e.target)) modified.push(p)
     else if (old.mode !== e.mode) modeOnly.push(p)
@@ -154,7 +170,7 @@ function diffTrees(prev, cur) {
   for (const [blob, to] of addedByBlob) { const from = deletedByBlob.get(blob); if (from && from.length === 1 && to.length === 1) { renamed.push({ from: from[0], to: to[0] }); renamedFrom.add(from[0]); renamedTo.add(to[0]) } }
   return {
     added: added.filter((p) => !renamedTo.has(p)).sort(byteCompare), modified: modified.sort(byteCompare), deleted: deleted.filter((p) => !renamedFrom.has(p)).sort(byteCompare),
-    renamed: renamed.sort((a, b) => byteCompare(a.to, b.to)), modeOnly: modeOnly.sort(byteCompare),
+    renamed: renamed.sort((a, b) => byteCompare(a.to, b.to)), modeOnly: modeOnly.sort(byteCompare), modeChanged: modeChanged.sort(byteCompare),
   }
 }
 
@@ -247,7 +263,7 @@ function deriveScope({ prev, cur, prevGraph, curGraph, config }) {
   const curImported = importedTree(cur)
   const unsafe = []
   if (!prev) {
-    return { baselineKnown: false, changed: { added: [], modified: [], deleted: [], renamed: [], modeOnly: [] }, impacted: [], paths: [], broadened: false, unsafe: ['no-accepted-baseline'], noRelevantChange: false, importedChanges: 0, excludedOnly: false, unanalyzedChanged: [], sharedInterface: [], buildConfig: [], digest: null }
+    return { baselineKnown: false, changed: { added: [], modified: [], deleted: [], renamed: [], modeOnly: [] }, impacted: [], paths: [], broadened: false, unsafe: ['no-accepted-baseline'], noRelevantChange: false, importedChanges: 0, excludedOnly: false, permissionChanged: [], unanalyzedChanged: [], sharedInterface: [], buildConfig: [], digest: null }
   }
   const diff = diffTrees(prev, cur)
   const prevImported = importedTree(prev)
@@ -265,6 +281,9 @@ function deriveScope({ prev, cur, prevGraph, curGraph, config }) {
   const unanalyzedChanged = [...changedNow, ...deletedImported].filter((p) => (curGraph.unanalyzed.has(p) || prevGraph.unanalyzed.has(p)) )
   const sharedInterface = [...new Set([...changedNow, ...deletedImported].filter((p) => importersOf(deriveFan(curGraph, prevGraph, p), p).length >= cfg.sharedInterfaceFanIn || (SHARED_NAME.test(p) && (importersOf(curGraph, p).length + importersOf(prevGraph, p).length) > 0)))].sort(byteCompare)
   const buildConfig = [...changedNow, ...deletedImported, ...modeChangedImported].filter((p) => BUILD_CONFIG.test(p)).sort(byteCompare)
+  // an executable bit that flipped changes behavior (a script that did or did not run) while Sentry's hash does not see it
+  const permissionChanged = diff.modeChanged.filter((p) => curImported.files.has(p))
+  if (permissionChanged.length) unsafe.push('executable-permission-changed')
   if (curGraph.truncated || prevGraph.truncated) unsafe.push('dependency-graph-truncated')
   if (unanalyzedChanged.length) unsafe.push('change-in-unanalyzed-language')
   if (sharedInterface.length) unsafe.push('shared-interface-changed')
@@ -284,7 +303,7 @@ function deriveScope({ prev, cur, prevGraph, curGraph, config }) {
   if (problems.length) unsafe.push('invalid-scope-path')
   void inImport
   const body = { changed: { added: diff.added, modified: diff.modified, deleted: diff.deleted, renamed: diff.renamed, modeOnly: diff.modeOnly }, impacted, paths }
-  return { baselineKnown: true, changed: body.changed, impacted, paths: unsafe.includes('scope-over-path-limit') || unsafe.includes('invalid-scope-path') ? [] : paths, broadened, unsafe: [...new Set(unsafe)], noRelevantChange: importedChanges === 0, importedChanges, excludedOnly, unanalyzedChanged: unanalyzedChanged.slice(0, 20), sharedInterface: sharedInterface.slice(0, 20), buildConfig, pathProblems: problems.slice(0, 10), digest: sha256(JSON.stringify(body)) }
+  return { baselineKnown: true, changed: body.changed, impacted, paths: unsafe.includes('scope-over-path-limit') || unsafe.includes('invalid-scope-path') ? [] : paths, broadened, unsafe: [...new Set(unsafe)], noRelevantChange: importedChanges === 0, importedChanges, excludedOnly, permissionChanged: permissionChanged.slice(0, 50), unanalyzedChanged: unanalyzedChanged.slice(0, 20), sharedInterface: sharedInterface.slice(0, 20), buildConfig, pathProblems: problems.slice(0, 10), digest: sha256(JSON.stringify(body)) }
 }
 // fan-in across both graphs (a file's importers before and after)
 function deriveFan(curGraph, prevGraph) {
@@ -292,6 +311,6 @@ function deriveFan(curGraph, prevGraph) {
 }
 
 module.exports = {
-  matchImportExclusion, excludedFromImport, treeOf, importedTree, expectedContentHash, diffTrees, buildGraph, importersOf, transitiveImporters,
+  matchImportExclusion, excludedFromImport, treeOf, importedTree, expectedContentHash, modeDigestOf, treeDigestOf, diffTrees, buildGraph, importersOf, transitiveImporters,
   deriveScope, validateScopePaths, pathProblem, resolveLink, DEFAULTS, GRAPH_LIMITS, IMPORT_EXCLUDED_DIRS, GENERATED_DIRS,
 }

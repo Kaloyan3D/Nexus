@@ -24,9 +24,9 @@ const attemptId = () => 'na_' + crypto.randomBytes(16).toString('hex')
 function createCandidateStore() {
   const snapshots = new Map(); const blobs = new Map()
   const faults = { unreadable: new Set() }
-  function candidate(files, { links = {} } = {}) {
+  function candidate(files, { links = {}, exec = [] } = {}) {
     const entries = []
-    for (const [p, content] of Object.entries(files)) { const buf = Buffer.from(content); const blob = sha256(buf); blobs.set(blob, buf); entries.push({ path: p, deleted: false, blob, mode: '100644', target: undefined }) }
+    for (const [p, content] of Object.entries(files)) { const buf = Buffer.from(content); const blob = sha256(buf); blobs.set(blob, buf); entries.push({ path: p, deleted: false, blob, mode: exec.includes(p) ? '100755' : '100644', target: undefined }) }
     for (const [p, target] of Object.entries(links)) { const blob = sha256(Buffer.from(target)); blobs.set(blob, Buffer.from(target)); entries.push({ path: p, deleted: false, blob, mode: '120000', target }) }
     entries.sort((a, b) => byteCompare(a.path, b.path))
     const manifest = { schema: 'nexus.snapshot-manifest/1', base: { kind: 'empty', digest: null }, entries: entries.map((e) => (e.target === undefined ? { path: e.path, deleted: e.deleted, blob: e.blob, mode: e.mode } : e)) }
@@ -45,7 +45,7 @@ function createCandidateStore() {
         materialize(dest) {
           for (const e of manifest.entries) {
             const full = path.join(dest, e.path); fs.mkdirSync(path.dirname(full), { recursive: true })
-            if (e.mode === '120000') fs.symlinkSync(e.target, full); else fs.writeFileSync(full, blobs.get(e.blob))
+            if (e.mode === '120000') fs.symlinkSync(e.target, full); else fs.writeFileSync(full, blobs.get(e.blob), { mode: e.mode === '100755' ? 0o755 : 0o644 })
           }
           fs.mkdirSync(dest, { recursive: true })
         },

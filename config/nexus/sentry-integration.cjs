@@ -21,6 +21,8 @@ const Snapshot = require('./snapshot.cjs')
 const Ledger = require('./sentry-ledger.cjs')
 const Verifier = require('./sentry-verifier.cjs')
 const Cli = require('./sentry-cli.cjs')
+const Scope = require('./sentry-scope.cjs')
+const Repair = require('./sentry-repair.cjs')
 const { fenceFromCore } = require('./task-store.cjs')
 
 const INTERNAL = { kind: 'internal' }
@@ -39,7 +41,7 @@ function createSnapshotCandidateSource({ snapshotsDir }) {
         readBlob: (blob) => fs.readFileSync(path.join(snap.dir, 'blobs', blob)),
         materialize(dest) {
           Snapshot.materialize(snap, dest)
-          // the Sentry runtime (in a Lima guest) reads this directory through a read-only mount: make the copy readable
+          // the Sentry runtime may read this directory through a read-only mount across a VM boundary: make the copy readable by any user
           const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, e.name); if (e.isSymbolicLink()) continue; if (e.isDirectory()) { fs.chmodSync(full, 0o755); walk(full) } else fs.chmodSync(full, (fs.statSync(full).mode & 0o111) ? 0o755 : 0o644) } }
           fs.chmodSync(dest, 0o755); walk(dest)
         },
@@ -69,6 +71,74 @@ function createTaskJournalFacade({ parts }) {
   }
 }
 
+/**
+ * The Nova side of the repair lifecycle, over the REAL Task API (authenticated principal, registered workspace, N02 admission/budget, the router's strategy,
+ * N03 verification): the same operations any caller uses, nothing privileged. `runRepairTask` returns the frozen, N03-verified candidate or why there is none.
+ */
+function createFoundationNovaFacade({ core, api, principal, workspace, checks = ['unit'], scratchDir, review }) {
+  const parts = core.nova.parts()
+  const store = parts.store
+  const candidates = createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir })
+  const msgOf = (r) => String(r && r.error && (r.error.message || r.error.code) || '')
+  const codeOf = (r) => String(r && r.error && r.error.code || '')
+  // N02 refuses a task whose authorized resources cannot cover any strategy as STRATEGY_REFUSED ("within the authorized resources")
+  const classify = (r) => (/BUDGET/i.test(codeOf(r)) || /budget/i.test(msgOf(r)) || (codeOf(r) === 'STRATEGY_REFUSED' && /authorized resources/i.test(msgOf(r))) ? 'budget-exceeded' : codeOf(r) === 'NO_WORKSPACE_CHANGE' ? 'no-change' : 'failed')
+  const statusOf = async (taskId) => { const s = await api.getStatus(principal, { taskId }); return s.ok ? s.data : null }
+  const candidateOfTask = (taskId) => {
+    const t = store.getTask(INTERNAL, taskId); const at = t.attempts.find((a) => a.attemptId === t.currentAttemptId)
+    return at && at.candidate ? { candidateId: at.candidate.candidateId, snapshotDigest: at.candidate.identity.snapshotDigest, manifestDigest: at.candidate.manifestDigest || null } : null
+  }
+  return Object.freeze({
+    async runRepairTask({ brief, budget, timeMs, key, onTask }) {
+      const s = await api.novaSubmit(principal, { idempotencyKey: key, workspace, prompt: brief.text, budget })
+      if (!s.ok) return { status: classify(s), reason: 'submit:' + codeOf(s) + ':' + msgOf(s).slice(0, 100) }
+      const taskId = s.data.taskId
+      onTask({ taskId })
+      let timer
+      const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), timeMs) })
+      const run = await Promise.race([api.novaRun(principal, { taskId, expectedRevision: s.data.revision }), timeout]).finally(() => clearTimeout(timer))
+      if (run.timedOut) { const st = await statusOf(taskId); if (st) await api.novaCancel(principal, { taskId, expectedRevision: st.revision }).catch(() => {}); return { status: 'failed', reason: 'time-limit', taskId } }
+      if (!run.ok) return { status: classify(run), reason: 'run:' + codeOf(run) + ':' + msgOf(run).slice(0, 100), taskId }
+      const ver = await api.novaVerify(principal, { taskId, expectedRevision: run.data.revision, checks, ...(review ? { review } : {}) })
+      if (!ver.ok) return { status: classify(ver), reason: 'verify:' + codeOf(ver) + ':' + msgOf(ver).slice(0, 100), taskId }
+      if (ver.data.verdict !== 'passed') {
+        const st = await statusOf(taskId); const t = st || {}
+        return { status: /budget/i.test(JSON.stringify(ver.data.reasons || [])) || /budget/i.test(String(t.reason || '')) ? 'budget-exceeded' : 'failed', reason: 'n03:' + String(ver.data.verdict || ver.data.awaiting) + ':' + JSON.stringify(ver.data.reasons || []).slice(0, 100), taskId }
+      }
+      const candidate = candidateOfTask(taskId)
+      if (!candidate) return { status: 'failed', reason: 'no-frozen-candidate', taskId }
+      return { status: 'ready', taskId, candidate, usage: null }
+    },
+    async complete({ taskId }) {
+      const st = await statusOf(taskId); if (!st) return { ok: false, code: 'UNKNOWN_TASK' }
+      const r = await api.novaComplete(principal, { taskId, expectedRevision: st.revision })
+      return r.ok ? { ok: true } : { ok: false, code: codeOf(r), message: msgOf(r).slice(0, 120) }
+    },
+    async cancel({ taskId }) { const st = await statusOf(taskId); if (st) await api.novaCancel(principal, { taskId, expectedRevision: st.revision }) },
+    /** Put the workspace back to the head candidate: everything the repair added is removed, everything it changed or deleted is rewritten from the head snapshot. */
+    async restore({ headCandidate }) {
+      const open = candidates.open(headCandidate)
+      const headTree = Scope.treeOf(open.manifest, open.sizeOf)
+      const tmp = fs.mkdtempSync(path.join(scratchDir || require('node:os').tmpdir(), 'nx-restore-'))
+      try {
+        const cap = Snapshot.captureSnapshot({ root: workspace, storeDir: tmp, git: false })
+        const curTree = Scope.treeOf(cap.manifest, (blob) => fs.statSync(path.join(cap.dir, 'blobs', blob)).size)
+        const diff = Scope.diffTrees(headTree, curTree)
+        const drop = [...diff.added, ...diff.renamed.map((r) => r.to)]
+        const write = [...diff.modified, ...diff.modeOnly, ...diff.deleted, ...diff.renamed.map((r) => r.from)]
+        for (const p of drop) fs.rmSync(path.join(workspace, p), { force: true })
+        for (const p of write) {
+          const e = headTree.files.get(p); const full = path.join(workspace, p)
+          fs.mkdirSync(path.dirname(full), { recursive: true }); fs.rmSync(full, { force: true })
+          if (e.type === 'symlink') fs.symlinkSync(e.target, full); else { fs.writeFileSync(full, open.readBlob(e.blob)); fs.chmodSync(full, e.mode === '100755' ? 0o755 : 0o644) }
+        }
+        const digest = Snapshot.workspaceDigest(workspace, { git: false })
+        return digest === headCandidate.snapshotDigest ? { ok: true, restored: drop.length + write.length } : { ok: false, reason: 'workspace-digest-differs-from-the-head-candidate' }
+      } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+    },
+  })
+}
+
 /** Bridge handed to the Foundation (`config.sentryHold`) before the verifier exists; bound once the shadow is created. */
 function createSentryHoldBridge() {
   let target = null
@@ -91,7 +161,7 @@ function createSentryShadow(options) {
   ledger.open()
   const cli = options.cli && typeof options.cli.capabilities === 'function' ? options.cli : Cli.createSentryCli(options.cli)
   const journal = createTaskJournalFacade({ parts })
-  const verifier = Verifier.createSentryVerifier({ cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, agents: options.agents, allowFakeEvidence: options.allowFakeEvidence, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
+  const verifier = Verifier.createSentryVerifier({ cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, triage: options.triage, agents: options.agents, allowFakeEvidence: options.allowFakeEvidence, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
   if (options.holdBridge) options.holdBridge.bind(verifier)
 
   const featureOf = (taskId) => { for (const id of ledger.listFeatures()) if (ledger.view(id).tasks.some((t) => t.taskId === taskId)) return id; return null }
@@ -105,7 +175,7 @@ function createSentryShadow(options) {
     return { task, attempt, plan }
   }
 
-  return Object.freeze({
+  const shadow = {
     verifier, ledger, cli,
     /** Register a feature (the Controller or an authenticated operator, never a request field). */
     registerFeature(args) { return verifier.registerFeature(args) },
@@ -128,13 +198,94 @@ function createSentryShadow(options) {
     verifyFinal(args) { return verifier.verifyFinal(args) },
     recover(featureId) { return verifier.recover(featureId) },
     view(featureId) { return ledger.view(featureId) },
-  })
+    /** The bounded repair lifecycle over a Nova facade (see sentry-repair.cjs). */
+    createRepair(nova, config) { return Repair.createRepairController({ shadow, nova, config }) },
+    /**
+     * The feature OWNER: an N01 task of the same workspace that carries the feature-level effects (the final Full-depth QA) and is driven, with the trusted
+     * N03/N04 calls, to completion on the exact final candidate. It never runs an executor and never changes the workspace.
+     */
+    async createOwner({ featureId, workspace, api, principal, authority }) {
+      const existing = ledger.view(featureId).owner
+      if (existing) return ok({ ...existing, replayed: true })
+      const s = await api.novaSubmit(principal, { idempotencyKey: 'sentry-owner-' + featureId.slice(3, 40), workspace, prompt: 'NEXUS FEATURE OWNER: final verification and acceptance of feature ' + featureId })
+      if (!s.ok) return fail('OWNER_SUBMIT_FAILED', String(s.error && s.error.message || 'submit failed'))
+      const t = store.getTask(INTERNAL, s.data.taskId)
+      if (t.state === 'prepared') store.transition(INTERNAL, { taskId: t.taskId, expectedRevision: t.revision, attemptId: t.currentAttemptId, expectedAttemptRevision: t.attempts.find((a) => a.attemptId === t.currentAttemptId).revision, opKey: 'sentry-owner-executing', to: 'executing' })
+      const b = verifier.bindOwner({ featureId, taskId: t.taskId, attemptId: t.currentAttemptId, authority: authority || { kind: 'controller' } })
+      return b.ok ? ok({ taskId: t.taskId, attemptId: t.currentAttemptId }) : b
+    },
+    /** Drive the owner to a COMPLETE N01 task on the workspace's current content (which must be the final candidate), then record the feature acceptance. */
+    async acceptFeature({ featureId, authority, implementerAgentId, core: c = core, api, principal }) {
+      const v = ledger.view(featureId)
+      if (!v.owner) return fail('NO_OWNER_TASK', 'the feature has no owner task')
+      if (!v.finalDone) return fail('FINAL_QA_NOT_ACCEPTED', 'the final Full-depth verification has no accepted evidence yet')
+      // nothing is driven (the owner is never completed) while anything still blocks acceptance, and only on the exact final candidate content
+      const blockers = verifier.acceptanceBlockers(featureId)
+      if (blockers.length) return fail('ACCEPTANCE_BLOCKED', 'the feature cannot be accepted yet: ' + blockers.join(', '), { blockers })
+      try { const root = store.getTask(INTERNAL, v.owner.taskId).workspace.root; if (Snapshot.workspaceDigest(root, { git: false }) !== v.completed.headCandidate.snapshotDigest) return fail('WORKSPACE_NOT_FINAL_CANDIDATE', 'the workspace is not the final candidate: the owner would complete on other content') } catch (error) { return fail('WORKSPACE_NOT_CAPTURABLE', 'the workspace could not be digested: ' + String(error && error.message).slice(0, 100)) }
+      // the owner changes nothing, so the implementer identity is the one the feature's own tasks were verified under (read from their journals)
+      let agentId = implementerAgentId
+      if (!agentId) for (const t of v.tasks) { try { const pl = store.getTask(INTERNAL, t.taskId).verifications.find((x) => x.implementerAgentId); if (pl) { agentId = pl.implementerAgentId; break } } catch { /* next */ } }
+      const driven = await driveOwner({ core: c, taskId: v.owner.taskId, implementerAgentId: agentId, api, principal })
+      if (!driven.ok) return driven
+      return verifier.acceptFeature({ featureId, authority: authority || { kind: 'controller' }, ownerCandidate: driven.data.candidate })
+    },
+  }
+  return Object.freeze(shadow)
+}
+
+/** N03 → N04 for the owner task with the trusted calls the Foundation itself uses (no executor, no review: nothing was executed or changed). Idempotent. */
+async function driveOwner({ core, taskId, implementerAgentId, api, principal }) {
+  const { store, verifier } = core.nova.parts()
+  const view = () => store.getTask(INTERNAL, taskId)
+  const attemptOf = (t) => t.attempts.find((a) => a.attemptId === t.currentAttemptId)
+  let t = view()
+  if (t.state === 'complete') return ok({ candidate: { candidateId: attemptOf(t).candidate.candidateId, snapshotDigest: attemptOf(t).candidate.identity.snapshotDigest, manifestDigest: attemptOf(t).candidate.manifestDigest || null } })
+  if (t.state === 'executing') { const cap = verifier.captureCandidate(INTERNAL, { taskId, attemptId: t.currentAttemptId, git: false }); if (!cap.ok) return fail('OWNER_CAPTURE_REFUSED', String(cap.reason || cap.message || 'capture refused')); t = view() }
+  if (t.state === 'candidate_frozen') { store.transition(INTERNAL, { taskId, expectedRevision: t.revision, attemptId: t.currentAttemptId, expectedAttemptRevision: attemptOf(t).revision, opKey: 'owner-to-verifying', to: 'verifying' }); t = view() }
+  if (t.state === 'verifying') {
+    const cand = attemptOf(t).candidate
+    let plan = t.verifications.filter((v) => v.candidateId === cand.candidateId).pop()
+    if (!plan) { const pl = verifier.plan(INTERNAL, { taskId, attemptId: t.currentAttemptId, implementerAgentId, idempotencyKey: 'owner-plan-' + cand.candidateId, checks: [] }); if (!pl.ok) return fail('OWNER_PLAN_REFUSED', String(pl.reason || pl.message)); t = view(); plan = t.verifications.find((v) => v.planId === pl.planId) }
+    if (!plan.verdict) {
+      for (const check of plan.checks) { const st = verifier.checkStates(INTERNAL, taskId, plan.planId).find((x) => x.checkId === check.checkId); if (!st || st.state === 'missing') await verifier.runCheck(INTERNAL, { taskId, planId: plan.planId, checkId: check.checkId }) }
+      const fin = verifier.finalize(INTERNAL, { taskId, planId: plan.planId }); if (!fin.ok) return fail('OWNER_VERDICT_NOT_READY', String(fin.reason || fin.message))
+      t = view(); plan = t.verifications.find((v) => v.planId === plan.planId)
+    }
+    if (plan.verdict.outcome !== 'passed') return fail('OWNER_NOT_VERIFIED', 'the owner task N03 verification did not pass: ' + plan.verdict.outcome)
+    store.transition(INTERNAL, { taskId, expectedRevision: t.revision, attemptId: t.currentAttemptId, expectedAttemptRevision: attemptOf(t).revision, opKey: 'owner-after-verdict-' + plan.planId, to: 'reviewing_or_exempt' }); t = view()
+  }
+  const st = await api.getStatus(principal, { taskId })
+  if (!st.ok) return fail('OWNER_STATUS_FAILED', 'the owner task status could not be read')
+  const done = await api.novaComplete(principal, { taskId, expectedRevision: st.data.revision })
+  if (!done.ok) return fail('OWNER_COMPLETION_DENIED', String(done.error && (done.error.message + ' ' + JSON.stringify(done.error.details || {}))).slice(0, 300))
+  t = view(); const c = attemptOf(t).candidate
+  return ok({ candidate: { candidateId: c.candidateId, snapshotDigest: c.identity.snapshotDigest, manifestDigest: c.manifestDigest || null } })
 }
 
 /**
- * The runtime-side import configuration. Scrubbing the host environment proves nothing: the Sentry runtime lives in a Lima guest and `limactl
- * shell` forwards no host variable. The probe reads the GUEST's environment (read-only, one fixed command) and reports `unset`, `0`, `1` or
- * `unknown`. The verifier accepts only `unset`/`0` AND requires `hashVersion 2` in every result.
+ * The runtime-side import configuration. Scrubbing the host environment proves nothing: the Sentry runtime may live behind a VM boundary and a host
+ * variable never crosses it. A probe therefore asks the RUNTIME's own side (read-only, one fixed question) and reports `unset`, `0`, `1` or `unknown`. The
+ * verifier accepts only `unset`/`0` AND requires `hashVersion 2` in every result.
+ *
+ * `createRuntimeProbe` is backend-neutral: `readEnvironment` is supplied by the composition root for whichever backend runs Sentry and answers with the raw
+ * value of SENTRY_IMPORT_INCLUDE_ALL as seen by the runtime ({ present:false } | { present:true, value } ), or throws/returns nothing when it cannot tell.
+ */
+function createRuntimeProbe({ readEnvironment, via = 'runtime' }) {
+  if (typeof readEnvironment !== 'function') throw new Error('a runtime probe needs a readEnvironment function')
+  return async function probe() {
+    let r
+    try { r = await readEnvironment() } catch { return { includeAllImport: 'unknown', via } }
+    if (!r || typeof r !== 'object') return { includeAllImport: 'unknown', via }
+    if (r.present === false) return { includeAllImport: 'unset', via }
+    if (r.present === true && typeof r.value === 'string' && r.value !== '') return { includeAllImport: r.value.slice(0, 12), via }
+    return { includeAllImport: 'unknown', via }
+  }
+}
+
+/**
+ * DEVELOPMENT-ONLY adapter for the previous (Lima) backend, kept so the P1 conformance harness keeps working. It is NOT part of the backend-independent
+ * integration: nothing in the verifier, ledger, repair or acceptance code calls it, and the Native VZ backend supplies its own `readEnvironment`.
  */
 function createLimaRuntimeProbe({ instance, limactl = 'limactl', run, timeoutMs = 20000 }) {
   if (typeof instance !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(instance)) throw new Error('invalid Lima instance name')
@@ -156,4 +307,4 @@ function createLimaRuntimeProbe({ instance, limactl = 'limactl', run, timeoutMs 
   }
 }
 
-module.exports = { createSnapshotCandidateSource, createTaskJournalFacade, createSentryHoldBridge, createSentryShadow, createLimaRuntimeProbe }
+module.exports = { createFoundationNovaFacade, driveOwner, createSnapshotCandidateSource, createTaskJournalFacade, createSentryHoldBridge, createSentryShadow, createRuntimeProbe, createLimaRuntimeProbe }

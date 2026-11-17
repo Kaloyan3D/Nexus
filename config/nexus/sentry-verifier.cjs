@@ -29,6 +29,7 @@ const C = require('./sentry-contract.cjs')
 const Scope = require('./sentry-scope.cjs')
 const Policy = require('./sentry-policy.cjs')
 const Ledger = require('./sentry-ledger.cjs')
+const Triage = require('./sentry-triage.cjs')
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n)
@@ -36,7 +37,7 @@ const ok = (data) => ({ ok: true, data })
 const fail = (code, message, details, retryable = false) => ({ ok: false, code, message, ...(details ? { details } : {}), retryable })
 const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms))
 const DEFAULT_TIMING = Object.freeze({ pollMs: 1000, monitorDeadlineMs: 2 * 60 * 60 * 1000, runTimeoutMs: 90 * 60 * 1000, readRetries: 4, settleAttempts: 6, settleMs: 500, cancelWaitMs: 60000, maxStatusErrors: 8 })
-const KINDS = Object.freeze({ plan: 'sentry-verification-plan', outcome: 'sentry-verification-outcome', effect: { 'project-add': 'sentry-project-add', 'project-update': 'sentry-project-update', 'run-start': 'sentry-run-start', 'run-cancel': 'sentry-run-cancel' } })
+const KINDS = Object.freeze({ plan: 'sentry-verification-plan', outcome: 'sentry-verification-outcome', retest: 'sentry-retest-outcome', effect: { 'project-add': 'sentry-project-add', 'project-update': 'sentry-project-update', 'run-start': 'sentry-run-start', 'run-retest': 'sentry-run-retest', 'run-cancel': 'sentry-run-cancel' } })
 
 function createSentryVerifier(options) {
   const { cli, ledger, candidates } = options
@@ -49,6 +50,8 @@ function createSentryVerifier(options) {
   const agents = options.agents || ['opencode']
   if (!Array.isArray(agents) || agents.length === 0 || agents.some((a) => !C.AGENTS.includes(a))) throw new Error('invalid agent set')
   const timing = { ...DEFAULT_TIMING, ...(options.timing || {}) }
+  const triageNorm = Triage.normalizeConfig(options.triage)
+  if (!triageNorm.ok) throw new Error('invalid triage policy: ' + triageNorm.problems.join('; '))
   const sleep = options.sleep || sleepReal
   const faultPoint = options.faultPoint || (() => {})
   const holderBase = options.holder || 'nexus-controller'
@@ -57,7 +60,7 @@ function createSentryVerifier(options) {
   const skipAgentReadiness = options.skipAgentReadiness === true
   if (skipAgentReadiness && !allowFakeEvidence) throw new Error('skipAgentReadiness is a development option and needs allowFakeEvidence (fake agents) to be enabled')
   const runtimeProbe = options.runtimeProbe || null
-  const stats = { plans: 0, imports: 0, reuses: 0, runsStarted: 0, reconciliations: 0, holds: 0, evidence: 0, cliCalls: 0 }
+  const stats = { plans: 0, imports: 0, reuses: 0, runsStarted: 0, retests: 0, reconciliations: 0, holds: 0, evidence: 0, cliCalls: 0 }
   let seqCounter = 0
   const treeCache = new Map()
 
@@ -69,15 +72,17 @@ function createSentryVerifier(options) {
     const tree = Scope.treeOf(opened.manifest, opened.sizeOf)
     const imported = Scope.importedTree(tree)
     const graph = Scope.buildGraph(tree, opened.readBlob)
-    const value = { opened, tree, imported, graph, expectedHash: Scope.expectedContentHash(imported) }
+    const value = { opened, tree, imported, graph, expectedHash: Scope.expectedContentHash(imported), modeDigest: Scope.modeDigestOf(imported), treeDigest: Scope.treeDigestOf(opened.manifest) }
     treeCache.set(key, value)
     return value
   }
   const candidateOf = (c) => ({ candidateId: c.candidateId, snapshotDigest: c.snapshotDigest, manifestDigest: c.manifestDigest || null })
 
   // ── journal facade (optional) ───────────────────────────────────────────────────────────────────────────────────────────────
-  const observe = (a, kind, opKey, payload) => { if (journal && a.taskId) { try { journal.observe({ taskId: a.taskId, attemptId: a.attemptId, kind, opKey, payload, candidateId: a.candidate.candidateId }) } catch (error) { return { error: clip(error && error.message, 160) } } } return null }
-  const jBegin = (a, opKey, kind, params) => (journal && a.taskId ? journal.beginEffect({ taskId: a.taskId, attemptId: a.attemptId, opKey: 'sj-' + opKey + '-i', kind: KINDS.effect[kind], params, candidateId: a.candidate.candidateId }) : null)
+  /** The N01 journal only accepts an effect/observation that names a candidate the TASK ATTEMPT has: the feature owner's attempt has none (its candidate is frozen only at acceptance). */
+  const candidateFor = (a) => (a.ownerBacked ? undefined : a.candidate.candidateId)
+  const observe = (a, kind, opKey, payload) => { if (journal && a.taskId) { try { journal.observe({ taskId: a.taskId, attemptId: a.attemptId, kind, opKey, payload, candidateId: candidateFor(a) }) } catch (error) { return { error: clip(error && error.message, 160) } } } return null }
+  const jBegin = (a, opKey, kind, params) => (journal && a.taskId ? journal.beginEffect({ taskId: a.taskId, attemptId: a.attemptId, opKey: 'sj-' + opKey + '-i', kind: KINDS.effect[kind], params, candidateId: candidateFor(a) }) : null)
   const jSettle = (a, opKey, handle, outcome, result, reason) => { if (journal && a.taskId && handle) journal.settleEffect({ taskId: a.taskId, attemptId: a.attemptId, opId: handle.opId, opKey: 'sj-' + opKey + '-o', outcome, result, reason }) }
   /** The task journal admits no effect while the task is held (an uncertain effect) or in a state that admits none. Only tasks carry a journal; the final QA does not. */
   const EFFECT_STATES = ['executing', 'candidate_frozen', 'verifying', 'reviewing_or_exempt']
@@ -117,6 +122,7 @@ function createSentryVerifier(options) {
     if (v.attempts[key]) return ok({ plan: v.attempts[key], replayed: true })
     if (!v.tasks.some((t) => t.taskId === input.taskId)) return fail('TASK_NOT_REGISTERED', 'the task is not part of this feature')
     if (v.accepted.some((a) => a.taskId === input.taskId)) return fail('TASK_ALREADY_ACCEPTED', 'this task already has an accepted candidate')
+    if (v.abandoned[input.taskId]) return fail('TASK_ABANDONED', 'this task was abandoned (an ended, unsuccessful repair cycle): it is never verified or accepted')
     const standalone = featureStandalone(input.featureId)
     const cand = candidateOf(input.candidate)
     let material
@@ -138,7 +144,7 @@ function createSentryVerifier(options) {
       const d = scope.changed
       const paths = [...d.added, ...d.modified, ...d.deleted, ...d.renamed.map((r) => r.to), ...d.modeOnly]
       let changedBytes = 0; for (const p of [...d.added, ...d.modified, ...d.renamed.map((r) => r.to)]) changedBytes += (material.tree.files.get(p) || {}).size || 0
-      diff = { known: true, paths, deleted: d.deleted.length + d.renamed.length, changedBytes }
+      diff = { known: true, paths, deleted: d.deleted.length + d.renamed.length, changedBytes, modeChanged: (scope.permissionChanged || []).length }
     }
     const decision = Policy.selectProfile({ position: { kind: positionKind }, prompt: input.prompt || '', diff, scope: positionKind === 'feature-subsequent' ? scope : null }, { config: options.policy })
     const profile = decision.profile
@@ -147,10 +153,10 @@ function createSentryVerifier(options) {
     const targeted = profile.mode === 'targeted'
     const body = {
       mode: profile.mode, depth: profile.depth, agents: chosenAgents, timeoutMs: input.timeoutMs || timing.runTimeoutMs, allowFakeEvidence,
-      scope: scope ? { baselineKnown: scope.baselineKnown, unsafe: scope.unsafe, changed: { added: scope.changed.added.slice(0, 100), modified: scope.changed.modified.slice(0, 100), deleted: scope.changed.deleted.slice(0, 100), renamed: scope.changed.renamed.slice(0, 50), modeOnly: scope.changed.modeOnly.slice(0, 50) }, impacted: scope.impacted.slice(0, 100), paths: targeted ? scope.paths : [], broadened: scope.broadened, importedChanges: scope.importedChanges, excludedOnly: scope.excludedOnly, digest: scope.digest } : null,
+      scope: scope ? { baselineKnown: scope.baselineKnown, unsafe: scope.unsafe, changed: { added: scope.changed.added.slice(0, 100), modified: scope.changed.modified.slice(0, 100), deleted: scope.changed.deleted.slice(0, 100), renamed: scope.changed.renamed.slice(0, 50), modeOnly: scope.changed.modeOnly.slice(0, 50) }, permissionChanged: (scope.permissionChanged || []).slice(0, 50), impacted: scope.impacted.slice(0, 100), paths: targeted ? scope.paths : [], broadened: scope.broadened, importedChanges: scope.importedChanges, excludedOnly: scope.excludedOnly, digest: scope.digest } : null,
       risk: decision.risk, escalations: decision.escalations, rationale: decision.rationale, excludedFromImport: material.imported.excluded.length, importedFiles: material.imported.files.size,
     }
-    ledger.append(input.featureId, 'plan_recorded', { attemptKey: key, taskId: input.taskId, attemptId: input.attemptId, candidate: cand, expectedHash: material.expectedHash, positionKind, profile: profile.id, policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: baseline ? { candidateId: baseline.candidateId, snapshotDigest: baseline.snapshotDigest } : null, plan: body }, 'plan-' + sha256(key).slice(0, 40))
+    ledger.append(input.featureId, 'plan_recorded', { attemptKey: key, taskId: input.taskId, attemptId: input.attemptId, candidate: cand, expectedHash: material.expectedHash, modeDigest: material.modeDigest, treeDigest: material.treeDigest, positionKind, profile: profile.id, policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: baseline ? { candidateId: baseline.candidateId, snapshotDigest: baseline.snapshotDigest } : null, plan: body }, 'plan-' + sha256(key).slice(0, 40))
     stats.plans += 1
     const a = ledger.view(input.featureId).attempts[key]
     observe({ taskId: input.taskId, attemptId: input.attemptId, candidate: cand }, KINDS.plan, 'sv-plan-' + sha256(key).slice(0, 24), { schema: 'nexus.sentry-verification-plan/1', featureId: input.featureId, candidateId: cand.candidateId, profile: profile.id, policyVersion: decision.policyVersion, positionKind, escalations: decision.escalations.slice(0, 10), baselineCandidateId: baseline ? baseline.candidateId : null, scopeDigest: body.scope && body.scope.digest, pathCount: body.scope ? body.scope.paths.length : 0 })
@@ -175,7 +181,7 @@ function createSentryVerifier(options) {
     const have = new Map((al.data.agents || []).map((x) => [x.id, x]))
     const missing = skipAgentReadiness ? [] : a.plan.agents.filter((id) => !(have.get(id) && have.get(id).configured === true))
     if (missing.length) return fail('AGENT_NOT_CONFIGURED', 'a requested agent is not configured in Sentry: ' + missing.join(','), { missing })
-    if (!runtimeProbe) return fail('RUNTIME_CONFIG_UNVERIFIED', 'the runtime-side import configuration cannot be verified: no runtime probe is configured (the host environment says nothing about the Lima guest)')
+    if (!runtimeProbe) return fail('RUNTIME_CONFIG_UNVERIFIED', 'the runtime-side import configuration cannot be verified: no runtime probe is configured (the host environment says nothing about the environment of the runtime itself)')
     let probe
     try { probe = await runtimeProbe() } catch (error) { return fail('RUNTIME_CONFIG_UNVERIFIED', 'the runtime probe failed: ' + clip(error && error.message, 120), {}, true) }
     if (!probe || !['unset', '0'].includes(String(probe.includeAllImport))) return fail('RUNTIME_CONFIG_INCOMPATIBLE', 'SENTRY_IMPORT_INCLUDE_ALL is not unset/0 in the Sentry runtime (' + clip(probe && probe.includeAllImport, 12) + '): revision hashes would not be hashVersion 2', { includeAllImport: probe ? probe.includeAllImport : null })
@@ -204,12 +210,12 @@ function createSentryVerifier(options) {
   function release(featureId, holder) { activeHolders.delete(holder); try { ledger.append(featureId, 'lease_released', { holder }) } catch { /* an unresolved effect keeps the lease by rule */ } }
 
   // ── effects ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  function intend(featureId, holder, a, opKey, kind, params, pre, nonce) {
+  function intend(featureId, holder, a, opKey, kind, params, pre, nonce, extra) {
     // the task journal may refuse (held task, a state that admits no effect): then NOTHING is recorded and nothing is called
     let handle
     try { handle = jBegin(a, opKey, kind, { opKey, featureId, attemptKey: a.key, ...params }) } catch (error) { throw Object.assign(new Error('the task journal refuses the effect: ' + clip(error && error.message, 160)), { name: 'JournalRefusal' }) }
     faultPoint('verifier:after-journal-intent:' + kind)
-    ledger.append(featureId, 'effect_intent', { opKey, kind, attemptKey: a.key, holder, params, pre, ...(nonce ? { nonce } : {}) })
+    ledger.append(featureId, 'effect_intent', { opKey, kind, attemptKey: a.key, holder, params, pre, ...(nonce ? { nonce } : {}), ...(extra || {}) })
     faultPoint('verifier:after-intent:' + kind)
     return handle
   }
@@ -299,8 +305,31 @@ function createSentryVerifier(options) {
         if (fresh.length > 0) return { verdict: 'unknown', facts: { reason: 'new-runs-without-the-nonce', count: fresh.length } }
         continue
       }
+      if (e.kind === 'run-retest') {
+        // a retest carries no correlation nonce (Sentry 2.0.1): it is reconciled from the run history by its EXACT item set and agent selection; anything else is ambiguous and held
+        const t = v.retests[e.retestKey]
+        if (!t) return { verdict: 'unknown', facts: { reason: 'unknown-retest' } }
+        const l = await read(() => cli.runList(v.projectId))
+        if (l.kind !== 'ok') continue
+        observed = true
+        const before = new Set(e.pre.runIds || [])
+        const fresh = (l.data.runs || []).filter((r) => !before.has(r.runId))
+        const want = t.items.map((x) => x.runId + ':' + x.findingId).sort().join(',')
+        const matched = []
+        for (const r of fresh) {
+          const s = await read(() => cli.runShow(r.runId))
+          if (s.kind !== 'ok') { matched.push({ runId: r.runId, unreadable: true }); continue }
+          const rt = s.data.run && s.data.run.configuration && s.data.run.configuration.retest
+          if (rt && Array.isArray(rt.items) && rt.who === t.who && rt.items.map((x) => String(x.sourceRunId) + ':' + String(x.findingId)).sort().join(',') === want) matched.push({ runId: r.runId, status: r.status })
+        }
+        if (matched.length === 1 && !matched[0].unreadable) return { verdict: 'done', facts: { runId: matched[0].runId, status: matched[0].status, matchedBy: 'retest-items', newRuns: fresh.length } }
+        if (matched.length > 1) return { verdict: 'unknown', facts: { reason: 'several-runs-match-the-retest-items', count: matched.length } }
+        if (matched.some((m) => m.unreadable)) return { verdict: 'unknown', facts: { reason: 'a-new-run-could-not-be-read' } }
+        if (fresh.length > 0) return { verdict: 'unknown', facts: { reason: 'new-runs-that-are-not-this-retest', count: fresh.length } }
+        continue
+      }
       if (e.kind === 'run-cancel') {
-        const run = Object.values(v.runs).find((x) => x.attemptKey === e.attemptKey)
+        const run = (e.params && e.params.runId && v.runs[e.params.runId]) || Object.values(v.runs).find((x) => x.attemptKey === e.attemptKey)
         if (!run) return { verdict: 'unknown', facts: { reason: 'no-run' } }
         const s = await read(() => cli.runStatus(run.runId))
         if (s.kind === 'ok') observed = true
@@ -311,7 +340,7 @@ function createSentryVerifier(options) {
     // Sentry could not be read at all: nothing was learned, so nothing is concluded (neither done, not-done nor a hold)
     if (!observed) return { verdict: 'unobservable', facts: { reason: 'sentry-could-not-be-observed' } }
     // run-start with nothing new after the settle window: Sentry has no idempotency key, so this is NOT proof it did not start
-    return { verdict: 'unknown', facts: { reason: e.kind === 'run-start' ? 'no-matching-run-observed-absence-is-not-proof' : 'not-observable' } }
+    return { verdict: 'unknown', facts: { reason: e.kind === 'run-start' || e.kind === 'run-retest' ? 'no-matching-run-observed-absence-is-not-proof' : 'not-observable' } }
   }
 
   /** Reconcile one uncertain effect under the lease. Resolves it in the ledger only on an unambiguous observation, else holds. */
@@ -331,25 +360,33 @@ function createSentryVerifier(options) {
 
   const heldResult = (a, e, r) => (r.deferred ? fail('SENTRY_UNAVAILABLE', 'Sentry could not be observed to settle an uncertain ' + e.kind + '; the effect stays unresolved under the lease and is reconciled when Sentry is reachable', { opKey: e.opKey, kind: e.kind }, true) : fail('HELD_FOR_OPERATOR', 'The outcome of a Sentry ' + e.kind + ' is uncertain and cannot be established from observation (' + (r.facts.reason || 'unknown') + '); the task is held for authenticated operator resolution. Nothing was retried.', { opKey: e.opKey, kind: e.kind, facts: r.facts, attemptKey: a.key }))
 
+  /** Exclusive ownership: Sentry's current revision is the one the ledger recorded and Sentry holds no revision Nexus never recorded. Returns a failure (and a hold) or null. */
+  async function checkOwnership(featureId, a) {
+    const v = ledger.view(featureId)
+    const obs = await observeRevisions(v.projectId)
+    if (!obs.ok) return fail('SENTRY_UNAVAILABLE', 'the project revisions could not be read (' + obs.cause + ')', {}, true)
+    if (v.currentRevisionId && obs.currentRevisionId !== v.currentRevisionId) {
+      ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'sentry-current-revision-changed-outside-nexus' })
+      stats.holds += 1
+      return fail('SENTRY_PROJECT_CHANGED', 'the Sentry project\'s current revision is not the one Nexus recorded: it was changed outside Nexus (exclusive ownership is broken); held for the operator', { recorded: v.currentRevisionId, observed: obs.currentRevisionId })
+    }
+    const knownIds = new Set(Object.keys(v.revisions))
+    const stray = obs.revisions.filter((r) => !knownIds.has(r.revisionId))
+    if (stray.length) { ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'unrecorded-sentry-revisions:' + stray.length }); stats.holds += 1; return fail('SENTRY_PROJECT_CHANGED', 'Sentry holds revisions Nexus did not record (' + stray.length + '); held for the operator', { count: stray.length }) }
+    return null
+  }
+
   // ── revision binding ────────────────────────────────────────────────────────────────────────────────────────────────────────
   async function ensureRevision(featureId, holder, a) {
     let v = ledger.view(featureId)
     const material = materialOf(a.candidate)
     // the feature is bound to one revision store: the revision Sentry holds must still be the one the ledger believes it holds
     if (v.projectId) {
-      const obs = await observeRevisions(v.projectId)
-      if (!obs.ok) return fail('SENTRY_UNAVAILABLE', 'the project revisions could not be read (' + obs.cause + ')', {}, true)
-      if (v.currentRevisionId && obs.currentRevisionId !== v.currentRevisionId) {
-        ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'sentry-current-revision-changed-outside-nexus' })
-        stats.holds += 1
-        return fail('SENTRY_PROJECT_CHANGED', 'the Sentry project\'s current revision is not the one Nexus recorded: it was changed outside Nexus (exclusive ownership is broken); held for the operator', { recorded: v.currentRevisionId, observed: obs.currentRevisionId })
-      }
-      const knownIds = new Set(Object.keys(v.revisions))
-      const stray = obs.revisions.filter((r) => !knownIds.has(r.revisionId))
-      if (stray.length) { ledger.append(featureId, 'hold_marked', { attemptKey: a.key, reason: 'unrecorded-sentry-revisions:' + stray.length }); stats.holds += 1; return fail('SENTRY_PROJECT_CHANGED', 'Sentry holds revisions Nexus did not record (' + stray.length + '); held for the operator', { count: stray.length }) }
+      const own = await checkOwnership(featureId, a); if (own) return own
       const current = v.revisions[v.currentRevisionId]
-      if (current && current.hashMatches !== false && current.expectedHash === material.expectedHash) {
-        ledger.append(featureId, 'revision_reused', { attemptKey: a.key, revisionId: v.currentRevisionId })
+      // Sentry's contentHash ignores file modes: reuse needs the SAME hash AND the same executable-permission digest (an unchanged hash is not unchanged behavior)
+      if (current && current.hashMatches !== false && current.expectedHash === material.expectedHash && (current.modeDigest || null) === material.modeDigest) {
+        ledger.append(featureId, 'revision_reused', { attemptKey: a.key, revisionId: v.currentRevisionId, modeDigest: material.modeDigest })
         stats.reuses += 1
         return ok({ revisionId: v.currentRevisionId, reused: true })
       }
@@ -407,7 +444,7 @@ function createSentryVerifier(options) {
     const v = ledger.view(featureId)
     if (!v.projectId && facts.projectId) ledger.append(featureId, 'project_bound', { projectId: facts.projectId })
     const matches = facts.contentHash === material.expectedHash
-    ledger.append(featureId, 'revision_bound', { attemptKey: a.key, projectId: ledger.view(featureId).projectId, revisionId: facts.revisionId, contentHash: facts.contentHash, expectedHash: material.expectedHash, hashMatches: matches, source: kind })
+    ledger.append(featureId, 'revision_bound', { attemptKey: a.key, projectId: ledger.view(featureId).projectId, revisionId: facts.revisionId, contentHash: facts.contentHash, expectedHash: material.expectedHash, hashMatches: matches, modeDigest: material.modeDigest, source: kind })
     faultPoint('verifier:after-revision-bound')
     if (!matches) return fail('REVISION_HASH_MISMATCH', 'the revision Sentry created has a contentHash different from the one Nexus computed for the candidate: the import is not the candidate; no run was started', { revisionId: facts.revisionId })
     return ok({ revisionId: facts.revisionId, reused: false })
@@ -560,6 +597,7 @@ function createSentryVerifier(options) {
         const run = v.runs[runId]
         if (!C.TERMINAL_RUN.includes(run.status)) { const r = await monitor(featureId, holder, a, runId); if (!r.ok) return finishFailure(featureId, a, r); continue }
         if (!a.evidence) { const r = await ingest(featureId, a, runId); if (!r.ok) return r; continue }
+        triageRun(featureId, runId)
         const ev = a.evidence
         conclude(featureId, a, ev.accepted ? 'evidence-accepted' : ev.outcome === 'evidence-unavailable' ? 'evidence-unavailable' : 'evidence-rejected', ev.accepted ? 'bound, complete, trustworthy evidence of class ' + ev.evidenceClass : 'terminal run outcome ' + ev.outcome + ': ' + (ev.reasons || []).slice(0, 4).join(','))
       }
@@ -611,8 +649,8 @@ function createSentryVerifier(options) {
     if (!journal || typeof journal.taskState !== 'function') return fail('NO_TASK_AUTHORITY', 'completion needs the task journal to confirm every task\'s state')
     const v = ledger.view(featureId)
     if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
-    const taskStates = v.tasks.map((t) => ({ taskId: t.taskId, state: journal.taskState(t.taskId) }))
-    try { ledger.append(featureId, 'feature_completed', { authority: { kind: authority.kind, ...(authority.operatorId ? { operatorId: String(authority.operatorId) } : {}) }, taskStates }, 'feature-completed') } catch (error) { return fail('COMPLETION_REFUSED', clip(error.message, 200), { taskStates }) }
+    const taskStates = v.tasks.filter((t) => !v.abandoned[t.taskId]).map((t) => ({ taskId: t.taskId, state: journal.taskState(t.taskId) }))
+    try { ledger.append(featureId, 'feature_completed', { authority: { kind: authority.kind, ...(authority.operatorId ? { operatorId: String(authority.operatorId) } : {}) }, taskStates }, 'feature-completed-' + v.reopened) } catch (error) { return fail('COMPLETION_REFUSED', clip(error.message, 200), { taskStates }) }
     return ok({ featureId, finalRequired: true })
   }
 
@@ -628,7 +666,8 @@ function createSentryVerifier(options) {
     if (!v.attempts[key]) {
       let material; try { material = materialOf(head) } catch (error) { return fail('CANDIDATE_UNREADABLE', 'the head candidate cannot be opened: ' + clip(error && error.message, 120)) }
       const decision = Policy.selectProfile({ position: { kind: 'feature-final', completionAuthoritative: true }, prompt: '', diff: { known: false, paths: [], deleted: 0 } }, { config: options.policy })
-      ledger.append(featureId, 'plan_recorded', { attemptKey: key, taskId: null, attemptId: 'final-' + n, candidate: head, expectedHash: material.expectedHash, positionKind: 'feature-final', profile: 'full-full', policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: null, plan: { mode: 'full', depth: 'full', agents: finalAgents || agents, timeoutMs: timeoutMs || timing.runTimeoutMs, allowFakeEvidence, scope: null, risk: decision.risk, escalations: [], rationale: decision.rationale } })
+      const owner = v.owner
+      ledger.append(featureId, 'plan_recorded', { attemptKey: key, taskId: owner ? owner.taskId : null, attemptId: owner ? owner.attemptId : 'final-' + n, candidate: head, expectedHash: material.expectedHash, modeDigest: material.modeDigest, treeDigest: material.treeDigest, positionKind: 'feature-final', profile: 'full-full', policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: null, plan: { mode: 'full', depth: 'full', agents: finalAgents || agents, timeoutMs: timeoutMs || timing.runTimeoutMs, allowFakeEvidence, scope: null, risk: decision.risk, escalations: [], rationale: decision.rationale } })
       stats.plans += 1
     }
     return advance(featureId, key)
@@ -646,9 +685,13 @@ function createSentryVerifier(options) {
       if (rec.resolved) report.reconciled.push({ opKey: e.opKey, kind: e.kind, verdict: rec.verdict }); else report.held.push({ opKey: e.opKey, kind: e.kind, reason: rec.facts.reason, deferred: rec.deferred === true })
       // adopting a reconciled run-start registers the run
       v = ledger.view(featureId); const ef = v.effects[e.opKey]; const a = v.attempts[ef.attemptKey]
+      if (rec.resolved && rec.verdict === 'done' && ef.kind === 'run-retest' && !Object.values(v.runs).some((x) => x.opKey === ef.opKey)) ledger.append(featureId, 'retest_run_registered', { retestKey: ef.retestKey, runId: rec.facts.runId, opKey: ef.opKey, status: String(rec.facts.status || 'agents_running') })
       if (rec.resolved && rec.verdict === 'done' && ef.kind === 'run-start' && !Object.values(v.runs).some((x) => x.opKey === ef.opKey)) ledger.append(featureId, 'run_registered', { attemptKey: a.key, runId: rec.facts.runId, revisionId: a.revisionId, mode: a.plan.mode, depth: a.plan.depth, opKey: ef.opKey, status: String(rec.facts.status || 'agents_running') })
       if (rec.resolved && rec.verdict === 'done' && (ef.kind === 'project-update' || ef.kind === 'project-add') && !v.revisions[rec.facts.revisionId]) { const material = materialOf(a.candidate); bindObserved(featureId, a, ef.kind, rec.facts, material) }
     }
+    v = ledger.view(featureId)
+    // a crash between recording evidence and triaging its findings: triage is idempotent, so finish it
+    for (const runId of new Set(Object.values(v.findings).filter((f) => !f.triage).map((f) => f.runId))) triageRun(featureId, runId)
     v = ledger.view(featureId)
     if (v.unresolvedEffects.length === 0) {
       for (const a of Object.values(v.attempts)) {
@@ -659,6 +702,9 @@ function createSentryVerifier(options) {
         const r = await advance(featureId, a.key)
         report.resumed.push({ attemptKey: a.key, ok: r.ok, code: r.ok ? null : r.code, disposition: r.ok ? r.data.disposition : null })
       }
+      v = ledger.view(featureId)
+      // a retest already running in Sentry is resumed (read-only polling and ingestion); a merely planned one waits for its caller
+      for (const k of v.retestOrder) { const t = v.retests[k]; if (t.conclusion || !t.runId) continue; const r = await resumeRetest(featureId, k); report.resumed.push({ retestKey: k, ok: r.ok, code: r.ok ? null : r.code }) }
       v = ledger.view(featureId)
       freeStaleLease(featureId)
     }
@@ -687,7 +733,261 @@ function createSentryVerifier(options) {
     return ok({ resolved: true })
   }
 
-  return Object.freeze({ registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
+  // ═══ P2 ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // ── findings triage (Controller-owned policy; every finding stays visible; never a merged verdict) ───────────────────────────
+  function safeAppend(featureId, type, body, opKey, code) {
+    try { return ok(ledger.append(featureId, type, body, opKey)) } catch (error) { if (error && error.name === 'LedgerError') return fail(code || 'LEDGER_REFUSED', clip(error.message, 240), { code: error.code }); throw error }
+  }
+  /** Triage the findings of one run (idempotent). Duplicates are judged within the run; recurrence is judged against every earlier finding. */
+  function triageRun(featureId, runId) {
+    const v = ledger.view(featureId)
+    const batch = Object.values(v.findings).filter((f) => f.runId === runId)
+    const pending = batch.filter((f) => !f.triage)
+    if (!pending.length) return { triaged: 0 }
+    const verdicts = Triage.triage(batch.map((f) => ({ ...f, ...(f.state === 'acknowledged' ? { status: 'acknowledged' } : {}) })), { config: options.triage })
+    const earlier = Object.values(v.findings).filter((f) => f.runId !== runId && f.triage)
+    const cycle = v.repair.cycles.find((c) => c.taskId && c.taskId === (v.attempts[pending[0].attemptKey] || {}).taskId)
+    const rec = Triage.compareAfterRepair({ before: earlier, after: pending, repairChangedPaths: cycle ? cycle.changedPaths || [] : [] })
+    const entries = pending.map((f) => { const t = verdicts.find((x) => x.key === f.key); const rc = rec.find((x) => x.key === f.key); return { key: f.key, class: t.class, reasons: t.reasons, duplicateOf: t.duplicateOf, corroboration: t.corroboration, fingerprint: t.fingerprint, recurrence: { kind: rc.kind, recursOf: rc.recursOf } } })
+    const r = safeAppend(featureId, 'findings_triaged', { policyVersion: triageNorm.config.version, policyDigest: triageNorm.digest, entries }, 'triage-' + sha256(runId).slice(0, 40))
+    return r.ok ? { triaged: entries.length } : { triaged: 0, error: r }
+  }
+  /** Only an authenticated operator acknowledges a finding: not an agent (Sentry's or the implementing one), not the Controller on its own. */
+  function acknowledge({ featureId, findingKey, principal, reason }) {
+    if (!principal || principal.kind !== 'operator' || typeof principal.operatorId !== 'string' || !principal.operatorId) return fail('UNTRUSTED_PRINCIPAL', 'a finding is acknowledged only by an authenticated operator; neither an agent nor a claim that the code is correct can dismiss it')
+    return safeAppend(featureId, 'finding_acknowledged', { findingKey, by: { kind: 'operator', operatorId: clip(principal.operatorId, 80) }, reason: clip(reason, 300) }, 'ack-' + sha256(findingKey).slice(0, 32), 'ACKNOWLEDGE_REFUSED')
+  }
+  function clearHold({ featureId, index, principal, reason }) {
+    if (!principal || principal.kind !== 'operator' || !principal.operatorId) return fail('UNTRUSTED_PRINCIPAL', 'a hold is cleared by an authenticated operator')
+    return safeAppend(featureId, 'hold_cleared', { index, by: { kind: 'operator', operatorId: clip(principal.operatorId, 80) }, reason: clip(reason, 300) }, 'hold-clear-' + index, 'CLEAR_REFUSED')
+  }
+
+  // ── retest (Sentry 2.0.1 `--retest`): current revision only, ≤ 12 findings, bound to the repaired candidate and to each finding's identity ──
+  const itemsDigest = (items) => sha256(items.map((x) => x.runId + ':' + x.findingId).sort().join(','))
+  async function startRetest(featureId, holder, a, t) {
+    const v = ledger.view(featureId)
+    const revision = v.revisions[t.revisionId]
+    if (!revision || revision.hashMatches === false) return fail('REVISION_NOT_BOUND', 'the retest has no hash-verified Sentry revision')
+    // PROOF before the start: Sentry's current revision is the one planned, with exactly the candidate's hash (a retest cannot name a revision: it runs on whatever is current)
+    const obs = await observeRevisions(v.projectId)
+    if (!obs.ok) return fail('SENTRY_UNAVAILABLE', 'the project revisions could not be read (' + obs.cause + ')', {}, true)
+    const sentryRev = obs.revisions.find((r) => r.revisionId === t.revisionId)
+    if (obs.currentRevisionId !== t.revisionId || !sentryRev || sentryRev.contentHash !== revision.contentHash || sentryRev.contentHash !== a.expectedHash) return fail('REVISION_NOT_CURRENT', 'the Sentry current revision is not the repaired candidate\'s revision: a retest would test other code; nothing was started', { planned: t.revisionId, observed: obs.currentRevisionId })
+    const rl = await read(() => cli.runList(v.projectId))
+    if (rl.kind !== 'ok') return fail('SENTRY_UNAVAILABLE', 'the run list could not be read', {}, true)
+    if ((rl.data.runs || []).some((r) => !C.TERMINAL_RUN.includes(r.status))) return fail('SENTRY_BUSY', 'a Sentry run is already active in this project', {}, true)
+    const tries = effectCount(v, a, 'run-retest')
+    const opKey = 'rr-' + sha256(t.retestKey).slice(0, 16) + '-' + tries
+    const call = { projectId: v.projectId, findings: t.items.map((x) => ({ runId: x.runId, findingId: x.findingId })), who: t.who, ...(t.who === 'all' ? { agents: t.agents } : {}), timeoutMs: t.timeoutMs || timing.runTimeoutMs }
+    const handle = intend(featureId, holder, a, opKey, 'run-retest', { retestKey: t.retestKey, revisionId: t.revisionId, itemsDigest: itemsDigest(t.items), who: t.who, agents: t.agents }, { runIds: (rl.data.runs || []).map((r) => r.runId) }, null, { retestKey: t.retestKey })
+    stats.cliCalls += 1; stats.retests += 1
+    const r = await cli.runRetest(call)
+    faultPoint('verifier:after-retest-call')
+    const register = (runId, status) => { ledger.append(featureId, 'retest_run_registered', { retestKey: t.retestKey, runId, opKey, status: String(status || 'agents_running') }); faultPoint('verifier:after-retest-registered') }
+    if (r.kind === 'ok' && C.ID.run.test(String(r.data.runId))) { settle(featureId, a, opKey, handle, 'succeeded', { runId: r.data.runId, status: r.data.status }, null); register(r.data.runId, r.data.status); return ok({ runId: r.data.runId }) }
+    if (r.kind === 'refused') { settle(featureId, a, opKey, handle, 'failed', { code: r.code }, 'refused:' + r.code); return refusalResult(r, 'retest start') }
+    if (r.kind === 'drift') { settle(featureId, a, opKey, handle, 'failed', { code: r.code }, 'drift'); return fail('SENTRY_DRIFT', 'Sentry reports PROJECT_COPY_DRIFT; stopped', { code: r.code }) }
+    settle(featureId, a, opKey, handle, 'uncertain', { cause: r.kind === 'ok' ? 'success-without-run-id' : (r.cause || r.code || r.kind) }, 'uncertain:' + clip(r.cause || r.code || r.kind, 60))
+    const rec = await reconcile(featureId, opKey)
+    if (rec.resolved && rec.verdict === 'done') { jResolve(a, opKey, handle, 'succeeded', rec.facts); register(rec.facts.runId, rec.facts.status); return pausedForJournal(a, 'run-retest', { reconciled: 'done', runId: rec.facts.runId }) || ok({ runId: rec.facts.runId, reconciled: true }) }
+    if (rec.resolved && rec.verdict === 'not-done') return pausedForJournal(a, 'run-retest', { reconciled: 'not-done' }) || fail('RETEST_NOT_STARTED', 'the retest provably did not start', { opKey }, true)
+    return heldResult(a, ledger.view(featureId).effects[opKey], rec)
+  }
+  async function ingestRetest(featureId, a, t) {
+    const v = ledger.view(featureId)
+    const revision = v.revisions[t.revisionId]; const runId = t.runId
+    let r
+    for (let i = 0; i < timing.readRetries; i += 1) { stats.cliCalls += 1; r = await cli.runResult(runId); if (r.kind === 'ok' || r.kind === 'too-large' || r.kind === 'drift') break; if (r.kind === 'refused' && !r.busy) break; await sleep(timing.settleMs) }
+    const conclude0 = (extra) => safeAppend(featureId, 'retest_concluded', { retestKey: t.retestKey, runId, revisionId: t.revisionId, verdicts: [], findings: [], digest: null, rawBytes: null, evidenceClass: 'none', agents: [], ...extra })
+    if (r.kind === 'too-large') { const c = conclude0({ outcome: 'evidence-unavailable', accepted: false, reasons: ['canonical-result-not-retrievable:' + (r.code || 'too-large')] }); return c.ok ? ok({ accepted: false }) : c }
+    if (r.kind !== 'ok' || !r.data || typeof r.data.result !== 'object') { const c = conclude0({ outcome: 'evidence-unavailable', accepted: false, reasons: ['result-not-available:' + clip(r.cause || r.code || r.kind, 60)] }); return c.ok ? ok({ accepted: false }) : c }
+    const verdict = C.validateRetestRun(r.data.result, { runId, projectId: v.projectId, revisionId: t.revisionId, contentHash: revision.contentHash, items: t.items, who: t.who, allowFakeEvidence: a.plan.allowFakeEvidence === true, rawBytes: r.rawBytes })
+    let verdicts = []; let reasons = verdict.reasons.slice(); let accepted = verdict.accepted
+    if (accepted) {
+      // the verdicts are read from Sentry's own findings document (it parses the agents' report lines): bound to this run, this revision and each finding identity
+      stats.cliCalls += 1
+      const f = await read(() => cli.projectFindings(v.projectId))
+      const parsed = f.kind === 'ok' ? C.readRetestVerdicts(f.envelope, { projectId: v.projectId, runId, revisionId: t.revisionId, items: t.items }) : { ok: false, reason: 'findings-' + f.kind }
+      if (!parsed.ok) { accepted = false; reasons = [...reasons, 'retest-verdicts-unreadable:' + parsed.reason] } else if (parsed.contentHash !== revision.contentHash) { accepted = false; reasons = [...reasons, 'retest-verdicts-for-another-content-hash'] } else verdicts = parsed.results.map((x) => ({ findingId: x.findingId, sourceRunId: x.sourceRunId, verdict: x.verdict, perAgent: x.perAgent.map((p) => ({ agentStackId: p.agentStackId, verdict: p.verdict, counted: p.counted, details: p.details })) }))
+    }
+    const c = safeAppend(featureId, 'retest_concluded', { retestKey: t.retestKey, runId, revisionId: t.revisionId, outcome: accepted ? 'completed' : (verdict.outcome === 'completed' ? 'evidence-invalid' : verdict.outcome), accepted, evidenceClass: verdict.evidenceClass, digest: sha256(JSON.stringify(r.data.result)), rawBytes: r.rawBytes, reasons, agents: verdict.agents, verdicts, findings: verdict.findings || [] })
+    faultPoint('verifier:after-retest-evidence')
+    if (!c.ok) return c
+    triageRun(featureId, runId)
+    return ok({ accepted })
+  }
+  async function advanceRetest(featureId, holder, a, retestKey) {
+    for (let guard = 0; guard < 8; guard += 1) {
+      const v = ledger.view(featureId); const t = v.retests[retestKey]
+      if (t.conclusion) break
+      if (v.unresolvedEffects.length) { const e = v.unresolvedEffects[0]; return fail('HELD_FOR_OPERATOR', 'an earlier Sentry effect is unresolved (' + e.kind + ')', { opKey: e.opKey }) }
+      if (!t.runId) { const r = await startRetest(featureId, holder, a, t); if (!r.ok) return r; continue }
+      const run = v.runs[t.runId]
+      if (!C.TERMINAL_RUN.includes(run.status)) { const r = await monitor(featureId, holder, a, t.runId); if (!r.ok) return r; continue }
+      const r = await ingestRetest(featureId, a, t); if (!r.ok) return r
+    }
+    return ok(retestSummary(featureId, retestKey))
+  }
+  function retestSummary(featureId, retestKey) {
+    const v = ledger.view(featureId); const t = v.retests[retestKey]
+    const verdicts = t.items.map((i) => { const f = v.findings[i.runId + ':' + i.findingId]; return { findingKey: f.key, findingId: i.findingId, sourceRunId: i.runId, state: f.state, verdict: f.retest && f.retest.retestKey === retestKey ? f.retest.verdict : null } })
+    return { featureId, retestKey, attemptKey: t.attemptKey, revisionId: t.revisionId, contentHash: t.contentHash, runId: t.runId, who: t.who, concluded: Boolean(t.conclusion), accepted: Boolean(t.conclusion && t.conclusion.accepted), outcome: t.conclusion ? (t.conclusion.outcome || 'abandoned') : null, reasons: t.conclusion ? t.conclusion.reasons || [] : [], verdicts, newFindings: Object.values(v.findings).filter((f) => f.runId === t.runId).map((f) => f.key) }
+  }
+  /**
+   * Retest findings on the CURRENT revision, which must be the repaired head candidate. input: { featureId, attemptKey, findingKeys?, who?, agents?, timeoutMs? }.
+   * A successful retest resolves findings with evidence; it never replaces the final Full-depth verification, and a prior scan never approves a modified candidate.
+   */
+  async function retest({ featureId, attemptKey, findingKeys, who = 'reporter', agents: retestAgents, timeoutMs }) {
+    let v = ledger.view(featureId)
+    if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
+    if (v.health !== 'ok') return fail('LEDGER_UNHEALTHY', 'the feature ledger is ' + v.health)
+    const a0 = v.attempts[attemptKey]
+    if (!a0) return fail('UNKNOWN_ATTEMPT', 'no such attempt')
+    if (a0.taskId && v.abandoned[a0.taskId]) return fail('TASK_ABANDONED', 'the candidate\'s task was abandoned')
+    const head = a0.positionKind === 'feature-final' ? (v.completed && v.completed.headCandidate) : (a0.accepted && v.baseline ? v.baseline.candidate : null)
+    if (!head || !Ledger.sameCandidate(head, a0.candidate) || (a0.positionKind !== 'feature-final' && !a0.conclusion)) return fail('STALE_CANDIDATE', 'a retest runs only on the current feature head candidate after its own verification: a prior candidate\'s scan or revision never covers later code')
+    if (who !== 'reporter' && who !== 'all') return fail('INVALID_RETEST', 'who must be reporter or all')
+    if (v.repair.limits && v.repair.scans >= v.repair.limits.maxScans) return fail('SCAN_BUDGET_EXHAUSTED', 'the external Sentry scan budget of the repair is exhausted: escalate to an operator')
+    let keys = findingKeys
+    if (!keys) { const cyc = v.repair.cycles.find((c) => c.attemptKey === a0.key); keys = cyc ? cyc.findingKeys : [] }
+    if (new Set(keys).size !== keys.length) return fail('INVALID_RETEST', 'a finding is listed once')
+    keys = keys.filter((k) => v.findings[k] && Ledger.OPEN_FINDING.includes(v.findings[k].state))
+    if (!keys.length) return fail('NO_FINDINGS_TO_RETEST', 'there is no open finding to retest')
+    if (keys.length > C.RETEST_MAX) return fail('TOO_MANY_FINDINGS', 'one retest takes at most ' + C.RETEST_MAX + ' findings: split the call')
+    const items = keys.map((k) => ({ runId: v.findings[k].runId, findingId: v.findings[k].findingId, agentStackId: v.findings[k].sourceAgentStackId }))
+    const wanted = who === 'all' ? (retestAgents || a0.plan.agents) : undefined
+    if (wanted && (!Array.isArray(wanted) || wanted.length === 0 || wanted.some((x) => !C.AGENTS.includes(x)))) return fail('INVALID_AGENTS', 'agents must be allowlisted')
+    const lease = acquire(featureId, a0.key, 'retest')
+    if (!lease.ok) return lease.result
+    const holder = lease.holder
+    try {
+      const refused = journalRefuses(a0)
+      if (refused) return fail('TASK_STATE_REFUSES_SENTRY', 'the task journal admits no Sentry effect in state ' + refused, { state: refused })
+      const pf = await preflight(a0); if (!pf.ok) return pf
+      let cur = ledger.view(featureId)
+      let a = cur.attempts[attemptKey]
+      const own = await checkOwnership(featureId, a); if (own) return own
+      if (!a.revisionId || a.revisionId !== cur.currentRevisionId) { const r = await ensureRevision(featureId, holder, a); if (!r.ok) return r }
+      v = ledger.view(featureId); a = v.attempts[attemptKey]
+      if (!a.revisionId || a.revisionId !== v.currentRevisionId) return fail('REVISION_NOT_CURRENT', 'the candidate\'s revision is not the one Sentry currently holds')
+      const digest = itemsDigest(items)
+      // an earlier retest of these exact findings that never concluded is resumed (never started a second time); one for another revision is abandoned
+      let retestKey = null
+      for (const k of v.retestOrder) { const t = v.retests[k]; if (t.attemptKey !== a.key || t.conclusion || itemsDigest(t.items) !== digest) continue; if (t.revisionId === a.revisionId && t.who === who) { retestKey = k; break } if (!t.runId || C.TERMINAL_RUN.includes((v.runs[t.runId] || {}).status)) { const ab = safeAppend(featureId, 'retest_abandoned', { retestKey: k, reason: 'revision-or-selection-changed' }); if (!ab.ok) return ab } else return fail('STALE_RETEST_IN_FLIGHT', 'an earlier retest of these findings is still running on another revision') }
+      if (!retestKey) {
+        const n = v.retestOrder.filter((k) => v.retests[k].attemptKey === a.key).length
+        retestKey = 'rt-' + sha256(a.key + '|' + digest).slice(0, 12) + '-' + n
+        const rev = v.revisions[a.revisionId]
+        const p = safeAppend(featureId, 'retest_planned', { retestKey, attemptKey: a.key, revisionId: a.revisionId, contentHash: rev.contentHash, items, who, agents: wanted || [], timeoutMs: timeoutMs || timing.runTimeoutMs }, 'rtp-' + retestKey, 'RETEST_REFUSED')
+        if (!p.ok) return p
+        faultPoint('verifier:after-retest-planned')
+      }
+      const r = await advanceRetest(featureId, holder, a, retestKey)
+      if (r.ok && r.data.concluded) observe(ledger.view(featureId).attempts[attemptKey], KINDS.retest, 'sv-rt-' + sha256(retestKey).slice(0, 24), { schema: 'nexus.sentry-retest-outcome/1', featureId, retestKey, revisionId: r.data.revisionId, runId: r.data.runId, accepted: r.data.accepted, outcome: r.data.outcome, verdicts: r.data.verdicts.map((x) => ({ findingId: x.findingId, verdict: x.verdict })) })
+      return r
+    } catch (error) {
+      if (error && error.name === 'LedgerError') return fail('LEDGER_REFUSED', clip(error.message, 200), { code: error.code })
+      if (error && error.name === 'JournalRefusal') return fail('TASK_STATE_REFUSES_SENTRY', clip(error.message, 200), {})
+      throw error
+    } finally { release(featureId, holder) }
+  }
+  async function resumeRetest(featureId, retestKey) {
+    const v = ledger.view(featureId); const t = v.retests[retestKey]; const a = v.attempts[t.attemptKey]
+    const lease = acquire(featureId, a.key, 'retest-resume'); if (!lease.ok) return lease.result
+    try { const pf = await preflight(a); if (!pf.ok) return pf; return await advanceRetest(featureId, lease.holder, a, retestKey) } finally { release(featureId, lease.holder) }
+  }
+
+  // ── repair accounting (the Controller's repair lifecycle writes its decisions here; the ledger enforces the limits) ───────────
+  const repairLimits = () => ({ ...triageNorm.config.repair })
+  function startRepairCycle({ featureId, findingKeys, baseAttemptKey, allowanceDigest, briefDigest, limits }) {
+    const v = ledger.view(featureId)
+    return safeAppend(featureId, 'repair_cycle_started', { cycle: v.repair.cycles.length + 1, findingKeys, baseAttemptKey, allowanceDigest, briefDigest, limits: limits || v.repair.limits || repairLimits() }, undefined, 'REPAIR_REFUSED')
+  }
+  const bindRepairTask = ({ featureId, cycle, taskId, workspaceDigest }) => safeAppend(featureId, 'repair_task_bound', { cycle, taskId, workspaceDigest }, 'rtb-' + cycle, 'REPAIR_REFUSED')
+  const recordRepairCandidate = ({ featureId, cycle, candidate, changedPaths, diffDigest, violations }) => safeAppend(featureId, 'repair_candidate_recorded', { cycle, candidate, changedPaths, diffDigest, violations }, 'rcr-' + cycle, 'REPAIR_REFUSED')
+  const endRepairCycle = ({ featureId, cycle, outcome, reason, attemptKey, usage, violations, changedPaths, diffDigest }) => safeAppend(featureId, 'repair_cycle_ended', { cycle, outcome, reason, attemptKey, usage, violations, changedPaths, diffDigest }, 'rce-' + cycle, 'REPAIR_REFUSED')
+  const abandonRepairTask = ({ featureId, taskId, reason }) => safeAppend(featureId, 'task_abandoned', { taskId, cause: 'repair-cycle', reason }, 'abandon-' + taskId, 'ABANDON_REFUSED')
+  const escalate = ({ featureId, code, findingKeys, reason }) => safeAppend(featureId, 'escalation_recorded', { code, findingKeys, reason }, 'esc-' + sha256(code + '|' + findingKeys.join(',') + '|' + ledger.view(featureId).escalations.length).slice(0, 32), 'ESCALATE_REFUSED')
+  function resolveEscalation({ featureId, index, principal, grantCycles = 0, reason }) {
+    if (!principal || principal.kind !== 'operator' || !principal.operatorId) return fail('UNTRUSTED_PRINCIPAL', 'an escalation is resolved by an authenticated operator')
+    return safeAppend(featureId, 'escalation_resolved', { index, by: { kind: 'operator', operatorId: clip(principal.operatorId, 80) }, grantCycles, reason: clip(reason, 300) }, 'esc-res-' + index, 'RESOLVE_REFUSED')
+  }
+
+  // ── feature-level completion semantics ────────────────────────────────────────────────────────────────────────────────────────
+  const trusted = (authority) => authority && ['operator', 'controller'].includes(authority.kind) && (authority.kind !== 'operator' || (typeof authority.operatorId === 'string' && authority.operatorId))
+  const authorityOf = (authority) => ({ kind: authority.kind, ...(authority.operatorId ? { operatorId: clip(authority.operatorId, 80) } : {}) })
+  /** The feature owner: the N01 task that carries the feature-level (final QA) effects and is driven to completion on the exact final candidate. */
+  function bindOwner({ featureId, taskId, attemptId, authority }) {
+    if (!trusted(authority)) return fail('UNTRUSTED_AUTHORITY', 'the owner task is bound by the Controller or an authenticated operator')
+    return safeAppend(featureId, 'owner_bound', { taskId, attemptId, authority: authorityOf(authority) }, 'owner-bound', 'OWNER_REFUSED')
+  }
+  function reopenFeature({ featureId, authority, reason }) {
+    if (!trusted(authority)) return fail('UNTRUSTED_AUTHORITY', 'a feature is reopened by the Controller or an authenticated operator')
+    return safeAppend(featureId, 'feature_reopened', { authority: authorityOf(authority), reason: clip(reason, 200) }, 'feature-reopened-' + (ledger.view(featureId).reopened + 1), 'REOPEN_REFUSED')
+  }
+  function rejectFeature({ featureId, authority, reason }) {
+    if (!trusted(authority)) return fail('UNTRUSTED_AUTHORITY', 'a feature is rejected by the Controller or an authenticated operator')
+    return safeAppend(featureId, 'feature_rejected', { authority: authorityOf(authority), reason: clip(reason, 300) }, 'feature-rejected', 'REJECT_REFUSED')
+  }
+  /**
+   * Accept the feature: the owner task is COMPLETE in its own journal, the final Full-depth verification of the exact final candidate has accepted evidence,
+   * the owner's candidate content is that candidate's content, nothing is unresolved, held or escalated, and every finding is resolved by a retest or acknowledged
+   * by an operator. A retest never substitutes for any of it.
+   */
+  function acceptFeature({ featureId, authority, ownerCandidate }) {
+    if (!trusted(authority)) return fail('UNTRUSTED_AUTHORITY', 'a feature is accepted by the Controller or an authenticated operator, never by a claim')
+    if (!journal || typeof journal.taskState !== 'function') return fail('NO_TASK_AUTHORITY', 'acceptance needs the task journal to confirm the owner task')
+    const v = ledger.view(featureId)
+    if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
+    if (!v.owner) return fail('NO_OWNER_TASK', 'the feature has no owner task')
+    if (!v.completed) return fail('FEATURE_NOT_COMPLETED', 'the feature is not completed')
+    const final = Object.values(v.attempts).filter((x) => x.positionKind === 'feature-final' && x.conclusion && x.conclusion.disposition === 'evidence-accepted' && Ledger.sameCandidate(x.candidate, v.completed.headCandidate)).pop()
+    if (!final) return fail('FINAL_QA_NOT_ACCEPTED', 'the final Full-depth verification of the final candidate has no accepted evidence')
+    let ownerTree
+    try { ownerTree = materialOf(candidateOf(ownerCandidate)).treeDigest } catch (error) { return fail('OWNER_CANDIDATE_UNREADABLE', 'the owner task\'s candidate cannot be opened: ' + clip(error && error.message, 120)) }
+    return safeAppend(featureId, 'feature_accepted', { authority: authorityOf(authority), owner: { taskId: v.owner.taskId, state: journal.taskState(v.owner.taskId) }, finalAttemptKey: final.key, finalTreeDigest: final.treeDigest, ownerTreeDigest: ownerTree }, 'feature-accepted', 'ACCEPTANCE_REFUSED')
+  }
+  const openHoldsOf = (v) => v.holds.filter((h) => !h.cleared && !(h.reason.startsWith('uncertain-sentry-effect:') && v.unresolvedEffects.length === 0))
+  /** Everything that stands between the feature and acceptance (read-only): the same facts the ledger enforces, listed so a caller checks BEFORE it completes the owner task. */
+  function acceptanceBlockers(featureId) {
+    const v = ledger.view(featureId); const b = []
+    if (!v.exists) return ['unknown-feature']
+    if (v.health !== 'ok') b.push('ledger-' + v.health)
+    if (v.featureAccepted) b.push('already-accepted'); if (v.featureRejected) b.push('rejected')
+    if (!v.completed) b.push('feature-not-completed'); if (!v.owner) b.push('no-owner-task'); if (v.completed && !v.finalDone) b.push('final-qa-not-accepted')
+    if (v.unresolvedEffects.length) b.push('unresolved-sentry-effect'); if (openHoldsOf(v).length) b.push('open-hold'); if (v.escalations.some((e) => !e.resolved)) b.push('open-escalation'); if (v.repair.cycles.some((c) => c.status === 'open')) b.push('repair-cycle-open')
+    if (v.blockingFindings.length) b.push('findings-not-resolved-or-acknowledged:' + v.blockingFindings.length)
+    return b
+  }
+  /** The feature's state as separate facts (never one merged verdict): implementation, final QA, repair, hold, acceptance, plus each task's own N01 state. */
+  function featureStatus(featureId) {
+    const v = ledger.view(featureId)
+    if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
+    const tasks = v.tasks.map((t) => ({ taskId: t.taskId, accepted: t.accepted, abandoned: Boolean(v.abandoned[t.taskId]), taskState: journal ? journal.taskState(t.taskId) : null }))
+    const reasons = []
+    const openHolds = openHoldsOf(v)
+    const openEscalations = v.escalations.filter((e) => !e.resolved)
+    const openCycle = v.repair.cycles.find((c) => c.status === 'open')
+    const finalStarted = Boolean(v.completed) && Object.values(v.attempts).some((x) => x.positionKind === 'feature-final' && Ledger.sameCandidate(x.candidate, v.completed.headCandidate))
+    let state
+    if (v.health !== 'ok') { state = 'held'; reasons.push('ledger-' + v.health) }
+    else if (v.featureRejected) { state = 'rejected'; reasons.push('rejected-by-' + v.featureRejected.authority.kind) }
+    else if (v.unresolvedEffects.length || openHolds.length || openEscalations.length) { state = 'held'; if (v.unresolvedEffects.length) reasons.push('unresolved-sentry-effect:' + v.unresolvedEffects[0].kind); if (openHolds.length) reasons.push('open-hold:' + openHolds[0].reason.slice(0, 60)); if (openEscalations.length) reasons.push('escalation:' + openEscalations[0].code) }
+    else if (v.featureAccepted) { state = 'accepted' }
+    else if (openCycle || v.actionableFindings.length) { state = 'needs-repair'; if (openCycle) reasons.push('repair-cycle-open:' + openCycle.cycle); if (v.actionableFindings.length) reasons.push('actionable-findings:' + v.actionableFindings.length) }
+    else if (!v.completed) { state = 'tasks-in-progress'; reasons.push('tasks-not-all-accepted') }
+    else if (!finalStarted) { state = 'implementation-completed'; reasons.push('final-qa-required') }
+    else if (!v.finalDone) { state = 'final-qa-pending'; reasons.push('final-qa-has-no-accepted-evidence') }
+    else { state = 'final-qa-passed'; if (v.blockingFindings.length) reasons.push('findings-neither-resolved-nor-acknowledged:' + v.blockingFindings.length); if (!v.owner) reasons.push('no-owner-task'); else reasons.push('awaiting-feature-acceptance') }
+    return ok({ featureId, state, reasons, tasks, finalRequired: v.finalRequired, findings: { total: Object.keys(v.findings).length, blocking: v.blockingFindings.length, actionable: v.actionableFindings.length }, repair: { cycles: v.repair.cycles.length, scans: v.repair.scans, limits: v.repair.limits }, retests: v.retestOrder.length, owner: v.owner, acceptedFeature: Boolean(v.featureAccepted) })
+  }
+
+  /** Read-only view of a candidate for the repair controller: its tree, import-dependency graph, digests and blob reader (never writes anything). */
+  function inspectCandidate(candidate) {
+    const m = materialOf(candidateOf(candidate))
+    return { tree: m.tree, graph: m.graph, treeDigest: m.treeDigest, modeDigest: m.modeDigest, expectedHash: m.expectedHash, readBlob: m.opened.readBlob }
+  }
+  return Object.freeze({ registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
 }
 
 module.exports = { createSentryVerifier, KINDS, DEFAULT_TIMING }

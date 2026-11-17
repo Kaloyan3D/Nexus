@@ -31,11 +31,17 @@ const FEATURE_ID = /^ft_[0-9a-f]{12,40}$/
 const TASK_ID = require('./contracts.cjs').ID_PATTERNS.task
 const OP_KEY = /^[A-Za-z0-9._:-]{1,128}$/
 const SHA = /^[0-9a-f]{64}$/
-const EFFECT_KINDS = Object.freeze(['project-add', 'project-update', 'run-start', 'run-cancel'])
+const EFFECT_KINDS = Object.freeze(['project-add', 'project-update', 'run-start', 'run-retest', 'run-cancel'])
 const TERMINAL = Object.freeze(['completed', 'partial', 'failed', 'cancelled'])
 const DISPOSITIONS = Object.freeze(['not-required', 'evidence-accepted', 'evidence-rejected', 'evidence-unavailable', 'unavailable', 'held', 'abandoned'])
 const ACCEPTABLE = Object.freeze(['not-required', 'evidence-accepted'])
 const TRUSTED_AUTHORITY = Object.freeze(['operator', 'controller'])
+const FINDING_STATES = Object.freeze(['outstanding', 'still-reproduces', 'retest-inconclusive', 'resolved-by-retest', 'acknowledged'])
+const OPEN_FINDING = Object.freeze(['outstanding', 'still-reproduces', 'retest-inconclusive'])
+const TRIAGE_CLASSES = Object.freeze(['actionable', 'uncertain', 'potential-duplicate', 'insufficient-evidence', 'acknowledged-risk'])
+const CYCLE_OUTCOMES = Object.freeze(['verified', 'unverified', 'no-change', 'allowance-violation', 'budget-exceeded', 'failed', 'abandoned'])
+const RETEST_MAX = 12
+const sameCandidate = (a, b) => Boolean(a && b && a.candidateId === b.candidateId && a.snapshotDigest === b.snapshotDigest)
 
 class LedgerError extends Error { constructor(code, message, details) { super(message); this.name = 'LedgerError'; this.code = code; if (details) this.details = details } }
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
@@ -46,11 +52,24 @@ const newFeatureId = () => 'ft_' + crypto.randomBytes(12).toString('hex')
 function fsyncDir(dir) { if (process.platform === 'win32') return; const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) } }
 
 function blank(featureId) {
-  return { featureId, seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [] }
+  return { featureId, seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [], retests: {}, retestOrder: [], repair: { limits: null, cycles: [], scans: 0 }, escalations: [], abandoned: {}, owner: null, featureAccepted: null, featureRejected: null, reopened: 0, triagePolicy: null }
 }
 const bad = (m) => { throw new LedgerError('ILLEGAL_RECORD', m) }
 const need = (cond, m) => { if (!cond) bad(m) }
 const unresolved = (s) => Object.values(s.effects).filter((e) => e.state === 'intended' || e.state === 'uncertain')
+
+/** External Sentry scans spent after a repair began count against its budget (a retest and a run each are one scan). */
+function countScan(s) {
+  if (!s.repair.limits) return
+  s.repair.scans += 1
+  need(s.repair.scans <= s.repair.limits.maxScans, 'the external Sentry scan budget is exhausted')
+}
+/** A finding no longer blocks acceptance: a trustworthy retest resolved it, an operator acknowledged it, or it duplicates one that is clear. */
+function findingClear(s, f) {
+  if (f.state === 'resolved-by-retest' || f.state === 'acknowledged') return true
+  if (f.triage && f.triage.class === 'potential-duplicate' && f.triage.duplicateOf && s.findings[f.triage.duplicateOf] && s.findings[f.triage.duplicateOf] !== f) { const p = s.findings[f.triage.duplicateOf]; return p.state === 'resolved-by-retest' || p.state === 'acknowledged' }
+  return false
+}
 
 /** The reducer: applies one record to the reduced feature state, enforcing the ledger's rules. Throws ILLEGAL_RECORD. */
 function reduce(s, r) {
@@ -80,12 +99,16 @@ function reduce(s, r) {
       need(typeof key === 'string' && OP_KEY.test(key.replace(/\//g, ':')), 'bad attempt key'); need(!s.attempts[key], 'attempt already planned')
       need(['standalone', 'feature-first', 'feature-subsequent', 'feature-final'].includes(r.positionKind), 'bad position')
       need(['deterministic-only', 'full-fast', 'targeted-fast', 'full-full'].includes(r.profile), 'bad profile')
-      if (r.positionKind !== 'feature-final') need(s.tasks[r.taskId], 'task is not registered in this feature')
-      if (r.positionKind === 'feature-final') { need(s.completed, 'the final QA needs the feature to be completed first'); need(r.profile === 'full-full', 'the final QA profile is full-full') } else need(r.profile !== 'full-full', 'only the final QA uses full-full')
+      if (r.positionKind !== 'feature-final') { need(s.tasks[r.taskId], 'task is not registered in this feature'); need(!s.abandoned[r.taskId], 'the task was abandoned') }
+      if (r.positionKind === 'feature-final') {
+        need(s.completed, 'the final QA needs the feature to be completed first'); need(r.profile === 'full-full', 'the final QA profile is full-full')
+        // an owner-backed final QA carries the feature-owner task's identity, so its effects are N01 effects of that task; the ownerless P1 form stays valid
+        if (r.taskId) need(s.owner && s.owner.taskId === r.taskId && s.owner.attemptId === r.attemptId, 'the final QA names a task that is not the feature owner')
+      } else need(r.profile !== 'full-full', 'only the final QA uses full-full')
       if (r.positionKind === 'feature-subsequent') need(s.accepted.length > 0, 'a subsequent task needs an accepted baseline')
       if (r.positionKind === 'feature-first') need(s.accepted.filter((a) => a.sentry).length === 0, 'the first Sentry task of a feature has no accepted Sentry baseline')
       if (r.positionKind === 'feature-final') s.finalAttempts += 1
-      s.attempts[key] = { key, taskId: r.taskId || null, attemptId: r.attemptId, candidate: r.candidate, expectedHash: r.expectedHash || null, positionKind: r.positionKind, profile: r.profile, policyVersion: r.policyVersion, policyDigest: r.policyDigest, baseline: r.baseline || null, plan: r.plan, planSeq: r.seq, revisionId: null, runs: [], evidence: null, conclusion: null, accepted: false }
+      s.attempts[key] = { key, taskId: r.taskId || null, attemptId: r.attemptId, candidate: r.candidate, expectedHash: r.expectedHash || null, modeDigest: r.modeDigest || null, treeDigest: r.treeDigest || null, ownerBacked: r.positionKind === 'feature-final' && Boolean(r.taskId), positionKind: r.positionKind, profile: r.profile, policyVersion: r.policyVersion, policyDigest: r.policyDigest, baseline: r.baseline || null, plan: r.plan, planSeq: r.seq, revisionId: null, runs: [], evidence: null, conclusion: null, accepted: false }
       break
     }
     case 'effect_intent': {
@@ -96,8 +119,13 @@ function reduce(s, r) {
       else need(!open.some((e) => e.kind === 'run-cancel') && !open.some((e) => e.state === 'uncertain'), 'an unresolved effect blocks cancellation')
       if (r.kind === 'project-add' || r.kind === 'project-update') need(!Object.values(s.runs).some((x) => !TERMINAL.includes(x.status)), 'a project update never overlaps an active Sentry run')
       if (r.kind === 'project-update') need(s.projectId, 'there is no Sentry project to update')
+      if (r.kind === 'run-retest') {
+        const t = s.retests[r.retestKey]; need(t && t.attemptKey === r.attemptKey, 'a retest effect names a planned retest of this attempt'); need(!t.runId, 'the retest already has a run')
+        need(s.currentRevisionId === t.revisionId, 'a retest operates on the current revision, which is no longer the one it was planned for')
+        need(!Object.values(s.runs).some((x) => !TERMINAL.includes(x.status)), 'a retest never overlaps an active Sentry run')
+      }
       if (r.kind === 'project-add') need(!s.projectId, 'the feature already has a Sentry project')
-      s.effects[r.opKey] = { opKey: r.opKey, kind: r.kind, attemptKey: r.attemptKey, state: 'intended', intentSeq: r.seq, params: r.params || {}, pre: r.pre || {}, nonce: r.nonce || null, gen: r.gen }
+      s.effects[r.opKey] = { opKey: r.opKey, kind: r.kind, attemptKey: r.attemptKey, retestKey: r.retestKey || null, state: 'intended', intentSeq: r.seq, params: r.params || {}, pre: r.pre || {}, nonce: r.nonce || null, gen: r.gen }
       break
     }
     case 'effect_outcome': {
@@ -119,7 +147,7 @@ function reduce(s, r) {
       need(!s.revisions[r.revisionId], 'revision already bound'); need(r.projectId === s.projectId, 'revision of another project')
       const matches = r.hashMatches !== false && (!r.expectedHash || r.expectedHash === r.contentHash)
       need(matches || r.hashMatches === false, 'hashMatches must be recorded as false when the hashes differ')
-      s.revisions[r.revisionId] = { revisionId: r.revisionId, projectId: r.projectId, contentHash: r.contentHash, expectedHash: r.expectedHash || null, hashMatches: matches, candidate: a.candidate, attemptKey: a.key, source: r.source, seq: r.seq }
+      s.revisions[r.revisionId] = { revisionId: r.revisionId, projectId: r.projectId, contentHash: r.contentHash, expectedHash: r.expectedHash || null, modeDigest: r.modeDigest || null, hashMatches: matches, candidate: a.candidate, attemptKey: a.key, source: r.source, seq: r.seq }
       // Sentry's current revision is what it is; the attempt is bound to it only when the hash is the candidate's
       if (matches) a.revisionId = r.revisionId
       s.currentRevisionId = r.revisionId
@@ -127,6 +155,8 @@ function reduce(s, r) {
     }
     case 'revision_reused': {
       const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); need(s.revisions[r.revisionId] && s.revisions[r.revisionId].hashMatches !== false, 'unknown or hash-mismatched revision'); need(s.currentRevisionId === r.revisionId, 'only the revision Sentry currently holds can be reused')
+      // Sentry's contentHash ignores file modes: a revision is reused only when the executable-permission digest is the candidate's too
+      need((r.modeDigest || null) === (s.revisions[r.revisionId].modeDigest || null) && (a.modeDigest || null) === (s.revisions[r.revisionId].modeDigest || null), 'the revision was imported with different file modes')
       a.revisionId = r.revisionId
       break
     }
@@ -135,6 +165,7 @@ function reduce(s, r) {
       need(e && e.kind === 'run-start' && e.attemptKey === a.key && (e.state === 'succeeded'), 'a run is registered only for a succeeded run-start of this attempt')
       need(a.revisionId === r.revisionId, 'the run names another revision than the attempt'); need(!s.runs[r.runId], 'run already registered')
       s.runs[r.runId] = { runId: r.runId, attemptKey: a.key, revisionId: r.revisionId, mode: r.mode, depth: r.depth, nonce: e.nonce, status: r.status || 'agents_running', seq: r.seq, opKey: r.opKey }; a.runs.push(r.runId)
+      countScan(s)
       break
     }
     case 'run_observed': {
@@ -144,7 +175,7 @@ function reduce(s, r) {
     case 'evidence_ingested': {
       const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); const x = s.runs[r.runId]; need(x && x.attemptKey === a.key, 'unknown run for this attempt'); need(TERMINAL.includes(x.status), 'evidence needs a terminal run')
       a.evidence = { runId: r.runId, outcome: r.outcome, accepted: r.accepted === true, evidenceClass: r.evidenceClass, digest: r.digest, rawBytes: r.rawBytes, facts: r.facts, agents: r.agents, reasons: r.reasons, seq: r.seq }
-      for (const f of r.findings || []) s.findings[r.runId + ':' + f.findingId] = { ...f, runId: r.runId, attemptKey: a.key, revisionId: x.revisionId, state: 'outstanding' }
+      for (const f of r.findings || []) { const k = r.runId + ':' + f.findingId; need(!s.findings[k], 'finding already recorded'); s.findings[k] = { ...f, key: k, runId: r.runId, attemptKey: a.key, revisionId: x.revisionId, state: 'outstanding', triage: null, retest: null } }
       break
     }
     case 'verification_concluded': {
@@ -163,14 +194,170 @@ function reduce(s, r) {
       break
     }
     case 'candidate_rejected': { const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); need(!a.accepted, 'an accepted candidate is not rejected'); a.rejected = { reason: String(r.reason || ''), seq: r.seq }; break }
-    case 'hold_marked': { const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); s.holds.push({ attemptKey: a.key, reason: String(r.reason || ''), seq: r.seq }); break }
+    case 'hold_marked': { const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); s.holds.push({ index: s.holds.length, attemptKey: a.key, reason: String(r.reason || ''), seq: r.seq, cleared: null }); break }
+    case 'hold_cleared': { const h = s.holds[r.index]; need(h && !h.cleared, 'no such open hold'); need(r.by && r.by.kind === 'operator' && typeof r.by.operatorId === 'string' && r.by.operatorId, 'a hold is cleared by an authenticated operator'); need(typeof r.reason === 'string' && r.reason.length >= 10, 'clearing a hold states the reason'); h.cleared = { by: r.by, reason: r.reason, seq: r.seq }; break }
     case 'feature_completed': {
       need(!s.completed, 'the feature is already completed'); need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'the feature is completed only by a trusted authority, never by a claim')
       if (r.authority.kind === 'operator') need(typeof r.authority.operatorId === 'string' && r.authority.operatorId, 'an operator completion names the operator')
-      need(s.taskOrder.length > 0, 'a feature without tasks cannot be completed')
-      for (const t of s.taskOrder) need(s.accepted.some((x) => x.taskId === t), 'task ' + t + ' has no accepted candidate')
-      need(Array.isArray(r.taskStates) && r.taskStates.length === s.taskOrder.length && r.taskStates.every((x) => ['ready_to_complete', 'complete'].includes(x.state)), 'every task must be authoritatively ready or complete in its own journal')
+      const live = s.taskOrder.filter((t) => !s.abandoned[t])
+      need(live.length > 0, 'a feature without tasks cannot be completed')
+      need(!s.repair.cycles.some((c) => c.status === 'open'), 'a repair cycle is still open')
+      need(!s.escalations.some((e) => !e.resolved), 'an escalation awaits an operator')
+      for (const t of live) need(s.accepted.some((x) => x.taskId === t), 'task ' + t + ' has no accepted candidate')
+      need(Array.isArray(r.taskStates) && r.taskStates.length === live.length && r.taskStates.every((x) => ['ready_to_complete', 'complete'].includes(x.state)), 'every task must be authoritatively ready or complete in its own journal')
       s.completed = { seq: r.seq, authority: r.authority, taskStates: r.taskStates, headCandidate: s.accepted[s.accepted.length - 1].candidate }
+      break
+    }
+    // ── P2: findings, triage, retest, repair, ownership, feature acceptance ─────────────────────────────────────────────────────────
+    case 'findings_triaged': {
+      need(Array.isArray(r.entries) && r.entries.length > 0, 'a triage record names findings'); need(typeof r.policyVersion === 'string' && SHA.test(String(r.policyDigest)), 'a triage record names the policy version and digest')
+      for (const en of r.entries) {
+        const f = s.findings[en.key]; need(f, 'triage of an unknown finding'); need(TRIAGE_CLASSES.includes(en.class), 'bad triage class')
+        // only an operator acknowledgement makes acknowledged-risk; the policy never does, and never re-triages away an acknowledgement
+        need(en.class !== 'acknowledged-risk' || f.state === 'acknowledged', 'acknowledged-risk follows only an operator acknowledgement'); need(!(f.state === 'acknowledged' && en.class !== 'acknowledged-risk'), 'an acknowledged finding stays acknowledged-risk')
+        f.triage = { class: en.class, reasons: (en.reasons || []).slice(0, 8), duplicateOf: en.duplicateOf || null, corroboration: en.corroboration || 1, fingerprint: String(en.fingerprint || ''), recurrence: en.recurrence || null, policyVersion: r.policyVersion, policyDigest: r.policyDigest, seq: r.seq }
+      }
+      s.triagePolicy = { version: r.policyVersion, digest: r.policyDigest }
+      break
+    }
+    case 'finding_acknowledged': {
+      const f = s.findings[r.findingKey]; need(f, 'unknown finding'); need(r.by && r.by.kind === 'operator' && typeof r.by.operatorId === 'string' && r.by.operatorId, 'a finding is acknowledged only by an authenticated operator'); need(typeof r.reason === 'string' && r.reason.length >= 10, 'an acknowledgement states its reason'); need(f.state !== 'acknowledged', 'already acknowledged')
+      f.state = 'acknowledged'; f.acknowledged = { operatorId: r.by.operatorId, reason: r.reason, seq: r.seq }
+      if (f.triage) f.triage = { ...f.triage, class: 'acknowledged-risk', reasons: ['acknowledged-by-an-authenticated-operator'] }
+      break
+    }
+    case 'retest_planned': {
+      const a = s.attempts[r.attemptKey]; need(a, 'unknown attempt'); need(!s.retests[r.retestKey], 'retest already planned'); need(typeof r.retestKey === 'string' && OP_KEY.test(r.retestKey), 'bad retest key')
+      need(Array.isArray(r.items) && r.items.length >= 1 && r.items.length <= RETEST_MAX, 'a retest takes 1..' + RETEST_MAX + ' findings'); need(r.who === 'reporter' || r.who === 'all', 'bad retest agent selection')
+      // PROOF the current Sentry revision is the intended repaired candidate: the attempt is bound to it, it is hash-verified and imported with the candidate's own modes
+      const rev = s.revisions[r.revisionId]
+      need(rev && rev.hashMatches !== false && a.revisionId === r.revisionId && s.currentRevisionId === r.revisionId, 'the current Sentry revision is not the revision of the candidate to retest')
+      need(rev.contentHash === r.contentHash && (!a.expectedHash || rev.contentHash === a.expectedHash), 'the revision content hash is not the candidate\'s'); need((rev.modeDigest || null) === (a.modeDigest || null), 'the revision file modes are not the candidate\'s')
+      need(sameCandidate(rev.candidate, a.candidate) || (rev.expectedHash === a.expectedHash && (rev.modeDigest || null) === (a.modeDigest || null)), 'the revision does not hold this candidate')
+      need(!s.abandoned[a.taskId], 'the candidate\'s task was abandoned')
+      const seen = new Set()
+      for (const it of r.items) {
+        const f = s.findings[it.runId + ':' + it.findingId]; need(f, 'a retest names an unknown finding'); need(OPEN_FINDING.includes(f.state), 'a retest names only open findings (not resolved or acknowledged)'); need(!seen.has(it.findingId), 'a finding is listed once'); seen.add(it.findingId)
+        need(it.agentStackId === f.sourceAgentStackId, 'a retest item names the finding\'s reporting agent')
+      }
+      s.retests[r.retestKey] = { retestKey: r.retestKey, attemptKey: a.key, revisionId: r.revisionId, contentHash: r.contentHash, items: r.items.map((x) => ({ runId: x.runId, findingId: x.findingId, agentStackId: x.agentStackId })), who: r.who, agents: r.agents || [], timeoutMs: r.timeoutMs || null, plannedSeq: r.seq, runId: null, conclusion: null }
+      s.retestOrder.push(r.retestKey)
+      break
+    }
+    case 'retest_run_registered': {
+      const t = s.retests[r.retestKey]; need(t, 'unknown retest'); need(!t.runId, 'the retest already has a run'); const e = s.effects[r.opKey]
+      need(e && e.kind === 'run-retest' && e.retestKey === t.retestKey && e.state === 'succeeded', 'a retest run is registered only for a succeeded run-retest effect of this retest'); need(!s.runs[r.runId], 'run already registered')
+      need(s.currentRevisionId === t.revisionId, 'the current revision changed under the retest')
+      s.runs[r.runId] = { runId: r.runId, attemptKey: t.attemptKey, revisionId: t.revisionId, mode: 'full', depth: null, retestKey: t.retestKey, nonce: null, status: r.status || 'agents_running', seq: r.seq, opKey: r.opKey }; t.runId = r.runId
+      countScan(s)
+      break
+    }
+    case 'retest_concluded': {
+      const t = s.retests[r.retestKey]; need(t, 'unknown retest'); need(!t.conclusion, 'the retest already concluded'); const x = s.runs[r.runId]; need(x && x.retestKey === t.retestKey && t.runId === r.runId, 'the run is not this retest\'s run'); need(TERMINAL.includes(x.status), 'a retest conclusion needs a terminal run')
+      // stale evidence is never accepted: the verdicts belong to the revision the retest was planned for, which must still be current
+      need(r.revisionId === t.revisionId && s.currentRevisionId === t.revisionId, 'the retest result belongs to a revision that is not the current one')
+      need(Array.isArray(r.verdicts), 'verdicts are required')
+      for (const f of r.findings || []) { const k = r.runId + ':' + f.findingId; need(!s.findings[k], 'finding already recorded'); s.findings[k] = { ...f, key: k, runId: r.runId, attemptKey: t.attemptKey, revisionId: t.revisionId, state: 'outstanding', triage: null, retest: null } }
+      const want = new Set(t.items.map((i) => i.runId + ':' + i.findingId))
+      for (const v of r.verdicts) { need(want.has(v.sourceRunId + ':' + v.findingId), 'a verdict names a finding that was not retested'); need(['still_reproduces', 'no_longer_reproduces', 'cannot_tell'].includes(v.verdict), 'bad verdict') }
+      need(new Set(r.verdicts.map((v) => v.findingId)).size === r.verdicts.length, 'a finding has one verdict')
+      if (r.accepted === true) need(r.verdicts.length === t.items.length, 'an accepted retest answers every finding')
+      t.conclusion = { runId: r.runId, outcome: r.outcome, accepted: r.accepted === true, evidenceClass: r.evidenceClass, digest: r.digest, rawBytes: r.rawBytes, reasons: r.reasons || [], agents: r.agents || [], seq: r.seq }
+      for (const it of t.items) {
+        const k = it.runId + ':' + it.findingId; const f = s.findings[k]; const v = r.verdicts.find((y) => y.findingId === it.findingId)
+        // a rejected/partial/failed retest leaves every finding open: nothing is resolved without trustworthy evidence
+        const verdict = r.accepted === true && v ? v.verdict : 'cannot_tell'
+        if (f.state === 'acknowledged') continue
+        f.state = verdict === 'no_longer_reproduces' ? 'resolved-by-retest' : verdict === 'still_reproduces' ? 'still-reproduces' : 'retest-inconclusive'
+        f.retest = { retestKey: t.retestKey, runId: r.runId, revisionId: t.revisionId, contentHash: t.contentHash, verdict, perAgent: v ? (v.perAgent || []).slice(0, 6) : [], accepted: r.accepted === true, seq: r.seq }
+      }
+      break
+    }
+    case 'repair_cycle_started': {
+      const rp = s.repair; need(Array.isArray(r.findingKeys) && r.findingKeys.length >= 1, 'a repair cycle names findings'); need(r.cycle === rp.cycles.length + 1, 'cycles are numbered in order')
+      need(!rp.cycles.some((c) => c.status === 'open'), 'a repair cycle is already open'); need(!s.completed, 'a repair does not start in a completed feature (it must be reopened first)')
+      const lim = r.limits; need(lim && Number.isInteger(lim.maxCycles) && Number.isInteger(lim.maxPerFinding) && Number.isInteger(lim.maxScans) && Number.isInteger(lim.findingsPerCycle), 'a repair cycle carries its limits')
+      if (!rp.limits) rp.limits = { ...lim }; else need(canonical(Object.fromEntries(Object.entries(lim).filter(([k]) => k !== 'maxCycles'))) === canonical(Object.fromEntries(Object.entries(rp.limits).filter(([k]) => k !== 'maxCycles'))), 'the repair limits cannot be changed by a cycle')
+      need(rp.cycles.length < rp.limits.maxCycles, 'the repair cycle limit is reached'); need(r.findingKeys.length <= rp.limits.findingsPerCycle, 'too many findings in one repair cycle'); need(!s.escalations.some((e) => !e.resolved), 'an escalation awaits an operator')
+      need(rp.scans < rp.limits.maxScans, 'the external Sentry scan budget is exhausted')
+      const prints = []
+      for (const k of r.findingKeys) {
+        const f = s.findings[k]; need(f, 'unknown finding in a repair'); need(f.triage && f.triage.class === 'actionable', 'only a substantiated actionable finding is repaired automatically'); need(['outstanding', 'still-reproduces'].includes(f.state), 'the finding is not open for repair')
+        const attempts = rp.cycles.filter((c) => c.fingerprints.includes(f.triage.fingerprint)).length
+        need(attempts < rp.limits.maxPerFinding, 'a recurring finding exceeded its repair attempts: escalate to an operator'); prints.push(f.triage.fingerprint)
+      }
+      rp.cycles.push({ cycle: r.cycle, status: 'open', findingKeys: r.findingKeys.slice(), fingerprints: prints, baseAttemptKey: r.baseAttemptKey || null, allowanceDigest: r.allowanceDigest || null, briefDigest: r.briefDigest || null, taskId: null, attemptKey: null, outcome: null, startedSeq: r.seq, startedAt: r.at || null })
+      break
+    }
+    case 'repair_candidate_recorded': {
+      const c = s.repair.cycles.find((x) => x.cycle === r.cycle); need(c && c.status === 'open' && c.taskId, 'no open repair cycle with a task'); need(!c.candidate, 'the repair candidate was already recorded')
+      c.candidate = r.candidate || null; c.changedPaths = (r.changedPaths || []).slice(0, 40); c.diffDigest = r.diffDigest || null; c.violations = (r.violations || []).slice(0, 8)
+      break
+    }
+    case 'retest_abandoned': {
+      const t = s.retests[r.retestKey]; need(t && !t.conclusion, 'no such open retest'); const x = t.runId && s.runs[t.runId]; need(!x || TERMINAL.includes(x.status), 'a retest with an active run is not abandoned')
+      t.conclusion = { abandoned: true, reason: String(r.reason || '').slice(0, 200), seq: r.seq }
+      break
+    }
+    case 'repair_task_bound': {
+      const c = s.repair.cycles.find((x) => x.cycle === r.cycle); need(c && c.status === 'open', 'no such open repair cycle'); need(!c.taskId, 'the cycle already has a task'); need(TASK_ID.test(r.taskId), 'bad task id'); need(!Object.values(s.repair.cycles).some((x) => x.taskId === r.taskId), 'the task belongs to another cycle')
+      c.taskId = r.taskId; c.workspaceDigest = r.workspaceDigest || null
+      break
+    }
+    case 'repair_cycle_ended': {
+      const c = s.repair.cycles.find((x) => x.cycle === r.cycle); need(c && c.status === 'open', 'no such open repair cycle'); need(CYCLE_OUTCOMES.includes(r.outcome), 'bad repair outcome')
+      if (r.outcome === 'verified' || r.outcome === 'unverified') { need(typeof r.attemptKey === 'string' && s.attempts[r.attemptKey] && s.attempts[r.attemptKey].taskId === c.taskId, 'a produced repair candidate names its attempt'); c.attemptKey = r.attemptKey }
+      if (r.outcome === 'verified') { const a = s.attempts[c.attemptKey]; need(a.accepted === true, 'a verified repair candidate is accepted into the baseline') }
+      c.status = 'ended'; c.outcome = r.outcome; c.reason = String(r.reason || '').slice(0, 300); if (r.violations) c.violations = r.violations.slice(0, 8); if (r.changedPaths) c.changedPaths = r.changedPaths.slice(0, 40); if (r.diffDigest) c.diffDigest = r.diffDigest; c.usage = r.usage || null; c.endedSeq = r.seq
+      break
+    }
+    case 'task_abandoned': {
+      need(s.tasks[r.taskId], 'unknown task'); need(!s.accepted.some((x) => x.taskId === r.taskId), 'an accepted task is not abandoned'); need(!s.abandoned[r.taskId], 'already abandoned'); need(['repair-cycle', 'operator'].includes(r.cause), 'bad cause')
+      need(r.cause !== 'repair-cycle' || s.repair.cycles.some((c) => c.taskId === r.taskId && c.status === 'ended' && !['verified', 'unverified'].includes(c.outcome)) || s.repair.cycles.some((c) => c.taskId === r.taskId && c.outcome === 'unverified'), 'only a task of an ended, unsuccessful repair cycle is abandoned by the Controller')
+      if (r.cause === 'operator') need(r.by && r.by.kind === 'operator' && r.by.operatorId, 'an operator abandonment names the operator')
+      s.abandoned[r.taskId] = { cause: r.cause, reason: String(r.reason || '').slice(0, 200), seq: r.seq }
+      break
+    }
+    case 'escalation_recorded': {
+      need(typeof r.code === 'string' && r.code, 'an escalation has a code'); need(Array.isArray(r.findingKeys), 'an escalation names findings')
+      s.escalations.push({ index: s.escalations.length, code: r.code, findingKeys: r.findingKeys.slice(0, 20), reason: String(r.reason || '').slice(0, 300), seq: r.seq, resolved: null })
+      break
+    }
+    case 'escalation_resolved': {
+      const e = s.escalations[r.index]; need(e && !e.resolved, 'no such open escalation'); need(r.by && r.by.kind === 'operator' && typeof r.by.operatorId === 'string' && r.by.operatorId, 'an escalation is resolved by an authenticated operator')
+      need(Number.isInteger(r.grantCycles) && r.grantCycles >= 0 && r.grantCycles <= 2, 'an operator grants at most two more repair cycles'); need(typeof r.reason === 'string' && r.reason.length >= 10, 'a resolution states its reason')
+      if (r.grantCycles > 0) { need(s.repair.limits, 'there is no repair budget to extend'); s.repair.limits.maxCycles += r.grantCycles; s.repair.limits.maxPerFinding += r.grantCycles }
+      e.resolved = { by: r.by, grantCycles: r.grantCycles, reason: r.reason, seq: r.seq }
+      break
+    }
+    case 'owner_bound': {
+      need(s.created, 'no feature'); need(!s.owner, 'the feature already has an owner task'); need(TASK_ID.test(r.taskId) && typeof r.attemptId === 'string' && r.attemptId, 'bad owner identity'); need(!s.tasks[r.taskId], 'a feature task cannot be the owner')
+      need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'the owner is bound by a trusted authority')
+      s.owner = { taskId: r.taskId, attemptId: r.attemptId, seq: r.seq }
+      break
+    }
+    case 'feature_reopened': {
+      need(s.completed, 'only a completed feature is reopened'); need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'a feature is reopened by a trusted authority'); need(!s.featureAccepted, 'an accepted feature is not reopened'); need(typeof r.reason === 'string' && r.reason, 'a reopening states its reason')
+      s.completed = null; s.reopened += 1
+      break
+    }
+    case 'feature_accepted': {
+      need(s.completed, 'the feature is not completed'); need(!s.featureAccepted, 'the feature is already accepted'); need(!s.featureRejected, 'a rejected feature is not accepted')
+      need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'a feature is accepted only by a trusted authority, never by a claim'); if (r.authority.kind === 'operator') need(typeof r.authority.operatorId === 'string' && r.authority.operatorId, 'an operator acceptance names the operator')
+      need(s.owner && r.owner && r.owner.taskId === s.owner.taskId && r.owner.state === 'complete', 'the feature owner task must be complete in its own journal')
+      const fin = s.attempts[r.finalAttemptKey]; need(fin && fin.positionKind === 'feature-final' && fin.profile === 'full-full', 'acceptance names the final Full-depth verification')
+      need(fin.conclusion && fin.conclusion.disposition === 'evidence-accepted' && fin.evidence && fin.evidence.accepted === true, 'the final verification has no accepted evidence')
+      need(sameCandidate(fin.candidate, s.completed.headCandidate), 'the final verification is not of the exact final candidate'); need(sameCandidate(s.accepted[s.accepted.length - 1].candidate, s.completed.headCandidate), 'the feature baseline moved after completion')
+      need(fin.taskId === s.owner.taskId, 'the final verification is not the owner\'s'); need(fin.revisionId && s.revisions[fin.revisionId] && s.revisions[fin.revisionId].hashMatches !== false, 'the final verification has no hash-verified revision')
+      need(r.finalTreeDigest && r.finalTreeDigest === fin.treeDigest && r.ownerTreeDigest === fin.treeDigest, 'the owner task\'s candidate content is not the final candidate\'s')
+      need(unresolved(s).length === 0, 'an unresolved Sentry effect blocks acceptance'); need(s.holds.every((h) => h.cleared || (h.reason.startsWith('uncertain-sentry-effect:') && unresolved(s).length === 0)), 'an open hold blocks acceptance'); need(!s.escalations.some((e) => !e.resolved), 'an escalation awaits an operator'); need(!s.repair.cycles.some((c) => c.status === 'open'), 'a repair cycle is still open')
+      const blocking = Object.values(s.findings).filter((f) => !findingClear(s, f)); need(blocking.length === 0, blocking.length + ' finding(s) are neither resolved by a retest nor acknowledged by an operator')
+      s.featureAccepted = { seq: r.seq, authority: r.authority, finalAttemptKey: fin.key, candidate: fin.candidate, revisionId: fin.revisionId, ownerTaskId: s.owner.taskId, retestsUsed: s.retestOrder.length }
+      break
+    }
+    case 'feature_rejected': {
+      need(!s.featureAccepted, 'an accepted feature is not rejected'); need(!s.featureRejected, 'already rejected'); need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'a feature is rejected by a trusted authority'); need(typeof r.reason === 'string' && r.reason, 'a rejection states its reason')
+      s.featureRejected = { seq: r.seq, authority: r.authority, reason: String(r.reason).slice(0, 300) }
       break
     }
     default: bad('unknown record type ' + r.type)
@@ -254,8 +441,10 @@ function createLedger(options) {
     const head = s.accepted.length ? s.accepted[s.accepted.length - 1] : null
     const sentryBaseline = [...s.accepted].reverse().find((a) => a.sentry) || null
     const outstanding = Object.values(s.findings).filter((f) => f.state === 'outstanding')
-    const finalDone = Object.values(s.attempts).some((a) => a.positionKind === 'feature-final' && a.conclusion && a.conclusion.disposition === 'evidence-accepted')
-    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds })
+    const finalDone = Boolean(s.completed) && Object.values(s.attempts).some((a) => a.positionKind === 'feature-final' && a.conclusion && a.conclusion.disposition === 'evidence-accepted' && sameCandidate(a.candidate, s.completed.headCandidate))
+    const blockingFindings = Object.values(s.findings).filter((f) => !findingClear(s, f))
+    const actionable = blockingFindings.filter((f) => f.triage && f.triage.class === 'actionable' && ['outstanding', 'still-reproduces'].includes(f.state))
+    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds, retests: s.retests, retestOrder: s.retestOrder, repair: s.repair, escalations: s.escalations, abandoned: s.abandoned, owner: s.owner, featureAccepted: s.featureAccepted, featureRejected: s.featureRejected, reopened: s.reopened, triagePolicy: s.triagePolicy, blockingFindings, actionableFindings: actionable })
   }
   function recover(id) {
     assertWritable(); const l = load(id)
@@ -272,4 +461,4 @@ function createLedger(options) {
   return Object.freeze({ root, open, close() { closed = true }, append, view, recover, listFeatures, projectOwner, fileOf, health: (id) => load(id).health, generation: () => ownGeneration })
 }
 
-module.exports = { createLedger, replayText, reduce, blank, newFeatureId, LedgerError, SCHEMA, FEATURE_ID, TASK_ID, EFFECT_KINDS, DISPOSITIONS, ACCEPTABLE, TERMINAL }
+module.exports = { createLedger, replayText, reduce, blank, newFeatureId, LedgerError, SCHEMA, FEATURE_ID, TASK_ID, EFFECT_KINDS, DISPOSITIONS, ACCEPTABLE, TERMINAL, FINDING_STATES, OPEN_FINDING, TRIAGE_CLASSES, CYCLE_OUTCOMES, RETEST_MAX, findingClear, sameCandidate }

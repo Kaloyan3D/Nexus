@@ -141,6 +141,7 @@ function selectProfile(input, options) {
     if (risk.units.length > cfg.small.maxUnits) reasonsNotSmall.push('units:' + risk.units.length)
     if (typeof diff.changedBytes === 'number' && diff.changedBytes > cfg.small.maxChangedBytes) reasonsNotSmall.push('bytes:' + diff.changedBytes)
     if ((diff.deleted || 0) > 0) reasonsNotSmall.push('deletions')
+    if ((diff.modeChanged || 0) > 0) reasonsNotSmall.push('executable-permission-change')
   }
   if (String(input.prompt || '').length > cfg.small.maxPromptChars) reasonsNotSmall.push('long-task-text')
   if (risk.markers.length) reasonsNotSmall.push('risk:' + risk.markers.join(','))

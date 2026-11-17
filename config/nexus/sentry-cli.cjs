@@ -22,7 +22,9 @@ const os = require('node:os')
 const path = require('node:path')
 const C = require('./sentry-contract.cjs')
 
-const ENV_ALLOW = Object.freeze(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'USER', 'LOGNAME', 'SHELL', 'LIMA_HOME'])
+const ENV_ALLOW = Object.freeze(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'USER', 'LOGNAME', 'SHELL'])
+// Backend-specific variables (a VM host's home, a socket directory, …) are never assumed here: the composition root names them explicitly (`passThrough`).
+const PASS_THROUGH_NAME = /^[A-Z][A-Z0-9_]{0,63}$/
 const ENV_SCRUB_NOTE = Object.freeze(['SENTRY_CLI_TRANSPORT', 'SENTRY_CLI_PIPE_PATH', 'SENTRY_DATA_ROOT', 'SENTRY_LIMA_INSTANCE', 'SENTRY_RUNTIME_ENTRY', 'SENTRY_IMPORT_INCLUDE_ALL', 'SENTRY_REPO_ROOT'])
 const TIMEOUTS = Object.freeze({ read: 30000, mutate: 630000, grace: 3000 })
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
@@ -48,8 +50,11 @@ function resolveExecutable(executable, { allowedSha256, allowedBasenames } = {})
 /** The child environment: allowlist only, plus the informational client identity. Never inherits anything else. */
 function buildEnv(base, options = {}) {
   const env = {}
-  for (const k of ENV_ALLOW) if (typeof base[k] === 'string') env[k] = base[k]
-  for (const [k, v] of Object.entries(options.set || {})) { if (!ENV_ALLOW.includes(k)) throw new SentryCliError('ENV_NOT_ALLOWED', 'environment variable not allowed: ' + k); env[k] = String(v) }
+  const extra = options.passThrough || []
+  for (const k of extra) if (typeof k !== 'string' || !PASS_THROUGH_NAME.test(k) || /^SENTRY_/.test(k)) throw new SentryCliError('ENV_NOT_ALLOWED', 'a pass-through variable must be an upper-case name outside the SENTRY_ namespace')
+  const allowed = [...ENV_ALLOW, ...extra]
+  for (const k of allowed) if (typeof base[k] === 'string') env[k] = base[k]
+  for (const [k, v] of Object.entries(options.set || {})) { if (!allowed.includes(k)) throw new SentryCliError('ENV_NOT_ALLOWED', 'environment variable not allowed: ' + k); env[k] = String(v) }
   env.SENTRY_CLI_CLIENT_NAME = options.clientName || 'nexus-nova'
   env.SENTRY_CLI_CLIENT_VERSION = options.clientVersion || CLIENT_VERSION
   const scrubbed = ENV_SCRUB_NOTE.concat(Object.keys(base).filter((k) => /^SENTRY_/.test(k) && !ENV_SCRUB_NOTE.includes(k))).filter((k) => typeof base[k] === 'string')
@@ -90,13 +95,14 @@ function spawnRunner() {
  * @param {string} options.executable absolute path of the macOS `sentry` launcher
  * @param {string[]} [options.allowedSha256] pinned launcher digests (optional)
  * @param {object} [options.baseEnv] environment to filter (default process.env)
+ * @param {string[]} [options.passThrough] extra, backend-specific variable names the composition root lets through (never SENTRY_*)
  * @param {object} [options.env] extra ALLOWLISTED variables (the disposable harness sets HOME/TMPDIR here)
  * @param {Function} [options.runner] injectable process runner (deterministic tests)
  * @param {Function} [options.now] clock
  */
 function createSentryCli(options) {
   const exe = resolveExecutable(options.executable, { allowedSha256: options.allowedSha256, allowedBasenames: options.allowedBasenames })
-  const { env, scrubbed } = buildEnv(options.baseEnv || process.env, { set: options.env, clientName: options.clientName })
+  const { env, scrubbed } = buildEnv(options.baseEnv || process.env, { set: options.env, clientName: options.clientName, passThrough: options.passThrough })
   const runner = options.runner || spawnRunner()
   const now = options.now || (() => Date.now())
   const cwd = options.cwd || os.tmpdir()
@@ -137,6 +143,20 @@ function createSentryCli(options) {
     return args
   }
 
+  function retestArgs(o) {
+    need(o && typeof o === 'object', 'ARG_OPTIONS', 'options are required')
+    const allowed = new Set(['projectId', 'findings', 'who', 'agents', 'timeoutMs'])
+    for (const k of Object.keys(o)) need(allowed.has(k), 'ARG_FORBIDDEN_OPTION', 'retest option not allowed: ' + k + ' (a retest takes no mode, revision, depth, paths or instructions)')
+    need(Array.isArray(o.findings) && o.findings.length >= 1 && o.findings.length <= C.RETEST_MAX, 'ARG_FINDINGS', 'a retest takes 1..' + C.RETEST_MAX + ' findings')
+    const items = o.findings.map((f) => { need(f && typeof f.runId === 'string' && C.ID.run.test(f.runId) && typeof f.findingId === 'string' && /^find_[0-9A-HJKMNP-TV-Z]{26}$/.test(f.findingId), 'ARG_FINDING', 'a retest finding is <run-id>:<finding-id>'); return f.runId + ':' + f.findingId })
+    need(new Set(items.map((x) => x.split(':')[1])).size === items.length, 'ARG_FINDINGS_DUPLICATE', 'a finding is listed once')
+    need(o.who === 'reporter' || o.who === 'all', 'ARG_WHO', 'who must be reporter or all')
+    need(Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 604800000, 'ARG_TIMEOUT', 'timeoutMs must be 1000..604800000')
+    const args = ['run', 'start', projectId(o.projectId), '--retest', items.join(','), '--retest-with', o.who, '--timeout-ms', String(o.timeoutMs)]
+    if (o.who === 'all') { need(Array.isArray(o.agents) && o.agents.length >= 1 && o.agents.every((a) => C.AGENTS.includes(a)) && new Set(o.agents).size === o.agents.length, 'ARG_AGENTS', 'a retest with every agent names an allowlisted set (never the default of all four)'); args.push('--agents', o.agents.join(',')) } else need(o.agents === undefined, 'ARG_AGENTS', 'a retest by the reporting agents takes no agent list')
+    return args
+  }
+
   return Object.freeze({
     executable: Object.freeze({ ...exe }), scrubbedEnvironment: scrubbed, envNames: Object.keys(env).sort(), stats: () => ({ ...stats, byCommand: { ...stats.byCommand } }),
     capabilities: () => call('capabilities', ['capabilities']),
@@ -147,13 +167,17 @@ function createSentryCli(options) {
     projectAdd: (dir) => call('project.add', ['project', 'add', absDir(dir)], { mutating: true }),
     projectUpdate: (id, dir) => call('project.update', ['project', 'update', projectId(id), absDir(dir)], { mutating: true }),
     runStart: (o) => call('run.start', runStartArgs(o), { mutating: true }),
+    // Sentry CLI 2.0.1 retest: `--retest <run>:<finding>,…` (≤ 12) on the CURRENT revision, `--retest-with reporter|all`; the CLI parser rejects it together with
+    // --mode/--revision/--depth/--paths/--instructions, so none of those is expressible here, and the broker is never addressed directly.
+    runRetest: (o) => call('run.retest', retestArgs(o), { mutating: true }),
+    projectFindings: (id) => call('project.findings', ['project', 'findings', projectId(id)]),
     runList: (id) => call('run.list', ['run', 'list', projectId(id)]),
     runShow: (id) => call('run.show', ['run', 'show', runId(id)]),
     runStatus: (id) => call('run.status', ['run', 'status', runId(id)]),
     runResult: (id) => call('run.result', ['run', 'result', runId(id)], { timeoutMs: timeouts.mutate }),
     runCancel: (id) => call('run.cancel', ['run', 'cancel', runId(id)], { mutating: true }),
     // exposed for tests: the exact argv a start would use
-    _runStartArgs: runStartArgs,
+    _runStartArgs: runStartArgs, _retestArgs: retestArgs,
   })
 }
 
