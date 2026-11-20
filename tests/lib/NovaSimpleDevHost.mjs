@@ -103,6 +103,12 @@ ctx.on('agent/pre-step', async (payload, next) => {
   try { entry.legacyInFlightAtStart = core && core.legacy && core.legacy.stats().inFlight } catch { /* diagnostics only */ }
   try { const r = await next(); entry.ms = Date.now() - entry.at; entry.decision = (r && r.kind) || 'continue'; return r } catch (error) { entry.ms = Date.now() - entry.at; entry.decision = 'threw'; entry.thrown = String(error && (error.code || error.message) || error).slice(0, 160); throw error } finally { if (preStepTrace.length < 600) preStepTrace.push(entry) }
 }, { prepend: true })
+// Qualification (single-model policy): in a LIVE run no AUXILIARY model request (session titles and any other `purpose` request) may reach a provider, because the
+// host's own routing for them is not the authorized model. They are answered locally with a stub and counted; every conversational request passes through untouched.
+if (LIVE) ctx.on('llm/stream', function auxiliaryGuard(options, next) {
+  if (options && options.purpose) { llm.auxiliary += 1; llm.auxiliaryBlocked = (llm.auxiliaryBlocked || 0) + 1; return (async function* title() { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'Task' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Task' } }; yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  return next()
+}, { prepend: true })
 const turnEnds = new Map()   // sessionId -> { promise, resolve }
 const nodeScripts = {}       // Nova Parallel: nodeId -> [scripted steps of attempt 1, attempt 2, ...]
 ctx.on('session/event', (session, event) => {
@@ -346,6 +352,8 @@ async function handle(msg) {
     case 'routerStats': return { stats: adaptiveRouter ? adaptiveRouter.stats() : null }
     case 'scriptClassifier': { if (msg.text !== undefined) orch.classify = msg.text; if (msg.fail !== undefined) orch.classifyFail = msg.fail; return { ok: true } }
     case 'scriptPlans': { if (msg.complex !== undefined) orch.planByStrategy.complex = msg.complex; if (msg.parallel !== undefined) orch.planByStrategy.parallel = msg.parallel; return { ok: true } }
+    // Qualification evidence: the provider/model every model permit NAMED and the model the provider REPORTED when it settled (no prompt, no reply text, no credential).
+    case 'modelCalls': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); return { calls: v.effects.filter((e) => e.kind === 'model-permit').map((e) => ({ state: e.state, provider: e.params && e.params.provider, model: e.params && e.params.model, agentId: e.params && e.params.agentId, reportedModel: e.result ? e.result.reportedModel : undefined, disposition: e.result ? e.result.disposition : undefined, issues: e.result ? e.result.issues : undefined })) } }
     case 'journalEffects': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); return { effects: v.effects.filter((e) => e.kind === msg.kind).map((e) => ({ state: e.state, params: e.params })) } }
     case 'scriptNodes': { for (const [id, attempts] of Object.entries(msg.scripts || {})) nodeScripts[id] = attempts; return { ok: true } }
     case 'barrier': { barriers.set(msg.name, { count: msg.count, arrived: 0, sessions: [], waiters: [], timer: setTimeout(() => { const b = barriers.get(msg.name); for (const w of b.waiters.splice(0)) w.reject(new Error('barrier ' + msg.name + ' timed out')) }, msg.timeoutMs || 30000) }); return { ok: true } }
@@ -376,7 +384,7 @@ async function handle(msg) {
     case 'cancel': { const r = await foundation.cancel(ACTOR, { taskId: msg.taskId, expectedRevision: msg.expectedRevision }); return r.ok ? r.data : { error: r } }
     case 'task': return view(msg.taskId)
     case 'inspect': return await inspectSession(msg.sessionId)
-    case 'metrics': return { simple: simple ? simple.metrics() : null, open: simple ? simple.openRequests() : null, lifecycle: lifecycle.slice(-20) }
+    case 'metrics': return { auxiliaryRequestsAnsweredLocally: llm.auxiliaryBlocked || 0, simple: simple ? simple.metrics() : null, open: simple ? simple.openRequests() : null, lifecycle: lifecycle.slice(-20) }
     case 'composition': {
       const out = {}
       for (const n of ['sandbox', 'sandboxPolicy', 'shell', 'fs', 'approval', 'permissionPresets']) { try { const v = ctx.get(n); out[n] = v ? { type: v.constructor && v.constructor.name, defaultMode: n === 'sandboxPolicy' ? v.defaultMode : undefined, presets: n === 'permissionPresets' ? (() => { try { return JSON.parse(JSON.stringify(v.config && v.config.presets || v.presets || null)) } catch { return 'unreadable' } })() : undefined, config: v.config ? JSON.parse(JSON.stringify(v.config)) : undefined } : null } catch (error) { out[n] = 'unavailable:' + String(error && error.message).slice(0, 60) } }

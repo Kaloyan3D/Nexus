@@ -71,7 +71,7 @@ function markersOf(dir, files) {
 function importDir(dir) {
   const imported = Scope.importedTree(walkDir(dir))
   const files = [...imported.files.keys()].sort()
-  return { hash: Scope.expectedContentHash(imported), files, dirs: [...imported.dirs].sort(), counts: { fileCount: imported.files.size, directoryCount: imported.dirs.size }, markers: markersOf(dir, files) }
+  return { hash: Scope.expectedContentHash(imported), files, dirs: [...imported.dirs].sort(), counts: { fileCount: imported.files.size, directoryCount: imported.dirs.size }, markers: markersOf(dir, files), fileHashes: Object.fromEntries([...imported.files.entries()].map(([p, e]) => [p, e.blob])) }
 }
 
 const tick = (s) => { s.clock += 1; return new Date(s.clock * 1000).toISOString() }
@@ -105,6 +105,8 @@ function findingsOfRun(p, run, s) {
   const out = []
   const agentRuns = run.agents.filter((a) => a.status === 'completed')
   const markers = run.retest ? (s.retestFindsNew ? (rev.markers || []).filter((m) => !Object.values(p.runs).some((r) => !r.retest && r.id !== run.id && findingsOfRun(p, r, s).some((f) => f.title.includes(m.name) && f.locations[0].relativePath === m.path))) : []) : (rev.markers || [])
+  // development oracle (qualification rehearsal): state.oracle = [{ path, blob, title, severity, confidence, category, line, description, agents? }]; the finding exists while the revision holds that exact defective file
+  for (const o of s.oracle || []) if (inScope(o.path) && rev.fileHashes && rev.fileHashes[o.path] === o.blob && !run.retest) for (const a of agentRuns) if (!o.agents || o.agents.includes(a.agentStackId.replace(/^stack_|_main$/g, ''))) out.push({ schemaVersion: 1, id: ulidFrom('find', run.id + '|' + a.id + '|oracle|' + o.path + '|' + o.title), qaRunId: run.id, agentRunId: a.id, sourceAgentStackId: a.agentStackId, category: o.category || 'logic', title: o.title, severity: o.severity || 'high', confidence: o.confidence || 'strong', description: o.description || o.title, locations: [{ relativePath: o.path, startLine: o.line || 1, endLine: o.line || 1 }], evidenceIds: ['ev_oracle'], reproductionSteps: ['run the module'], createdAt: new Date(0).toISOString() })
   for (const m of markers) if (inScope(m.path)) for (const a of agentRuns) out.push({
     schemaVersion: 1, id: ulidFrom('find', run.id + '|' + a.id + '|' + m.path + '|' + m.name), qaRunId: run.id, agentRunId: a.id, sourceAgentStackId: a.agentStackId, category: 'logic',
     title: 'Defect ' + m.name + ' in ' + m.path, severity: m.severity, confidence: m.confidence, description: 'The code at ' + m.path + ':' + m.line + ' misbehaves (' + m.name + ').',
@@ -115,8 +117,11 @@ function findingsOfRun(p, run, s) {
   return out
 }
 /** Does the defect named by a source finding still exist in a revision? */
-function reproducesIn(p, sourceFinding, revisionId) {
+function reproducesIn(p, sourceFinding, revisionId, s) {
+  globalThis.__fakeState = s
   const rev = p.revisions.find((r) => r.revisionId === revisionId)
+  const oracle = (s0 => (s0 && s0.oracle) || [])(globalThis.__fakeState)
+  if (oracle.length) { const o = oracle.find((x) => x.path === sourceFinding.locations[0].relativePath && x.title === sourceFinding.title); if (o) return Boolean(rev && rev.fileHashes && rev.fileHashes[o.path] === o.blob) }
   return Boolean(rev && (rev.markers || []).some((m) => m.path === sourceFinding.locations[0].relativePath && sourceFinding.title.includes(m.name)))
 }
 function projectView(p) { return { projectId: p.id, name: p.name, state: p.state, currentRevisionId: p.currentRevisionId, sourcePath: p.sourcePath, updatedAt: p.updatedAt, runCount: Object.keys(p.runs).length } }
@@ -164,7 +169,7 @@ function main(argv) {
     const imp = importDir(dir)
     const id = nid(s, 'proj'); const rid = nid(s, 'rev')
     const p = { id, name: path.basename(dir), state: 'ready', currentRevisionId: rid, sourcePath: dir, updatedAt: tick(s), revisions: [], runs: {} }
-    p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, sourcePath: dir })
+    p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, fileHashes: imp.fileHashes, sourcePath: dir })
     s.projects[id] = p
     if (f) return err('project.add', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1)
     return ok('project.add', { projectId: id, revisionId: rid, contextSnapshotId: 'ctx_' + rid.slice(4) })
@@ -183,7 +188,7 @@ function main(argv) {
       const imp = importDir(dir)
       const rid = nid(s, 'rev')
       if (consume(s, 'updateIdenticalReturnsCurrent')) return ok('project.update', { projectId: p.id, revisionId: p.currentRevisionId, contextSnapshotId: 'ctx_' + p.currentRevisionId.slice(4) })
-      p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: s.faults.forceHash || imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, sourcePath: dir })
+      p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: s.faults.forceHash || imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, fileHashes: imp.fileHashes, sourcePath: dir })
       p.currentRevisionId = rid; p.sourcePath = dir; p.updatedAt = tick(s)
       if (consume(s, 'updateCommittedThenError')) return err('project.update', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1)
       if (consume(s, 'updateCommittedThenTwoRevisions')) { const r2 = nid(s, 'rev'); p.revisions.push({ ...p.revisions[p.revisions.length - 1], revisionId: r2, importedAt: tick(s) }); p.currentRevisionId = r2; return err('project.update', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1) }
@@ -196,7 +201,7 @@ function main(argv) {
         const rv = revisions.find((x) => x.revisionId === run.revisionId)
         for (const a of run.agents) {
           const mine = run.retest.items.filter((it) => it.assignedAgentStackIds.includes(a.agentStackId))
-          const retest = mine.map((it) => { const src = p.runs[it.sourceRunId]; const f = findingsOfRun(p, src, s).find((x) => x.id === it.findingId); const cannot = Boolean(s.faults.retestCannotTell); const verdict = cannot ? 'cannot_tell' : reproducesIn(p, f, run.revisionId) ? 'still_reproduces' : 'no_longer_reproduces'; return { n: it.n, findingId: it.findingId, title: it.title, verdict, details: 'agent ' + a.agentStackId + ' says ' + verdict } })
+          const retest = mine.map((it) => { const src = p.runs[it.sourceRunId]; const f = findingsOfRun(p, src, s).find((x) => x.id === it.findingId); const cannot = Boolean(s.faults.retestCannotTell); const verdict = cannot ? 'cannot_tell' : reproducesIn(p, f, run.revisionId, s) ? 'still_reproduces' : 'no_longer_reproduces'; return { n: it.n, findingId: it.findingId, title: it.title, verdict, details: 'agent ' + a.agentStackId + ' says ' + verdict } })
           let ag = rv.agents.find((x) => x.agentStackId === a.agentStackId); if (!ag) { ag = { agentStackId: a.agentStackId, runs: [] }; rv.agents.push(ag) }
           ag.runs.push({ runId: run.id, runStatus: run.status, agentStatus: a.status, retest })
         }
@@ -287,7 +292,7 @@ function main(argv) {
     }
     if (consume(s, 'statusReadError')) return err('run.status', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1)
     advance(s, run)
-    if (sub === 'status') return ok('run.status', { runId: run.id, projectId: p.id, mode: run.mode, status: run.status, createdAt: run.createdAt, startedAt: run.createdAt, depth: run.depth || 'full', agents: { configured: run.agents.length }, findings: { total: 0 }, tokens: {} })
+    if (sub === 'status') return ok('run.status', { runId: run.id, projectId: p.id, mode: run.mode, status: run.status, createdAt: run.createdAt, startedAt: run.createdAt, depth: run.depth || 'full', agents: { configured: run.agents.length }, findings: { total: 0 }, tokens: s.tokensPerPoll ? { inputTokens: Math.round(run.polls * s.tokensPerPoll * 0.8), outputTokens: Math.round(run.polls * s.tokensPerPoll * 0.2), totalTokens: run.polls * s.tokensPerPoll, turns: run.polls } : {} })
     if (sub === 'show') return ok('run.show', { run: { id: run.id, projectId: p.id, snapshotId: run.snapshotId, status: run.status, mode: run.mode, summary: null, configuration: { instructions: { message: run.instructions }, ...(run.retest ? { retest: run.retest } : {}), executionSafeguards: { ...(run.depth ? { depth: run.depth } : {}), runTimeoutMs: run.runTimeoutMs } } }, agentRuns: [], findings: [], evidence: [], exports: [], counts: {} })
     // result
     if (run.missing) return err('run.result', 'RUN_NOT_FOUND', 'Run not found', 3)
@@ -332,7 +337,7 @@ function install(dir, options = {}) {
     setState(patch) { this.mutate((s) => Object.assign(s, patch)) },
     calls: () => loadState(stateFile).calls,
     /** Somebody else (the operator in Sentry Desktop) updates the project behind Nexus's back. */
-    externalUpdate(projectId, dir) { this.mutate((s) => { const p = s.projects[projectId]; const imp = importDir(dir); const rid = nid(s, 'rev'); p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, sourcePath: dir }); p.currentRevisionId = rid }) },
+    externalUpdate(projectId, dir) { this.mutate((s) => { const p = s.projects[projectId]; const imp = importDir(dir); const rid = nid(s, 'rev'); p.revisions.push({ revisionId: rid, importedAt: tick(s), contentHash: imp.hash, files: imp.files, dirs: imp.dirs, counts: imp.counts, markers: imp.markers, fileHashes: imp.fileHashes, sourcePath: dir }); p.currentRevisionId = rid }) },
     /** Sentry's recorded content hash of the CURRENT revision changes (the ownership signs — current pointer, revision list — stay intact). */
     corruptCurrentHash(projectId) { this.mutate((s) => { const p = s.projects[projectId]; const r = p.revisions.find((x) => x.revisionId === p.currentRevisionId); r.contentHash = 'f'.repeat(64) }) },
     /** The operator moves Sentry's current-revision pointer to an OLDER, recorded revision (nothing new is created). */

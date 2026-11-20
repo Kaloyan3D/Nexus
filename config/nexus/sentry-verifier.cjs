@@ -37,7 +37,7 @@ const ok = (data) => ({ ok: true, data })
 const fail = (code, message, details, retryable = false) => ({ ok: false, code, message, ...(details ? { details } : {}), retryable })
 const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms))
 const DEFAULT_TIMING = Object.freeze({ pollMs: 1000, monitorDeadlineMs: 2 * 60 * 60 * 1000, runTimeoutMs: 90 * 60 * 1000, readRetries: 4, settleAttempts: 6, settleMs: 500, cancelWaitMs: 60000, maxStatusErrors: 8 })
-const KINDS = Object.freeze({ plan: 'sentry-verification-plan', outcome: 'sentry-verification-outcome', retest: 'sentry-retest-outcome', effect: { 'project-add': 'sentry-project-add', 'project-update': 'sentry-project-update', 'run-start': 'sentry-run-start', 'run-retest': 'sentry-run-retest', 'run-cancel': 'sentry-run-cancel' } })
+const KINDS = Object.freeze({ plan: 'sentry-verification-plan', outcome: 'sentry-verification-outcome', retest: 'sentry-retest-outcome', guard: 'sentry-resource-guard', effect: { 'project-add': 'sentry-project-add', 'project-update': 'sentry-project-update', 'run-start': 'sentry-run-start', 'run-retest': 'sentry-run-retest', 'run-cancel': 'sentry-run-cancel' } })
 
 function createSentryVerifier(options) {
   const { cli, ledger, candidates } = options
@@ -56,6 +56,8 @@ function createSentryVerifier(options) {
   const faultPoint = options.faultPoint || (() => {})
   const holderBase = options.holder || 'nexus-controller'
   const allowFakeEvidence = options.allowFakeEvidence === true
+  // optional, default off: a function over the monitored status ({ runId, attemptKey, status, tokens, elapsedMs }) that may ask for the run to be cancelled (a campaign budget governor)
+  const resourceGuard = typeof options.resourceGuard === 'function' ? options.resourceGuard : null
   // development only: the disposable harness runs fake agents in a Sentry that has no provider credentials, so `agent list` reports them unconfigured
   const skipAgentReadiness = options.skipAgentReadiness === true
   if (skipAgentReadiness && !allowFakeEvidence) throw new Error('skipAgentReadiness is a development option and needs allowFakeEvidence (fake agents) to be enabled')
@@ -509,16 +511,21 @@ function createSentryVerifier(options) {
         const known = ledger.view(featureId).runs[runId]
         if (known && known.status !== status) ledger.append(featureId, 'run_observed', { runId, status })
         if (C.TERMINAL_RUN.includes(status)) return ok({ status })
+        if (resourceGuard) {
+          let g = null; try { g = resourceGuard({ runId, attemptKey: a.key, status, tokens: s.data.tokens || null, elapsedMs: waited }) } catch { g = null }
+          // the guard only ever STOPS work: the cancellation is the verifier's own, recorded effect, and the run ends cancelled (never usable evidence)
+          if (g && g.cancel) { observe(a, KINDS.guard, 'sv-guard-' + sha256(runId).slice(0, 24), { schema: 'nexus.sentry-resource-guard/1', runId, code: clip(g.code, 40), reason: clip(g.reason, 160) }); return cancelRun(featureId, holder, a, runId, g) }
+        }
       } else { errors += 1; if (errors >= timing.maxStatusErrors) return fail('MONITOR_UNAVAILABLE', 'the run status could not be read repeatedly; the run continues in Sentry and is resumed later', { runId }, true) }
       if (waited >= timing.monitorDeadlineMs) return cancelRun(featureId, holder, a, runId)
       await sleep(timing.pollMs); waited += timing.pollMs
       faultPoint('verifier:monitor-tick')
     }
   }
-  async function cancelRun(featureId, holder, a, runId) {
+  async function cancelRun(featureId, holder, a, runId, why) {
     const v = ledger.view(featureId)
     const opKey = 'sc-' + sha256(a.key + runId).slice(0, 16) + '-' + effectCount(v, a, 'run-cancel')
-    const handle = intend(featureId, holder, a, opKey, 'run-cancel', { runId }, {})
+    const handle = intend(featureId, holder, a, opKey, 'run-cancel', { runId, ...(why ? { reason: clip(why.code || why.reason, 60) } : {}) }, {})
     stats.cliCalls += 1
     const r = await cli.runCancel(runId)
     if (r.kind === 'ok') settle(featureId, a, opKey, handle, 'succeeded', { status: r.data.status }, null)

@@ -1,0 +1,42 @@
+{
+  "schema": "nexus.sentry-price-table/1",
+  "instructions": "The OWNER fills this from each provider's current price page and saves the result OUTSIDE the repository (e.g. ~/.nexus/qualification-prices.json). Sentry reports tokens, not money; every dollar figure is an estimate from tokens x these prices. A stack without a price is refused by the budget governor (a cost that cannot be projected cannot be bounded).",
+  "prices": {
+    "stack_opencode_main": {
+      "currency": "USD",
+      "inputPerMTok": null,
+      "cachedInputPerMTok": null,
+      "outputPerMTok": null,
+      "source": "",
+      "asOf": "",
+      "model": "the SENTRY_OPENCODE_MODEL the owner configures"
+    },
+    "stack_chatgpt_main": {
+      "currency": "USD",
+      "inputPerMTok": null,
+      "cachedInputPerMTok": null,
+      "outputPerMTok": null,
+      "source": "",
+      "asOf": "",
+      "model": "the SENTRY_CHATGPT_MODEL the owner configures"
+    },
+    "stack_deepseek_main": {
+      "currency": "USD",
+      "inputPerMTok": null,
+      "cachedInputPerMTok": null,
+      "outputPerMTok": null,
+      "source": "",
+      "asOf": "",
+      "model": "deepseek-v4-flash (stack default)"
+    },
+    "stack_glm_main": {
+      "currency": "USD",
+      "inputPerMTok": null,
+      "cachedInputPerMTok": null,
+      "outputPerMTok": null,
+      "source": "",
+      "asOf": "",
+      "model": "glm-5.3-flash (stack default)"
+    }
+  }
+}
