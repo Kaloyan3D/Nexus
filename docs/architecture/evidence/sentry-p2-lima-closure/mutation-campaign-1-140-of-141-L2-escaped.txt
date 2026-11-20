@@ -1,0 +1,143 @@
+CAUGHT  C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C2 contract: a timeout of a mutating call is not uncertain  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C3 contract: RESPONSE_TOO_LARGE is not recognized as too-large  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C4 contract: INTERNAL_ERROR counts as a definite non-event  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C5 contract: a result of another revision is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C6 contract: a snapshot of another revision is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C7 contract: a revision with another content hash is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C8 contract: hashVersion 2 is not required  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C9 contract: a snapshot hash different from the revision hash is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C10 contract: a run of another mode is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C11 contract: another depth is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C12 contract: a TargetSpec of another snapshot is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C13 contract: other target paths are accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C14 contract: a result without the correlation nonce is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C15 contract: fake-agent evidence is accepted as real  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C16 contract: mixed adapter classes are accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C17 contract: a partial run is acceptable evidence  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C18 contract: a completed run with unfinished agents is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C19 contract: an unapproved product version is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C20 contract: a missing product version (direct transport) is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C21 contract: an export over the canonical limit is accepted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  C22 contract: a pre-execution failure is judged on its absent agents  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S1 scope: node_modules is not excluded from the import view  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S2 scope: a deleted file can be targeted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S3 scope: a shared interface is not recognized by fan-in  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S4 scope: importers of a deleted file are not impacted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S5 scope: the 100-path limit is not enforced  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S6 scope: an excluded path passes path validation  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S7 scope: an ambiguous rename is treated as a rename  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S8 scope: every symlink hashes as internal  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S9 scope: a missing path passes validation  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  S10 scope: a changed build/dependency config does not escalate  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P1 policy: a risk marker does not stop the deterministic exemption  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P2 policy: an unknown diff may be exempt  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P3 policy: an unsafe scope does not escalate Targeted to Full  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P4 policy: a high-risk later task stays Targeted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P5 policy: the final profile does not need authoritative completion  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P6 policy: a strategy field is accepted as input  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P7 policy: the first task of a feature is not Full  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  P8 policy: cross-module changes do not escalate  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K1 cli: SENTRY_ variables reach the child  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K2 cli: the child is started through a shell  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K3 cli: retest is expressible  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K4 cli: a comma in a target path is allowed  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K5 cli: the executable name is not allowlisted  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K6 cli: a run start without an explicit revision  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  K7 cli: the output bound does not mark the result too large  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L1 ledger: two holders may own the lease  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L2 ledger: an unresolved effect does not block the next effect  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L3 ledger: a project update may overlap an active run  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L4 ledger: a run is registered without a succeeded run-start  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L5 ledger: the final QA is planned before the feature is completed  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L6 ledger: a feature is completed by any authority  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L7 ledger: a candidate is accepted without a usable verification  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L8 ledger: a candidate is accepted without the N03 verdict  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L9 ledger: a hash-mismatched revision binds the attempt  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L10 ledger: writes ignore the host ownership fence  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L11 ledger: the hash chain is not verified on replay  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L12 ledger: an operator resolution needs no named operator  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L13 ledger: a reuse of a hash-mismatched revision is allowed  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  V1 verifier: capabilities are not enforced  by NexusNovaSentry.Tests.cjs
+CAUGHT  V2 verifier: the runtime configuration is not required to be verifiable  by NexusNovaSentry.Tests.cjs
+CAUGHT  V3 verifier: SENTRY_IMPORT_INCLUDE_ALL=1 is accepted  by NexusNovaSentry.Tests.cjs
+CAUGHT  V4 verifier: a revision with a different hash is reused  by NexusNovaSentry.Tests.cjs
+CAUGHT  V5 verifier: a hash mismatch still starts a run  by NexusNovaSentry.Tests.cjs
+CAUGHT  V6 verifier: a change made outside Nexus is not detected  by NexusNovaSentry.Tests.cjs
+CAUGHT  V7 verifier: unrecorded Sentry revisions are adopted  by NexusNovaSentry.Tests.cjs
+CAUGHT  V8 verifier: an invalid targeted scope is started  by NexusNovaSentry.Tests.cjs
+CAUGHT  V9 verifier: an update is issued while a Sentry run is active  by NexusNovaSentry.Tests.cjs
+CAUGHT  V10 verifier: an unobservable absence of a run proves the start did not happen  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V11 verifier: several runs carrying the nonce are adopted  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V12 verifier: a new run without the nonce is ignored  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V13 verifier: several new revisions are adopted  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V14 verifier: a project that is not quiescent counts as an update that did not commit  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V15 verifier: an unobservable Sentry marks a hold  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V16 verifier: the task journal hold is not respected after an uncertain effect  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V17 verifier: the result nonce of the run is not checked  by NexusNovaSentry.Tests.cjs
+CAUGHT  V18 verifier: recovery starts attempts that were never in flight  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V19 verifier: a lease of a previous generation is taken over with an unresolved effect  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V20 verifier: a feature is completed by any authority  by NexusNovaSentry.Tests.cjs
+CAUGHT  V21 verifier: the final QA runs before the feature is completed  by NexusNovaSentry.Tests.cjs
+CAUGHT  V22 verifier: the diff baseline is the last imported revision, not the last accepted candidate  by NexusNovaSentry.Tests.cjs
+CAUGHT  V23 verifier: the task journal may refuse and Sentry is called anyway  by NexusNovaSentry.Recovery.Tests.cjs
+CAUGHT  V24 verifier: a project already bound to another feature is adopted  by NexusNovaSentry.Tests.cjs
+CAUGHT  V25 verifier: the development readiness skip needs no fake evidence  by NexusNovaSentry.Tests.cjs
+CAUGHT  I1 integration: a task whose N03 verification did not pass is verified by Sentry  by NexusNovaSentry.Foundation.Tests.cjs
+CAUGHT  I2 integration: the Foundation never asks the Sentry hold hook  by NexusNovaSentry.Foundation.Tests.cjs
+CAUGHT  I3 integration: the Lima probe treats an empty value as unset  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  T1 triage: a low-confidence finding is treated as actionable  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T2 triage: a finding without evidence or reproduction is actionable  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T3 triage: an input carrying an implementer claim is accepted  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T4 triage: a probable high-severity finding needs no evidence  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T5 triage: untrusted evidence is not defanged  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T6 allowance: build/CI files may be changed by a repair  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T7 allowance: a repair may delete or rename files  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T8 allowance: a repair may change files outside the allowed set  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T9 allowance: a repair may flip file modes  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  T10 allowance: an empty repair is accepted  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R1 retest contract: a non-full run is accepted as a retest  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R2 retest contract: a retest of other findings is accepted  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R3 retest contract: another agent selection is accepted  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R4 retest contract: a target spec on a retest is accepted  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R5 retest verdicts: resolved when ANY agent says so  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R6 retest verdicts: a failed agent counts as an answer  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R7 retest verdicts: another revision's run is read  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R8 retest args: instructions may accompany a retest  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  R9 retest args: a retest without explicit agents may run all four  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  M1 mode identity: a revision with other file modes is reused  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  M2 mode identity: the ledger accepts reuse across mode digests  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  M3 mode identity: a permission change is not an unsafe scope  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  M4 mode identity: a standalone permission-only change is exempt  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  L1 ledger: a retest is planned on a revision that is not current  by NexusNovaSentry.P2.Ledger.Tests.cjs
+ESCAPED L2 ledger: a stale retest result is recorded
+CAUGHT  L3 ledger: an unaccepted retest resolves findings  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L4 ledger: anyone may acknowledge a finding  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L5 ledger: an uncertain finding is repaired automatically  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L6 ledger: the per-finding repair bound is not enforced  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L7 ledger: the repair cycle limit is not enforced  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L8 ledger: the external scan budget is not enforced  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L9 ledger: acceptance of a candidate that is not the final one  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L10 ledger: acceptance with unresolved findings  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L11 ledger: acceptance before the owner task is complete  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L12 ledger: acceptance on other content than the final candidate  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L13 ledger: an abandoned task still blocks completion  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L14 ledger: a resolved finding is retested again  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L15 ledger: a retest overlaps an active run  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  W1 verifier: a retest skips the exclusive-ownership check  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W2 verifier: a prior candidate may be retested  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W3 verifier: a retest start is reconciled without its item set  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W4 verifier: findings are not triaged after a run  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W5 verifier: the controller may acknowledge a finding  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W6 verifier: a verified-retest outcome ignores the revision proof before the start  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  X1 repair: the allowance is not checked before a scan  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X2 repair: the workspace is not restored after a rejected repair  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X3 repair: reached limits do not escalate  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X4 repair: a recurring finding is repaired again  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X5 repair: a held verification is judged as a failed repair  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X6 integration: acceptance proceeds without the final verification  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X7 integration: the owner completes on other workspace content  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X8 integration: blockers do not stop the owner from completing  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X9 integration: an over-budget refusal is not recognized  by NexusNovaSentry.P2.Foundation.Tests.cjs
+mutants caught: 140, escaped: 1, stale anchors: 0
+MUTATION_DONE
