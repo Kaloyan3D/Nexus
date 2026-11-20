@@ -1,5 +1,5 @@
 {
- "stamp": "mwolyqgq",
+ "stamp": "mwoumyfe",
  "checks": [
   {
    "id": "LP1.clean-scan-accepted-with-no-findings-and-complete-agent-coverage",
@@ -397,6 +397,84 @@
    "detail": {}
   },
   {
+   "id": "LP18.A1-full-fast",
+   "ok": true,
+   "detail": {
+    "profile": "full-fast",
+    "disposition": "evidence-accepted",
+    "evidenceClass": "fake-agent"
+   }
+  },
+  {
+   "id": "LP18.nexus-computed-hash-equals-real-sentry-contentHash",
+   "ok": true,
+   "detail": {
+    "hashMatches": true
+   }
+  },
+  {
+   "id": "LP18.real-revision-list-matches-ledger",
+   "ok": true,
+   "detail": {
+    "count": 1
+   }
+  },
+  {
+   "id": "LP18.A2-targeted-fast-exact-diff",
+   "ok": true,
+   "detail": {
+    "profile": "targeted-fast",
+    "disposition": "evidence-accepted",
+    "paths": [
+     "src/m3.js",
+     "src/new.js"
+    ]
+   }
+  },
+  {
+   "id": "LP18.A2-real-canonical-result-bound-to-A2-revision-and-scope",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP18.A3-next-revision-targeted-fast",
+   "ok": true,
+   "detail": {
+    "profile": "targeted-fast"
+   }
+  },
+  {
+   "id": "LP18.feature-completed-by-trusted-authority",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP18.final-full-full-without-an-unnecessary-revision",
+   "ok": true,
+   "detail": {
+    "before": 3,
+    "after": 3,
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "LP18.four-runs-three-revisions-bound",
+   "ok": true,
+   "detail": {
+    "runs": 4
+   }
+  },
+  {
+   "id": "LP18.real-run-depths-match-the-profiles",
+   "ok": true,
+   "detail": [
+    "fast",
+    "fast",
+    "fast",
+    "full"
+   ]
+  },
+  {
    "id": "isolation.operator-state-unchanged",
    "ok": true,
    "detail": {
@@ -432,34 +510,34 @@
   "via": "guest-operator-db-and-listing"
  },
  "brokerCommandCounts": {
-  "doctors:environment": 52,
-  "projects:list": 23,
-  "projects:add": 18,
-  "projects:get": 123,
-  "projects:revisions": 123,
-  "runs:list": 215,
-  "runs:start": 45,
-  "runs:status": 58,
-  "runs:export-content": 44,
-  "runs:get": 166,
-  "projects:update": 14,
+  "doctors:environment": 56,
+  "projects:list": 24,
+  "projects:add": 19,
+  "projects:get": 138,
+  "projects:revisions": 138,
+  "runs:list": 237,
+  "runs:start": 49,
+  "runs:status": 64,
+  "runs:export-content": 48,
+  "runs:get": 192,
+  "projects:update": 16,
   "projects:findings-by-revision": 11,
   "runs:cancel": 1
  },
  "cliStats": {
-  "calls": 567,
-  "mutating": 78,
+  "calls": 615,
+  "mutating": 85,
   "byCommand": {
-   "capabilities": 52,
-   "agent.list": 52,
-   "project.list": 23,
-   "project.add": 18,
-   "project.revisions": 123,
-   "run.list": 92,
-   "run.start": 33,
-   "run.status": 57,
-   "run.result": 44,
-   "project.update": 14,
+   "capabilities": 56,
+   "agent.list": 56,
+   "project.list": 24,
+   "project.add": 19,
+   "project.revisions": 138,
+   "run.list": 99,
+   "run.start": 37,
+   "run.status": 63,
+   "run.result": 48,
+   "project.update": 16,
    "run.retest": 12,
    "project.findings": 11,
    "run.show": 35,
@@ -468,6 +546,6 @@
  },
  "guestCleanedUp": true,
  "hostCleanedUp": true,
- "passed": 51,
+ "passed": 61,
  "failed": 0
 }

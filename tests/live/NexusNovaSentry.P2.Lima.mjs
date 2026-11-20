@@ -502,6 +502,41 @@ try {
     rec('LP17b.the-feature-can-continue-on-the-same-project-after-recovery', third.ok && third.data.disposition === 'evidence-accepted', third.ok ? {} : { code: third.code })
   }
 
+  // ═════ LP18. (P1 L2 scenario, kept) a three-task feature on the real runtime: A1 Full Fast, A2/A3 Targeted Fast on the exact derived diff with revision binding, the final Full Full on the existing revision ═════
+  //  a three-task feature end to end: A1 Full Fast, A2/A3 Targeted Fast, final Full Full on the existing revision ═══
+  {
+    const vL = mkVerifier()
+    const ctx = newFeature(vL, 3)
+    const c1 = store.candidate(BASE())
+    const r1 = await verify(vL, ctx, 0, c1)
+    rec('LP18.A1-full-fast', r1.ok && r1.data.profile === 'full-fast' && r1.data.disposition === 'evidence-accepted', r1.ok ? { profile: r1.data.profile, disposition: r1.data.disposition, evidenceClass: r1.data.evidence.evidenceClass } : r1)
+    const rv1 = vL.view(ctx.f).revisions[r1.data.revisionId]
+    rec('LP18.nexus-computed-hash-equals-real-sentry-contentHash', rv1.hashMatches === true && rv1.contentHash === rv1.expectedHash, { hashMatches: rv1.hashMatches })
+    const live = await revisionsOf(vL.view(ctx.f).projectId)
+    rec('LP18.real-revision-list-matches-ledger', live.revisions.length === 1 && live.revisions[0].contentHash === rv1.contentHash && live.currentRevisionId === r1.data.revisionId, { count: live.revisions.length })
+    accept(vL, ctx, 0)
+    const c2 = store.candidate({ ...BASE(), 'src/m3.js': 'module.exports = 33\n', 'src/new.js': 'module.exports = "n"\n' })
+    const r2 = await verify(vL, ctx, 1, c2)
+    rec('LP18.A2-targeted-fast-exact-diff', r2.ok && r2.data.profile === 'targeted-fast' && JSON.stringify(attemptOf(vL, ctx, 1).plan.scope.paths) === JSON.stringify(['src/m3.js', 'src/new.js']) && r2.data.revisionId !== r1.data.revisionId, r2.ok ? { profile: r2.data.profile, disposition: r2.data.disposition, paths: attemptOf(vL, ctx, 1).plan.scope.paths } : r2)
+    rec('LP18.A2-real-canonical-result-bound-to-A2-revision-and-scope', r2.ok && r2.data.usable === true && vL.view(ctx.f).revisions[r2.data.revisionId].hashMatches === true, {})
+    accept(vL, ctx, 1)
+    const c3 = store.candidate({ ...BASE(), 'src/m3.js': 'module.exports = 33\n', 'src/new.js': 'module.exports = "n"\n', 'src/m5.js': 'module.exports = 555\n' })
+    const r3 = await verify(vL, ctx, 2, c3)
+    rec('LP18.A3-next-revision-targeted-fast', r3.ok && r3.data.profile === 'targeted-fast' && attemptOf(vL, ctx, 2).baseline.candidateId === c2.candidateId, r3.ok ? { profile: r3.data.profile } : r3)
+    accept(vL, ctx, 2)
+    for (const t of ctx.ts) journal.states.set(t.taskId, 'complete')
+    const comp = vL.completeFeature({ featureId: ctx.f, authority: { kind: 'controller' } }); rec('LP18.feature-completed-by-trusted-authority', comp.ok, {})
+    const before = (await revisionsOf(vL.view(ctx.f).projectId)).revisions.length
+    const fin = await vL.verifyFinal({ featureId: ctx.f })
+    const after = (await revisionsOf(vL.view(ctx.f).projectId)).revisions.length
+    rec('LP18.final-full-full-without-an-unnecessary-revision', fin.ok && fin.data.profile === 'full-full' && fin.data.disposition === 'evidence-accepted' && before === 3 && after === 3, { before, after, disposition: fin.ok && fin.data.disposition })
+    const rs = await runsOf(vL.view(ctx.f).projectId); const statuses = new Map(rs.map((x) => [x.runId, x]))
+    rec('LP18.four-runs-three-revisions-bound', rs.length === 4 && new Set(Object.values(vL.view(ctx.f).runs).map((r) => r.revisionId)).size === 3, { runs: rs.length })
+    const depthOf = (runId) => statuses.get(runId).depth
+    rec('LP18.real-run-depths-match-the-profiles', Object.values(vL.view(ctx.f).runs).map((r) => depthOf(r.runId)).join(',') === 'fast,fast,fast,full', Object.values(vL.view(ctx.f).runs).map((r) => depthOf(r.runId)))
+  }
+
+
   const operatorAfter = operatorSnapshot(); results.operatorAfter = operatorAfter
   rec('isolation.operator-state-unchanged', operatorBefore !== undefined && operatorAfter !== undefined && operatorBefore.digest === operatorAfter.digest && operatorBefore.count === operatorAfter.count, { before: operatorBefore, after: operatorAfter })
   results.brokerCommandCounts = brokerLog.reduce((m, e) => ((m[e.command] = (m[e.command] ?? 0) + 1), m), {})
