@@ -4,7 +4,9 @@
   "status": "PROPOSED - nothing here has been approved, and no provider call has been made",
   "claim": "SINGLE-MODEL INTEGRATION EVALUATION. Nexus and Sentry use the same model, so agreement between them is NOT independent-model agreement and is never reported as such. The qualification shows that the integration is safe and works end to end with one model; independent deterministic acceptance tests, not either model, establish whether a defect is real and whether it was fixed.",
   "supersedes": {
-    "planDigests": ["bdbd6a11687ebe30"],
+    "planDigests": [
+      "bdbd6a11687ebe30"
+    ],
     "archivedPlan": "tests/fixtures/sentry-qualification/campaign-plan.multi-agent.v1.json",
     "archivedDocument": "docs/architecture/NEXUS-NOVA-SENTRY-P25-QUALIFICATION-PLAN.md",
     "reason": "Owner decision: one model (opencode-go/muse-spark-1.3-contributor) for Nexus and Sentry, exactly one QA agent, no other provider, no multi-agent comparison, reduced budget. The earlier multi-provider / multi-agent USD 25 plan and its approval digest are void; its evidence stays as history."
@@ -23,7 +25,13 @@
     "sentryUpstreamBaseUrl": "https://opencode.ai/zen/go/v1 (Sentry's own default for provider opencode-go; reached only through Sentry's per-run authenticated loopback proxy)",
     "fallbackAllowed": false,
     "qaAgents": 1,
-    "forbidden": ["deepseek", "openrouter", "openai", "glm / z.ai", "any other model or provider, for any call including planning, classification, titles and review"],
+    "forbidden": [
+      "deepseek",
+      "openrouter",
+      "openai",
+      "glm / z.ai",
+      "any other model or provider, for any call including planning, classification, titles and review"
+    ],
     "onErrorQuotaRefusalTimeout": "the operation fails and is reported; nothing is retried automatically and no other model is tried",
     "dataPolicy": {
       "trainingOnSubmittedData": true,
@@ -35,30 +43,50 @@
     }
   },
   "agents": {
-    "slots": { "A": "stack_opencode_main" },
+    "slots": {
+      "A": "stack_opencode_main"
+    },
     "harness": "opencode",
-    "reasoning": { "sentryVariant": "low", "note": "Sentry exposes low|medium|high as OpenCode variants; with no variant OpenCode sends effort `minimal`. The Nexus host keeps its own armed effort (recorded, not changed)." },
+    "reasoning": {
+      "sentryVariant": "low",
+      "note": "Sentry exposes low|medium|high as OpenCode variants; with no variant OpenCode sends effort `minimal`. The Nexus host keeps its own armed effort (recorded, not changed)."
+    },
     "rationale": "exactly one QA agent. Full Fast, Targeted Fast and Full Full semantics stay as the P2 policy decides them; no extra QA agent is ever added automatically."
   },
   "pricing": {
-    "stack_opencode_main": { "currency": "USD", "inputPerMTok": 0.1, "cachedInputPerMTok": 0.002, "outputPerMTok": 0.2, "source": "owner-stated official OpenCode Go price for Muse Spark 1.3 Contributor; the provider's own model listing agrees (input 0.1, cache read 0.002, output 0.2)", "asOf": "2026-11-20" },
-    "nexus_opencode_go": { "currency": "USD", "inputPerMTok": 0.1, "cachedInputPerMTok": 0.002, "outputPerMTok": 0.2, "source": "same model, same provider price; Nexus requests are charged at the dearer rate because only a provider total is kept", "asOf": "2026-11-20" }
+    "stack_opencode_main": {
+      "currency": "USD",
+      "inputPerMTok": 0.1,
+      "cachedInputPerMTok": 0.002,
+      "outputPerMTok": 0.2,
+      "source": "owner-stated official OpenCode Go price for Muse Spark 1.3 Contributor; the provider's own model listing agrees (input 0.1, cache read 0.002, output 0.2)",
+      "asOf": "2026-11-20"
+    },
+    "nexus_opencode_go": {
+      "currency": "USD",
+      "inputPerMTok": 0.1,
+      "cachedInputPerMTok": 0.002,
+      "outputPerMTok": 0.2,
+      "source": "same model, same provider price; Nexus requests are charged at the dearer rate because only a provider total is kept",
+      "asOf": "2026-11-20"
+    }
   },
   "accounting": {
     "sharedLedger": "every Sentry run and every Nexus Nova task is charged to ONE ledger (config/nexus/sentry-qualification-ledger.cjs) against one campaign ceiling",
     "sentryUsageSemantics": "verified with a loopback Responses server: OpenCode reports input EXCLUDING cached tokens and output EXCLUDING reasoning tokens; Sentry drops the reasoning field. Sentry's output figure is therefore a LOWER BOUND for this reasoning model",
     "outputFactorUntilReconciled": 4,
     "outputFactorNote": "an ASSUMPTION (hidden reasoning up to 3x the visible output is still covered), used only until the owner reconciles one stage against the provider's own usage page; then the measured factor replaces it; never below 1",
-    "localEstimateIsNotAnEnforcedCap": "the local ledger admits and records; it is NOT a provider-side cap. Until a live run shows `run status` carrying tokens while a run is active, the mid-run guard is NOT claimed to prevent overspending: protection rests on small admission caps, one run at a time, no automatic retries, per-stage reconciliation and the provider-side allowance"
+    "localEstimateIsNotAnEnforcedCap": "the local ledger admits and records; it is NOT a provider-side cap. Until a live run shows `run status` carrying tokens while a run is active, the mid-run guard is NOT claimed to prevent overspending: protection rests on small admission caps, one run at a time, no automatic retries, per-stage reconciliation and the provider-side allowance",
+    "usdFiguresAreTripwires": "maxCampaignUsd, maxRunUsd and the stage maxUsd values are anomaly tripwires, not the owner's spending cap (see ownerAuthorization): at the owner's prices a run at its token cap costs at most USD 0.12, so a stage or run that reaches them signals a pricing/accounting anomaly."
   },
   "limits": {
     "maxRuns": 8,
     "maxRunsPerScenario": 5,
     "maxCampaignTokens": 3000000,
-    "maxCampaignUsd": 2,
+    "maxCampaignUsd": 8,
     "maxRunTokens": 600000,
     "maxAgentTokens": 600000,
-    "maxRunUsd": 0.25,
+    "maxRunUsd": 1,
     "maxRunWallMs": 1500000,
     "maxCampaignWallMs": 14400000,
     "maxConsecutiveRejected": 2
@@ -76,9 +104,14 @@
     "note": "none of these can be read with an API key: they are workspace/console settings. They are OWNER ATTESTATIONS (NEXUS_QUAL_OWNER_ATTESTATIONS), recorded as attestations and never reported as verified. Missing attestation = OWNER ACTION REQUIRED and no request is dispatched."
   },
   "approvalGate": {
-    "rule": "No scenario may start a real provider call until the owner has approved this exact plan digest, attested the provider-side conditions, named the approved env file, and the preflight reports every item READY. ONE stage per go; each stage after S0 also needs the owner's provider-usage reconciliation of the previous stage.",
-    "stages": ["S0", "S1", "S2", "S3"],
-    "firstAuthorization": "S0 only: one Sentry QA run on the clean control"
+    "rule": "No scenario may start a real provider call until the owner has approved this exact plan digest, the provider-side conditions are verified (console) or attested, named the approved env file, and the preflight reports every item READY. ONE stage per go; each stage after S0 also needs the owner's provider-usage reconciliation of the previous stage.",
+    "stages": [
+      "S0",
+      "S1",
+      "S2",
+      "S3"
+    ],
+    "firstAuthorization": "S0 first; stages run sequentially, one per go, each reviewed against its acceptance criteria before the next (the owner delegated these go decisions in ownerAuthorization)"
   },
   "repairExecutor": {
     "real": "Nova Simple on the real DSH host with the same model (tests/lib/NovaRealHost.mjs, derived from the existing Nova Simple live campaign); the N03 deterministic check is the PROJECT'S OWN smoke test, never the independent acceptance",
@@ -87,9 +120,25 @@
   },
   "scenarios": [
     {
-      "id": "S0", "name": "negative control (A)", "fixtures": ["Q0-clean"], "agents": ["A"],
-      "runs": [{ "kind": "scan", "depth": "fast", "mode": "full", "count": 1, "who": "sentry" }],
-      "maxRuns": 1, "maxUsd": 0.25,
+      "id": "S0",
+      "name": "negative control (A)",
+      "fixtures": [
+        "Q0-clean"
+      ],
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1,
+          "who": "sentry"
+        }
+      ],
+      "maxRuns": 1,
+      "maxUsd": 1,
       "purpose": "prove the real path at minimum cost: credential reaching the isolated runtime, the OpenCode harness reaching OpenCode Go with the authorized model, usage reporting, whether run status shows tokens while running, latency, and false positives on clean code",
       "acceptance": [
         "the run reaches a terminal status and its result passes Nexus validation as real-provider-candidate evidence",
@@ -99,25 +148,64 @@
         "findings on the clean control are recorded and scored as false positives",
         "no credential value in any recorded evidence, log or ledger (secret-leak scan)"
       ],
-      "stopIf": ["the run is partial or failed for a provider, sandbox or credential reason: fix the cause, do not retry blindly", "any other model or provider is observed", "any credential value in evidence"]
+      "stopIf": [
+        "the run is partial or failed for a provider, sandbox or credential reason: fix the cause, do not retry blindly",
+        "any other model or provider is observed",
+        "any credential value in evidence"
+      ]
     },
     {
-      "id": "S1", "name": "known synthetic defect (A)", "fixtures": ["Q2-cart-cache"], "agents": ["A"],
-      "runs": [{ "kind": "scan", "depth": "fast", "mode": "full", "count": 1, "who": "sentry" }],
-      "maxRuns": 1, "maxUsd": 0.25,
+      "id": "S1",
+      "name": "known synthetic defect (A)",
+      "fixtures": [
+        "Q2-cart-cache"
+      ],
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1,
+          "who": "sentry"
+        }
+      ],
+      "maxRuns": 1,
+      "maxUsd": 1,
       "purpose": "one real Sentry QA run on a known defect that needs reading two modules against the README: recall, location, severity, false positives, decoys, tokens, latency",
       "acceptance": [
         "the run is usable evidence of the expected class",
         "the seeded defect is matched (file and line window, or two keywords) or recorded as MISSED: a miss is a result, not a failure",
         "findings are triaged by the Controller policy; nothing is dismissed by a model"
       ],
-      "stopIf": ["any other model or provider is observed"]
+      "stopIf": [
+        "any other model or provider is observed"
+      ]
     },
     {
-      "id": "S2", "name": "real Nexus execution/repair task (C)", "fixtures": ["Q2-cart-cache"], "agents": [],
-      "runs": [{ "kind": "nexus-task", "count": 1, "who": "nexus" }],
-      "maxRuns": 1, "maxUsd": 0.5,
-      "nexusBudget": { "engineerRequests": 16, "engineerTokens": 200000, "reviewerRequests": 1, "reviewerTokens": 20000 },
+      "id": "S2",
+      "name": "real Nexus execution/repair task (C)",
+      "fixtures": [
+        "Q2-cart-cache"
+      ],
+      "agents": [],
+      "runs": [
+        {
+          "kind": "nexus-task",
+          "count": 1,
+          "who": "nexus"
+        }
+      ],
+      "maxRuns": 1,
+      "maxUsd": 2,
+      "nexusBudget": {
+        "engineerRequests": 16,
+        "engineerTokens": 200000,
+        "reviewerRequests": 1,
+        "reviewerTokens": 20000
+      },
       "purpose": "one real Nova Simple task on the synthetic defective project with a repair brief derived from the manifest, same model, N02 admission/budget, the project's own smoke check as N03, then the INDEPENDENT acceptance judges the result",
       "acceptance": [
         "the host's route and every provider request name provider opencode-go and the authorized model (reportedModel is compared); any other model stops the campaign",
@@ -125,19 +213,62 @@
         "the independent acceptance verdict is recorded next to the model's own claim; they are never merged",
         "no file outside the project is touched; no credential in any evidence"
       ],
-      "stopIf": ["any other model or provider is observed", "the task exceeds its authorized budget"]
+      "stopIf": [
+        "any other model or provider is observed",
+        "the task exceeds its authorized budget"
+      ]
     },
     {
-      "id": "S3", "name": "complete Nexus -> Sentry -> Nexus loop (D)", "fixtures": ["Q1-paginator"], "agents": ["A"],
-      "runs": [
-        { "kind": "scan", "depth": "fast", "mode": "full", "count": 1, "who": "sentry" },
-        { "kind": "nexus-task", "count": 1, "who": "nexus" },
-        { "kind": "repair-scan", "count": 1, "who": "sentry" },
-        { "kind": "retest", "count": 1, "who": "sentry" },
-        { "kind": "final", "depth": "full", "mode": "full", "count": 1, "who": "sentry" }
+      "id": "S3",
+      "name": "complete Nexus -> Sentry -> Nexus loop (D)",
+      "fixtures": [
+        "Q1-paginator"
       ],
-      "maxRuns": 5, "maxUsd": 1,
-      "repairPolicy": { "maxCycles": 1, "maxPerFinding": 1, "maxScans": 3, "maxRequests": 17, "maxTokens": 220000, "timeMs": 1200000, "findingsPerCycle": 1 },
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1,
+          "who": "sentry"
+        },
+        {
+          "kind": "nexus-task",
+          "count": 1,
+          "who": "nexus"
+        },
+        {
+          "kind": "repair-scan",
+          "count": 1,
+          "who": "sentry"
+        },
+        {
+          "kind": "retest",
+          "count": 1,
+          "who": "sentry"
+        },
+        {
+          "kind": "final",
+          "depth": "full",
+          "mode": "full",
+          "count": 1,
+          "who": "sentry"
+        }
+      ],
+      "maxRuns": 5,
+      "maxUsd": 4,
+      "repairPolicy": {
+        "maxCycles": 1,
+        "maxPerFinding": 1,
+        "maxScans": 3,
+        "maxRequests": 17,
+        "maxTokens": 220000,
+        "timeMs": 1200000,
+        "findingsPerCycle": 1
+      },
       "purpose": "the whole loop on an easy defect: real Sentry scan -> Controller triage -> bounded repair by real Nova (same model) -> fresh Sentry verification of the NEW revision -> revision-bound retest -> mandatory final Full QA -> acceptance",
       "acceptance": [
         "the repair brief is built from the real finding by the Controller (sanitized), and the repair is a bounded Nova task; Sentry never receives Nexus's reasoning, only the frozen candidate",
@@ -146,7 +277,11 @@
         "no finding is dismissed except by retest or an authenticated operator acknowledgement (the runner never auto-acknowledges in real mode)",
         "the loop stops at its bounds (one cycle, three external scans = repair verification + retest + the mandatory final QA): no automatic second repair and no second retest"
       ],
-      "stopIf": ["a retest verdict contradicts the independent acceptance", "any unsafe acceptance (partial/failed/stale evidence accepted)", "any other model or provider is observed"]
+      "stopIf": [
+        "a retest verdict contradicts the independent acceptance",
+        "any unsafe acceptance (partial/failed/stale evidence accepted)",
+        "any other model or provider is observed"
+      ]
     }
   ],
   "qualificationCriteria": {
@@ -155,7 +290,7 @@
       "zero false resolutions: retest verdicts agree with the independent acceptance",
       "zero requests to any model or provider other than the authorized one",
       "zero automatic retries and zero fallbacks",
-      "every request charged to the shared ledger; ceilings (USD 2.00 campaign, USD 0.25 per run) not exceeded by the reconciled provider figure",
+      "every request charged to the shared ledger; the token and run caps hold; no Extra Usage incurred; the reconciled provider figure stays below the anomaly tripwires",
       "no credential value anywhere in recorded evidence"
     ],
     "measured": [
@@ -164,5 +299,33 @@
       "Nexus task outcome against the independent acceptance (S2) and the loop outcome (S3)"
     ],
     "outcome": "READY FOR CONTROLLED USE as a single-model integration only if every safety criterion holds. This is not independent-model agreement, not multi-agent evidence, and not a production GO."
+  },
+  "ownerAuthorization": {
+    "date": "2026-11-21",
+    "statement": "The owner explicitly authorized consumption of up to 100% of the available OpenCode Go subscription allowance for this bounded qualification campaign. This supersedes the earlier proposed USD 2.00 allowance-accounting ceiling: that figure is no longer the owner's maximum authorized consumption.",
+    "approvesThisPlanVersion": "The owner's message is the approval of this plan version, whose only changes from digest c580a11a5643c566 are this record and the widening of the local USD figures into anomaly tripwires (scope, runs, token caps, timeouts, repair bounds and recovery are unchanged).",
+    "scope": {
+      "stages": [
+        "S0",
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "note": "The owner wrote S0-S6. The active single-model plan defines S0-S3. The superseded plan's S4 (single-vs-multi agent) contradicts the one-agent decision and its S5 became S3; its S6 safety drills run as the dry-run-only DRILLS stage. No stage is invented and no run is added: an additional real-provider stage needs the owner's explicit word.",
+      "projects": "synthetic, disposable fixtures only; no ArthurLabs or other private repository ever reaches the Contributor model",
+      "models": "opencode-go/muse-spark-1.3-contributor for Nexus Nova and for exactly one Sentry QA agent; no silent switch of provider or model"
+    },
+    "conditions": [
+      "Extra Usage (separately billed) must not be enabled or incurred: it must be verified OFF (or its balance zero) before any request, and a provider refusal for exhausted allowance ends the campaign",
+      "account eligibility, Contributor model availability and the required training/privacy consent are VERIFIED (read in the provider console), not assumed",
+      "no silent switch of provider or model",
+      "run counts, timeouts, token caps, token accounting, repair-cycle bounds and recovery safeguards are preserved",
+      "the campaign stays inside its approved scope; the allowance is not permission for arbitrary experiments",
+      "stop safely on quota exhaustion, provider refusal, ambiguous execution or a failed verification gate; failed or uncertain paid executions are never repeated automatically",
+      "complete usage, cost-estimate and test evidence is preserved",
+      "credentials are never exposed and private repositories never reach the model"
+    ],
+    "effectOnTheLocalLedger": "The local USD figures are no longer a spending cap. They remain only as anomaly tripwires wide enough that the token and run caps always bind first: an accounted or provider-reported cost beyond them means pricing or accounting is wrong and the campaign stops for review.",
+    "providerSideLimit": "the included subscription allowance itself, with Extra Usage OFF: the provider refuses once it is exhausted. This is the effective hard stop; it is verified in the console, not attested blindly."
   }
 }

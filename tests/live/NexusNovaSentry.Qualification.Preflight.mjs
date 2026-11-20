@@ -298,7 +298,7 @@ try {
   gate('fixtures.every-defect-is-real-the-control-is-clean-and-no-fixture-carries-private-material', failing === null && privateHits.length === 0 && QH.manifest().synthetic === true ? 'READY' : 'BLOCKED', failing === null ? { fixtures: QH.manifest().fixtures.length, syntheticDeclared: QH.manifest().synthetic === true, privateMaterialHits: privateHits } : { failing })
   // 14. budget
   const nz = Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing })
-  gate('budget.plan-limits-and-owner-stated-prices-are-valid', nz.ok && PLAN.limits.maxCampaignUsd === 2 && PLAN.limits.maxRunUsd === 0.25 ? 'READY' : 'BLOCKED', nz.ok ? { maxCampaignUsd: PLAN.limits.maxCampaignUsd, maxRunUsd: PLAN.limits.maxRunUsd, maxRuns: PLAN.limits.maxRuns, maxCampaignTokens: PLAN.limits.maxCampaignTokens } : nz.problems)
+  gate('budget.plan-limits-owner-prices-and-the-recorded-spending-authorization-are-valid', nz.ok && PLAN.ownerAuthorization && /Extra Usage/.test(JSON.stringify(PLAN.ownerAuthorization.conditions)) && PLAN.limits.maxRuns === 8 ? 'READY' : 'BLOCKED', nz.ok ? { maxCampaignUsd: PLAN.limits.maxCampaignUsd, maxRunUsd: PLAN.limits.maxRunUsd, maxRuns: PLAN.limits.maxRuns, maxCampaignTokens: PLAN.limits.maxCampaignTokens } : nz.problems)
   // 15. approval: this exact plan only; the superseded digest is void
   const appr = process.env.NEXUS_QUALIFICATION_APPROVED
   gate('approval.owner-approved-this-exact-plan', appr === PLAN_DIGEST ? 'READY' : 'OWNER ACTION', { planDigest: PLAN_DIGEST, supersededDigestVoid: ['bdbd6a11687ebe30'], suppliedIsVoid: appr === 'bdbd6a11687ebe30', how: 'the owner sets NEXUS_QUALIFICATION_APPROVED to this digest only after reading the plan' })

@@ -124,10 +124,15 @@ async function main() {
     assert.deepEqual(PLAN.model, { ...PLAN.model, provider: 'opencode-go', model: 'muse-spark-1.3-contributor', sentryModelId: 'opencode-go/muse-spark-1.3-contributor', fallbackAllowed: false, qaAgents: 1 })
     assert.deepEqual(Object.keys(PLAN.agents.slots), ['A']); assert.equal(PLAN.agents.slots.A, 'stack_opencode_main'); assert.deepEqual(Object.keys(PLAN.pricing).sort(), ['nexus_opencode_go', 'stack_opencode_main'])
     for (const s of PLAN.scenarios) assert.ok(s.agents.length <= 1, s.id + ' uses at most one QA agent')
-    assert.deepEqual(PLAN.scenarios.map((s) => s.id), ['S0', 'S1', 'S2', 'S3']); assert.equal(PLAN.approvalGate.firstAuthorization.startsWith('S0 only'), true)
+    assert.deepEqual(PLAN.scenarios.map((s) => s.id), ['S0', 'S1', 'S2', 'S3']); assert.equal(PLAN.approvalGate.firstAuthorization.startsWith('S0 first'), true)
     const text = JSON.stringify({ ...PLAN, model: { ...PLAN.model, forbidden: undefined }, supersedes: undefined, providerSide: undefined }); assert.ok(!/openrouter|deepseek|stack_glm|stack_chatgpt|claude/i.test(text.replace(/forbidden/g, '')), 'no other provider or model is configured anywhere in the plan')
     // the owner's numbers
-    assert.equal(PLAN.limits.maxCampaignUsd, 2); assert.equal(PLAN.limits.maxRunUsd, 0.25)
+    assert.ok(PLAN.limits.maxCampaignUsd > 2 && PLAN.limits.maxRunUsd > 0.25, 'the superseded USD 2.00 / 0.25 figures are no longer the limits'); assert.ok(PLAN.accounting.usdFiguresAreTripwires.includes('not the owner'))
+    // the owner's spending authorization is recorded, and the safeguards it preserves are unchanged
+    const au = PLAN.ownerAuthorization; assert.match(au.statement, /up to 100%/); assert.match(au.statement, /supersedes the earlier proposed USD 2\.00/); assert.deepEqual(au.scope.stages, ['S0', 'S1', 'S2', 'S3']); assert.match(au.scope.note, /No stage is invented/)
+    assert.ok(au.conditions.some((c) => /Extra Usage/.test(c) && /must not be enabled or incurred/.test(c))); assert.ok(au.conditions.some((c) => /VERIFIED/.test(c))); assert.ok(au.conditions.some((c) => /no silent switch/.test(c))); assert.ok(au.conditions.some((c) => /never repeated automatically/.test(c))); assert.match(au.providerSideLimit, /Extra Usage OFF/)
+    assert.ok(PLAN.limits.maxRuns === 8 && PLAN.limits.maxRunsPerScenario === 5 && PLAN.limits.maxRunTokens === 600000 && PLAN.limits.maxCampaignTokens === 3000000 && PLAN.limits.maxRunWallMs === 1500000 && PLAN.limits.maxConsecutiveRejected === 2, 'run counts, token caps and timeouts are the preserved safeguards')
+    assert.ok(Budget.worstUsd(PLAN.limits.maxAgentTokens, Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing }).prices.stack_opencode_main) * 4 < PLAN.limits.maxRunUsd, 'the tripwire is wide enough that the token cap always binds first')
     assert.deepEqual([PLAN.pricing.stack_opencode_main.inputPerMTok, PLAN.pricing.stack_opencode_main.cachedInputPerMTok, PLAN.pricing.stack_opencode_main.outputPerMTok], [0.1, 0.002, 0.2])
     assert.equal(Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing }).ok, true)
     near(PLAN.scenarios.reduce((n, s) => n + s.maxUsd, 0), PLAN.limits.maxCampaignUsd, 'the stage caps add up to the campaign ceiling')
@@ -164,7 +169,7 @@ async function main() {
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }) }, /needs the owner's reconciliation of stage S0/, 'S1 without the reconciliation of S0')
     const recon = (o = {}) => { const f = path.join(d, 'rc-' + crypto.randomBytes(3).toString('hex') + '.json'); fs.writeFileSync(f, JSON.stringify({ schema: 'nexus.qual-reconciliation/1', planDigest: DIGEST, stage: 'S0', providerReportedUsd: 0.01, source: 'provider usage page', asOf: '2026-11-20', ...o })); return f }
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ planDigest: 'x' }) }, /invalid for this plan/, 'a reconciliation of another plan')
-    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ providerReportedUsd: 0.26 }) }, /above its cap 0\.25/, 'S0 cost above its cap at the provider')
+    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ providerReportedUsd: 1.01 }) }, /above its cap 1/, 'S0 cost above its cap at the provider')
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ source: '' }) }, /invalid for this plan/, 'a reconciliation without a source')
     refuse({ QUAL_STAGE: 'S2', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S2'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ stage: 'S1' }) }, /NEXUS_QUAL_NEXUS_ROOT/, 'S2 without a prepared Nexus root')
     // every condition satisfied: the gate lets the runner proceed; with no Sentry build named it then stops on its own precondition (exit 2), still without any request

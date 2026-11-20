@@ -10,6 +10,10 @@ This plan **supersedes** `NEXUS-NOVA-SENTRY-P25-QUALIFICATION-PLAN.md` (multi-pr
 | Sentry runtime (audited, **unmodified**) | `c054f1a`, Sentry 2.0.1, Lima only (`nexus-a1-linux`); Native VZ stays postponed |
 | Branch | `work/nova-sentry-p25-qualification-prep` (local) |
 
+## 0b. Owner spending authorization (2026-11-21) — supersedes the USD 2.00 ceiling
+
+The owner authorized consumption of **up to 100% of the available OpenCode Go subscription allowance** for this bounded campaign. The proposed USD 2.00 / USD 0.25 ceilings are **no longer the owner's maximum**; the local USD figures are now **anomaly tripwires** (campaign 8, run 1, stage caps 1 / 1 / 2 / 4) wide enough that the token and run caps always bind first (a run at its token cap costs at most USD 0.12 at the owner's prices). Preserved unchanged: run counts (8), token caps (600k per run, 3M campaign), timeouts, the repair bounds, recovery behaviour, one stage per go, no retries, no fallback. Conditions recorded in the plan (`ownerAuthorization`): **Extra Usage must not be enabled or incurred and is verified OFF**; account eligibility, Contributor availability and training/privacy consent are **verified in the console, not assumed**; stop on quota exhaustion, provider refusal, ambiguous execution or a failed gate; never repeat a failed or uncertain paid execution automatically; synthetic projects only. The owner wrote "S0–S6"; the active plan has **S0–S3** (the superseded S4 is multi-agent, S5 became S3, S6 runs as the dry-run-only DRILLS): none is invented. The owner's message is the approval of this plan version; the authorization does not attest to console settings that were not verified. The plan digest is therefore new (see the report).
+
 ## 0. What this qualification claims — and what it does not
 
 It is a **single-model integration evaluation.** Nexus and Sentry use the *same* model, so their results are **not model-independent**; agreement between them is never reported as independent agreement, and nothing here is multi-agent evidence. What it can show: the integration is safe and works end to end with one real model. What decides whether a defect is real and whether it was fixed is the **independent deterministic acceptance tests**, never either model.
@@ -90,8 +94,8 @@ Multi-provider, multi-agent and comparison scenarios (old S3–S6, Q3/Q4/Q5 fixt
 
 | Ceiling | Value |
 |---|---|
-| Campaign accounting ceiling | **USD 2.00** (3,000,000 tokens) |
-| Per run / per task | **USD 0.25** (600,000 tokens, 25 min) |
+| Campaign accounting | tripwire USD 8 (**not the owner's cap**: see §0b), **3,000,000 tokens** |
+| Per run / per task | tripwire USD 1, **600,000 tokens, 25 min** |
 | Runs | 8 in total, shared ledger (Sentry runs and Nexus tasks) |
 | First authorization | **S0 only: one run** |
 | Retries | **none, ever** |
