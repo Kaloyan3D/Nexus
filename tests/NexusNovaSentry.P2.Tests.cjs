@@ -443,6 +443,32 @@ async function main() {
     pass('retest start: a fresh run of other findings is never adopted; a current revision whose recorded hash is not the candidate\'s stops the retest before it starts')
   }
 
+  // ═══ 15. a multi-agent plan: the requested agents reach the plan and the run, and a partial or failed agent never satisfies verification (LP7 regression) ═══
+  {
+    // Root cause of the LP7.partial live finding: the harness fixture ignored the requested agent set, so the "two-agent partial" run was a one-agent run that
+    // completed. Nothing in Nexus accepted a partial run. These checks pin both halves: the request reaches the plan and the real run, and a genuinely
+    // partial/failed/incomplete result is refused.
+    const ask = ['opencode', 'glm']
+    for (const [label, note, want] of [['partial', 'E2E-SCENARIO:partial', 'partial'], ['all-fail', 'E2E-SCENARIO:failed', 'failed']]) {
+      const ctx = setup({ label: 'lp7-' + label, tasks: 1, multiTask: false, verifier: { agents: ask, extra: { runNote: note } } })
+      const r = await verifyTask(ctx, ctx.tasks[0], ctx.kit.store.candidate({ ...BASE(), 'src/bug.js': BUG }), 'a build')
+      assert.equal(r.ok, true, JSON.stringify(r)); const a = view(ctx).attempts[keyOf(ctx.tasks[0])]
+      assert.deepEqual(a.plan.agents, ask, 'the requested agents are in the plan'); const run = runsOf(ctx)[0]; assert.equal(run.agents.length, 2, 'both agents were requested from Sentry (the start carried --agents)')
+      assert.equal(r.data.evidence.outcome, want); assert.equal(r.data.disposition, 'evidence-rejected'); assert.equal(r.data.usable, false)
+      assert.equal(accept(ctx, ctx.tasks[0]).ok, false, label + ': a partial/failed run is never feature progress'); assert.equal(view(ctx).accepted.length, 0)
+    }
+    // a "completed" parent run whose requested second agent did not finish, or never ran, is not accepted either
+    for (const [label, fault, reason] of [['unfinished', 'completedWithFailedAgent', 'completed-run-with-unfinished-agents'], ['missing', 'completedWithMissingAgent', 'agent-not-run:stack_glm_main']]) {
+      const ctx = setup({ label: 'lp7-' + label, tasks: 1, multiTask: false, verifier: { agents: ask } }); ctx.kit.fake.fault(fault)
+      const r = await verifyTask(ctx, ctx.tasks[0], ctx.kit.store.candidate({ ...BASE(), 'src/bug.js': BUG }), 'a build')
+      assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.data.disposition, 'evidence-rejected'); assert.ok(r.data.evidence.reasons.includes(reason), label + ': ' + JSON.stringify(r.data.evidence.reasons)); assert.equal(accept(ctx, ctx.tasks[0]).ok, false)
+    }
+    // the control: both agents completed
+    const ok2 = setup({ label: 'lp7-ok', tasks: 1, multiTask: false, verifier: { agents: ask } })
+    const rok = await verifyTask(ok2, ok2.tasks[0], ok2.kit.store.candidate({ ...BASE(), 'src/bug.js': BUG }), 'a build'); assert.equal(rok.data.disposition, 'evidence-accepted'); assert.equal(view(ok2).attempts[keyOf(ok2.tasks[0])].evidence.agents.length, 2)
+    pass('multi-agent regression (LP7): the requested agents reach the plan and the run; a partial run, an all-failed run, a completed run with an unfinished or missing requested agent are never usable evidence; the both-completed control is accepted')
+  }
+
 }
 
 main().then(() => console.log(`NexusNovaSentryP2: ${passed} assertion groups passed.`)).catch((error) => { console.error('FAIL: ' + (error && error.stack ? error.stack : error)); process.exit(1) })

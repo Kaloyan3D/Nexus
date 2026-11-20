@@ -46,6 +46,12 @@ const sh = (script) => { const r = spawnSync('limactl', ['shell', '--workdir', '
 const sha = (v) => createHash('sha256').update(v).digest('hex')
 
 function operatorSnapshot() {
+  // Primary isolation evidence: a read-only digest of the operator's own Sentry runtime database inside the guest and of its directory listing (the Desktop may be
+  // closed, in which case a CLI snapshot is impossible). The host CLI snapshot below is the fallback when a Desktop is running.
+  try {
+    const out = sh('d=$HOME/.local/share/sentry/demo-data; if [ -f "$d/sentry.db" ]; then sha256sum "$d/sentry.db"; ls -la --time-style=+%s "$d" | sed "s/^total.*//"; fi')
+    if (out.trim()) return { count: out.trim().split('\n').length, digest: sha(out).slice(0, 16), via: 'guest-operator-db-and-listing' }
+  } catch { /* fall through to the CLI snapshot */ }
   if (!OPERATOR_SENTRY) return undefined
   const run = (args) => { const r = spawnSync(join(OPERATOR_SENTRY, 'sentry'), ['cli', ...args, '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); try { return JSON.parse(r.stdout) } catch { return undefined } }
   const list = run(['project', 'list']); if (!list?.ok) return undefined
@@ -171,7 +177,7 @@ let ledger = openLedger()
 const mkCli = () => SentryCli.createSentryCli({ executable: join(B, 'sentry'), baseEnv: { PATH: process.env.PATH }, env: { HOME: D_HOME, TMPDIR: D_TMP + '/' } })
 const cli = mkCli()
 const probe = Integration.createLimaRuntimeProbe({ instance: INSTANCE })
-const mkVerifier = (o = {}) => Verifier.createSentryVerifier({ cli, ledger, candidates: o.candidates || store, importRoot: IMPORT_ROOT, journal, runtimeProbe: probe, allowFakeEvidence: true, skipAgentReadiness: true, agents: ['opencode'], timing: { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, runTimeoutMs: 600000, ...(o.timing || {}) }, faultPoint, ...o.extra })
+const mkVerifier = (o = {}) => Verifier.createSentryVerifier({ cli, ledger, candidates: o.candidates || store, importRoot: IMPORT_ROOT, journal, runtimeProbe: probe, allowFakeEvidence: true, skipAgentReadiness: true, agents: o.agents || ['opencode'], timing: { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, runTimeoutMs: 600000, ...(o.timing || {}) }, faultPoint, ...o.extra })
 const modules = (n) => { const f = {}; for (let i = 0; i < n; i += 1) f['src/m' + i + '.js'] = 'module.exports = ' + i + '\n'; return f }
 const BASE = () => ({ ...modules(12), 'src/app.js': "const u = require('./util')\nmodule.exports = u\n", 'src/util.js': 'module.exports = 1\n', 'src/types.js': 'module.exports = {}\n', 'src/svc/a.js': "require('../util')\n", 'src/svc/b.js': "require('../util')\n", 'README.md': '# f\n', 'package.json': '{"name":"f"}\n' })
 function newFeature(v, tasks) { const f = v.registerFeature({ principal: { kind: 'controller' } }).data.featureId; const ts = []; for (let i = 0; i < tasks; i += 1) { const taskId = Kit.taskId(); v.registerTask(f, taskId); ts.push({ taskId, attemptId: Kit.attemptId() }) } return { f, ts } }
@@ -370,6 +376,130 @@ try {
     journal.states.set(owner.taskId, 'complete')
     const accepted = vq2.acceptFeature({ featureId: F.ctx.f, authority: { kind: 'controller' }, ownerCandidate: store.candidate(fixed) })
     rec('LP13.feature-accepted-only-after-the-owner-task-completed-on-the-final-content', !refused.ok && accepted.ok && vq2.featureStatus(F.ctx.f).data.state === 'accepted', { refused: refused.code, status: vq2.featureStatus(F.ctx.f).data.state })
+  }
+
+
+  // ═════ LP14-LP16: a REAL Controller (Nova Foundation, real N01-N04, real router/executor wiring with the scripted DSH agent) driving the REAL Sentry runtime ═════
+  {
+    const A = require('../lib/NovaAdaptiveHarness.cjs'); const { H } = A
+    const PRN = H.principals.ipc
+    const BUGGYC = 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref\n'; const FIXEDC = H.GOOD
+    const scratchN = mkdtempSync(join(D, 'nova-')); let nn = 0
+    const task = (c, taskId) => c.b.core.nova.parts().store.getTask({ kind: 'internal' }, taskId)
+    const status = async (c, taskId) => H.must(c.b.api, 'getStatus', PRN, { taskId })
+    async function bootLive(opts = {}) {
+      const label = 'lp' + (++nn); const bridge = Integration.createSentryHoldBridge()
+      const mode = { fix: FIXEDC, first: BUGGYC }
+      const b = A.boot(scratchN, label, { novaExtra: { sentryHold: bridge }, simpleSteps: (r) => (/NEXUS REPAIR TASK/.test(r.text) ? [{ tools: [{ write: ['add.js', mode.fix] }] }] : [{ tools: [{ write: ['add.js', mode.first] }] }]) })
+      const shadow = Integration.createSentryShadow({ core: b.core, holdBridge: bridge, cli, importRoot: join(IMPORT_ROOT, label), runtimeProbe: probe, allowFakeEvidence: true, skipAgentReadiness: true, triage: opts.triage, timing: { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, runTimeoutMs: 600000 } })
+      const facade = Integration.createFoundationNovaFacade({ core: b.core, api: b.api, principal: PRN, workspace: b.d.workspace, scratchDir: scratchN })
+      const featureId = shadow.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
+      return { b, shadow, facade, repair: shadow.createRepair(facade, opts.triage), mode, featureId }
+    }
+    async function firstTaskLive(c) {
+      const s = await H.must(c.b.api, 'novaSubmit', PRN, { idempotencyKey: 'first-' + nn, workspace: c.b.d.workspace, prompt: A.FIX_PROMPT })
+      const r = await c.b.api.novaRun(PRN, { taskId: s.taskId, expectedRevision: s.revision }); if (!r.ok) throw new Error('run: ' + JSON.stringify(r.error))
+      const v = await c.b.api.novaVerify(PRN, { taskId: s.taskId, expectedRevision: r.data.revision, checks: ['unit'] }); if (v.data.verdict !== 'passed') throw new Error('verify: ' + JSON.stringify(v))
+      const sv = await c.shadow.verifyTask({ taskId: s.taskId, featureId: c.featureId }); if (!sv.ok) throw new Error('sentry: ' + JSON.stringify(sv).slice(0, 300))
+      const done = await c.b.api.novaComplete(PRN, { taskId: s.taskId, expectedRevision: (await status(c, s.taskId)).revision }); if (!done.ok) throw new Error('complete: ' + JSON.stringify(done.error))
+      return s.taskId
+    }
+    const pidOf = (c) => c.shadow.view(c.featureId).projectId
+    const allRuns = async (c) => (await runsOf(pidOf(c)))
+    const retestsOf = async (c) => retestRuns(pidOf(c))
+
+    // LP14. finding → bounded repair as a real Nova task (N02 budget, N03 verification, N04 completion) → fresh scan on a new revision → retest → final Full QA on the owner task → acceptance
+    {
+      const c = await bootLive(); await firstTaskLive(c)
+      const f0 = Object.values(c.shadow.view(c.featureId).findings).find((f) => f.title.includes('null-deref'))
+      const rev0 = c.shadow.view(c.featureId).currentRevisionId
+      const out = await c.repair.settle({ featureId: c.featureId })
+      const v1 = c.shadow.view(c.featureId); const cyc = v1.repair.cycles[0]
+      rec('LP14.real-controller-repair-cycle-verified-and-settled', out.ok && JSON.stringify(out.data.steps.map((x) => x.outcome || x.stopped)) === '["verified","settled"]' && cyc && cyc.outcome === 'verified', out.ok ? out.data.steps : out)
+      const rt = cyc && task(c, cyc.taskId)
+      rec('LP14.repair-is-a-real-nova-task-n03-passed-n04-complete-with-its-own-n02-budget', rt && rt.state === 'complete' && rt.verifications.at(-1).verdict.outcome === 'passed' && rt.budgets.some((x) => x.parentBudgetId === null), rt && { state: rt.state })
+      rec('LP14.repaired-candidate-got-a-new-real-revision-and-the-retest-resolved-the-finding', v1.currentRevisionId !== rev0 && v1.findings[f0.key].state === 'resolved-by-retest' && v1.findings[f0.key].retest.revisionId === v1.currentRevisionId, { state: v1.findings[f0.key].state })
+      rec('LP14.retest-and-scans-are-n01-effects-and-sentry-ran-exactly-one-retest', rt && rt.effects.some((e) => e.kind === 'sentry-run-retest' && e.state === 'succeeded' && e.replay.policy === 'never') && (await retestsOf(c)).length === 1 && (await allRuns(c)).length === 3, { runs: (await allRuns(c)).length })
+      const comp = c.shadow.completeFeature({ featureId: c.featureId, authority: { kind: 'controller' } })
+      const owner = await c.shadow.createOwner({ featureId: c.featureId, workspace: c.b.d.workspace, api: c.b.api, principal: PRN })
+      const early = await c.shadow.acceptFeature({ featureId: c.featureId, api: c.b.api, principal: PRN })
+      const fin = await c.shadow.verifyFinal({ featureId: c.featureId })
+      const finRun = Object.values(c.shadow.view(c.featureId).runs).find((x) => x.attemptKey === 'final/0'); const finLive = finRun && (await allRuns(c)).find((x) => x.runId === finRun.runId)
+      rec('LP14.final-full-depth-scan-on-the-owner-task-and-a-retest-does-not-substitute-for-it', comp.ok && owner.ok && !early.ok && early.code === 'FINAL_QA_NOT_ACCEPTED' && fin.ok && fin.data.profile === 'full-full' && finLive && finLive.depth === 'full', { early: early.code, depth: finLive && finLive.depth })
+      const acc = await c.shadow.acceptFeature({ featureId: c.featureId, api: c.b.api, principal: PRN })
+      rec('LP14.feature-accepted-only-after-the-real-owner-task-completed-on-the-final-candidate', acc.ok && task(c, owner.data.taskId).state === 'complete' && c.shadow.verifier.featureStatus(c.featureId).data.state === 'accepted', acc.ok ? {} : acc)
+      await c.b.core.dispose()
+    }
+
+    // LP15. a repair that exceeds its authorized N02 budget: recorded, escalated, never scanned
+    {
+      const c = await bootLive({ triage: { repair: { maxRequests: 1, maxTokens: 5 } } }); await firstTaskLive(c)
+      const before = (await allRuns(c)).length
+      const out = await c.repair.runCycle({ featureId: c.featureId })
+      const v = c.shadow.view(c.featureId)
+      rec('LP15.repair-over-its-authorized-budget-is-recorded-and-escalated', out.ok && out.data.outcome === 'budget-exceeded' && v.escalations.some((e) => e.code === 'repair-budget-exceeded' && !e.resolved) && c.shadow.verifier.featureStatus(c.featureId).data.state === 'held', out.ok ? { outcome: out.data.outcome } : out)
+      rec('LP15.no-sentry-run-was-started-for-the-refused-repair-and-nothing-entered-the-baseline', (await allRuns(c)).length === before && v.accepted.length === 1, { before, after: (await allRuns(c)).length })
+      await c.b.core.dispose()
+    }
+
+    // LP16. the Controller restarts during a repair: an open cycle that never produced a candidate is abandoned (never replayed); an uncertain scan start holds the real task, the cycle stays open, resumes once, no second scan
+    {
+      const c = await bootLive(); await firstTaskLive(c)
+      const f0 = Object.values(c.shadow.view(c.featureId).findings).find((x) => x.title.includes('null-deref'))
+      const base = c.shadow.view(c.featureId).baseline.attemptKey
+      c.shadow.verifier.startRepairCycle({ featureId: c.featureId, findingKeys: [f0.key], baseAttemptKey: base })
+      const blocked = await c.repair.runCycle({ featureId: c.featureId }); const nores = await c.repair.resumeCycle({ featureId: c.featureId }); const rec1 = await c.repair.recoverOpenCycle(c.featureId)
+      rec('LP16a.open-cycle-after-a-restart-is-not-resumed-or-replayed-and-is-abandoned', blocked.code === 'CYCLE_OPEN' && nores.code === 'CYCLE_NOT_RESUMABLE' && rec1.ok && rec1.data.recovered && c.shadow.view(c.featureId).repair.cycles[0].outcome === 'abandoned', { blocked: blocked.code, resume: nores.code })
+      const runsBefore = (await allRuns(c)).length; const execs = c.b.state.starts.length
+      drop.mode = 'after'
+      const held = await c.repair.runCycle({ featureId: c.featureId })
+      const cyc = c.shadow.view(c.featureId).repair.cycles[1]
+      rec('LP16b.lost-scan-response-holds-the-real-repair-task-and-leaves-the-cycle-open', held.ok && held.data.outcome === 'held' && held.data.code === 'TASK_HELD' && cyc.status === 'open' && (await status(c, cyc.taskId)).status === 'held', held.ok ? { outcome: held.data.outcome, code: held.data.code } : held)
+      const insp = await c.b.api.novaInspectHold(PRN, { taskId: cyc.taskId }); const eh = insp.ok && insp.data.heldOperations.find((x) => x.kind === 'sentry-run-start')
+      const st = await status(c, cyc.taskId)
+      const res = eh && await c.b.api.novaResolveHold(PRN, { taskId: cyc.taskId, expectedRevision: st.revision, decisions: [{ opId: eh.opId, decision: 'confirm' }], release: true, reason: 'the run exists in Sentry under the Nexus nonce' })
+      const back = await c.repair.resumeCycle({ featureId: c.featureId })
+      const runs = await allRuns(c)
+      rec('LP16b.real-hold-resolution-releases-it-and-the-cycle-resumes-without-rerunning-the-executor', Boolean(eh && eh.outcome === 'confirmed-completed') && res && res.ok && back.ok && back.data.outcome === 'verified' && c.b.state.starts.length === execs + 1, back.ok ? { outcome: back.data.outcome } : back)
+      rec('LP16b.exactly-one-scan-of-the-repair-candidate-and-one-retest-ever-ran', runs.length === runsBefore + 2 && (await retestsOf(c)).length === 1, { before: runsBefore, after: runs.length })
+      await c.b.core.dispose()
+    }
+  }
+
+
+  // ═════ LP17. the orphaned-run assessment on the existing Lima runtime (no Sentry change, no database access): does it still reproduce, does Nexus hold, does recovery after the stale window complete? ═════
+  {
+    const ctx = newFeature(mkVerifier(), 2); const cand = store.candidate({ ...BASE(), 'src/restart.js': 'r\n' })
+    let ticks = 0
+    const vCrash = mkVerifier({ timing: { monitorDeadlineMs: 600000 }, extra: { runNote: 'E2E-SCENARIO:hold', faultPoint: (p) => { if (p === 'verifier:monitor-tick' && ++ticks === 2) crash(p) } } })
+    let crashedOk = false; try { await vCrash.verify({ featureId: ctx.f, taskId: ctx.ts[0].taskId, attemptId: ctx.ts[0].attemptId, candidate: cand, prompt: 'p' }) } catch (e) { crashedOk = e.simulatedCrash === true }
+    const pid = ledger.view(ctx.f).projectId
+    const projState = async () => ((await cli.projectList()).data.projects.find((p) => p.projectId === pid) || {}).state
+    const runtimeKill = async () => { sh(`pkill -9 -f '[n]exus-sentry-lima-${stamp}/fake-host.mjs' || true`); await new Promise((r) => setTimeout(r, 1500)); await client.start(); await service.pushRuntimeConfiguration().catch(() => undefined) }
+    const stateBefore = await projState()
+    // (a) the owner is killed (no lease release) and the runtime restarts within the 20 s window
+    await runtimeKill()
+    crashed = false; generation = 'gen-orphan-a-' + stamp; writeEpoch(); ledger = openLedger(); journal.recoverAfterCrash(); journal.releaseAll()
+    const va = mkVerifier({ timing: { monitorDeadlineMs: 2500, cancelWaitMs: 3000, pollMs: 500 } })
+    const ra = await va.recover(ctx.f)
+    const run0 = (await runsOf(pid))[0]; const st0 = await cli.runStatus(run0.runId)
+    rec('LP17a.defect-still-reproduces-the-orphaned-run-is-non-terminal-after-a-fast-restart', crashedOk && !C.TERMINAL_RUN.includes(run0.status) && ['agents_running', 'cancellation_requested'].includes(st0.data.status), { runList: run0.status, runStatus: st0.data.status })
+    rec('LP17a.the-project-stays-locked-for-the-dead-run', stateBefore !== undefined && (await projState()) === 'locked_for_run', { before: stateBefore, now: await projState() })
+    rec('LP17a.nexus-holds-never-concludes-and-reports-the-cancellation-as-not-terminal', ra.ok && ra.data.resumed.length === 1 && ra.data.resumed[0].ok === false && ra.data.resumed[0].code === 'CANCEL_NOT_TERMINAL' && va.view(ctx.f).holds.some((h) => h.reason === 'cancellation-not-terminal') && !Object.values(va.view(ctx.f).attempts)[0].conclusion, ra.ok ? { resumed: ra.data.resumed[0] } : ra)
+    const startsBefore = brokerLog.filter((e) => e.command === 'runs:start').length
+    const second = await va.verify({ featureId: ctx.f, taskId: ctx.ts[1].taskId, attemptId: ctx.ts[1].attemptId, candidate: store.candidate({ ...BASE(), 'src/second.js': 's\n' }), prompt: 'second' })
+    rec('LP17a.nexus-starts-nothing-on-the-locked-project', !second.ok && brokerLog.filter((e) => e.command === 'runs:start').length === startsBefore && (await runsOf(pid)).length === 1, second.ok ? { unexpected: 'ok' } : { code: second.code })
+    // (b) after the lease went stale, the next runtime boot terminalizes the run as interrupted
+    await new Promise((r) => setTimeout(r, 22000))
+    await runtimeKill()
+    const after = (await runsOf(pid))[0]
+    crashed = false; generation = 'gen-orphan-b-' + stamp; writeEpoch(); ledger = openLedger(); journal.recoverAfterCrash(); journal.releaseAll()
+    const vb = mkVerifier({ timing: { monitorDeadlineMs: 20000, pollMs: 500 } })
+    const rb = await vb.recover(ctx.f)
+    rec('LP17b.after-the-stale-window-the-next-boot-terminalizes-the-run-and-unlocks-the-project', C.TERMINAL_RUN.includes(after.status) && after.status !== 'completed' && (await projState()) === 'ready', { status: after.status, project: await projState() })
+    rec('LP17b.nexus-concludes-the-orphaned-attempt-as-rejected-non-clean-evidence-and-accepts-nothing', rb.ok && rb.data.resumed.some((x) => x.disposition === 'evidence-rejected') && vb.view(ctx.f).accepted.length === 0, rb.ok ? { resumed: rb.data.resumed.map((x) => x.disposition) } : rb)
+    const third = await vb.verify({ featureId: ctx.f, taskId: ctx.ts[1].taskId, attemptId: ctx.ts[1].attemptId, candidate: store.candidate({ ...BASE(), 'src/second.js': 's\n' }), prompt: 'second' })
+    rec('LP17b.the-feature-can-continue-on-the-same-project-after-recovery', third.ok && third.data.disposition === 'evidence-accepted', third.ok ? {} : { code: third.code })
   }
 
   const operatorAfter = operatorSnapshot(); results.operatorAfter = operatorAfter

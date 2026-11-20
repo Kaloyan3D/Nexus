@@ -259,6 +259,8 @@ function main(argv) {
     const preamble = mode === 'targeted' ? 'TARGETED QA SCOPE. Focus full-strength QA on: ' + paths.join(', ') + '. ' : ''
     const run = { id, projectId: pid, revisionId, snapshotId: nid(s, 'snap'), mode, depth: o['--depth'] || null, paths, instructions: preamble + instructions, scenario: scenarioOf(instructions), status: 'agents_running', polls: 0, createdAt: tick(s), agents, invalidPaths, runTimeoutMs: Number(o['--timeout-ms'] || 0) }
     if (s.faults.wrongSnapshotRevision) run.wrongSnapshot = consume(s, 'wrongSnapshotRevision')
+    if (s.faults.completedWithFailedAgent) run.completedWithFailedAgent = true
+    if (s.faults.completedWithMissingAgent) run.completedWithMissingAgent = true
     if (s.faults.resultTooLarge) run.tooLarge = true
     if (s.faults.resultMalformed) run.malformed = true
     if (s.faults.resultMissing) run.missing = true
@@ -295,7 +297,8 @@ function main(argv) {
     const rev = p.revisions.find((r) => r.revisionId === (run.wrongRevisionInResult ? p.revisions[0].revisionId : run.revisionId))
     const snapRev = run.wrongSnapshot ? p.revisions.find((r) => r.revisionId !== run.revisionId) || rev : rev
     const adapter = (i) => (run.mixed && i === 1 ? 'opencode' : s.adapterId)
-    const agentRuns = run.agents.map((a, i) => ({ id: a.id, qaRunId: run.id, agentStackId: a.agentStackId, taskType: 'qa', status: a.status, usage: s.usage || undefined, runtimeIdentity: s.adapterId === null ? undefined : { modelId: adapter(i) === 'fake-harness' ? 'fake-model' : 'model-x', adapterId: adapter(i), adapterVersion: '0.1.0' }, ...(a.failure ? { failure: a.failure } : {}) }))
+    const resultAgents = run.completedWithMissingAgent ? run.agents.slice(0, 1) : run.completedWithFailedAgent ? run.agents.map((a, i) => (i === 1 ? { ...a, status: 'failed', failure: { code: 'AGENT_ERROR', retryable: false } } : a)) : run.agents
+    const agentRuns = resultAgents.map((a, i) => ({ id: a.id, qaRunId: run.id, agentStackId: a.agentStackId, taskType: 'qa', status: a.status, usage: s.usage || undefined, runtimeIdentity: s.adapterId === null ? undefined : { modelId: adapter(i) === 'fake-harness' ? 'fake-model' : 'model-x', adapterId: adapter(i), adapterVersion: '0.1.0' }, ...(a.failure ? { failure: a.failure } : {}) }))
     const markerFindings = run.scenario === 'findings' ? [] : findingsOfRun(p, run, s)
     const findings = markerFindings.length ? markerFindings : run.scenario === 'findings' ? agentRuns.map((a, i) => ({ schemaVersion: 1, id: 'find_' + sha256(run.id + i).slice(0, 26).toUpperCase().replace(/[ILOU]/g, '0'), qaRunId: run.id, agentRunId: a.id, sourceAgentStackId: a.agentStackId, category: 'logic', title: 'Possible defect ' + i + ' in /Users/someone/secret/path/file.js', severity: i === 0 ? 'high' : 'low', confidence: 'probable', description: 'x', locations: [{ relativePath: (run.paths[0] || 'src/a.js'), startLine: 3 }], evidenceIds: [] })) : []
     const doc = {
