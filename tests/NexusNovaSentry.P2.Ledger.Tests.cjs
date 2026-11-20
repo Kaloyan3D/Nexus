@@ -143,6 +143,28 @@ async function main() {
     void a3
     const op4 = w.nextOp()
     assert.match(w.bad('effect_intent', { opKey: op4, kind: 'run-retest', attemptKey: a2.key, holder: 'h1', params: {}, pre: {}, retestKey: 'rt4' }), /never overlaps an active Sentry run/)
+    // a stale result is never recorded: the current revision moves AFTER the retest ran, so its verdicts no longer describe the current code
+    {
+      const w2 = world(); const g1 = w2.finding(1)
+      const b1 = w2.attempt(1, { findings: [g1] }); w2.triage([[keyOf(1, 1), 'actionable']])
+      const b2 = w2.attempt(2, { modeDigest: M0 }); const rev2 = w2.s.currentRevisionId
+      const it = { runId: ulid('run', 1), findingId: ulid('find', 1), agentStackId: 'stack_a' }
+      w2.ap('retest_planned', { retestKey: 'rtS', attemptKey: b2.key, revisionId: rev2, contentHash: HASH, items: [it], who: 'reporter', agents: [] })
+      const o = w2.nextOp(); w2.ap('effect_intent', { opKey: o, kind: 'run-retest', attemptKey: b2.key, holder: 'h1', params: {}, pre: {}, retestKey: 'rtS' }); w2.ap('effect_outcome', { opKey: o, outcome: 'succeeded' })
+      w2.ap('retest_run_registered', { retestKey: 'rtS', runId: ulid('run', 60), opKey: o, status: 'completed' })
+      const concluded = (o2 = {}) => ({ retestKey: 'rtS', runId: ulid('run', 60), revisionId: rev2, outcome: 'completed', accepted: true, verdicts: [{ findingId: ulid('find', 1), sourceRunId: ulid('run', 1), verdict: 'no_longer_reproduces', perAgent: [] }], reasons: [], ...o2 })
+      assert.equal(w2.bad('retest_concluded', concluded()), null, 'control: while the revision is still current the same record is legal')
+      assert.match(w2.bad('retest_concluded', concluded({ revisionId: ulid('rev', 77) })), /not the current one/, 'a result claiming another revision than the one planned')
+      // move Sentry's current revision (another candidate is imported)
+      const t3 = TASK(3); const k3 = t3 + '/A3'
+      w2.ap('task_registered', { taskId: t3 })
+      w2.ap('plan_recorded', { attemptKey: k3, taskId: t3, attemptId: 'A3', candidate: cand(3), expectedHash: H('d'), modeDigest: M1, treeDigest: H('t'), positionKind: 'feature-subsequent', profile: 'targeted-fast', policyVersion: '1', policyDigest: H('d'), plan: {} })
+      const up = w2.nextOp(); w2.ap('effect_intent', { opKey: up, kind: 'project-update', attemptKey: k3, holder: 'h1', params: {}, pre: {} }); w2.ap('effect_outcome', { opKey: up, outcome: 'succeeded' })
+      w2.ap('revision_bound', { attemptKey: k3, projectId: ulid('proj', 1), revisionId: ulid('rev', 99), contentHash: H('d'), expectedHash: H('d'), modeDigest: M1, hashMatches: true, source: 'project-update' })
+      assert.notEqual(w2.s.currentRevisionId, rev2)
+      assert.match(w2.bad('retest_concluded', concluded()), /not the current one/, 'the revision moved after the retest was planned: its verdicts are stale and are never recorded')
+      assert.equal(w2.s.findings[keyOf(1, 1)].state, 'outstanding', 'and the finding stays open')
+    }
     // a stale result is never recorded: the revision moved after the retest was planned
     pass('ledger retest: only the current revision, only open findings, never overlapping a run, an unaccepted retest resolves nothing, an accepted one resolves with identity')
   }
