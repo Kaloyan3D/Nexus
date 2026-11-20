@@ -222,12 +222,13 @@ const M = [
   ["R6 gate: a preflight made for other stages passes", RN, " || !STAGES.every((s) => (pf.forStages || []).includes(s))", "", QPOL],
   ["R7 gate: several stages in one go pass", RN, "if (STAGES.length > 1 && !process.env.QUAL_ALLOW_MULTI_STAGE)", "if (false)", QPOL],
   ["R8 gate: a later stage runs without the reconciliation of the previous one", RN, "if (!have.includes(prev)) why.push(", "if (false) why.push(", QPOL],
-  ["R9 gate: a stage over its provider-side cap does not stop the campaign", RN, "r.providerReportedUsd > cap.maxUsd", "false", QPOL],
+  ["R9 gate: a stage over its provider-side cap does not stop the campaign", RN, "!unavailable && r.providerReportedUsd > cap.maxUsd", "false", QPOL],
   ["R10 gate: S2/S3 run without a prepared Nexus root", RN, "if (need.length) why.push('S2/S3 need", "if (false) why.push('S2/S3 need", QPOL],
   ["R11 gate: a reconciliation of another plan is accepted", RN, "r.planDigest !== PLAN_DIGEST ||", "", QPOL],
   ["R12 gate: the dry-run-only drills may run in real mode", RN, "!(s === 'DRILLS' && !REAL)", "!(s === 'DRILLS')", QPOL],
   ["A1 host: a live Nexus host lets auxiliary requests reach a provider", NDH, "if (LIVE) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", "if (false) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", QPOL],
   ["A2 host: the auxiliary guard also swallows conversational requests", NDH, "options && options.purpose) { llm.auxiliary += 1; llm.auxiliaryBlocked", "options) { llm.auxiliary += 1; llm.auxiliaryBlocked", QPOL],
+  ["R13 gate: a null reconciliation is accepted without the explicit unavailable flag", RN, "const unavailable = r.providerReportedUsd === null && r.unavailable === true;", "const unavailable = r.providerReportedUsd === null;", QPOL],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null

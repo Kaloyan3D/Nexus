@@ -49,7 +49,7 @@ if (REAL) {
   if (first > 0) {
     RECON_FILES = String(process.env.NEXUS_QUAL_RECONCILIATIONS || '').split(',').map((x) => x.trim()).filter(Boolean)
     const prev = ALL_STAGES[first - 1]; const have = []
-    for (const f of RECON_FILES) { try { const r = JSON.parse(readFileSync(f, 'utf8')); const cap = PLAN0.scenarios.find((x) => x.id === r.stage); if (r.schema !== 'nexus.qual-reconciliation/1' || r.planDigest !== PLAN_DIGEST || !cap || !(Number.isFinite(r.providerReportedUsd) && r.providerReportedUsd >= 0) || typeof r.source !== 'string' || !r.source) why.push('reconciliation file ' + f.split('/').pop() + ' is invalid for this plan'); else if (r.providerReportedUsd > cap.maxUsd) why.push('stage ' + r.stage + ' cost ' + r.providerReportedUsd + ' USD at the provider, above its cap ' + cap.maxUsd + ': stop and investigate'); else have.push(r.stage) } catch { why.push('reconciliation file ' + f.split('/').pop() + ' is unreadable') } }
+    for (const f of RECON_FILES) { try { const r = JSON.parse(readFileSync(f, 'utf8')); const cap = PLAN0.scenarios.find((x) => x.id === r.stage); const unavailable = r.providerReportedUsd === null && r.unavailable === true; if (r.schema !== 'nexus.qual-reconciliation/1' || r.planDigest !== PLAN_DIGEST || !cap || !(unavailable || (Number.isFinite(r.providerReportedUsd) && r.providerReportedUsd >= 0)) || typeof r.source !== 'string' || !r.source) why.push('reconciliation file ' + f.split('/').pop() + ' is invalid for this plan'); else if (!unavailable && r.providerReportedUsd > cap.maxUsd) why.push('stage ' + r.stage + ' cost ' + r.providerReportedUsd + ' USD at the provider, above its cap ' + cap.maxUsd + ': stop and investigate'); else have.push(r.stage) } catch { why.push('reconciliation file ' + f.split('/').pop() + ' is unreadable') } }
     if (!have.includes(prev)) why.push('stage ' + STAGES[0] + ' needs the owner\'s reconciliation of stage ' + prev + ' against the provider\'s own usage page (NEXUS_QUAL_RECONCILIATIONS=<file,...>, schema nexus.qual-reconciliation/1)')
   }
   if (STAGES.some((s) => s === 'S2' || s === 'S3')) { const need = ['app', 'runtime', 'data', 'config', 'scripts', 'tests/lib/NovaSimpleDevHost.mjs'].filter((rel) => !existsSync(join(String(process.env.NEXUS_QUAL_NEXUS_ROOT || '/nonexistent'), rel))); if (need.length) why.push('S2/S3 need NEXUS_QUAL_NEXUS_ROOT: a prepared Nexus host root (missing: ' + need.join(', ') + ')') }
@@ -267,7 +267,9 @@ try {
   const qledger = Ledger.createQualificationLedger({ limits: STAGES.includes('DRILLS') ? DRILL_LIMITS : PLAN.limits, prices: PLAN.pricing, policy, outputFactor: PLAN.accounting.outputFactorUntilReconciled, allowFake: DRY })
   const budget = qledger
   if (REAL) for (const file of RECON_FILES) {   // earlier stages, reconciled by the owner against the provider's own usage page
-    const rr = JSON.parse(readFileSync(file, 'utf8')); const prev = JSON.parse(readFileSync(join(OUT, 'qualification-real-' + rr.stage + '.json'), 'utf8'))
+    const rr = JSON.parse(readFileSync(file, 'utf8'))
+    if (rr.providerReportedUsd === null) { rec('RECON.' + rr.stage + '.unavailable-the-output-factor-stays-the-labelled-assumption', true, { source: String(rr.source).slice(0, 120), asOf: rr.asOf || null }); results.reconciliations = (results.reconciliations || []).concat([{ stage: rr.stage, available: false, source: String(rr.source).slice(0, 120) }]); continue }
+    const prev = JSON.parse(readFileSync(join(OUT, 'qualification-real-' + rr.stage + '.json'), 'utf8'))
     const r = qledger.reconcile({ providerReportedUsd: rr.providerReportedUsd, rows: prev.ledgerRaw }); rec('RECON.' + rr.stage + '.applied', r.ok, r)
     if (!r.ok) throw new Error('reconciliation of ' + rr.stage + ' is unusable: ' + r.code)
   }
@@ -321,7 +323,10 @@ try {
     const score = QH.scoreScan({ fixtureId, agents: stacks, findings: ledgerFindings(vv, ctx) })
     return { vv, ctx, r, usable, score, stacks, wall, files }
   }
-  const findingOf = (vv, ctx, d, fixtureId) => Object.values(vv.view(ctx.f).findings).find((f) => QH.classify(QH.fixtureOf(fixtureId), { ...f, locations: f.locations }, {}).defectId === d.id && f.state !== 'resolved-by-retest')
+  // every finding of the run that matches the seeded defect; triage links a duplicate to its PRIMARY, so the finding to act on is the best-classified one, never merely the first
+  const matchesOf = (vv, ctx, d, fixtureId) => Object.values(vv.view(ctx.f).findings).filter((f) => QH.classify(QH.fixtureOf(fixtureId), { ...f, locations: f.locations }, {}).defectId === d.id && f.state !== 'resolved-by-retest')
+  const classRank = { actionable: 0, uncertain: 1, 'potential-duplicate': 2 }
+  const findingOf = (vv, ctx, d, fixtureId) => matchesOf(vv, ctx, d, fixtureId).sort((x, y) => (classRank[x.triage && x.triage.class] ?? 9) - (classRank[y.triage && y.triage.class] ?? 9))[0]
   const acceptanceOn = (fixtureId, files) => { const dir = QH.toDir(files); const r = QH.runAcceptance(fixtureId, dir); rmSync(dir, { recursive: true, force: true }); return r }
   const filesOfCandidate = (c) => { const open = store.open(c); const out = {}; for (const e of open.manifest.entries) if (!e.deleted && e.mode !== '120000') out[e.path] = open.readBlob(e.blob).toString('utf8'); return out }
 
@@ -378,7 +383,7 @@ try {
   S.S1 = async () => {
     const fx = 'Q2-cart-cache'; const d = QH.fixtureOf(fx).defects[0]; const s = await scanStep('S1', fx)
     rec('S1.run-is-usable-evidence-of-the-expected-class', s.r.ok && s.usable && (REAL ? s.r.data.evidence.evidenceClass === 'real-provider-candidate' : s.r.data.evidence.evidenceClass === 'fake-agent'), s.r.ok ? { disposition: s.r.data.disposition } : s.r)
-    const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S1 = { score: s.score, wallMs: s.wall, detected: Boolean(f), triage: f ? { class: f.triage.class, severity: f.severity, confidence: f.confidence } : null }
+    const f = findingOf(s.vv, s.ctx, d, fx); const all = matchesOf(s.vv, s.ctx, d, fx); results.scenarios.S1 = { score: s.score, wallMs: s.wall, detected: Boolean(f), triage: f ? { class: f.triage.class, severity: f.severity, confidence: f.confidence } : null, matchingFindings: all.map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null, severity: x.severity, confidence: x.confidence })) }
     rec('S1.seeded-defect-detected-or-recorded-as-missed', true, { detected: Boolean(f), recall: s.score.unionRecall, findings: s.score.findings, falsePositives: s.score.falsePositives, decoys: s.score.decoysFlagged, missed: s.score.missed })
     if (f) rec('S1.detected-defect-is-triaged-actionable-or-uncertain-never-lost', ['actionable', 'uncertain'].includes(f.triage.class), { class: f.triage.class })
   }
@@ -401,7 +406,7 @@ try {
     // 1. the real baseline scan (a Sentry run on the frozen candidate; Sentry receives nothing of Nexus's reasoning)
     const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg } })
     rec('S3.baseline-scan-usable', s.r.ok && s.usable, s.r.ok ? { disposition: s.r.data.disposition } : s.r)
-    const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null } }
+    const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null, matchingFindings: matchesOf(s.vv, s.ctx, d, fx).map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null })) } }
     if (!s.usable || !f || f.triage.class !== 'actionable') { rec('S3.loop-stops-before-repair-because-there-is-nothing-actionable-to-repair', true, { usable: s.usable, detected: Boolean(f), triage: f ? f.triage.class : null, note: 'a miss or a non-actionable finding is a RESULT; the runner never invents a repair and never retries' }); return }
     // 2. the Controller-owned repair cycle, ONE cycle, over the real Nova facade; the repair brief is built from the real finding by the Controller policy
     for (const kind of ['nexus-task', 'repair-scan', 'retest', 'final']) { const ad = budget.admit({ scenarioId: 'S3', stackIds: [kind === 'nexus-task' ? policy.nexusStackId : slotA], kind }); rec('S3.admit.' + kind, ad.allow, ad.allow ? ad.projected : ad.reasons); if (!ad.allow) throw new Error('not admitted: ' + ad.reasons.join(',')) }

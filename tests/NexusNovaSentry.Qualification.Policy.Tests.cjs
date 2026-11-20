@@ -142,6 +142,7 @@ async function main() {
     for (const id of new Set(PLAN.scenarios.flatMap((s) => s.fixtures))) assert.ok(Q.manifest().fixtures.some((f) => f.id === id), 'fixture exists: ' + id)
     assert.equal(Q.manifest().synthetic, true, 'the fixture manifest declares them synthetic')
     assert.ok(PLAN.providerSide.ownerMustAttest.includes('extra-usage-billing-disabled-or-zero-balance') && PLAN.providerSide.ownerMustAttest.includes('training-use-consented'))
+    assert.deepEqual(Object.keys(PLAN.providerSide.verification).sort(), [...PLAN.providerSide.ownerMustAttest].sort(), 'every attestation says how it is verified'); assert.deepEqual(Object.entries(PLAN.providerSide.verification).filter(([, v]) => v === 'owner-attested').map(([k]) => k).sort(), ['extra-usage-billing-disabled-or-zero-balance', 'usage-limit-set-at-the-provider'], 'what the API cannot show is labelled owner-attested, never verified'); assert.match(PLAN.ownerAuthorization.reconciliationWithoutConsole, /LOWER BOUND/); assert.match(PLAN.ownerAuthorization.apiOnlyDecision, /OWNER-ATTESTED, not independently verified: Extra Usage/)
     assert.ok(PLAN.accounting.outputFactorUntilReconciled >= 1); assert.match(PLAN.accounting.localEstimateIsNotAnEnforcedCap, /NOT a provider-side cap/)
     const s3 = PLAN.scenarios.find((s) => s.id === 'S3'); assert.equal(s3.repairPolicy.maxCycles, 1); assert.equal(s3.repairPolicy.maxPerFinding, 1); assert.equal(s3.repairPolicy.maxScans, 3, 'repair verification + retest + the mandatory final QA, nothing spare')
     pass('campaign plan v2: one model/provider/QA agent, no fallback, no other provider anywhere, the owner\'s prices and USD 2.00 / USD 0.25 ceilings, stage caps add up, no spare runs, S0-only first authorization, the superseded plan and its void digest recorded, the claim is single-model integration')
@@ -171,6 +172,12 @@ async function main() {
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ planDigest: 'x' }) }, /invalid for this plan/, 'a reconciliation of another plan')
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ providerReportedUsd: 1.01 }) }, /above its cap 1/, 'S0 cost above its cap at the provider')
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ source: '' }) }, /invalid for this plan/, 'a reconciliation without a source')
+    // an UNAVAILABLE reconciliation (the console was not consulted) is an explicit, labelled record, not a hole
+    const unav = (o = {}) => recon({ providerReportedUsd: null, unavailable: true, source: 'owner declined console access', ...o })
+    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: unav({ unavailable: undefined }) }, /invalid for this plan/, 'null without the explicit unavailable flag')
+    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: unav({ source: '' }) }, /invalid for this plan/, 'unavailable without a source')
+    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: unav({ stage: 'S2' }) }, /needs the owner's reconciliation of stage S0/, 'unavailable for the wrong stage')
+    const okU = go({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: unav() }); assert.equal(okU.status, 2, okU.out.slice(0, 200)); assert.ok(!okU.out.includes('REFUSED'), 'an explicit unavailable record lets the stage proceed to its own preconditions')
     refuse({ QUAL_STAGE: 'S2', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S2'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ stage: 'S1' }) }, /NEXUS_QUAL_NEXUS_ROOT/, 'S2 without a prepared Nexus root')
     // every condition satisfied: the gate lets the runner proceed; with no Sentry build named it then stops on its own precondition (exit 2), still without any request
     const ok = go({}); assert.equal(ok.status, 2, ok.out.slice(0, 200)); assert.match(ok.out, /SENTRY_B must point at a built Sentry source tree/); assert.ok(!ok.out.includes('REFUSED') && !ok.out.includes(KEY))
@@ -190,8 +197,8 @@ async function main() {
       assert.ok(!/console\.(log|error)\([^)]*(APPROVED_KEY|SECRET)/.test(text), name + ' never prints the key variable')
     }
     assert.ok(!/fetch\(/.test(runner), 'the runner makes no HTTP request itself: every provider request goes through Sentry\'s runtime or the Nexus host')
-    const fetches = [...pre.matchAll(/fetch\(/g)].length; assert.equal(fetches, 1, 'the preflight has exactly one fetch (the optional read-only listing)'); assert.match(pre, /NEXUS_QUAL_PROVIDER_LISTING === '1' && approved\.ok/, 'and it is behind the owner flag'); assert.match(pre, /\/models'/)
-    assert.match(pre, /'PREFLIGHT\.completed-without-starting-a-run-or-making-an-inference-request'/)
+    const fetches = [...pre.matchAll(/fetch\(/g)].length; assert.equal(fetches, 2, 'the preflight has exactly two fetches: the optional read-only listing and the optional ONE minimal probe request'); assert.match(pre, /NEXUS_QUAL_PROVIDER_LISTING === '1' && approved\.ok/, 'the listing is behind its flag'); assert.match(pre, /NEXUS_QUAL_PROVIDER_PROBE === '1' && approved\.ok/, 'the probe is behind its own flag'); assert.match(pre, /max_output_tokens: 256/, 'and is minimal'); assert.match(pre, /\/models'/)
+    assert.match(pre, /'PREFLIGHT\.completed-without-starting-a-run \(at most the flagged listing and ONE minimal probe request were made\)'/)
     assert.match(host, /SKIP_DATA = new Set\(\[[^\]]*'\.credentials\.yaml'/, 'the host driver never copies the source install\'s credential file'); assert.match(host, /env\.OPENCODE_API_KEY = apiKey/); assert.ok(!/spawn\([^)]*apiKey/.test(host), 'the key is never an argument')
     for (const n of ['OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) assert.ok(host.includes("'" + n + "'"), 'the host child environment drops ' + n)
     assert.ok(!/DEEPSEEK|openrouter\.ai|api\.openai/.test(host.replace(/DEEPSEEK_API_KEY: 'probe-not-a-credential'|DEEPSEEK_API_KEY_REAL/g, '')), 'no other provider endpoint in the host driver')

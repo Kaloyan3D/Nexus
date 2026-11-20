@@ -284,6 +284,15 @@ try {
     gate('provider.model-is-listed-for-this-key-with-tools-and-reasoning-on-the-responses-api', meta.listed && meta.toolSupport === true && Array.isArray(meta.reasoningEfforts) && meta.recommendedApi === 'responses' ? 'READY' : 'OWNER ACTION', meta)
     gate('provider.listed-price-equals-the-plan-price', priceOk ? 'READY' : 'BLOCKED', { listed: meta.listedPrice, plan: { input: price.inputPerMTok, cacheRead: price.cachedInputPerMTok, output: price.outputPerMTok } })
   } else gate('provider.model-availability-and-price-checked-with-one-read-only-listing-request', 'OWNER ACTION', { how: 'run this preflight with NEXUS_QUAL_PROVIDER_LISTING=1: ONE keyed GET <base>/models (no inference, no prompt, no tokens)' })
+  // 10b. ONE minimal accepted Contributor request: the provider enforces subscription, model enablement, region and training/privacy consent on every request, so an accepted request proves them (no console is read)
+  if (process.env.NEXUS_QUAL_PROVIDER_PROBE === '1' && approved.ok) {
+    let pr = null
+    try { const t0 = Date.now(); const resp = await fetch((PLAN.model.nexusBaseUrl || 'https://opencode.ai/zen/go/v1') + '/responses', { method: 'POST', headers: { authorization: 'Bearer ' + APPROVED_KEY, 'content-type': 'application/json', 'x-opencode-session': 'p25-preflight-probe' }, body: JSON.stringify({ model: EXPECT.model, input: 'Reply with exactly: OK', max_output_tokens: 256, store: false }) }); const text = await resp.text(); let j = null; try { j = JSON.parse(text) } catch { /* not json */ }
+      pr = { httpStatus: resp.status, ms: Date.now() - t0, status: j && j.status, reportedModel: j && j.model, usage: j && j.usage ? { input: j.usage.input_tokens, output: j.usage.output_tokens, reasoning: j.usage.output_tokens_details && j.usage.output_tokens_details.reasoning_tokens } : null, error: j && j.error ? { code: j.error.code, type: j.error.type, message: String(j.error.message).slice(0, 160) } : null, usageHeadersExposed: [...resp.headers.keys()].filter((k) => /ratelimit|usage|quota|credit|balance|billing|remaining/i.test(k)) } } catch (e) { pr = { error: String(e && e.message || e).split(APPROVED_KEY).join('<redacted>').slice(0, 120) } }
+    results.providerProbe = pr
+    gate('provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model', pr && pr.httpStatus === 200 && pr.status === 'completed' && pr.reportedModel === EXPECT.model ? 'READY' : 'OWNER ACTION', pr)
+  } else gate('provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model', 'OWNER ACTION', { how: 'run this preflight with NEXUS_QUAL_PROVIDER_PROBE=1: ONE minimal paid request (a few hundred tokens) through the approved key; the provider enforces subscription, model enablement, region and training consent on it' })
+  results.attestationProvenance = PLAN.providerSide.verification
   // 11. what an API key cannot show: workspace/console conditions are OWNER ATTESTATIONS, recorded as such
   const attested = String(process.env.NEXUS_QUAL_OWNER_ATTESTATIONS || '').split(',').map((x) => x.trim()).filter(Boolean); const missingAtt = PLAN.providerSide.ownerMustAttest.filter((a) => !attested.includes(a))
   results.ownerAttestations = { required: PLAN.providerSide.ownerMustAttest, attested, kind: 'owner attestation, NOT verified by this tool' }
@@ -311,7 +320,7 @@ try {
   results.verdict = blocked.length ? 'BLOCKED' : owner.length ? 'NOT READY: OWNER ACTION REQUIRED' : 'READY'
   results.stageReadiness = Object.fromEntries(['S0', 'S1', 'S2', 'S3'].map((s) => { const gs = gates.filter((g) => g.stages === 'all' || g.stages.includes(s)); return [s, gs.some((g) => g.status === 'BLOCKED') ? 'BLOCKED' : gs.some((g) => g.status === 'OWNER ACTION') ? 'NOT READY' : 'READY'] }))
   console.log('\nVERDICT for ' + FOR.join(',') + ': ' + results.verdict + '   (per stage: ' + JSON.stringify(results.stageReadiness) + ')')
-  rec('PREFLIGHT.completed-without-starting-a-run-or-making-an-inference-request', starts === 0, { verdict: results.verdict, forStages: FOR, ready: mine.filter((g) => g.status === 'READY').length, ownerActions: owner.length, blocked: blocked.length })
+  rec('PREFLIGHT.completed-without-starting-a-run (at most the flagged listing and ONE minimal probe request were made)', starts === 0, { verdict: results.verdict, forStages: FOR, ready: mine.filter((g) => g.status === 'READY').length, ownerActions: owner.length, blocked: blocked.length })
   const secretValues = [APPROVED_KEY, marker].filter(Boolean)
   const corpus = JSON.stringify(results) + JSON.stringify(brokerLog)
   rec('LEAK.no-credential-value-or-synthetic-marker-in-the-report', secretValues.every((v) => !corpus.includes(v)), { valuesChecked: secretValues.length })

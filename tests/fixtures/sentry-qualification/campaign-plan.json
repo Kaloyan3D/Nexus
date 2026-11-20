@@ -101,7 +101,17 @@
       "extra-usage-billing-disabled-or-zero-balance",
       "usage-limit-set-at-the-provider"
     ],
-    "note": "none of these can be read with an API key: they are workspace/console settings. They are OWNER ATTESTATIONS (NEXUS_QUAL_OWNER_ATTESTATIONS), recorded as attestations and never reported as verified. Missing attestation = OWNER ACTION REQUIRED and no request is dispatched."
+    "note": "none of these can be read with an API key: they are workspace/console settings. They are OWNER ATTESTATIONS (NEXUS_QUAL_OWNER_ATTESTATIONS), recorded as attestations and never reported as verified. Missing attestation = OWNER ACTION REQUIRED and no request is dispatched.",
+    "verification": {
+      "go-subscription-active": "provider-acceptance",
+      "model-enabled-in-the-workspace": "provider-acceptance",
+      "region-eligible": "provider-acceptance",
+      "training-use-consented": "provider-acceptance",
+      "workspace-privacy-setting-allows-contributor-models": "provider-acceptance",
+      "extra-usage-billing-disabled-or-zero-balance": "owner-attested",
+      "usage-limit-set-at-the-provider": "owner-attested"
+    },
+    "verificationNote": "provider-acceptance: the provider enforces these on every request, so ONE minimal accepted Contributor request through the approved key proves them (the preflight performs it when NEXUS_QUAL_PROVIDER_PROBE=1 and records it); it does not read any console setting. owner-attested: the Extra Usage state cannot be read through the API; the owner instructed (2026-11-21) to use the API key and NOT to sign in, and stated that Extra Usage is turned off. That statement is the owner's attestation, recorded as such and never reported as verified by this tool. The provider-side limit is the included allowance itself with Extra Usage off."
   },
   "approvalGate": {
     "rule": "No scenario may start a real provider call until the owner has approved this exact plan digest, the provider-side conditions are verified (console) or attested, named the approved env file, and the preflight reports every item READY. ONE stage per go; each stage after S0 also needs the owner's provider-usage reconciliation of the previous stage.",
@@ -326,6 +336,8 @@
       "credentials are never exposed and private repositories never reach the model"
     ],
     "effectOnTheLocalLedger": "The local USD figures are no longer a spending cap. They remain only as anomaly tripwires wide enough that the token and run caps always bind first: an accounted or provider-reported cost beyond them means pricing or accounting is wrong and the campaign stops for review.",
-    "providerSideLimit": "the included subscription allowance itself, with Extra Usage OFF: the provider refuses once it is exhausted. This is the effective hard stop; it is verified in the console, not attested blindly."
+    "providerSideLimit": "the included subscription allowance itself, with Extra Usage OFF: the provider refuses once it is exhausted. This is the effective hard stop; it is verified in the console, not attested blindly.",
+    "apiOnlyDecision": "2026-11-21: the owner instructed the runner to use the provided API key and not to sign in to the console, and stated that Extra Usage is turned off. Console settings are therefore not read. Verified by the provider accepting a real Contributor request: key validity, subscription, model enablement, region and training/privacy consent. OWNER-ATTESTED, not independently verified: Extra Usage is off; the allowance is the provider-side limit. The remaining allowance is unknown to this tool. Exposure is bounded by the unchanged token caps (3,000,000 tokens campaign, 600,000 per run: about USD 0.6 at the owner's prices); if the provider ever refuses for quota the campaign ends.",
+    "reconciliationWithoutConsole": "The per-stage reconciliation against the provider's usage page needs a figure only the console shows, and the owner declined console access. A reconciliation file may therefore say providerReportedUsd: null, unavailable: true with a source: the stage proceeds, the output factor stays the labelled ASSUMPTION (4), every report says 'unreconciled', and the cost estimate remains a LOWER BOUND. A numeric figure, when the owner supplies one, still calibrates the factor and is still checked against the stage tripwire. This changes no spending limit: the owner's authorization is up to 100% of the allowance."
   }
 }
