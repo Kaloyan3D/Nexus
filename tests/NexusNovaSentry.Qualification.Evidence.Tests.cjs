@@ -113,6 +113,7 @@ async function main() {
     assert.equal(cls({ finalUsable: false }), 'E'); assert.equal(cls({ retestVerdict: 'still_reproduces' }), 'B-or-C-pending-adjudication', 'retest and acceptance disagree: to adjudicate'); assert.equal(cls({ retestVerdict: 'still_reproduces', independentFixed: false }), 'not-fixed')
     assert.equal(cls({ independentFixed: false }), 'C', 'a clean final QA with a failing independent acceptance is a genuine remaining defect')
     assert.match(E.classify({ ...base, finalFindings: [{}] }).basis, /deterministic probe/)
+    assert.equal(cls({ baselineOutcome: 'missed', retestVerdictStatus: 'missing', retestVerdict: null }), 'baseline-miss', 'a baseline scan that found nothing is a miss, not a missing retest'); assert.equal(cls({ baselineOutcome: 'detected-not-actionable', retestVerdictStatus: 'missing', retestVerdict: null }), 'baseline-not-actionable'); assert.equal(cls({ baselineOutcome: 'missed', infrastructureFailures: ['x'] }), 'E', 'a provider failure still outranks a miss'); assert.equal(cls({ baselineOutcome: 'detected-actionable' }), 'A')
     pass('classification A–E: harness success is not an input; findings after a confirmed retest need an adjudication (never silently B); a provider failure outranks a missing verdict; a missing or inconclusive retest is D')
   }
 

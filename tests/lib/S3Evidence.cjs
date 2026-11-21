@@ -211,8 +211,11 @@ function persistVerified(file, text, io = fs) {   // `io` is injectable so the r
  * `adjudication` (per final finding: 'genuine' | 'unsupported' | 'undecidable') is produced by deterministic offline probes AFTER the run; without it a run that
  * has findings after a confirmed retest is `B-or-C-pending-adjudication`, never silently B.
  */
-function classify({ infrastructureFailures = [], retestVerdictStatus, retestVerdict, independentFixed, finalUsable, finalFindings = [], adjudication = null }) {
+function classify({ baselineOutcome = 'detected-actionable', infrastructureFailures = [], retestVerdictStatus, retestVerdict, independentFixed, finalUsable, finalFindings = [], adjudication = null }) {
   if (infrastructureFailures.length) return { category: 'E', basis: 'infrastructure or provider failure: ' + infrastructureFailures.slice(0, 4).join('; ') }
+  // the loop stops before any repair when the baseline scan found nothing for the seeded defect or triaged it as not actionable: that is a RESULT of the scan (a miss), neither a missing retest nor an infrastructure failure
+  if (baselineOutcome === 'missed') return { category: 'baseline-miss', basis: 'the usable baseline scan reported no finding for the seeded defect, so no repair, retest or acceptance step was reached' }
+  if (baselineOutcome === 'detected-not-actionable') return { category: 'baseline-not-actionable', basis: 'the seeded defect was reported but triaged as not actionable, so no repair was started' }
   if (retestVerdictStatus !== 'verdict') return { category: 'D', basis: 'the retest is ' + retestVerdictStatus + ' (no finding-specific verdict was obtained)' }
   if (retestVerdict === 'still_reproduces' && independentFixed) return { category: 'B-or-C-pending-adjudication', basis: 'the retest says the defect still reproduces while the independent acceptance says it is fixed: a disagreement to adjudicate with a probe' }
   if (retestVerdict === 'still_reproduces') return { category: 'not-fixed', basis: 'the retest and the independent acceptance both say the defect is not fixed' }
