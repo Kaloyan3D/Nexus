@@ -10,7 +10,7 @@ const ST = 'config/nexus/sentry-triage.cjs'; const SR = 'config/nexus/sentry-rep
 const P2L = 'tests/NexusNovaSentry.P2.Ledger.Tests.cjs'; const P2C = 'tests/NexusNovaSentry.P2.Core.Tests.cjs'; const P2V = 'tests/NexusNovaSentry.P2.Tests.cjs'; const P2F = 'tests/NexusNovaSentry.P2.Foundation.Tests.cjs'
 const SQL = 'config/nexus/sentry-qualification-ledger.cjs'; const AE = 'tests/lib/ApprovedEnv.cjs'; const NH = 'tests/lib/NovaRealHost.mjs'; const RN = 'tests/live/NexusNovaSentry.Qualification.Live.mjs'; const QPOL = ['tests/NexusNovaSentry.Qualification.Policy.Tests.cjs']
 const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence.cjs'; const QEV = ['tests/NexusNovaSentry.Qualification.Evidence.Tests.cjs']
-const NDH_ = NDH; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
+const NDH_ = NDH; const OG = 'tests/lib/OperatorGate.cjs'; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
@@ -245,7 +245,7 @@ const M = [
   ["EV13 evidence: a failed Sentry query throws instead of being recorded", S3E, "catch (e) { row.showError = clip(e && e.message, 160) }", "catch (e) { throw e }", QEV],
   ["EV15 runner: the CLI is not recorded", RN, "const cli = S3E.recordingCli(cliRaw, CLI_LOG, undefined, { guard: S3E.authorizedAgentGuard(AUTH_AGENTS) })", "const cli = cliRaw", QPOL],
   ["EV16 runner: the lifecycle file is not credential-redacted", RN, "lifecycle, null, 1).split(SECRET || ", "lifecycle, null, 1).split(null || ", QPOL],
-  ["EV17 runner: findings are acknowledged automatically in real mode", RN, "if (DRY) for (const b of blocking) s.vv.acknowledge", "for (const b of blocking) s.vv.acknowledge", QPOL],
+  ["EV17 runner: findings are acknowledged automatically in real mode", RN, "if (DRY && !gateBase) for (const b of blocking) s.vv.acknowledge", "for (const b of blocking) s.vv.acknowledge", QPOL],
   ["RW1 verifier: the default retest form is `all` for every caller", SV, "options.retestWho === undefined ? 'reporter' : options.retestWho", "options.retestWho === undefined ? 'all' : options.retestWho", QEV],
   ["RW2 verifier: an unknown retestWho is accepted", SV, "if (retestWhoDefault !== 'reporter' && retestWhoDefault !== 'all') throw new Error('retestWho must be reporter or all')", "", QEV],
   ["RW3 verifier: the retest ignores the configured default form", SV, "who = retestWhoDefault, agents: retestAgents", "who = 'reporter', agents: retestAgents", QEV],
@@ -273,6 +273,21 @@ const M = [
   ["EV39 preflight: an earlier active execution does not block", PF, "hostPs.length === 0 && guestLines.length === 0 && guestScan.status === 0 ? 'READY' : 'BLOCKED'", "true ? 'READY' : 'BLOCKED'", QPOL],
   ["EV40 preflight: the proof by an earlier real run accepts any run", PF, "pr.accepted = rr.mode === 'real' && rr.planDigest === PLAN_DIGEST", "pr.accepted = true || rr.planDigest === PLAN_DIGEST", QPOL],
   ["EV41 preflight: a listing proof of another plan is accepted", PF, "lp.accepted = rr.planDigest === PLAN_DIGEST && ageHours >= 0", "lp.accepted = ageHours >= 0", QPOL],
+  ["OG1 gate: the nonce of the decision file is not checked", OG, "if (decisions.gateNonce !== blockers.gateNonce) problems.push(", "if (false) problems.push(", QEV],
+  ["OG2 gate: a genuine defect may be acknowledged", OG, "if (d.decision === 'acknowledge' && !ACK_VERDICTS.includes(d.verdict)) { bad(", "if (false) { bad(", QEV],
+  ["OG3 gate: a short reason is accepted", OG, "d.reason.trim().length < MIN_REASON", "false", QEV],
+  ["OG4 gate: a decision without a probe is accepted", OG, "if (!d.probe || typeof d.probe.command !== 'string' || !d.probe.command || typeof d.probe.output !== 'string' || !d.probe.output || typeof d.probe.reproduced !== 'boolean') { bad(", "if (false) { bad(", QEV],
+  ["OG5 gate: not-reproduced may contradict the probe", OG, "if (d.verdict === 'not-reproduced' && d.probe.reproduced !== false) { bad(", "if (false) { bad(", QEV],
+  ["OG6 gate: a reproduced verdict may rest on a probe that did not reproduce", OG, "if (d.verdict !== 'not-reproduced' && d.probe.reproduced !== true) { bad(", "if (false) { bad(", QEV],
+  ["OG7 gate: a finding that is not blocking can be decided", OG, "if (!blocking.has(d.findingKey)) { bad(", "if (false) { bad(", QEV],
+  ["OG8 gate: a finding can be decided twice", OG, "if (seen.has(d.findingKey)) { bad(", "if (false) { bad(", QEV],
+  ["OG9 gate: leave-open decisions are applied as acknowledgements", OG, "if (d.decision !== 'acknowledge') { leftOpen.push(d); continue }", "", QEV],
+  ["OG10 gate: an undecided finding is treated as decided", OG, "undecided: [...blocking.keys()].filter((k) => !seen.has(k))", "undecided: []", QEV],
+  ["OG11 gate: an undecided finding is classified as unsupported", OG, "verdict: !d ? 'undecidable' :", "verdict: !d ? 'unsupported' :", QEV],
+  ["OG12 gate: waiting never times out", OG, "if (now() - t0 >= timeoutMs) return", "if (false) return", QEV],
+  ["OG13 gate: the operator identity is not validated", OG, "if (typeof decisions.operatorId !== 'string' || !/^op_[A-Za-z0-9_]{3,40}$/.test(decisions.operatorId)) problems.push(", "if (false) problems.push(", QEV],
+  ["OG14 runner: the gate is skipped when blockers remain", RN, "if (gateBase && blocking.length && fin.ok && fin.data.usable)", "if (false)", QPOL],
+  ["OG15 runner: decisions are applied without validation of this run's blockers", RN, "blockers: pub.doc, decisions: waited.doc })", "blockers: { ...pub.doc, gateNonce: waited.doc.gateNonce }, decisions: waited.doc })", QPOL],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null

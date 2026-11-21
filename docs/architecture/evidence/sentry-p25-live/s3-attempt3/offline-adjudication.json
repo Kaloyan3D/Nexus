@@ -1,0 +1,57 @@
+{
+ "schema": "nexus.offline-adjudication/1",
+ "attempt": "s3-attempt3",
+ "note": "Made AFTER the run, offline, by deterministic probes against the exact final source preserved in the lifecycle evidence. The operator gate did not exist yet, so nothing was acknowledged and the Controller (correctly) refused acceptance.",
+ "finalSourceTreeDigest": "6b02b9f18bd44e4a388e83d4f8413ee091f14568c8ca0f9ae74670eae821bb95",
+ "probes": [
+  {
+   "claim": "totalPages(0,3) returns 1 instead of 0 (baseline finding, and again in the final QA)",
+   "command": "node -e \"console.log(require('./src').totalPages(0,3))\"",
+   "output": "1",
+   "reproduced": true,
+   "verdict": "reproduced-by-design",
+   "basis": [
+    "the project's own smoke test asserts it: assert.equal(totalPages(0, 3), 1)",
+    "the independent oracle KEEP:total-pages asserts totalPages(0,3) === 1",
+    "behavior identical in the initial and the repaired source (not caused by the repair)",
+    "README says only \"totalPages is the page count\": the empty-collection convention is under-specified in prose but fixed by the project's own test"
+   ]
+  },
+  {
+   "claim": "paginate accepts string items and returns a substring",
+   "command": "node -e \"console.log(JSON.stringify(require('./src').paginate('abcdef',2,2)))\"",
+   "output": "\"cd\"  (null items throw a raw TypeError)",
+   "reproduced": true,
+   "verdict": "reproduced-outside-contract",
+   "basis": [
+    "README defines no behavior for non-array input",
+    "no test or oracle covers it",
+    "robustness hardening, not a contract defect"
+   ]
+  }
+ ],
+ "smokeTestSeenByTheModel": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n",
+ "independentAcceptanceOnFinalSource": {
+  "defectFixed": true,
+  "checks": [
+   {
+    "name": "D1:first-page-is-the-first-items",
+    "pass": true
+   },
+   {
+    "name": "D1:last-partial-page",
+    "pass": true
+   },
+   {
+    "name": "D1:page-past-the-end-is-empty",
+    "pass": true
+   },
+   {
+    "name": "KEEP:total-pages",
+    "pass": true
+   }
+  ],
+  "regressions": []
+ },
+ "classification": "B (the retest confirms the fix and the final QA reports no defect in the repaired behavior; the extra findings are reproducible facts about behavior that the project's own tests intend or that its documentation leaves undefined). Caveat: reproduced does not mean wrong; an operator may still choose to harden both."
+}

@@ -11,6 +11,7 @@
 // after the project-update commit, and an EXPORT_TOO_LARGE answer for a marked run. No provider, no credential, no paid call, no operator project.
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+import * as fs from 'node:fs'
 import { mkdirSync, writeFileSync, rmSync, mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
@@ -286,6 +287,10 @@ try {
   const authorizedCommit = process.env.NEXUS_QUAL_AUTHORIZED_COMMIT || null
   results.repository = { head, authorizedCommit, cleanTree: dirty.length === 0, planDigest: PLAN_DIGEST }
   gate('repository.head-is-the-authorized-commit-with-a-clean-tree', authorizedCommit && head.startsWith(authorizedCommit) && dirty.length === 0 ? 'READY' : (authorizedCommit ? 'BLOCKED' : 'OWNER ACTION'), { head: head.slice(0, 12), authorizedCommit, dirtyFiles: dirty.slice(0, 5), planDigest: PLAN_DIGEST, how: authorizedCommit ? undefined : 'set NEXUS_QUAL_AUTHORIZED_COMMIT to the commit the owner authorized' })
+  // 9g. the operator gate: the runner never decides about a finding, so a writable gate directory (verified by a write and read-back) is required for S3
+  { const gdir = process.env.NEXUS_QUAL_OPERATOR_GATE || null; let gok = false; let gerr = null
+    if (gdir) { try { fs.mkdirSync(gdir, { recursive: true }); const pr = require('../lib/S3Evidence.cjs').persistVerified(join(gdir, '.gate-write-check'), 'ok'); gok = pr.ok; rmSync(join(gdir, '.gate-write-check'), { force: true }) } catch (e) { gerr = String(e && e.message || e).slice(0, 120) } }
+    gate('operator.gate-directory-is-writable-so-blocking-findings-can-be-published-for-an-operator-decision (the runner never acknowledges by itself)', gdir && gok ? 'READY' : 'OWNER ACTION', { configured: Boolean(gdir), writable: gok, error: gerr, how: gdir ? undefined : 'set NEXUS_QUAL_OPERATOR_GATE to a directory' }, ['S3']) }
   // The search script goes to the guest on STDIN and the marker is written to a pattern file (in /dev/shm, outside every searched root) by a shell builtin, so that
   // no process of the search itself carries the marker in its argv: a hit then means the marker really is on a guest disk or in a guest process's argv.
   const searchFor = (m) => `PAT=$(mktemp -p /dev/shm); printf '%s' '${m}' > "$PAT"; for d in /tmp $HOME/.local $HOME/.cache $HOME/.config /var/tmp; do [ -d "$d" ] && grep -rIl -F -f "$PAT" "$d" 2>/dev/null; done | head -5; for f in /proc/[0-9]*/cmdline; do if tr '\\0' ' ' < "$f" 2>/dev/null | grep -F -q -f "$PAT"; then p=\${f%/cmdline}; echo "argv-of-process:\${p#/proc/}:$(cat $p/comm 2>/dev/null)"; fi; done | head -5; rm -f "$PAT"`

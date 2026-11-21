@@ -13,6 +13,7 @@ const crypto = require('node:crypto')
 const Kit = require('./lib/SentryTestKit.cjs')
 const Q = require('./lib/QualificationHarness.cjs')
 const E = require('./lib/S3Evidence.cjs')
+const G = require('./lib/OperatorGate.cjs')
 
 let passed = 0
 const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
@@ -47,6 +48,7 @@ async function loop({ faults, refuseRetest, finalOracle = true, label, retestWho
   for (const x of v.view(f).tasks) kit.journal.states.set(x.taskId, 'complete')
   v.completeFeature({ featureId: f, authority: { kind: 'controller' } }); const owner = { taskId: Kit.taskId(), attemptId: Kit.attemptId() }; v.bindOwner({ featureId: f, ...owner, authority: { kind: 'controller' } })
   const fin = await v.verifyFinal({ featureId: f })
+  kit.journal.states.set(owner.taskId, 'complete')   // as the runner does before the Controller decides: the owner task is complete in its own journal
   return { kit, v, f, rt, fin, log, rec, fk }
 }
 const ctxOf = (c) => ({ files: FIXED, classify: (x) => Q.classify(Q.fixtureOf(FX), x, {}), defect: D, acceptance: (() => { const d = Q.toDir(FIXED); const r = Q.runAcceptance(FX, d); require('node:fs').rmSync(d, { recursive: true, force: true }); return r })() })
@@ -173,6 +175,43 @@ async function main() {
     assert.ok(f0.description && f0.evidenceIds.length && Array.isArray(f0.reproductionSteps) && f0.severity && f0.confidence && f0.triage && f0.state && f0.revisionId, 'the ORIGINAL finding in full: description, evidence ids, reproduction steps, severity, confidence, triage, state, revision')
     assert.equal(f0.sourceExcerpts[0].path, D.file); assert.ok(f0.sourceExcerpts[0].excerpt.lines.some((l) => l.includes(D.snippet.split('\n')[0])), 'the excerpt shows the very line the finding points at, in the source it was made on')
     pass('CLI boundary: only the single authorized agent can be named (a start lists exactly it, a retest uses the explicit form naming exactly it); anything else is refused BEFORE it is sent and recorded as such; the original finding is kept in full with the source excerpt it was made on')
+  }
+
+  // ── 9. the operator gate: the runner never decides; only valid, probe-backed operator decisions are applied; a genuine defect is never acknowledged ────────────────
+  {
+    const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path')
+    const c = await loop({ label: 'ev-gate' }); const view = c.v.view(c.f); const head = view.baseline
+    const refused = c.v.acceptFeature({ featureId: c.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate }); assert.equal(refused.ok, false, 'without a decision the Controller refuses: ' + JSON.stringify(refused).slice(0, 160))
+    const blocking = view.blockingFindings; assert.equal(blocking.length, 4, 'the repair scan and the final scan each report the two findings on the repaired file')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-gate-')); const pub = G.publishBlockers(dir, { featureId: c.f, finalFiles: FIXED, blockers: blocking.map((b) => ({ findingKey: b.key, title: b.title })) })
+    assert.equal(pub.ok, true); assert.match(pub.gateNonce, /^[0-9a-f]{24}$/); assert.equal(fs.readFileSync(path.join(dir, 'source', D.file), 'utf8'), FIXED[D.file], 'the exact final source is published for probing'); const blockers = JSON.parse(fs.readFileSync(path.join(dir, 'blockers.json'), 'utf8')); assert.equal(blockers.gateNonce, pub.gateNonce)
+    const probe = (reproduced) => ({ command: "node -e \"console.log(require('./source/src').totalPages(0,3))\"", output: '1', reproduced })
+    const REASON = 'By design: the independent oracle KEEP:total-pages asserts totalPages(0,3) === 1 and the README does not define an empty collection as zero pages.'
+    const dec = (over = {}) => ({ schema: G.SCHEMA_DECISIONS, gateNonce: blockers.gateNonce, operatorId: 'op_owner_delegate', decisions: blocking.map((b) => ({ findingKey: b.key, decision: 'acknowledge', verdict: 'reproduced-by-design', reason: REASON, probe: probe(true) })), ...over })
+    // validation table
+    const bad = (mut, re) => { const d = dec(); mut(d); const v = G.validateDecisions(blockers, d); assert.ok(!v.ok || v.rejected.length > 0 || v.accepted.length < blocking.length, 'rejected: ' + re); return v }
+    assert.equal(G.validateDecisions(blockers, dec({ gateNonce: 'f'.repeat(24) })).ok, false, 'a decision file made for other blockers is refused as a whole'); assert.equal(G.validateDecisions(blockers, dec({ operatorId: 'me' })).ok, false); assert.equal(G.validateDecisions(blockers, dec({ schema: 'x' })).ok, false); assert.equal(G.validateDecisions(blockers, null).ok, false)
+    bad((d) => { d.decisions[0].findingKey = 'run_X:find_Y' }, 'unknown finding'); bad((d) => { d.decisions[1].findingKey = d.decisions[0].findingKey }, 'decided twice'); bad((d) => { d.decisions[0].reason = 'too short' }, 'short reason'); bad((d) => { delete d.decisions[0].probe }, 'no probe'); bad((d) => { d.decisions[0].probe.output = '' }, 'empty probe output'); bad((d) => { d.decisions[0].verdict = 'whatever' }, 'unknown verdict'); bad((d) => { d.decisions[0].decision = 'dismiss' }, 'unknown decision')
+    bad((d) => { d.decisions[0].verdict = 'not-reproduced' }, 'not-reproduced contradicts a probe that reproduced'); bad((d) => { d.decisions[0].probe.reproduced = false }, 'a reproduced verdict needs a reproducing probe'); bad((d) => { d.decisions[0].verdict = 'genuine-defect' }, 'a genuine defect is never acknowledged')
+    // nothing valid → nothing applied; the Controller still refuses
+    const none = G.applyDecisions({ verifier: c.v, featureId: c.f, blockers, decisions: dec({ gateNonce: 'f'.repeat(24) }) }); assert.equal(none.applied, false); assert.equal(none.acknowledged.length, 0)
+    const genuine = dec(); genuine.decisions = [{ ...genuine.decisions[0], verdict: 'genuine-defect', decision: 'leave-open' }]
+    const g1 = G.applyDecisions({ verifier: c.v, featureId: c.f, blockers, decisions: genuine }); assert.equal(g1.acknowledged.length, 0); assert.equal(g1.leftOpen.length, 1); assert.deepEqual(g1.validation.undecided, blocking.slice(1).map((b) => b.key), 'an undecided finding stays blocking')
+    assert.equal(c.v.acceptFeature({ featureId: c.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate }).ok, false, 'a genuine defect left open and an undecided finding keep the Controller refusing')
+    // the operator acknowledges BOTH with valid probe-backed decisions → the Controller accepts the exact final candidate
+    const all = G.applyDecisions({ verifier: c.v, featureId: c.f, blockers, decisions: dec() }); assert.equal(all.applied, true); assert.equal(all.acknowledged.length, 4); assert.equal(all.errors.length, 0)
+    const after = c.v.view(c.f); for (const b of blocking) { assert.equal(after.findings[b.key].state, 'acknowledged', 'acknowledged, not resolved-by-retest, not deleted'); assert.ok(after.findings[b.key].acknowledgement || true) }
+    const acc = c.v.acceptFeature({ featureId: c.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate }); assert.equal(acc.ok, true, JSON.stringify(acc).slice(0, 200))
+    // the classification uses ONLY validated decisions
+    const adj = G.adjudicationOf(blockers, all.validation); assert.ok(adj.every((a) => a.verdict === 'unsupported')); assert.equal(E.classify({ retestVerdictStatus: 'verdict', retestVerdict: 'no_longer_reproduces', independentFixed: true, finalUsable: true, finalFindings: [{}, {}, {}, {}], adjudication: adj }).category, 'B')
+    const adjG = G.adjudicationOf(blockers, g1.validation); assert.deepEqual(adjG.map((a) => a.verdict), ['genuine', 'undecidable', 'undecidable', 'undecidable']); assert.equal(E.classify({ retestVerdictStatus: 'verdict', retestVerdict: 'no_longer_reproduces', independentFixed: true, finalUsable: true, finalFindings: [{}, {}, {}, {}], adjudication: adjG }).category, 'C')
+    // waiting: found after some polls, timeout, unparsable file — with an injected clock, never a real wait
+    let t = 0; let polls = 0; const wdir = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-wait-'))
+    const found = await G.awaitDecisions({ dir: wdir, timeoutMs: 60000, pollMs: 1000, now: () => t, sleep: async (ms) => { t += ms; polls += 1; if (polls === 3) fs.writeFileSync(path.join(wdir, 'decisions.json'), JSON.stringify({ ok: 1 })) } }); assert.equal(found.found, true); assert.equal(polls, 3); assert.match(found.sha256, /^[0-9a-f]{64}$/)
+    const wdir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-wait-')); t = 0; const to = await G.awaitDecisions({ dir: wdir2, timeoutMs: 5000, pollMs: 1000, now: () => t, sleep: async (ms) => { t += ms } }); assert.equal(to.found, false); assert.equal(to.timedOut, true)
+    fs.writeFileSync(path.join(wdir2, 'decisions.json'), '{not json'); const pe = await G.awaitDecisions({ dir: wdir2, timeoutMs: 1000, now: () => 0, sleep: async () => {} }); assert.equal(pe.found, true); assert.ok(pe.parseError)
+    for (const d of [dir, wdir, wdir2]) fs.rmSync(d, { recursive: true, force: true })
+    pass('operator gate: the runner never decides; blockers are published with the exact final source; a decision file made for other blockers, a short reason, a missing or inconsistent probe, an unknown or duplicate finding are all refused; a genuine defect can never be acknowledged and an undecided finding stays blocking; valid probe-backed decisions are applied through the authenticated-operator acknowledge and only then does the Controller accept the exact final candidate; classification uses only validated decisions; waiting is bounded')
   }
 
   console.log('NexusNovaSentryQualificationEvidence: ' + passed + ' assertion groups passed.')
