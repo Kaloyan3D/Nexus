@@ -235,7 +235,10 @@ const faultPoint = (p) => { if (faultAt === p) { faultAt = null; crash(p) } }
 const openLedger = () => { const l = Ledger.createLedger({ root: join(D, 'ledger'), fence, epochPath, faultPoint }); l.open(); return l }
 let ledger = openLedger()
 const mkCli = () => SentryCli.createSentryCli({ executable: join(B, 'sentry'), baseEnv: { PATH: process.env.PATH }, env: { HOME: D_HOME, TMPDIR: D_TMP + '/' } })
-const cli = mkCli()
+const S3E = require('../lib/S3Evidence.cjs')
+const CLI_LOG = []   // every mutating Sentry CLI call and every run-status CHANGE, with the request summarized and the response envelope: what explains a retest without a verdict
+const cliRaw = mkCli()
+const cli = S3E.recordingCli(cliRaw, CLI_LOG)
 const probe = Integration.createLimaRuntimeProbe({ instance: INSTANCE })
 const mkVerifier = (o = {}) => Verifier.createSentryVerifier({ cli, ledger, candidates: o.candidates || store, importRoot: IMPORT_ROOT, journal, runtimeProbe: probe, allowFakeEvidence: !REAL, skipAgentReadiness: !REAL, agents: o.agents || ['opencode'], timing: { ...(REAL ? { pollMs: 3000, monitorDeadlineMs: 1500000, settleMs: 3000, runTimeoutMs: 1200000 } : { pollMs: 400, monitorDeadlineMs: 120000, settleMs: 800, runTimeoutMs: 600000 }), settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4, ...(o.timing || {}) }, faultPoint, ...o.extra })
 const modules = (n) => { const f = {}; for (let i = 0; i < n; i += 1) f['src/m' + i + '.js'] = 'module.exports = ' + i + '\n'; return f }
@@ -401,10 +404,10 @@ try {
     try { if (taskId && facade.complete && res.status === 'ready') await facade.complete({ taskId }) } catch { /* recorded by the host */ }
     rmSync(ws.root, { recursive: true, force: true })
   }
-  S.S3 = async () => {
+  const S3core = async (st) => {
     const fx = 'Q1-paginator'; const fxo = QH.fixtureOf(fx); const d = fxo.defects[0]; const plan3 = PLAN.scenarios.find((x) => x.id === 'S3'); const repairCfg = { repair: plan3.repairPolicy }
     // 1. the real baseline scan (a Sentry run on the frozen candidate; Sentry receives nothing of Nexus's reasoning)
-    const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg } })
+    const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg } }); st.s = s; st.fx = fx; st.d = d
     rec('S3.baseline-scan-usable', s.r.ok && s.usable, s.r.ok ? { disposition: s.r.data.disposition } : s.r)
     const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null, matchingFindings: matchesOf(s.vv, s.ctx, d, fx).map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null })) } }
     if (!s.usable || !f || f.triage.class !== 'actionable') { rec('S3.loop-stops-before-repair-because-there-is-nothing-actionable-to-repair', true, { usable: s.usable, detected: Boolean(f), triage: f ? f.triage.class : null, note: 'a miss or a non-actionable finding is a RESULT; the runner never invents a repair and never retries' }); return }
@@ -426,7 +429,7 @@ try {
     const repair = Repair.createRepairController({ shadow: shadowLike, nova, config: repairCfg })
     const t1 = Date.now(); const cyc = await repair.runCycle({ featureId: s.ctx.f, findingKeys: [f.key] }); meter(s.vv, s.ctx, 'S3', [slotA], Date.now() - t1, 'retest')
     rec('S3.one-bounded-repair-cycle-ran', cyc.ok, cyc.ok ? { outcome: cyc.data.outcome, changedPaths: cyc.data.changedPaths, retest: cyc.data.retest && cyc.data.retest.verdicts } : { code: cyc.code, message: cyc.message })
-    const afterFiles = Host.readTree(ws.dir); const acc = acceptanceOn(fx, afterFiles); const fixed = QH.defectsFixed(fx, acc)[d.id]
+    st.cyc = cyc; const afterFiles = Host.readTree(ws.dir); const acc = acceptanceOn(fx, afterFiles); const fixed = QH.defectsFixed(fx, acc)[d.id]; st.fixed = fixed
     const verdict = cyc.ok && cyc.data.retest && cyc.data.retest.verdicts && cyc.data.retest.verdicts[0] ? cyc.data.retest.verdicts[0].verdict : null
     // everything the ledger knows about the cycle, kept BEFORE the disposable ledger is deleted (runs, retests, effects, holds): a retest without a verdict must be explainable from evidence
     const lv = s.vv.view(s.ctx.f); const clipS = (x, n = 160) => (x === undefined || x === null ? null : String(x).slice(0, n))
@@ -440,18 +443,54 @@ try {
     // 3. the mandatory final Full QA on the owner task: a clean retest NEVER replaces it
     for (const t of s.vv.view(s.ctx.f).tasks.map((x) => x.taskId)) journal.states.set(t, 'complete')
     const comp = s.vv.completeFeature({ featureId: s.ctx.f, authority: { kind: 'controller' } }); const owner = { taskId: Kit.taskId(), attemptId: Kit.attemptId() }; const bound = s.vv.bindOwner({ featureId: s.ctx.f, ...owner, authority: { kind: 'controller' } })
-    ctxState.scenario = 'S3'; ctxState.stacks = [slotA]; ctxState.overrideGuard = null; stopRule(); const t2 = Date.now(); const fin = await s.vv.verifyFinal({ featureId: s.ctx.f }); meter(s.vv, s.ctx, 'S3', [slotA], Date.now() - t2, 'final')
+    ctxState.scenario = 'S3'; ctxState.stacks = [slotA]; ctxState.overrideGuard = null; stopRule(); const t2 = Date.now(); const fin = await s.vv.verifyFinal({ featureId: s.ctx.f }); st.fin = fin; meter(s.vv, s.ctx, 'S3', [slotA], Date.now() - t2, 'final')
     rec('S3.final-full-depth-scan-on-the-owner-task', comp.ok && bound.ok && fin.ok && fin.data.profile === 'full-full', fin.ok ? { disposition: fin.data.disposition, usable: fin.data.usable, profile: fin.data.profile } : fin)
     const blocking = s.vv.view(s.ctx.f).blockingFindings
     if (DRY) for (const b of blocking) s.vv.acknowledge({ featureId: s.ctx.f, findingKey: b.key, principal: { kind: 'operator', operatorId: 'op_qualification' }, reason: 'dry-run only: synthetic false positive acknowledged to exercise the acceptance path' })   // real mode NEVER auto-acknowledges
     journal.states.set(owner.taskId, 'complete')
-    const head = s.vv.view(s.ctx.f).baseline; const acceptance = s.vv.acceptFeature({ featureId: s.ctx.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate })
+    const head = s.vv.view(s.ctx.f).baseline; const acceptance = s.vv.acceptFeature({ featureId: s.ctx.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate }); st.acceptance = acceptance
     results.scenarios.S3.final = { usable: fin.ok ? fin.data.usable : false, blockingFindings: blocking.map((b) => ({ title: String(b.title).slice(0, 80), severity: b.severity, state: b.state })), accepted: acceptance.ok, acceptanceRefusal: acceptance.ok ? null : acceptance.code }
     rec('S3.feature-accepted-only-with-its-own-accepted-final-scan-and-nothing-open', fin.ok && fin.data.usable ? (blocking.length === 0 || DRY ? acceptance.ok : !acceptance.ok) : !acceptance.ok, { accepted: acceptance.ok, refusal: acceptance.ok ? null : acceptance.code, blocking: blocking.length })
     rec('S3.retest-never-substituted-for-the-final-scan', s.vv.view(s.ctx.f).attempts['final/0'] !== undefined, {})
     rmSync(ws.root, { recursive: true, force: true })
   }
   // ── dry-run-only safe-failure drills (the former S6): timeout, operator cancel, budget guard, lost start response, orphaned run — fake agents, one agent ──
+  /** The complete lifecycle evidence of S3, captured BEFORE the disposable ledger and runtime are deleted, and written UNMASKED (run/finding ids matter) with only the credential redacted. */
+  async function captureS3(st) {
+    if (!st.s) return
+    const view = st.s.vv.view(st.s.ctx.f); const fx = st.fx; const d = st.d
+    const head = view.completed ? view.completed.headCandidate : (view.baseline ? view.baseline.candidate : null); const files = head ? filesOfCandidate(head) : {}
+    const acc = acceptanceOn(fx, files); const independentFixed = QH.defectsFixed(fx, acc)[d.id] === true
+    const classify = (f) => QH.classify(QH.fixtureOf(fx), { ...f, locations: f.locations }, {})
+    const retests = S3E.retestLifecycle(view, CLI_LOG); const finalQa = S3E.finalLifecycle(view, { files, classify, acceptance: acc, defect: d })
+    const infra = []
+    for (const run of Object.values(view.runs)) if (run.status !== 'completed') infra.push('Sentry run ended ' + run.status)
+    for (const a of Object.values(view.attempts)) for (const g of ((a.evidence && a.evidence.agents) || [])) if (g.status !== 'completed' || g.failure) infra.push('agent ' + g.agentStackId + ' ' + g.status + (g.failure ? ' ' + JSON.stringify(g.failure).slice(0, 80) : ''))
+    for (const t of retests) for (const g of t.agents) if (g.status !== 'completed' || g.failure) infra.push('retest agent ' + g.agentStackId + ' ' + g.status)
+    for (const w of nexusWork.filter((x) => x.scenario === 'S3')) if (w.issues && w.issues.length) infra.push('Nexus task issues: ' + w.issues.join(','))
+    if (st.error) infra.push('harness error: ' + String(st.error && st.error.message || st.error).slice(0, 120))
+    const r0 = retests[0] || null
+    const classification = S3E.classify({ infrastructureFailures: infra, retestVerdictStatus: r0 ? r0.verdictStatus : 'missing', retestVerdict: r0 && r0.verdicts[0] ? r0.verdicts[0].verdict : null, independentFixed, finalUsable: Boolean(finalQa.present && finalQa.evidence && finalQa.evidence.accepted), finalFindings: finalQa.findings || [] })
+    const baselineRun = Object.values(view.runs).find((r) => !r.retestKey && view.attempts[r.attemptKey] && view.attempts[r.attemptKey].positionKind !== 'feature-final' && !(view.attempts[r.attemptKey].taskId && st.cyc && st.cyc.ok && st.cyc.data.taskId === view.attempts[r.attemptKey].taskId))
+    const lifecycle = {
+      schema: 'nexus.s3-lifecycle/1', capturedAt: new Date().toISOString(), mode: REAL ? 'real' : 'dry-run', planDigest: PLAN_DIGEST, fixture: fx, seededDefect: { id: d.id, file: d.file, startLine: d.startLine, keywords: d.keywords },
+      model: { requested: PLAN.model.sentryModelId, agentsSeen: [...new Set(Object.values(view.attempts).flatMap((a) => ((a.evidence && a.evidence.agents) || []).map((g) => g.provider + '|' + g.modelId)))] },
+      featureId: view.featureId, projectId: view.projectId, revisions: Object.values(view.revisions).map((r) => ({ revisionId: r.revisionId, contentHash: r.contentHash, hashMatches: r.hashMatches })),
+      runs: Object.values(view.runs).map((r) => ({ runId: r.runId, kind: r.retestKey ? 'retest' : (view.attempts[r.attemptKey] && view.attempts[r.attemptKey].positionKind === 'feature-final' ? 'final' : 'scan'), status: r.status, mode: r.mode, depth: r.depth, revisionId: r.revisionId, attemptKey: r.attemptKey })),
+      baselineFindings: Object.values(view.findings).filter((f) => baselineRun && f.runId === baselineRun.runId).map((f) => ({ findingKey: f.key, findingId: f.findingId, runId: f.runId, title: String(f.title).slice(0, 160), severity: f.severity, confidence: f.confidence, locations: f.locations, triage: f.triage && f.triage.class, state: f.state })),
+      repairCycle: st.cyc ? (st.cyc.ok ? { outcome: st.cyc.data.outcome, taskId: st.cyc.data.taskId, attemptKey: st.cyc.data.attemptKey, changedPaths: st.cyc.data.changedPaths, retest: st.cyc.data.retest || null, completion: st.cyc.data.completion || null } : { code: st.cyc.code, message: String(st.cyc.message || '').slice(0, 200) }) : null,
+      retests, finalQa, sentryRunStates: await S3E.sentryRunStates(cliRaw, Object.keys(view.runs)), cliCalls: CLI_LOG.filter((e) => e.method !== 'runStatus' || true),
+      independentAcceptance: { defectFixed: independentFixed, checks: acc.checks.map((c) => ({ name: c.name, pass: c.pass })), regressions: QH.regressionChecks(acc) },
+      featureAcceptance: st.acceptance ? { accepted: st.acceptance.ok, refusal: st.acceptance.ok ? null : st.acceptance.code, message: st.acceptance.ok ? null : String(st.acceptance.message || '').slice(0, 200) } : { accepted: null, note: 'acceptance was not attempted (the loop stopped earlier)' },
+      nexusTask: nexusWork.filter((w) => w.scenario === 'S3'), classification, adjudication: null,
+      adjudicationNote: 'to be filled OFFLINE after the run: one deterministic probe per final finding against the exact final source stored above; the classification stays provisional until then, and no finding is dismissed by this runner',
+    }
+    const text = JSON.stringify(lifecycle, null, 1).split(SECRET || '\u0000none').join('<redacted>')
+    writeFileSync(join(OUT, 'qualification-' + (REAL ? 'real' : 'dryrun') + '-S3.lifecycle.json'), text)
+    results.scenarios.S3.lifecycleFile = 'qualification-' + (REAL ? 'real' : 'dryrun') + '-S3.lifecycle.json'; results.scenarios.S3.classification = classification
+    rec('S3.lifecycle-evidence-captured-before-cleanup', true, { retests: retests.length, retestVerdictStatus: r0 ? r0.verdictStatus : 'no-retest-planned', finalFindings: finalQa.findingCount || 0, cliCalls: CLI_LOG.length, classification: classification.category })
+  }
+  S.S3 = async () => { const st = {}; try { await S3core(st) } catch (e) { st.error = e; throw e } finally { try { await captureS3(st) } catch (e) { rec('S3.lifecycle-capture-failed', false, { message: String(e && e.message || e).slice(0, 200) }) } } }
   S.DRILLS = async () => {
     const q4 = 'Q4-rate-limiter'; const q1 = 'Q1-paginator'; const hold = { runNote: 'E2E-SCENARIO:hold' }
     const to = await scanStep('DRILLS', q4, { kind: 'timeout', timing: { runTimeoutMs: 60000, monitorDeadlineMs: 300000 }, extra: hold })

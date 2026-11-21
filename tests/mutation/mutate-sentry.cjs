@@ -9,7 +9,8 @@ const SC = 'config/nexus/sentry-contract.cjs'; const SS = 'config/nexus/sentry-s
 const ST = 'config/nexus/sentry-triage.cjs'; const SR = 'config/nexus/sentry-repair.cjs'
 const P2L = 'tests/NexusNovaSentry.P2.Ledger.Tests.cjs'; const P2C = 'tests/NexusNovaSentry.P2.Core.Tests.cjs'; const P2V = 'tests/NexusNovaSentry.P2.Tests.cjs'; const P2F = 'tests/NexusNovaSentry.P2.Foundation.Tests.cjs'
 const SQL = 'config/nexus/sentry-qualification-ledger.cjs'; const AE = 'tests/lib/ApprovedEnv.cjs'; const NH = 'tests/lib/NovaRealHost.mjs'; const RN = 'tests/live/NexusNovaSentry.Qualification.Live.mjs'; const QPOL = ['tests/NexusNovaSentry.Qualification.Policy.Tests.cjs']
-const NDH = 'tests/lib/NovaSimpleDevHost.mjs';
+const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence.cjs'; const QEV = ['tests/NexusNovaSentry.Qualification.Evidence.Tests.cjs']
+const NDH_ = NDH;
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
@@ -229,6 +230,22 @@ const M = [
   ["A1 host: a live Nexus host lets auxiliary requests reach a provider", NDH, "if (LIVE) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", "if (false) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", QPOL],
   ["A2 host: the auxiliary guard also swallows conversational requests", NDH, "options && options.purpose) { llm.auxiliary += 1; llm.auxiliaryBlocked", "options) { llm.auxiliary += 1; llm.auxiliaryBlocked", QPOL],
   ["R13 gate: a null reconciliation is accepted without the explicit unavailable flag", RN, "const unavailable = r.providerReportedUsd === null && r.unavailable === true;", "const unavailable = r.providerReportedUsd === null;", QPOL],
+  ["EV1 evidence: the prompt text is recorded in a request summary", S3E, "instructionsDigest: o.instructions ? sha256(String(o.instructions)).slice(0, 16) : null", "instructionsDigest: o.instructions ? String(o.instructions) : null", QEV],
+  ["EV2 evidence: the retest request's items are not recorded", S3E, "items: (o.findings || []).map((f) => ({ runId: f.runId, findingId: f.findingId }))", "items: []", QEV],
+  ["EV3 evidence: every status poll is recorded instead of status changes", S3E, "if (lastStatus.get(id) !== sig) {", "if (true) {", QEV],
+  ["EV4 evidence: a refused retest start is not given as the reason there is no verdict", S3E, "return cliRetest && cliRetest.response && cliRetest.response.kind !== 'ok' ? 'retest-start-answered-'", "return false ? 'retest-start-answered-'", QEV],
+  ["EV5 evidence: an inconclusive verdict is reported as missing", S3E, "(verdicts.some((x) => x.verdict === 'cannot_tell') ? 'inconclusive' : 'missing')", "'missing'", QEV],
+  ["EV6 evidence: any finding near the defect is said to concern it", S3E, "const concerns = nearOrNamed && kw >= 2", "const concerns = nearOrNamed", QEV],
+  ["EV7 evidence: only some of the final findings are kept", S3E, ".filter((f) => run && f.runId === run.runId).map((f) => {", ".filter((f) => run && f.runId === run.runId && f.state !== 'outstanding').map((f) => {", QEV],
+  ["EV8 evidence: a provider failure does not outrank the other classes", S3E, "if (infrastructureFailures.length) return { category: 'E'", "if (false) return { category: 'E'", QEV],
+  ["EV9 evidence: findings after a confirmed retest are silently class B", S3E, "if (!adjudication) return { category: 'B-or-C-pending-adjudication'", "if (!adjudication) return { category: 'B'", QEV],
+  ["EV10 evidence: a missing or inconclusive retest is not class D", S3E, "if (retestVerdictStatus !== 'verdict') return { category: 'D'", "if (false) return { category: 'D'", QEV],
+  ["EV11 evidence: a clean final QA with a failing independent acceptance is class A", S3E, "independentFixed ? { category: 'A'", "true ? { category: 'A'", QEV],
+  ["EV12 evidence: the final source text is not kept", S3E, "text: files[p] }", "text: '' }", QEV],
+  ["EV13 evidence: a failed Sentry query throws instead of being recorded", S3E, "catch (e) { row.showError = clip(e && e.message, 160) }", "catch (e) { throw e }", QEV],
+  ["EV15 runner: the CLI is not recorded", RN, "const cli = S3E.recordingCli(cliRaw, CLI_LOG)", "const cli = cliRaw", QPOL],
+  ["EV16 runner: the lifecycle file is not credential-redacted", RN, "lifecycle, null, 1).split(SECRET || ", "lifecycle, null, 1).split(null || ", QPOL],
+  ["EV17 runner: findings are acknowledged automatically in real mode", RN, "if (DRY) for (const b of blocking) s.vv.acknowledge", "for (const b of blocking) s.vv.acknowledge", QPOL],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null
