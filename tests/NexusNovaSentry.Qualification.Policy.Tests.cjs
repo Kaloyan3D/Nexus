@@ -78,7 +78,7 @@ async function main() {
     // the guard judges on what a run probably costs: the same conversion and factor as the ledger
     const lg = mk({ outputFactor: 4 }); lg.begin({ runId: 'g', scenarioId: 'S1', stackIds: [POLICY.sentryStackId] })
     assert.equal(lg.guard({ runId: 'g', tokens: { inputTokens: 100000, cachedInputTokens: 50000, outputTokens: 20000 }, elapsedMs: 1 }).cancel, false)
-    const cut = lg.guard({ runId: 'g', tokens: { inputTokens: 200000, cachedInputTokens: 100000, outputTokens: 100000 }, elapsedMs: 1 }); assert.equal(cut.cancel, true); assert.equal(cut.code, 'run-tokens', 'visible output 100k x factor 4 + prompt 300k exceeds the 600k run cap')
+    const cap = PLAN.limits.maxRunTokens; const cut = lg.guard({ runId: 'g', tokens: { inputTokens: Math.floor(cap / 4), cachedInputTokens: Math.floor(cap / 4), outputTokens: Math.floor(cap / 4) }, elapsedMs: 1 }); assert.equal(cut.cancel, true); assert.equal(cut.code, 'run-tokens', 'visible output x factor 4 + prompt exceeds the run cap')
     assert.equal(lg.guard({ runId: 'g', tokens: undefined, elapsedMs: PLAN.limits.maxRunWallMs + 1 }).code, 'run-wall-clock')
     pass('ledger accounting: OpenCode input excludes cache and output excludes reasoning (priced input + cache separately, output scaled by an explicit labelled factor, never below 1); unknown stays unknown; Nexus tasks priced at the dearer rate; the guard uses the same conversion')
   }
@@ -131,7 +131,7 @@ async function main() {
     // the owner's spending authorization is recorded, and the safeguards it preserves are unchanged
     const au = PLAN.ownerAuthorization; assert.match(au.statement, /up to 100%/); assert.match(au.statement, /supersedes the earlier proposed USD 2\.00/); assert.deepEqual(au.scope.stages, ['S0', 'S1', 'S2', 'S3']); assert.match(au.scope.note, /No stage is invented/)
     assert.ok(au.conditions.some((c) => /Extra Usage/.test(c) && /must not be enabled or incurred/.test(c))); assert.ok(au.conditions.some((c) => /VERIFIED/.test(c))); assert.ok(au.conditions.some((c) => /no silent switch/.test(c))); assert.ok(au.conditions.some((c) => /never repeated automatically/.test(c))); assert.match(au.providerSideLimit, /Extra Usage OFF/)
-    assert.ok(PLAN.limits.maxRuns === 8 && PLAN.limits.maxRunsPerScenario === 5 && PLAN.limits.maxRunTokens === 600000 && PLAN.limits.maxCampaignTokens === 3000000 && PLAN.limits.maxRunWallMs === 1500000 && PLAN.limits.maxConsecutiveRejected === 2, 'run counts, token caps and timeouts are the preserved safeguards')
+    assert.ok(PLAN.limits.maxRuns === 8 && PLAN.limits.maxRunsPerScenario === 5 && PLAN.limits.maxRunTokens === 1500000 && PLAN.limits.maxCampaignTokens === 8000000 && PLAN.limits.maxRunWallMs === 1500000 && PLAN.limits.maxConsecutiveRejected === 2, 'run counts and timeouts are the preserved safeguards; the token caps are the recorded, owner-approved values'); assert.match(PLAN.ownerAuthorization.tokenCapRaise, /The owner chose to raise them/)
     assert.ok(Budget.worstUsd(PLAN.limits.maxAgentTokens, Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing }).prices.stack_opencode_main) * 4 < PLAN.limits.maxRunUsd, 'the tripwire is wide enough that the token cap always binds first')
     assert.deepEqual([PLAN.pricing.stack_opencode_main.inputPerMTok, PLAN.pricing.stack_opencode_main.cachedInputPerMTok, PLAN.pricing.stack_opencode_main.outputPerMTok], [0.1, 0.002, 0.2])
     assert.equal(Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing }).ok, true)
@@ -170,7 +170,7 @@ async function main() {
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }) }, /needs the owner's reconciliation of stage S0/, 'S1 without the reconciliation of S0')
     const recon = (o = {}) => { const f = path.join(d, 'rc-' + crypto.randomBytes(3).toString('hex') + '.json'); fs.writeFileSync(f, JSON.stringify({ schema: 'nexus.qual-reconciliation/1', planDigest: DIGEST, stage: 'S0', providerReportedUsd: 0.01, source: 'provider usage page', asOf: '2026-11-20', ...o })); return f }
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ planDigest: 'x' }) }, /invalid for this plan/, 'a reconciliation of another plan')
-    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ providerReportedUsd: 1.01 }) }, /above its cap 1/, 'S0 cost above its cap at the provider')
+    refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ providerReportedUsd: 2.01 }) }, /above its cap 2/, 'S0 cost above its cap at the provider')
     refuse({ QUAL_STAGE: 'S1', NEXUS_QUAL_PREFLIGHT: pf({ forStages: ['S1'] }), NEXUS_QUAL_RECONCILIATIONS: recon({ source: '' }) }, /invalid for this plan/, 'a reconciliation without a source')
     // an UNAVAILABLE reconciliation (the console was not consulted) is an explicit, labelled record, not a hole
     const unav = (o = {}) => recon({ providerReportedUsd: null, unavailable: true, source: 'owner declined console access', ...o })

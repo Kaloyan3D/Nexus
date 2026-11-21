@@ -77,16 +77,17 @@
     "outputFactorUntilReconciled": 4,
     "outputFactorNote": "an ASSUMPTION (hidden reasoning up to 3x the visible output is still covered), used only until the owner reconciles one stage against the provider's own usage page; then the measured factor replaces it; never below 1",
     "localEstimateIsNotAnEnforcedCap": "the local ledger admits and records; it is NOT a provider-side cap. Until a live run shows `run status` carrying tokens while a run is active, the mid-run guard is NOT claimed to prevent overspending: protection rests on small admission caps, one run at a time, no automatic retries, per-stage reconciliation and the provider-side allowance",
-    "usdFiguresAreTripwires": "maxCampaignUsd, maxRunUsd and the stage maxUsd values are anomaly tripwires, not the owner's spending cap (see ownerAuthorization): at the owner's prices a run at its token cap costs at most USD 0.12, so a stage or run that reaches them signals a pricing/accounting anomaly."
+    "usdFiguresAreTripwires": "maxCampaignUsd, maxRunUsd and the stage maxUsd values are anomaly tripwires, not the owner's spending cap (see ownerAuthorization): at the owner's prices a run at its token cap costs at most USD 0.12, so a stage or run that reaches them signals a pricing/accounting anomaly.",
+    "tokenCapsAreAdmissionLimits": "the token caps are checked at ADMISSION (worst case must fit) and in the ledger; live `run status` carries no tokens (measured in S0), so a run cannot be cut by tokens mid-run: only the wall clock cuts it. The campaign cap is enforced inside one stage's process; the cumulative figure across stages is reported, not enforced."
   },
   "limits": {
     "maxRuns": 8,
     "maxRunsPerScenario": 5,
-    "maxCampaignTokens": 3000000,
-    "maxCampaignUsd": 8,
-    "maxRunTokens": 600000,
-    "maxAgentTokens": 600000,
-    "maxRunUsd": 1,
+    "maxCampaignTokens": 8000000,
+    "maxCampaignUsd": 16,
+    "maxRunTokens": 1500000,
+    "maxAgentTokens": 1500000,
+    "maxRunUsd": 2,
     "maxRunWallMs": 1500000,
     "maxCampaignWallMs": 14400000,
     "maxConsecutiveRejected": 2
@@ -148,7 +149,7 @@
         }
       ],
       "maxRuns": 1,
-      "maxUsd": 1,
+      "maxUsd": 2,
       "purpose": "prove the real path at minimum cost: credential reaching the isolated runtime, the OpenCode harness reaching OpenCode Go with the authorized model, usage reporting, whether run status shows tokens while running, latency, and false positives on clean code",
       "acceptance": [
         "the run reaches a terminal status and its result passes Nexus validation as real-provider-candidate evidence",
@@ -183,7 +184,7 @@
         }
       ],
       "maxRuns": 1,
-      "maxUsd": 1,
+      "maxUsd": 2,
       "purpose": "one real Sentry QA run on a known defect that needs reading two modules against the README: recall, location, severity, false positives, decoys, tokens, latency",
       "acceptance": [
         "the run is usable evidence of the expected class",
@@ -209,7 +210,7 @@
         }
       ],
       "maxRuns": 1,
-      "maxUsd": 2,
+      "maxUsd": 4,
       "nexusBudget": {
         "engineerRequests": 16,
         "engineerTokens": 200000,
@@ -269,7 +270,7 @@
         }
       ],
       "maxRuns": 5,
-      "maxUsd": 4,
+      "maxUsd": 8,
       "repairPolicy": {
         "maxCycles": 1,
         "maxPerFinding": 1,
@@ -338,6 +339,7 @@
     "effectOnTheLocalLedger": "The local USD figures are no longer a spending cap. They remain only as anomaly tripwires wide enough that the token and run caps always bind first: an accounted or provider-reported cost beyond them means pricing or accounting is wrong and the campaign stops for review.",
     "providerSideLimit": "the included subscription allowance itself, with Extra Usage OFF: the provider refuses once it is exhausted. This is the effective hard stop; it is verified in the console, not attested blindly.",
     "apiOnlyDecision": "2026-11-21: the owner instructed the runner to use the provided API key and not to sign in to the console, and stated that Extra Usage is turned off. Console settings are therefore not read. Verified by the provider accepting a real Contributor request: key validity, subscription, model enablement, region and training/privacy consent. OWNER-ATTESTED, not independently verified: Extra Usage is off; the allowance is the provider-side limit. The remaining allowance is unknown to this tool. Exposure is bounded by the unchanged token caps (3,000,000 tokens campaign, 600,000 per run: about USD 0.6 at the owner's prices); if the provider ever refuses for quota the campaign ends.",
-    "reconciliationWithoutConsole": "The per-stage reconciliation against the provider's usage page needs a figure only the console shows, and the owner declined console access. A reconciliation file may therefore say providerReportedUsd: null, unavailable: true with a source: the stage proceeds, the output factor stays the labelled ASSUMPTION (4), every report says 'unreconciled', and the cost estimate remains a LOWER BOUND. A numeric figure, when the owner supplies one, still calibrates the factor and is still checked against the stage tripwire. This changes no spending limit: the owner's authorization is up to 100% of the allowance."
+    "reconciliationWithoutConsole": "The per-stage reconciliation against the provider's usage page needs a figure only the console shows, and the owner declined console access. A reconciliation file may therefore say providerReportedUsd: null, unavailable: true with a source: the stage proceeds, the output factor stays the labelled ASSUMPTION (4), every report says 'unreconciled', and the cost estimate remains a LOWER BOUND. A numeric figure, when the owner supplies one, still calibrates the factor and is still checked against the stage tripwire. This changes no spending limit: the owner's authorization is up to 100% of the allowance.",
+    "tokenCapRaise": "2026-11-21, after S0-S2 had run: real Sentry QA runs on tiny fixtures used about 490-585k VISIBLE tokens each (36 turns, dominated by cache reads priced at USD 0.002 per million), so the proposed 600k per-run and 3M campaign caps were sized too tight for S3 (4 Sentry runs + 1 Nexus task, including the Full Full final QA). The owner chose to raise them: campaign 3M -> 8M tokens, per run/agent 600k -> 1.5M, USD tripwires widened in proportion (run 2, campaign 16, stage caps 2/2/4/8). Unchanged: run counts (8), timeouts (25 min per run), repair bounds, recovery behaviour, one stage per go, no retries, no fallback. Recorded evidence of the earlier stages was produced under the earlier caps and is kept as such."
   }
 }
