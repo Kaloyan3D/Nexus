@@ -133,6 +133,48 @@ async function main() {
     pass('retest form: the default stays `reporter` (no agent list); `retestWho: all` names the attempt\'s single plan agent explicitly and yields the same verdict; any other value is refused')
   }
 
+  // ── 7. exact source identity: manifest modes, sha256, git blob and tree ids (cross-checked with git itself), excerpts, verified persistence, ids ─────────────
+  {
+    const cp = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path')
+    const kit = Kit.createKit({ label: 'ev-snap' })
+    const files = { 'README.md': '# demo\n', 'src/a.js': 'exports.a = 1\n', 'src/b/c.js': 'exports.c = 3\n', 'bin/run.sh': '#!/bin/sh\necho hi\n', 'src/z.js': 'z\n', 'src.js': 'exports.s = 1\n', 'bin.txt': 'b\n' }   // `src.js` sorts BEFORE the directory `src` in git (\'.\' < \'/\'), `bin.txt` before the directory `bin`
+    const cand = kit.store.candidate(files, { exec: ['bin/run.sh'] }); const id = E.snapshotIdentity(kit.store.open(cand), cand)
+    assert.equal(id.fileCount, 7); assert.equal(id.snapshotDigest, cand.snapshotDigest); assert.equal(id.candidateId, cand.candidateId); assert.equal(id.entries.find((e) => e.path === 'bin/run.sh').mode, '100755'); assert.equal(id.entries.find((e) => e.path === 'README.md').mode, '100644', 'the file-mode identity of every file')
+    assert.equal(id.entries.find((e) => e.path === 'src/a.js').text, files['src/a.js']); assert.equal(id.entries.find((e) => e.path === 'src/a.js').sha256, sha(files['src/a.js']))
+    const git = (cwd, ...args) => cp.spawnSync('git', args, { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } })
+    for (const e of id.entries) assert.equal(cp.spawnSync('git', ['hash-object', '--stdin'], { input: e.text, encoding: 'utf8' }).stdout.trim(), e.gitBlobId, 'the git blob id of ' + e.path + ' equals git hash-object')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-git-')); for (const e of id.entries) { const f = path.join(dir, e.path); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, e.text); fs.chmodSync(f, e.mode === '100755' ? 0o755 : 0o644) }
+    git(dir, 'init', '-q'); git(dir, 'add', '-A'); const tree = git(dir, 'write-tree').stdout.trim(); fs.rmSync(dir, { recursive: true, force: true })
+    assert.equal(id.gitTreeId, tree, 'the git tree id (nested directories, an executable file) equals what git itself computes')
+    const flip = kit.store.candidate({ ...files }, { exec: [] }); assert.notEqual(E.snapshotIdentity(kit.store.open(flip), flip).gitTreeId, id.gitTreeId, 'a mode change changes the tree id'); assert.notEqual(E.snapshotIdentity(kit.store.open(flip), flip).treeDigest, id.treeDigest)
+    const ex = E.excerptOf('a\nb\nc\nd\ne', 3, 1); assert.deepEqual(ex, { from: 2, to: 4, lines: ['2: b', '3: c', '4: d'] }); assert.equal(E.excerptOf('x', null), null); assert.equal(E.excerptOf(undefined, 3), null)
+    const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'ev-persist-')); const f1 = path.join(dst, 'e.json'); const ok = E.persistVerified(f1, '{"a":1}'); assert.equal(ok.ok, true); assert.equal(ok.sha256, ok.readBackSha256); assert.equal(fs.readFileSync(f1, 'utf8'), '{"a":1}'); assert.deepEqual(fs.readdirSync(dst), ['e.json'], 'no temporary file is left')
+    // the read-back is what makes it "verified": a layer that returns different bytes than were written must be reported as NOT persisted
+    const lying = { ...fs, readFileSync: (f, enc) => (String(f) === f1 + '.liar' ? 'something else' : fs.readFileSync(f, enc)) }; const liar = E.persistVerified(f1 + '.liar', '{"a":2}', lying); assert.equal(liar.ok, false); assert.notEqual(liar.sha256, liar.readBackSha256); assert.match(liar.error, /differ/); fs.rmSync(f1 + '.liar', { force: true })
+    const bad = E.persistVerified(path.join(dst, 'no-such-dir', 'e.json'), 'x'); assert.equal(bad.ok, false); assert.ok(bad.error, 'a failed write is a result, never an exception'); fs.rmSync(dst, { recursive: true, force: true })
+    const ids = E.extractIds({ operationId: 'dop_01M7ZRH3S9784GPCMM0A8T8K7A', nested: { run: { id: 'run_01M7ZRH3S9784GPCMM0A8T8K7A' } } }); assert.deepEqual(ids.operationIds, ['dop_01M7ZRH3S9784GPCMM0A8T8K7A']); assert.deepEqual(ids.runIds, ['run_01M7ZRH3S9784GPCMM0A8T8K7A'])
+    assert.deepEqual(E.summarizeResult({ kind: 'ok', data: { runId: 'run_01M7ZRH3S9784GPCMM0A8T8K7A', operationId: 'dop_01M7ZRH3S9784GPCMM0A8T8K7A' } }).operationIds, ['dop_01M7ZRH3S9784GPCMM0A8T8K7A'], 'operation and run ids are explicit in every recorded response')
+    pass('source identity: manifest modes, sha256, git blob ids and the git tree id (nested, with an executable file) equal what git computes; a mode change changes both digests; numbered excerpts; verified persistence (write, fsync, read back, compare; a failure is a result); operation and run ids extracted')
+  }
+
+  // ── 8. the CLI boundary admits only the authorized agent; the full baseline findings carry their source excerpts ────────────────────────────────────
+  {
+    const g = E.authorizedAgentGuard(['opencode'])
+    assert.equal(g('runRetest', [{ who: 'all', agents: ['opencode'] }]), null); assert.equal(g('runStart', [{ agents: ['opencode'] }]), null)
+    for (const [m, a] of [['runRetest', { who: 'reporter' }], ['runRetest', { who: 'all' }], ['runRetest', { who: 'all', agents: ['opencode', 'deepseek'] }], ['runRetest', { who: 'all', agents: ['glm'] }], ['runStart', {}], ['runStart', { agents: ['opencode', 'glm'] }], ['runStart', { agents: ['chatgpt'] }]]) assert.ok(typeof g(m, [a]) === 'string', m + ' ' + JSON.stringify(a) + ' is refused')
+    assert.equal(g('runStatus', ['run_X']), null, 'only starts and retests are guarded')
+    const calls = []; const base = { stats: () => ({}), runStart: async (o) => { calls.push(['start', o.agents]); return { kind: 'ok', data: {} } }, runRetest: async (o) => { calls.push(['retest', o.who, o.agents]); return { kind: 'ok', data: {} } } }; const log = []
+    const rc = E.recordingCli(base, log, undefined, { guard: g })
+    const r1 = await rc.runRetest({ projectId: 'proj_X', findings: [], who: 'reporter', timeoutMs: 1000 }); const r2 = await rc.runStart({ projectId: 'proj_X', mode: 'full', agents: ['opencode', 'deepseek'] }); const r3 = await rc.runRetest({ projectId: 'proj_X', findings: [], who: 'all', agents: ['opencode'], timeoutMs: 1000 })
+    assert.equal(r1.kind, 'refused'); assert.equal(r1.code, 'NEXUS_POLICY_REFUSED'); assert.equal(r2.code, 'NEXUS_POLICY_REFUSED'); assert.equal(r3.kind, 'ok'); assert.deepEqual(calls, [['retest', 'all', ['opencode']]], 'a refused call never reaches the CLI')
+    assert.equal(log.filter((e) => e.policyRefused).length, 2); assert.match(log[0].response.message, /explicit form/)
+    const c = await loop({ label: 'ev-find' }); const view = c.v.view(c.f); const baseRun = Object.values(view.runs).find((r) => !r.retestKey)
+    const bf = E.findingsOfRun(view, baseRun.runId, Q.materialize(FX)); assert.equal(bf.length, 1); const f0 = bf[0]
+    assert.ok(f0.description && f0.evidenceIds.length && Array.isArray(f0.reproductionSteps) && f0.severity && f0.confidence && f0.triage && f0.state && f0.revisionId, 'the ORIGINAL finding in full: description, evidence ids, reproduction steps, severity, confidence, triage, state, revision')
+    assert.equal(f0.sourceExcerpts[0].path, D.file); assert.ok(f0.sourceExcerpts[0].excerpt.lines.some((l) => l.includes(D.snippet.split('\n')[0])), 'the excerpt shows the very line the finding points at, in the source it was made on')
+    pass('CLI boundary: only the single authorized agent can be named (a start lists exactly it, a retest uses the explicit form naming exactly it); anything else is refused BEFORE it is sent and recorded as such; the original finding is kept in full with the source excerpt it was made on')
+  }
+
   console.log('NexusNovaSentryQualificationEvidence: ' + passed + ' assertion groups passed.')
 }
 main().catch((e) => { console.error('FAIL: ' + (e && e.stack ? e.stack : e)); process.exit(1) })

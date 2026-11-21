@@ -84,6 +84,13 @@ export function readTree(dir) {
   walk('')
   return out
 }
+/** The real file modes of the workspace (octal strings, e.g. '644'), so a mode the agent changed is visible even though the frozen candidate carries text only. */
+export function readModes(dir) {
+  const out = {}
+  const walk = (rel) => { for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) { const r = rel ? rel + '/' + e.name : e.name; if (TREE_SKIP(r)) continue; if (e.isDirectory()) walk(r); else if (e.isFile()) out[r] = (fs.statSync(path.join(dir, r)).mode & 0o777).toString(8) } }
+  walk('')
+  return out
+}
 export function writeTree(dir, files) {
   const want = new Set(Object.keys(files))
   for (const rel of Object.keys(readTree(dir))) if (!want.has(rel)) fs.rmSync(path.join(dir, rel), { force: true })
@@ -105,7 +112,7 @@ export function createHostNovaFacade({ host, store, dir, hostTasks, scriptFor, a
   const classify = (r) => { const t = JSON.stringify(r && r.error ? r.error : r || {}); return /budget/i.test(t) ? 'budget-exceeded' : 'failed' }
   return Object.freeze({
     async runRepairTask({ brief, budget, timeMs, key, onTask, headCandidate }) {
-      restoreTo(headCandidate)
+      restoreTo(headCandidate); const modesBefore = readModes(dir)
       const wsId = await host.registerWorkspace(dir)
       if (!host.configured) await host.configure({ dshWorkspaceId: wsId, extraChecks: { [checkId]: SMOKE_CHECK } })
       if (scripted) await host.ask({ op: 'scriptNext', steps: scriptFor({ brief, dir }) })
@@ -118,7 +125,8 @@ export function createHostNovaFacade({ host, store, dir, hostTasks, scriptFor, a
       const view = await host.ask({ op: 'task', taskId }); if (onUsage) await onUsage(view, taskId)
       if (!verify || verify.error || verify.verdict !== 'passed') return { status: classify(verify), reason: 'n03:' + String(verify && (verify.verdict || (verify.error && verify.error.code))).slice(0, 80), taskId }
       const candidate = candidateOf()
-      hostTasks.set(taskId, { attemptId: attemptId(), candidate, verdictDigest: sha256(JSON.stringify({ taskId, verdict: verify.verdict, review: verify.reviewDisposition || null })), prompt: brief.text })
+      const modesAfter = readModes(dir); const modeDivergence = Object.keys({ ...modesBefore, ...modesAfter }).filter((p) => modesBefore[p] !== modesAfter[p]).map((p) => ({ path: p, before: modesBefore[p] || null, after: modesAfter[p] || null }))
+      hostTasks.set(taskId, { attemptId: attemptId(), candidate, workspaceModes: { before: modesBefore, after: modesAfter, changed: modeDivergence }, verdictDigest: sha256(JSON.stringify({ taskId, verdict: verify.verdict, review: verify.reviewDisposition || null })), prompt: brief.text })
       return { status: 'ready', taskId, candidate, usage: null }
     },
     async complete({ taskId }) {

@@ -15,8 +15,10 @@
  */
 
 const crypto = require('node:crypto')
+const fs = require('node:fs')
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
+const sha1 = (v) => crypto.createHash('sha1').update(v).digest('hex')
 const clip = (v, n = 300) => (v === undefined || v === null ? null : String(v).slice(0, n))
 const json = (v, n = 1800) => { try { return JSON.stringify(v).slice(0, n) } catch { return null } }
 
@@ -30,17 +32,23 @@ function summarizeArgs(method, args) {
   if (typeof o === 'string') return { id: clip(o, 80) }
   return {}
 }
-const summarizeResult = (r) => ({ kind: r && r.kind, code: clip(r && r.code, 60), cause: clip(r && r.cause, 80), message: clip(r && (r.message || (r.error && r.error.message)), 240), dataClip: json(r && (r.data !== undefined ? r.data : r.envelope), 1800) })
+/** Operation and run identifiers found anywhere in a response, so they are explicit evidence and not buried in a clipped copy. */
+function extractIds(data) { const t = json(data, 200000) || ''; return { operationIds: [...new Set(t.match(/dop_[0-9A-Za-z]{10,40}/g) || [])], runIds: [...new Set(t.match(/run_[0-9A-Z]{26}/g) || [])] } }
+const summarizeResult = (r) => ({ kind: r && r.kind, code: clip(r && r.code, 60), cause: clip(r && r.cause, 80), message: clip(r && (r.message || (r.error && r.error.message)), 240), ...extractIds(r && (r.data !== undefined ? r.data : r.envelope)), dataClip: json(r && (r.data !== undefined ? r.data : r.envelope), 1800) })
 
 /** Wrap the CLI adapter: mutating/identity calls and status CHANGES are logged in `log`; everything else (stats, capabilities, ...) passes through untouched. */
-function recordingCli(cli, log, now = () => new Date().toISOString()) {
+function recordingCli(cli, log, now = () => new Date().toISOString(), opts = {}) {
   const out = {}
   const lastStatus = new Map()
   for (const key of Object.keys(cli)) {
     const fn = cli[key]
     if (typeof fn !== 'function') { out[key] = fn; continue }
     if (RECORDED.includes(key)) {
-      out[key] = async (...args) => { const t0 = Date.now(); const r = await fn(...args); log.push({ seq: log.length + 1, at: now(), method: key, request: summarizeArgs(key, args), ms: Date.now() - t0, response: summarizeResult(r) }); return r }
+      out[key] = async (...args) => {
+        // a policy guard refuses BEFORE anything is sent: the call never reaches Sentry, and the refusal is recorded as such
+        const why = opts.guard && (key === 'runStart' || key === 'runRetest') ? opts.guard(key, args) : null
+        if (why) { const r0 = { kind: 'refused', code: 'NEXUS_POLICY_REFUSED', cause: 'policy', message: why }; log.push({ seq: log.length + 1, at: now(), method: key, request: summarizeArgs(key, args), ms: 0, policyRefused: true, response: summarizeResult(r0) }); return r0 }
+        const t0 = Date.now(); const r = await fn(...args); log.push({ seq: log.length + 1, at: now(), method: key, request: summarizeArgs(key, args), ms: Date.now() - t0, response: summarizeResult(r) }); return r }
     } else if (key === 'runStatus') {
       out[key] = async (...args) => {
         const r = await fn(...args); const id = String(args[0]); const d = r && r.data; const st = d && (d.run && d.run.status || d.status); const sig = String(st) + '|' + Boolean(d && d.tokens)
@@ -137,6 +145,65 @@ function finalLifecycle(view, ctx) {
   }
 }
 
+/** The findings of one run IN FULL (everything the agent wrote, with the source excerpt around each location), for the baseline the retest binds to. `files` = path → text of the scanned source. */
+function findingsOfRun(view, runId, files) {
+  return Object.values(view.findings).filter((f) => f.runId === runId).map((f) => ({
+    findingKey: f.key, findingId: f.findingId, runId: f.runId, agentRunId: f.agentRunId, sourceAgentStackId: f.sourceAgentStackId, title: clip(f.title, 200), category: f.category, severity: f.severity, confidence: f.confidence,
+    locations: f.locations, evidenceIds: f.evidenceIds, description: clip(f.description, 700), expectedBehavior: clip(f.expectedBehavior, 300), actualBehavior: clip(f.actualBehavior, 300), reproductionSteps: f.reproductionSteps, rootCause: clip(f.rootCause, 300), recommendedFix: clip(f.recommendedFix, 400),
+    triage: f.triage ? { class: f.triage.class, reasons: f.triage.reasons, duplicateOf: f.triage.duplicateOf || null, fingerprint: f.triage.fingerprint || null } : null, state: f.state, revisionId: f.revisionId,
+    sourceExcerpts: (f.locations || []).map((l) => ({ path: l.path, line: l.line, excerpt: excerptOf(files && files[l.path], l.line) })),
+  }))
+}
+
+/** Only the authorized QA agent may ever be named: a start must list exactly it, a retest must use the explicit `all` form listing exactly it (never the agent-less `reporter` form that makes Sentry check every stack). */
+function authorizedAgentGuard(allowed) {
+  const same = (a) => Array.isArray(a) && a.length === allowed.length && a.every((x, i) => x === allowed[i])
+  return (method, args) => {
+    const o = (args && args[0]) || {}
+    if (method === 'runStart' && !same(o.agents)) return 'a Sentry start must name exactly the authorized QA agent(s) ' + JSON.stringify(allowed) + ', not ' + JSON.stringify(o.agents === undefined ? null : o.agents)
+    if (method === 'runRetest' && !(o.who === 'all' && same(o.agents))) return 'a Sentry retest must use the explicit form (who all) naming exactly ' + JSON.stringify(allowed) + ', not who ' + JSON.stringify(o.who) + ' agents ' + JSON.stringify(o.agents === undefined ? null : o.agents)
+    return null
+  }
+}
+
+/** The git object id of a blob and of a (nested) tree, computed without git; modes are the manifest's ('100644' / '100755'). */
+const gitBlobId = (text) => sha1(Buffer.concat([Buffer.from('blob ' + Buffer.byteLength(text) + '\0'), Buffer.from(text)]))
+function gitTreeId(entries) {
+  const build = (items) => {
+    const dirs = new Map(); const files = []
+    for (const e of items) { const i = e.path.indexOf('/'); if (i < 0) files.push({ name: e.path, mode: e.mode, id: e.gitBlobId }); else { const d = e.path.slice(0, i); (dirs.get(d) || dirs.set(d, []).get(d)).push({ ...e, path: e.path.slice(i + 1) }) } }
+    const rows = [...files.map((f) => ({ name: f.name, mode: f.mode.replace(/^0+/, ''), id: f.id })), ...[...dirs].map(([name, sub]) => ({ name, mode: '40000', id: build(sub), dir: true }))]
+    rows.sort((a, b) => { const x = a.name + (a.dir ? '/' : ''); const y = b.name + (b.dir ? '/' : ''); return Buffer.compare(Buffer.from(x), Buffer.from(y)) })
+    const body = Buffer.concat(rows.map((r) => Buffer.concat([Buffer.from(r.mode + ' ' + r.name + '\0'), Buffer.from(r.id, 'hex')])))
+    return sha1(Buffer.concat([Buffer.from('tree ' + body.length + '\0'), body]))
+  }
+  return build(entries)
+}
+/** One candidate as it really is: every file with its manifest mode, sha256, git blob id and TEXT, plus the manifest/snapshot digests and the git tree id. `opened` = store.open(candidate). */
+function snapshotIdentity(opened, candidate) {
+  const entries = []
+  for (const e of opened.manifest.entries) { if (e.deleted) continue; const text = e.mode === '120000' ? String(e.target) : opened.readBlob(e.blob).toString('utf8'); entries.push({ path: e.path, mode: e.mode, sha256: sha256(text), gitBlobId: gitBlobId(text), bytes: Buffer.byteLength(text), text }) }
+  entries.sort((a, b) => (a.path < b.path ? -1 : 1))
+  const h = crypto.createHash('sha256'); for (const e of entries) h.update(e.path + '\0' + e.mode + '\0' + e.sha256 + '\n')
+  return { candidateId: candidate && candidate.candidateId, snapshotDigest: candidate && candidate.snapshotDigest, manifestDigest: candidate && candidate.manifestDigest || null, treeDigest: h.digest('hex'), gitTreeId: gitTreeId(entries), fileCount: entries.length, entries }
+}
+/** A few numbered lines around a location, so a finding can be challenged against the exact source it was made on. */
+function excerptOf(text, line, radius = 6) {
+  if (typeof text !== 'string' || !Number.isInteger(line) || line < 1) return null
+  const lines = text.split('\n'); const from = Math.max(1, line - radius); const to = Math.min(lines.length, line + radius)
+  return { from, to, lines: lines.slice(from - 1, to).map((l, i) => (from + i) + ': ' + l) }
+}
+/** Write, fsync, re-read and compare: the evidence is "persisted" only when the bytes read back equal the bytes written. Never throws. */
+function persistVerified(file, text, io = fs) {   // `io` is injectable so the read-back check itself can be tested
+  const tmp = file + '.tmp-' + process.pid
+  try {
+    const fd = io.openSync(tmp, 'w'); try { io.writeSync(fd, text); io.fsyncSync(fd) } finally { io.closeSync(fd) }
+    io.renameSync(tmp, file)
+    const back = io.readFileSync(file, 'utf8'); const ok = back === text
+    return { ok, file, bytes: Buffer.byteLength(text), sha256: sha256(text), readBackSha256: sha256(back), error: ok ? null : 'the bytes read back differ from the bytes written' }
+  } catch (e) { try { fs.rmSync(tmp, { force: true }) } catch { /* nothing */ } return { ok: false, file, bytes: Buffer.byteLength(text), sha256: sha256(text), error: clip(e && e.message, 200) } }
+}
+
 /**
  * The A–E class. Harness success is NOT an input: only what happened to the product and the provider.
  *  A retest confirms the fix and the final QA agrees · B retest confirms the fix but the final QA produces unsupported findings ·
@@ -157,4 +224,4 @@ function classify({ infrastructureFailures = [], retestVerdictStatus, retestVerd
   return { category: 'B', basis: 'the retest confirms the fix and every final finding was probed as unsupported' }
 }
 
-module.exports = { recordingCli, sentryRunStates, retestLifecycle, finalLifecycle, sourceIdentity, classify, summarizeArgs, summarizeResult }
+module.exports = { findingsOfRun, recordingCli, authorizedAgentGuard, sentryRunStates, retestLifecycle, finalLifecycle, sourceIdentity, snapshotIdentity, gitBlobId, gitTreeId, excerptOf, persistVerified, extractIds, classify, summarizeArgs, summarizeResult }

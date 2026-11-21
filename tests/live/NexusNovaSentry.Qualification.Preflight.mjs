@@ -267,6 +267,25 @@ try {
   const notReady = (g) => (g.stacks || []).filter((x) => !x.ready).map((x) => x.id)
   results.retestStartGate = { reporterFormWithoutAgentList: { ready: gateNoList.ready, refusedStacks: notReady(gateNoList) }, explicitSingleAgentForm: { ready: gateOne.ready, refusedStacks: notReady(gateOne) } }
   gate('sentry.start-gate-accepts-the-explicit-single-agent-retest-form (the reporter form is reproduced as refused)', gateOne.ready ? 'READY' : 'BLOCKED', results.retestStartGate)
+  // 9c. no earlier qualification execution remains active (host and guest), other than THIS preflight's own disposable runtime
+  const hostPs = spawnSync('ps', ['-axo', 'pid,command'], { encoding: 'utf8' }).stdout.split('\n').filter((l) => /NexusNovaSentry\.Qualification\.Live|NovaSimpleDevHost|mutate-sentry/.test(l) && !new RegExp('^\\s*' + process.pid + '\\s').test(l))
+  const guestScan = spawnSync('limactl', ['shell', '--workdir', '/tmp', INSTANCE, 'sh', '-s'], { input: "ps -eo pid,args | grep -E 'nexus-sentry-lima-|opencode|serveStdio|fake-host' | grep -v grep; echo ---; ls -d /tmp/nexus-sentry-lima-* 2>/dev/null; true", encoding: 'utf8', timeout: 60000 })
+  const guestLines = String(guestScan.stdout).split('\n').filter(Boolean).filter((l) => l !== '---' && !l.includes('nexus-sentry-lima-' + stamp))
+  gate('safety.no-earlier-qualification-execution-remains-active-on-host-or-guest', hostPs.length === 0 && guestLines.length === 0 && guestScan.status === 0 ? 'READY' : 'BLOCKED', { hostProcesses: hostPs.map((l) => l.trim().slice(0, 100)), guestProcessesOrDirs: guestLines.map((l) => l.slice(0, 100)), guestScanRan: guestScan.status === 0 })
+  // 9d. the retest configuration selects ONLY the authorized agent: the CLI boundary refuses every other form BEFORE anything is sent
+  const S3E_ = require('../lib/S3Evidence.cjs'); const AUTH = [slotA.replace(/^stack_|_main$/g, '')]; const guard = S3E_.authorizedAgentGuard(AUTH)
+  const table = { retestExplicitSingleAgent: guard('runRetest', [{ who: 'all', agents: AUTH }]) === null, startSingleAgent: guard('runStart', [{ agents: AUTH }]) === null, retestReporterForm: guard('runRetest', [{ who: 'reporter' }]) !== null, retestWithExtraAgent: guard('runRetest', [{ who: 'all', agents: [...AUTH, 'deepseek'] }]) !== null, retestWithOtherAgent: guard('runRetest', [{ who: 'all', agents: ['glm'] }]) !== null, startWithTwoAgents: guard('runStart', [{ agents: [...AUTH, 'glm'] }]) !== null, startWithNoAgentList: guard('runStart', [{}]) !== null }
+  gate('policy.retest-and-start-can-select-only-the-single-authorized-agent (enforced at the CLI boundary)', Object.values(table).every(Boolean) && AUTH.length === 1 && PLAN.agents.slots.A === slotA && Object.keys(PLAN.agents.slots).length === 1 ? 'READY' : 'BLOCKED', { authorizedAgents: AUTH, table })
+  // 9e. an unconfigured stack could not be executed even if it were somehow selected: the runtime's own readiness refuses each of them
+  const others = ['stack_chatgpt_main', 'stack_deepseek_main', 'stack_glm_main']; const otherGate = {}
+  for (const id of others) { const g = await service.preRunGate([id]); otherGate[id] = { ready: g.ready, reasons: ((g.stacks || []).find((x) => x.id === id) || { reasons: [] }).reasons.slice(0, 2).map((x) => String(x).slice(0, 80)) } }
+  gate('policy.unconfigured-chatgpt-deepseek-and-glm-stacks-cannot-be-executed', others.every((id) => otherGate[id].ready === false) ? 'READY' : 'BLOCKED', otherGate)
+  // 9f. the authorized baseline: the exact commit, a clean tree, the plan digest
+  const repoRoot = new URL('../../', import.meta.url).pathname
+  const head = spawnSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim(); const dirty = spawnSync('git', ['-C', repoRoot, 'status', '--porcelain', '--untracked-files=no'], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean)
+  const authorizedCommit = process.env.NEXUS_QUAL_AUTHORIZED_COMMIT || null
+  results.repository = { head, authorizedCommit, cleanTree: dirty.length === 0, planDigest: PLAN_DIGEST }
+  gate('repository.head-is-the-authorized-commit-with-a-clean-tree', authorizedCommit && head.startsWith(authorizedCommit) && dirty.length === 0 ? 'READY' : (authorizedCommit ? 'BLOCKED' : 'OWNER ACTION'), { head: head.slice(0, 12), authorizedCommit, dirtyFiles: dirty.slice(0, 5), planDigest: PLAN_DIGEST, how: authorizedCommit ? undefined : 'set NEXUS_QUAL_AUTHORIZED_COMMIT to the commit the owner authorized' })
   // The search script goes to the guest on STDIN and the marker is written to a pattern file (in /dev/shm, outside every searched root) by a shell builtin, so that
   // no process of the search itself carries the marker in its argv: a hit then means the marker really is on a guest disk or in a guest process's argv.
   const searchFor = (m) => `PAT=$(mktemp -p /dev/shm); printf '%s' '${m}' > "$PAT"; for d in /tmp $HOME/.local $HOME/.cache $HOME/.config /var/tmp; do [ -d "$d" ] && grep -rIl -F -f "$PAT" "$d" 2>/dev/null; done | head -5; for f in /proc/[0-9]*/cmdline; do if tr '\\0' ' ' < "$f" 2>/dev/null | grep -F -q -f "$PAT"; then p=\${f%/cmdline}; echo "argv-of-process:\${p#/proc/}:$(cat $p/comm 2>/dev/null)"; fi; done | head -5; rm -f "$PAT"`
@@ -289,6 +308,16 @@ try {
     const priceOk = meta.listedPrice && meta.listedPrice.input === price.inputPerMTok && meta.listedPrice.cacheRead === price.cachedInputPerMTok && meta.listedPrice.output === price.outputPerMTok
     gate('provider.model-is-listed-for-this-key-with-tools-and-reasoning-on-the-responses-api', meta.listed && meta.toolSupport === true && Array.isArray(meta.reasoningEfforts) && meta.recommendedApi === 'responses' ? 'READY' : 'OWNER ACTION', meta)
     gate('provider.listed-price-equals-the-plan-price', priceOk ? 'READY' : 'BLOCKED', { listed: meta.listedPrice, plan: { input: price.inputPerMTok, cacheRead: price.cachedInputPerMTok, output: price.outputPerMTok } })
+  } else if (String(process.env.NEXUS_QUAL_PROVIDER_LISTING || '').startsWith('proven-by:')) {
+    // no new provider request: the listing recorded by an earlier preflight report of this same plan (within 48 h) is re-checked against the plan
+    const file = String(process.env.NEXUS_QUAL_PROVIDER_LISTING).slice('proven-by:'.length); const price = PLAN.pricing.stack_opencode_main; let lp = { file: file.split('/').slice(-3).join('/') }
+    try {
+      const rr = JSON.parse(readFileSync(file, 'utf8')); const L = rr.providerListing || {}; const ageHours = Number(((Date.now() - parseInt(rr.stamp, 36)) / 3600000).toFixed(1))
+      lp = { ...lp, ageHours, planDigest: rr.planDigest, listed: L.listed, toolSupport: L.toolSupport, recommendedApi: L.recommendedApi, listedPrice: L.listedPrice, training: L.training, zdr: L.zdr, limitedRegions: L.limitedRegions }
+      lp.accepted = rr.planDigest === PLAN_DIGEST && ageHours >= 0 && ageHours <= 48 && L.listed === true && L.toolSupport === true && L.recommendedApi === 'responses' && Boolean(L.listedPrice) && L.listedPrice.input === price.inputPerMTok && L.listedPrice.cacheRead === price.cachedInputPerMTok && L.listedPrice.output === price.outputPerMTok
+    } catch (e) { lp.error = String(e && e.message || e).slice(0, 120); lp.accepted = false }
+    results.providerListingProvenBy = lp
+    gate('provider.model-is-listed-for-this-key-with-tools-and-reasoning-on-the-responses-api and the listed price equals the plan price (proven by an earlier report, no new request)', lp.accepted ? 'READY' : 'OWNER ACTION', lp)
   } else gate('provider.model-availability-and-price-checked-with-one-read-only-listing-request', 'OWNER ACTION', { how: 'run this preflight with NEXUS_QUAL_PROVIDER_LISTING=1: ONE keyed GET <base>/models (no inference, no prompt, no tokens)' })
   // 10b. ONE minimal accepted Contributor request: the provider enforces subscription, model enablement, region and training/privacy consent on every request, so an accepted request proves them (no console is read)
   if (process.env.NEXUS_QUAL_PROVIDER_PROBE === '1' && approved.ok) {
@@ -297,6 +326,17 @@ try {
       pr = { httpStatus: resp.status, ms: Date.now() - t0, status: j && j.status, incompleteReason: j && j.incomplete_details ? j.incomplete_details.reason : null, reportedModel: j && j.model, usage: j && j.usage ? { input: j.usage.input_tokens, output: j.usage.output_tokens, reasoning: j.usage.output_tokens_details && j.usage.output_tokens_details.reasoning_tokens } : null, error: j && j.error ? { code: j.error.code, type: j.error.type, message: String(j.error.message).slice(0, 160) } : null, usageHeadersExposed: [...resp.headers.keys()].filter((k) => /ratelimit|usage|quota|credit|balance|billing|remaining/i.test(k)) } } catch (e) { pr = { error: String(e && e.message || e).split(APPROVED_KEY).join('<redacted>').slice(0, 120) } }
     results.providerProbe = pr
     gate('provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model', pr && pr.httpStatus === 200 && pr.status === 'completed' && pr.reportedModel === EXPECT.model ? 'READY' : 'OWNER ACTION', pr)
+  } else if (String(process.env.NEXUS_QUAL_PROVIDER_PROBE || '').startsWith('proven-by:')) {
+    // no new inference: the provider's acceptance of this key and model is proven by an earlier REAL run of this same plan (every agent run completed on the authorized identity, within 48 h)
+    const file = String(process.env.NEXUS_QUAL_PROVIDER_PROBE).slice('proven-by:'.length); let pr = { file: file.split('/').slice(-3).join('/') }
+    try {
+      const rr = JSON.parse(readFileSync(file, 'utf8')); const when = parseInt(rr.stamp, 36); const runs = rr.runs || []
+      const identityOk = runs.length > 0 && runs.every((r) => r.status === 'completed' && r.evidenceClass === 'real-provider-candidate' && r.agents.length === 1 && r.agents[0].modelId === PLAN.model.sentryModelId && r.agents[0].provider === PLAN.model.provider)
+      pr = { ...pr, mode: rr.mode, planDigest: rr.planDigest, ageHours: Number(((Date.now() - when) / 3600000).toFixed(1)), runs: runs.length, identityOk, harnessFailed: rr.failed }
+      pr.accepted = rr.mode === 'real' && rr.planDigest === PLAN_DIGEST && pr.ageHours >= 0 && pr.ageHours <= 48 && identityOk && rr.failed === 0
+    } catch (e) { pr.error = String(e && e.message || e).slice(0, 120); pr.accepted = false }
+    results.providerProbe = { provenByEarlierRealRun: pr }
+    gate('provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model', pr.accepted ? 'READY' : 'OWNER ACTION', pr)
   } else gate('provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model', 'OWNER ACTION', { how: 'run this preflight with NEXUS_QUAL_PROVIDER_PROBE=1: ONE minimal paid request (a few hundred to ~2,000 tokens: a reasoning model may spend most of the cap on reasoning) through the approved key; the provider enforces subscription, model enablement, region and training consent on it' })
   results.attestationProvenance = PLAN.providerSide.verification
   // 11. what an API key cannot show: workspace/console conditions are OWNER ATTESTATIONS, recorded as such
