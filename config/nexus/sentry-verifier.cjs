@@ -58,6 +58,11 @@ function createSentryVerifier(options) {
   const allowFakeEvidence = options.allowFakeEvidence === true
   // optional, default off: a function over the monitored status ({ runId, attemptKey, status, tokens, elapsedMs }) that may ask for the run to be cancelled (a campaign budget governor)
   const resourceGuard = typeof options.resourceGuard === 'function' ? options.resourceGuard : null
+  // The retest form a caller gets when it names none. `reporter` (the P2 default) sends no agent list, and Sentry's desktop start gate then checks EVERY stack for readiness:
+  // with one configured QA agent that refuses with PROVIDER_NOT_READY (seen in the real S3). `all` names the attempt's own plan agents explicitly, which the gate checks alone;
+  // with exactly one QA agent it is the same retest. Opt-in only: with several agents `all` is a different (and dearer) retest than `reporter`.
+  const retestWhoDefault = options.retestWho === undefined ? 'reporter' : options.retestWho
+  if (retestWhoDefault !== 'reporter' && retestWhoDefault !== 'all') throw new Error('retestWho must be reporter or all')
   // development only: the disposable harness runs fake agents in a Sentry that has no provider credentials, so `agent list` reports them unconfigured
   const skipAgentReadiness = options.skipAgentReadiness === true
   if (skipAgentReadiness && !allowFakeEvidence) throw new Error('skipAgentReadiness is a development option and needs allowFakeEvidence (fake agents) to be enabled')
@@ -844,7 +849,7 @@ function createSentryVerifier(options) {
    * Retest findings on the CURRENT revision, which must be the repaired head candidate. input: { featureId, attemptKey, findingKeys?, who?, agents?, timeoutMs? }.
    * A successful retest resolves findings with evidence; it never replaces the final Full-depth verification, and a prior scan never approves a modified candidate.
    */
-  async function retest({ featureId, attemptKey, findingKeys, who = 'reporter', agents: retestAgents, timeoutMs }) {
+  async function retest({ featureId, attemptKey, findingKeys, who = retestWhoDefault, agents: retestAgents, timeoutMs }) {
     let v = ledger.view(featureId)
     if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
     if (v.health !== 'ok') return fail('LEDGER_UNHEALTHY', 'the feature ledger is ' + v.health)

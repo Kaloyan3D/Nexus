@@ -10,7 +10,7 @@ const ST = 'config/nexus/sentry-triage.cjs'; const SR = 'config/nexus/sentry-rep
 const P2L = 'tests/NexusNovaSentry.P2.Ledger.Tests.cjs'; const P2C = 'tests/NexusNovaSentry.P2.Core.Tests.cjs'; const P2V = 'tests/NexusNovaSentry.P2.Tests.cjs'; const P2F = 'tests/NexusNovaSentry.P2.Foundation.Tests.cjs'
 const SQL = 'config/nexus/sentry-qualification-ledger.cjs'; const AE = 'tests/lib/ApprovedEnv.cjs'; const NH = 'tests/lib/NovaRealHost.mjs'; const RN = 'tests/live/NexusNovaSentry.Qualification.Live.mjs'; const QPOL = ['tests/NexusNovaSentry.Qualification.Policy.Tests.cjs']
 const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence.cjs'; const QEV = ['tests/NexusNovaSentry.Qualification.Evidence.Tests.cjs']
-const NDH_ = NDH;
+const NDH_ = NDH; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
@@ -246,6 +246,11 @@ const M = [
   ["EV15 runner: the CLI is not recorded", RN, "const cli = S3E.recordingCli(cliRaw, CLI_LOG)", "const cli = cliRaw", QPOL],
   ["EV16 runner: the lifecycle file is not credential-redacted", RN, "lifecycle, null, 1).split(SECRET || ", "lifecycle, null, 1).split(null || ", QPOL],
   ["EV17 runner: findings are acknowledged automatically in real mode", RN, "if (DRY) for (const b of blocking) s.vv.acknowledge", "for (const b of blocking) s.vv.acknowledge", QPOL],
+  ["RW1 verifier: the default retest form is `all` for every caller", SV, "options.retestWho === undefined ? 'reporter' : options.retestWho", "options.retestWho === undefined ? 'all' : options.retestWho", QEV],
+  ["RW2 verifier: an unknown retestWho is accepted", SV, "if (retestWhoDefault !== 'reporter' && retestWhoDefault !== 'all') throw new Error('retestWho must be reporter or all')", "", QEV],
+  ["RW3 verifier: the retest ignores the configured default form", SV, "who = retestWhoDefault, agents: retestAgents", "who = 'reporter', agents: retestAgents", QEV],
+  ["RW4 runner: S3 does not name its single QA agent in the retest", RN, "extra: { triage: repairCfg, retestWho: 'all' } }", "extra: { triage: repairCfg } }", QPOL],
+  ["RW5 preflight: the start-gate reproduction is not required to be ready", PF, "gateOne.ready ? 'READY' : 'BLOCKED'", "'READY'", QPOL],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null

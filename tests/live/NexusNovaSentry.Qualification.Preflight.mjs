@@ -261,6 +261,12 @@ try {
   const ready = await service.productionReadiness({ agentStackIds: [slotA] })
   const sv = (ready.stacks || []).find((s) => s.id === slotA)
   gate('runtime.readiness-gate-passes-for-opencode-go-with-a-synthetic-credential', sv && sv.ready ? 'READY' : 'OWNER ACTION', sv ? { reasons: (sv.reasons || []).slice(0, 5), warnings: (sv.warnings || []).slice(0, 3) } : 'no verdict returned')
+  // The retest start gate (the cause of the first two S3 attempts' missing verdict), reproduced OFFLINE against the real runtime readiness with only OpenCode configured:
+  // a `--retest-with reporter` retest carries no agent list, so the desktop gate checks every stack and refuses; the explicit single-agent form checks only the QA agent.
+  const gateNoList = await service.preRunGate(undefined); const gateOne = await service.preRunGate([slotA])
+  const notReady = (g) => (g.stacks || []).filter((x) => !x.ready).map((x) => x.id)
+  results.retestStartGate = { reporterFormWithoutAgentList: { ready: gateNoList.ready, refusedStacks: notReady(gateNoList) }, explicitSingleAgentForm: { ready: gateOne.ready, refusedStacks: notReady(gateOne) } }
+  gate('sentry.start-gate-accepts-the-explicit-single-agent-retest-form (the reporter form is reproduced as refused)', gateOne.ready ? 'READY' : 'BLOCKED', results.retestStartGate)
   // The search script goes to the guest on STDIN and the marker is written to a pattern file (in /dev/shm, outside every searched root) by a shell builtin, so that
   // no process of the search itself carries the marker in its argv: a hit then means the marker really is on a guest disk or in a guest process's argv.
   const searchFor = (m) => `PAT=$(mktemp -p /dev/shm); printf '%s' '${m}' > "$PAT"; for d in /tmp $HOME/.local $HOME/.cache $HOME/.config /var/tmp; do [ -d "$d" ] && grep -rIl -F -f "$PAT" "$d" 2>/dev/null; done | head -5; for f in /proc/[0-9]*/cmdline; do if tr '\\0' ' ' < "$f" 2>/dev/null | grep -F -q -f "$PAT"; then p=\${f%/cmdline}; echo "argv-of-process:\${p#/proc/}:$(cat $p/comm 2>/dev/null)"; fi; done | head -5; rm -f "$PAT"`

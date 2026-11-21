@@ -407,7 +407,8 @@ try {
   const S3core = async (st) => {
     const fx = 'Q1-paginator'; const fxo = QH.fixtureOf(fx); const d = fxo.defects[0]; const plan3 = PLAN.scenarios.find((x) => x.id === 'S3'); const repairCfg = { repair: plan3.repairPolicy }
     // 1. the real baseline scan (a Sentry run on the frozen candidate; Sentry receives nothing of Nexus's reasoning)
-    const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg } }); st.s = s; st.fx = fx; st.d = d
+    // one QA agent: the retest names it explicitly, or Sentry's start gate checks every stack and refuses (PROVIDER_NOT_READY, seen in the first two S3 attempts)
+    const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg, retestWho: 'all' } }); st.s = s; st.fx = fx; st.d = d
     rec('S3.baseline-scan-usable', s.r.ok && s.usable, s.r.ok ? { disposition: s.r.data.disposition } : s.r)
     const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null, matchingFindings: matchesOf(s.vv, s.ctx, d, fx).map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null })) } }
     if (!s.usable || !f || f.triage.class !== 'actionable') { rec('S3.loop-stops-before-repair-because-there-is-nothing-actionable-to-repair', true, { usable: s.usable, detected: Boolean(f), triage: f ? f.triage.class : null, note: 'a miss or a non-actionable finding is a RESULT; the runner never invents a repair and never retries' }); return }
@@ -457,7 +458,7 @@ try {
   // ── dry-run-only safe-failure drills (the former S6): timeout, operator cancel, budget guard, lost start response, orphaned run — fake agents, one agent ──
   /** The complete lifecycle evidence of S3, captured BEFORE the disposable ledger and runtime are deleted, and written UNMASKED (run/finding ids matter) with only the credential redacted. */
   async function captureS3(st) {
-    if (!st.s) return
+    if (!st.s) { rec('S3.lifecycle-capture-skipped-no-baseline-state-exists', Boolean(st.error), { note: 'the capture is skipped only when the baseline scan itself failed', error: st.error ? String(st.error.message || st.error).slice(0, 160) : null }); return }
     const view = st.s.vv.view(st.s.ctx.f); const fx = st.fx; const d = st.d
     const head = view.completed ? view.completed.headCandidate : (view.baseline ? view.baseline.candidate : null); const files = head ? filesOfCandidate(head) : {}
     const acc = acceptanceOn(fx, files); const independentFixed = QH.defectsFixed(fx, acc)[d.id] === true

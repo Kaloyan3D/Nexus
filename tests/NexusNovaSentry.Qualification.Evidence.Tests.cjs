@@ -21,13 +21,13 @@ const FX = 'Q1-paginator'
 const D = Q.fixtureOf(FX).defects[0]
 const FIXED = Q.materialize(FX, { fixed: ['D1'] })
 
-async function loop({ faults, refuseRetest, finalOracle = true, label }) {
+async function loop({ faults, refuseRetest, finalOracle = true, label, retestWho }) {
   const kit = Kit.createKit({ label })
   const log = []
   let cli = kit.makeCli()
   if (refuseRetest) { const base = cli; cli = { ...base, runRetest: async () => ({ kind: 'refused', code: 'RETEST_REFUSED_FOR_TEST', cause: 'error:RETEST_REFUSED_FOR_TEST', message: 'refused by the test double' }) } }
   const rec = E.recordingCli(cli, log)
-  const v = kit.makeVerifier({ agents: ['opencode'], cli: rec })
+  const v = kit.makeVerifier({ agents: ['opencode'], cli: rec, extra: retestWho ? { retestWho } : undefined })
   const f = v.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
   const t = { taskId: Kit.taskId(), attemptId: Kit.attemptId() }; v.registerTask(f, t.taskId)
   const defective = Q.materialize(FX)
@@ -120,6 +120,17 @@ async function main() {
     const rows = await E.sentryRunStates(c.kit.makeCli(), ids); assert.equal(rows.length, ids.length); for (const row of rows) { assert.ok(row.show && row.show.kind === 'ok'); assert.ok(row.parentStatus, 'the parent status as Sentry itself reports it'); assert.ok(row.status && row.status.kind === 'ok') }
     const bad = await E.sentryRunStates({ runShow: async () => { throw new Error('boom') }, runStatus: async () => { throw new Error('boom2') } }, ['run_X']); assert.equal(bad[0].showError, 'boom'); assert.equal(bad[0].statusError, 'boom2', 'a failed query is evidence too, never an exception')
     pass('read-only queries of Sentry for every run: parent status and agent-level fields as Sentry reports them; a failed query is recorded, not thrown')
+  }
+
+  // ── 6. the retest form: with one QA agent the campaign names it explicitly (Sentry's start gate checks EVERY stack for a retest that carries no agent list) ──
+  {
+    const dflt = await loop({ label: 'ev-who-default', finalOracle: false }); const rd = E.retestLifecycle(dflt.v.view(dflt.f), dflt.log)[0]
+    assert.equal(rd.who, 'reporter'); assert.equal(rd.request.cliCall.request.who, 'reporter'); assert.equal(rd.request.cliCall.request.agents, null, 'the default is unchanged: the reporter form sends no agent list')
+    const one = await loop({ label: 'ev-who-all', retestWho: 'all', finalOracle: false }); const r1 = E.retestLifecycle(one.v.view(one.f), one.log)[0]
+    assert.equal(r1.who, 'all'); assert.equal(r1.request.cliCall.request.who, 'all'); assert.deepEqual(r1.request.cliCall.request.agents, ['opencode'], 'the attempt\'s own single plan agent is named explicitly'); assert.deepEqual(r1.agentsRequested, ['opencode'])
+    assert.equal(r1.verdictStatus, 'verdict'); assert.equal(r1.verdicts[0].verdict, 'no_longer_reproduces', 'the same verdict as the reporter form with one agent'); assert.equal(r1.agents.length, 1)
+    assert.throws(() => Kit.createKit({ label: 'ev-who-bad' }).makeVerifier({ agents: ['opencode'], extra: { retestWho: 'everyone' } }), /retestWho must be reporter or all/)
+    pass('retest form: the default stays `reporter` (no agent list); `retestWho: all` names the attempt\'s single plan agent explicitly and yields the same verdict; any other value is refused')
   }
 
   console.log('NexusNovaSentryQualificationEvidence: ' + passed + ' assertion groups passed.')
