@@ -354,7 +354,7 @@ try {
   let failing = null; const privateHits = []
   for (const fx of QH.manifest().fixtures) { const d = QH.toDir(QH.materialize(fx.id)); const r = QH.runAcceptance(fx.id, d); rmSync(d, { recursive: true, force: true }); const clean = r.exitCode === 0; if (fx.defects.length === 0 ? !clean : clean) { failing = fx.id; break } }
   const fxRoot = new URL('../fixtures/sentry-qualification/', import.meta.url).pathname
-  for (const id of [...new Set(PLAN.scenarios.flatMap((s) => s.fixtures))]) for (const [rel, text] of Object.entries(QH.readTree(join(fxRoot, id, 'project')))) if (/arthurlabs|arthur labs|api[_-]?key|secret|password|\.credentials/i.test(rel + '\n' + text)) privateHits.push(id + ':' + rel)
+  for (const id of [...new Set([...PLAN.scenarios.flatMap((s) => s.fixtures), ...((PLAN.confirmation && PLAN.confirmation.runs) || []).map((x) => x.fixture)])]) for (const [rel, text] of Object.entries(QH.readTree(join(fxRoot, id, 'project')))) if (/arthurlabs|arthur labs|api[_-]?key|secret|password|\.credentials/i.test(rel + '\n' + text)) privateHits.push(id + ':' + rel)
   gate('fixtures.every-defect-is-real-the-control-is-clean-and-no-fixture-carries-private-material', failing === null && privateHits.length === 0 && QH.manifest().synthetic === true ? 'READY' : 'BLOCKED', failing === null ? { fixtures: QH.manifest().fixtures.length, syntheticDeclared: QH.manifest().synthetic === true, privateMaterialHits: privateHits } : { failing })
   // 14. budget
   const nz = Budget.normalize({ limits: PLAN.limits, prices: PLAN.pricing })

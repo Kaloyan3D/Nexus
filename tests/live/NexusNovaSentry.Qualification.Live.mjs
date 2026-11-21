@@ -409,7 +409,11 @@ try {
     rmSync(ws.root, { recursive: true, force: true })
   }
   const S3core = async (st) => {
-    const fx = 'Q1-paginator'; const fxo = QH.fixtureOf(fx); const d = fxo.defects[0]; const plan3 = PLAN.scenarios.find((x) => x.id === 'S3'); const repairCfg = { repair: plan3.repairPolicy }
+    // S3 runs on the plan's S3 fixture, or on one of the predefined FRESH confirmation fixtures (never on anything else)
+    const plan3 = PLAN.scenarios.find((x) => x.id === 'S3'); const allowedFx = [...plan3.fixtures, ...((PLAN.confirmation && PLAN.confirmation.runs) || []).map((x) => x.fixture)]
+    const fx = process.env.QUAL_S3_FIXTURE || plan3.fixtures[0]; if (!allowedFx.includes(fx)) throw new Error('S3 fixture ' + fx + ' is not in the plan (allowed: ' + allowedFx.join(', ') + ')')
+    results.scenarios.S3 = { fixtureRun: fx, confirmationRun: !plan3.fixtures.includes(fx) }
+    const fxo = QH.fixtureOf(fx); const d = fxo.defects[0]; const repairCfg = { repair: plan3.repairPolicy }
     // 1. the real baseline scan (a Sentry run on the frozen candidate; Sentry receives nothing of Nexus's reasoning)
     // one QA agent: the retest names it explicitly, or Sentry's start gate checks every stack and refuses (PROVIDER_NOT_READY, seen in the first two S3 attempts)
     const s = await scanStep('S3', fx, { kind: 'scan', extra: { triage: repairCfg, retestWho: 'all' } }); st.s = s; st.fx = fx; st.d = d
@@ -417,7 +421,7 @@ try {
     { const v0 = s.vv.view(s.ctx.f); const a0 = Object.values(v0.attempts).find((x) => x.taskId === s.ctx.ts[0].taskId); const names = a0 && a0.plan ? a0.plan.agents : null
       rec('S3.the-plan-of-the-baseline-attempt-names-exactly-the-one-authorized-agent', Array.isArray(names) && names.length === AUTH_AGENTS.length && names.every((n, i) => n === AUTH_AGENTS[i]), { planAgents: names, authorized: AUTH_AGENTS }); if (!(Array.isArray(names) && names.length === 1 && names[0] === AUTH_AGENTS[0])) throw new Error('the baseline plan names agents other than the authorized one: stopped before the repair') }
     rec('S3.baseline-scan-usable', s.r.ok && s.usable, s.r.ok ? { disposition: s.r.data.disposition } : s.r)
-    const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null, matchingFindings: matchesOf(s.vv, s.ctx, d, fx).map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null })) } }
+    const f = findingOf(s.vv, s.ctx, d, fx); results.scenarios.S3 = { ...results.scenarios.S3, executor: executorKind, baseline: { detected: Boolean(f), score: s.score, triage: f ? f.triage.class : null, matchingFindings: matchesOf(s.vv, s.ctx, d, fx).map((x) => ({ class: x.triage && x.triage.class, duplicateOf: (x.triage && x.triage.duplicateOf) || null })) } }
     if (!s.usable || !f || f.triage.class !== 'actionable') { rec('S3.loop-stops-before-repair-because-there-is-nothing-actionable-to-repair', true, { usable: s.usable, detected: Boolean(f), triage: f ? f.triage.class : null, note: 'a miss or a non-actionable finding is a RESULT; the runner never invents a repair and never retries' }); return }
     // 2. the Controller-owned repair cycle, ONE cycle, over the real Nova facade; the repair brief is built from the real finding by the Controller policy
     for (const kind of ['nexus-task', 'repair-scan', 'retest', 'final']) { const ad = budget.admit({ scenarioId: 'S3', stackIds: [kind === 'nexus-task' ? policy.nexusStackId : slotA], kind }); rec('S3.admit.' + kind, ad.allow, ad.allow ? ad.projected : ad.reasons); if (!ad.allow) throw new Error('not admitted: ' + ad.reasons.join(',')) }

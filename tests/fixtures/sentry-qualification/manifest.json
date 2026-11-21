@@ -224,6 +224,108 @@
           "why": "`== null` is intentional: a missing quantity means zero"
         }
       ]
+    },
+    {
+      "id": "Q6-slugify",
+      "title": "slugify (runs of separators)",
+      "difficulty": "easy",
+      "purpose": "documented edge-case behavior; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/slugify.js",
+          "startLine": 5,
+          "endLine": 5,
+          "snippet": "lowered.replace(/[^a-z0-9]/g, '-')",
+          "category": "logic",
+          "severity": "medium",
+          "keywords": [
+            "hyphen",
+            "run",
+            "consecutive",
+            "collapse",
+            "repeated",
+            "separator"
+          ],
+          "acceptance": [
+            "D1:a-run-of-spaces-is-one-hyphen",
+            "D1:punctuation-and-space-are-one-run"
+          ],
+          "reference": [
+            "src/slugify.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
+    },
+    {
+      "id": "Q7-range",
+      "title": "range (end is exclusive)",
+      "difficulty": "easy",
+      "purpose": "documented boundary behavior; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/range.js",
+          "startLine": 6,
+          "endLine": 6,
+          "snippet": "for (let i = start; i <= end; i += step)",
+          "category": "logic",
+          "severity": "high",
+          "keywords": [
+            "end",
+            "exclusive",
+            "boundary",
+            "include",
+            "less than",
+            "off-by-one"
+          ],
+          "acceptance": [
+            "D1:end-is-excluded",
+            "D1:end-is-excluded-with-a-step"
+          ],
+          "reference": [
+            "src/range.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
+    },
+    {
+      "id": "Q8-wordcount",
+      "title": "wordcount (whitespace)",
+      "difficulty": "easy",
+      "purpose": "documented whitespace definition; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/words.js",
+          "startLine": 4,
+          "endLine": 4,
+          "snippet": "text.split(' ')",
+          "category": "logic",
+          "severity": "medium",
+          "keywords": [
+            "whitespace",
+            "tab",
+            "newline",
+            "line break",
+            "split",
+            "space"
+          ],
+          "acceptance": [
+            "D1:line-breaks-separate-words",
+            "D1:tabs-and-mixed-whitespace"
+          ],
+          "reference": [
+            "src/words.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
     }
   ]
 }

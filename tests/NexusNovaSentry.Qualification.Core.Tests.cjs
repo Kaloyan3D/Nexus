@@ -89,7 +89,7 @@ async function main() {
 
   // ═══ 2. fixtures: the ground truth is real and the acceptance is independent ═══
   {
-    const m = Q.manifest(); assert.equal(m.fixtures.length, 6); assert.deepEqual(m.fixtures.map((f) => f.id), ['Q0-clean', 'Q1-paginator', 'Q2-cart-cache', 'Q3-static-files', 'Q4-rate-limiter', 'Q5-inventory'])
+    const m = Q.manifest(); assert.equal(m.fixtures.length, 9); assert.deepEqual(m.fixtures.map((f) => f.id), ['Q0-clean', 'Q1-paginator', 'Q2-cart-cache', 'Q3-static-files', 'Q4-rate-limiter', 'Q5-inventory', 'Q6-slugify', 'Q7-range', 'Q8-wordcount']); assert.deepEqual(m.fixtures.filter((f) => f.confirmation).map((f) => f.id), ['Q6-slugify', 'Q7-range', 'Q8-wordcount'], 'the fresh fixtures of the predefined reliability confirmation')
     for (const fx of m.fixtures) {
       const files = Q.materialize(fx.id); const total = Object.values(files).reduce((a, c) => a + c.length, 0)
       assert.ok(Object.keys(files).length <= 12 && total < 16 * 1024, fx.id + ' is small (an import of a few files)')

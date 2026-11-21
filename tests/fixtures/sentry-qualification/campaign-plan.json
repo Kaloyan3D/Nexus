@@ -340,6 +340,66 @@
     "providerSideLimit": "the included subscription allowance itself, with Extra Usage OFF: the provider refuses once it is exhausted. This is the effective hard stop; it is verified in the console, not attested blindly.",
     "apiOnlyDecision": "2026-11-21: the owner instructed the runner to use the provided API key and not to sign in to the console, and stated that Extra Usage is turned off. Console settings are therefore not read. Verified by the provider accepting a real Contributor request: key validity, subscription, model enablement, region and training/privacy consent. OWNER-ATTESTED, not independently verified: Extra Usage is off; the allowance is the provider-side limit. The remaining allowance is unknown to this tool. Exposure is bounded by the unchanged token caps (3,000,000 tokens campaign, 600,000 per run: about USD 0.6 at the owner's prices); if the provider ever refuses for quota the campaign ends.",
     "reconciliationWithoutConsole": "The per-stage reconciliation against the provider's usage page needs a figure only the console shows, and the owner declined console access. A reconciliation file may therefore say providerReportedUsd: null, unavailable: true with a source: the stage proceeds, the output factor stays the labelled ASSUMPTION (4), every report says 'unreconciled', and the cost estimate remains a LOWER BOUND. A numeric figure, when the owner supplies one, still calibrates the factor and is still checked against the stage tripwire. This changes no spending limit: the owner's authorization is up to 100% of the allowance.",
-    "tokenCapRaise": "2026-11-21, after S0-S2 had run: real Sentry QA runs on tiny fixtures used about 490-585k VISIBLE tokens each (36 turns, dominated by cache reads priced at USD 0.002 per million), so the proposed 600k per-run and 3M campaign caps were sized too tight for S3 (4 Sentry runs + 1 Nexus task, including the Full Full final QA). The owner chose to raise them: campaign 3M -> 8M tokens, per run/agent 600k -> 1.5M, USD tripwires widened in proportion (run 2, campaign 16, stage caps 2/2/4/8). Unchanged: run counts (8), timeouts (25 min per run), repair bounds, recovery behaviour, one stage per go, no retries, no fallback. Recorded evidence of the earlier stages was produced under the earlier caps and is kept as such."
+    "tokenCapRaise": "2026-11-21, after S0-S2 had run: real Sentry QA runs on tiny fixtures used about 490-585k VISIBLE tokens each (36 turns, dominated by cache reads priced at USD 0.002 per million), so the proposed 600k per-run and 3M campaign caps were sized too tight for S3 (4 Sentry runs + 1 Nexus task, including the Full Full final QA). The owner chose to raise them: campaign 3M -> 8M tokens, per run/agent 600k -> 1.5M, USD tripwires widened in proportion (run 2, campaign 16, stage caps 2/2/4/8). Unchanged: run counts (8), timeouts (25 min per run), repair bounds, recovery behaviour, one stage per go, no retries, no fallback. Recorded evidence of the earlier stages was produced under the earlier caps and is kept as such.",
+    "autonomousQualification": {
+      "date": "2026-11-22",
+      "statement": "The owner authorized autonomous continuation of the real-provider qualification and debugging of Nexus Nova x Sentry with the OpenCode Go subscription allowance, superseding the one-run-only authorization and any fixed local USD ceiling. Scope unchanged: Nexus baseline 76f6d4e7 plus subsequently verified local fixes, the existing Lima-backed Sentry runtime, provider OpenCode Go, model opencode-go/muse-spark-1.3-contributor, exactly one stack_opencode_main QA agent, synthetic disposable projects only.",
+      "mayDo": [
+        "execute further S3 runs when a concrete fix or an unresolved uncertainty or documented nondeterminism justifies them",
+        "investigate failures from the preserved evidence",
+        "implement minimal verified fixes to the Nexus integration, the test harnesses or approved development Sentry code",
+        "run deterministic, mutation and disposable CLI/broker/Lima tests",
+        "commit verified changes locally"
+      ],
+      "engineeringRules": [
+        "never game the test: no repeated reruns of unchanged experiments for a favorable stochastic result; every failure is preserved; no weakening of acceptance, no change of the independent oracle to agree with the model, no automatic acknowledgement of findings, no suppression of a genuine Sentry defect, no selecting the best of several runs",
+        "reconcile existing operations before any fresh attempt and use isolated data roots and unique identities",
+        "every run retains candidate/revision identities, original and repaired sources, findings with evidence, retest verdicts, final Full QA, independent acceptance, the Controller decision, provider/model identity, usage accounting and failure classifications, persisted and read back before cleanup",
+        "preserve per-operation token limits, timeouts, repair-cycle limits and safe cancellation; do not enable Extra Usage; stop on quota exhaustion, loss of authorization, unsafe execution or provider/account restrictions",
+        "a technical fix or evidence-capture change may update the plan digest without a new approval if the approved scope and acceptance requirements are unchanged and the change is documented before execution",
+        "no push, no merge, no production, no Native VZ"
+      ],
+      "completion": "one complete real-provider lifecycle (a known defect detected, repaired by Nexus, independent acceptance passing, repair verified, a revision-bound finding-specific retest verdict, the mandatory final Full Full QA, all outstanding findings correctly handled, the Controller accepting the exact final candidate), then the predefined confirmation below; the report states successes and failures and claims no statistical reliability from one pass"
+    }
+  },
+  "operatorGate": {
+    "what": "The runner never decides about a finding. When blocking findings remain after a usable final Full QA and NEXUS_QUAL_OPERATOR_GATE is set, it publishes them (the exact final source, the README, the independent acceptance results, each finding in full with its source excerpt) and waits (bounded) for an operator decision file. The operator probes each claim deterministically against the published source and writes one decision per finding.",
+    "enforcedByTheValidator": [
+      "the decision file echoes this run's nonce and operator id (op_*)",
+      "only findings that are blocking now, each decided once",
+      "acknowledge needs a reason of at least 60 characters and a probe record (command, output, reproduced) consistent with the verdict (not-reproduced / reproduced-by-design / reproduced-outside-contract)",
+      "a genuine defect (reproduced and contradicting the documented contract) can only be left open, never acknowledged",
+      "an undecided finding stays blocking, so the Controller refuses acceptance"
+    ],
+    "scope": "This is the operator policy of P2 (a finding changes state only through a retest or an authenticated operator acknowledgement). It adds no new authority to the runner and weakens no acceptance requirement."
+  },
+  "confirmation": {
+    "definedBefore": "2026-11-22, before any confirmation run, and not changed afterwards",
+    "purpose": "after one end-to-end success, a small predefined check of repeatability on FRESH isolated inputs; reported run by run, with failures, and with no claim of statistical reliability",
+    "runs": [
+      {
+        "fixture": "Q6-slugify"
+      },
+      {
+        "fixture": "Q7-range"
+      },
+      {
+        "fixture": "Q8-wordcount"
+      }
+    ],
+    "oneRunEach": true,
+    "noRerunOfAFailedConfirmationRun": true,
+    "inputs": "three new, small, fully documented projects (each with a seeded defect the project's own smoke test cannot see and an independent oracle with documented KEEP checks); fixtures marked confirmation:true in the manifest",
+    "workflow": "exactly the S3 workflow, same plan, same single agent and model, same limits",
+    "successCriteria": [
+      "the seeded defect is detected",
+      "Nexus repairs it",
+      "the independent acceptance passes",
+      "a valid revision-bound finding-specific retest verdict `no_longer_reproduces`",
+      "the mandatory final Full Full QA is usable",
+      "every outstanding finding is correctly handled (retest-resolved, or operator-decided through the gate with a probe-backed record; a genuine defect is never acknowledged)",
+      "the Controller accepts the exact final candidate"
+    ],
+    "reporting": "each run individually: success, failure or inconclusive, with the evidence, the root cause of a failure and the A-E classification"
   }
 }

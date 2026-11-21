@@ -288,6 +288,7 @@ const M = [
   ["OG13 gate: the operator identity is not validated", OG, "if (typeof decisions.operatorId !== 'string' || !/^op_[A-Za-z0-9_]{3,40}$/.test(decisions.operatorId)) problems.push(", "if (false) problems.push(", QEV],
   ["OG14 runner: the gate is skipped when blockers remain", RN, "if (gateBase && blocking.length && fin.ok && fin.data.usable)", "if (false)", QPOL],
   ["OG15 runner: decisions are applied without validation of this run's blockers", RN, "blockers: pub.doc, decisions: waited.doc })", "blockers: { ...pub.doc, gateNonce: waited.doc.gateNonce }, decisions: waited.doc })", QPOL],
+  ["OG16 runner: S3 accepts a fixture that is not in the plan", RN, "if (!allowedFx.includes(fx)) throw new Error('S3 fixture '", "if (false) throw new Error('S3 fixture '", QPOL],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null
