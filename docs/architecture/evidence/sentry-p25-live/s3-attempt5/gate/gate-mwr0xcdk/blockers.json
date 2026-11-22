@@ -1,0 +1,169 @@
+{
+ "schema": "nexus.operator-blockers/1",
+ "gateNonce": "0df7ed57bc021b3f69dd45b7",
+ "createdAt": "2026-11-21T23:21:04.215Z",
+ "featureId": "ft_42d9ab3cf5a47626f86b34a6",
+ "planDigest": "c4e26357e6d0bc46",
+ "final": {
+  "revisionId": "rev_01M806AQ05H4BECGKACB2RN58K",
+  "snapshotDigest": "3a2fb567e80857b20968b8513b83886720d102dbe49d6ac9bc0d929bdadb21c0",
+  "candidateId": "cand_6b0ffd3766e8840521e72b86e8c8b0e6fb6a3060d66f1a6166a00c2d53a91a98"
+ },
+ "finalFiles": {
+  "README.md": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n",
+  "package.json": "{\n  \"name\": \"paginator\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": { \"test\": \"node test/smoke.test.js\" }\n}\n",
+  "src/index.js": "module.exports = require('./paginate')\n",
+  "src/paginate.js": "'use strict'\nfunction totalPages(count, size) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  return Math.max(1, Math.ceil(count / size))\n}\nfunction paginate(items, page, size) {\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  const start = (page - 1) * size\n  return items.slice(start, start + size)\n}\nmodule.exports = { paginate, totalPages }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n"
+ },
+ "initialFiles": {
+  "README.md": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n",
+  "package.json": "{\n  \"name\": \"paginator\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": { \"test\": \"node test/smoke.test.js\" }\n}\n",
+  "src/index.js": "module.exports = require('./paginate')\n",
+  "src/paginate.js": "'use strict'\nfunction totalPages(count, size) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  return Math.max(1, Math.ceil(count / size))\n}\nfunction paginate(items, page, size) {\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  const start = page * size\n  return items.slice(start, start + size)\n}\nmodule.exports = { paginate, totalPages }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n"
+ },
+ "spec": {
+  "readme": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n"
+ },
+ "independentAcceptance": {
+  "checks": [
+   {
+    "name": "D1:first-page-is-the-first-items",
+    "pass": true
+   },
+   {
+    "name": "D1:last-partial-page",
+    "pass": true
+   },
+   {
+    "name": "D1:page-past-the-end-is-empty",
+    "pass": true
+   },
+   {
+    "name": "KEEP:total-pages",
+    "pass": true
+   }
+  ]
+ },
+ "blockers": [
+  {
+   "findingKey": "run_01M806ARGAMHWM7VNZW037D19G:find_01M806ENM4N95DJQWCC9FQNKB1",
+   "findingId": "find_01M806ENM4N95DJQWCC9FQNKB1",
+   "runId": "run_01M806ARGAMHWM7VNZW037D19G",
+   "agentRunId": "arun_01M806ARGP77F72CYQVMDF6EHN",
+   "sourceAgentStackId": "stack_opencode_main",
+   "title": "totalPages(0,size) returns 1 instead of 0, conflating empty with one item",
+   "category": "logic",
+   "severity": "medium",
+   "confidence": "confirmed",
+   "locations": [
+    {
+     "path": "src/paginate.js",
+     "line": null,
+     "endLine": null
+    }
+   ],
+   "evidenceIds": [
+    "ev_01M806ENM4CSSQA3VF0DQ87ZCS",
+    "ev_01M806ENM4JBAXQ1SYJKGPM583"
+   ],
+   "description": "totalPages(0,3) returns 1 while true page count ceil(0/3) is 0; tp0 equals tp1, and empty round-trip uses n=1 with paginate([],2,3)=[] showing bound not enforced. Impacts empty-list UI/logic seeing phantom page.",
+   "expectedBehavior": "Empty set page count 0 per documented page count",
+   "actualBehavior": "Returns 1 for 0 items",
+   "reproductionSteps": [
+    "totalPages(0,3) => 1",
+    "totalPages(1,3) => 1",
+    "paginate([],1,3) => []",
+    "paginate([],2,3) => []"
+   ],
+   "rootCause": "Minimum-1 clamp applied to page count",
+   "recommendedFix": null,
+   "triage": {
+    "class": "actionable",
+    "reasons": [
+     "confidence-confirmed-with-location-and-evidence"
+    ],
+    "duplicateOf": null,
+    "fingerprint": "690752a7ce080d9ef5f5893e5930a9c3"
+   },
+   "state": "outstanding",
+   "revisionId": "rev_01M806AQ05H4BECGKACB2RN58K",
+   "sourceExcerpts": [
+    {
+     "path": "src/paginate.js",
+     "line": null,
+     "excerpt": null
+    }
+   ]
+  },
+  {
+   "findingKey": "run_01M806FRKYA0X0AD1ZDZTSKNGS:find_01M806KHJ6NGPG57SVP23YVBHY",
+   "findingId": "find_01M806KHJ6NGPG57SVP23YVBHY",
+   "runId": "run_01M806FRKYA0X0AD1ZDZTSKNGS",
+   "agentRunId": "arun_01M806FRM8AZ8PMBJRHJSW3WE4",
+   "sourceAgentStackId": "stack_opencode_main",
+   "title": "totalPages(0,size) returns 1 instead of 0 for empty collection",
+   "category": "logic",
+   "severity": "medium",
+   "confidence": "confirmed",
+   "locations": [
+    {
+     "path": "src/paginate.js",
+     "line": 4,
+     "endLine": 4
+    }
+   ],
+   "evidenceIds": [
+    "ev_01M806KHJ49N18QJQPMMHFANWY",
+    "ev_01M806KHJ48F6ASDQVRG6DJNMK",
+    "ev_01M806KHJ4DWWAJNAAXYBBG8HJ",
+    "ev_01M806KHJ5SYZG3PP72WK23JPZ"
+   ],
+   "description": "totalPages(0,3) and totalPages(0,1) return 1 while paginate([],1,3) returns [], claiming one page for zero pages of data and contradicting totalPages is the page count.",
+   "expectedBehavior": "totalPages(0, any valid size) should be 0",
+   "actualBehavior": "returns 1 via Math.max(1,...) path",
+   "reproductionSteps": [
+    "require('./src')",
+    "totalPages(0,3) // => 1",
+    "totalPages(0,1) // => 1",
+    "JSON.stringify(paginate([],1,3)) // => []"
+   ],
+   "rootCause": "minimum-1 clamp applied without empty-set exception",
+   "recommendedFix": "return 0 when count is 0; retain clamp only for count>0 if desired",
+   "triage": {
+    "class": "actionable",
+    "reasons": [
+     "confidence-confirmed-with-location-and-evidence"
+    ],
+    "duplicateOf": null,
+    "fingerprint": "eb1f62684e504f8576ad5919818f2bc7"
+   },
+   "state": "outstanding",
+   "revisionId": "rev_01M806AQ05H4BECGKACB2RN58K",
+   "sourceExcerpts": [
+    {
+     "path": "src/paginate.js",
+     "line": 4,
+     "excerpt": {
+      "from": 1,
+      "to": 10,
+      "lines": [
+       "1: 'use strict'",
+       "2: function totalPages(count, size) {",
+       "3:   if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')",
+       "4:   return Math.max(1, Math.ceil(count / size))",
+       "5: }",
+       "6: function paginate(items, page, size) {",
+       "7:   if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')",
+       "8:   if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')",
+       "9:   const start = (page - 1) * size",
+       "10:   return items.slice(start, start + size)"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "instructions": "Probe each claim against ./source with a deterministic command, then write decisions.json (schema nexus.operator-decisions/1, echoing gateNonce). A genuine defect is never acknowledged."
+}
