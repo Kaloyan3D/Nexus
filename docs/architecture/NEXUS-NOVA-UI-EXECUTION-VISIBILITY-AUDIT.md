@@ -63,3 +63,8 @@ The dashboard is a page of the **DSH-hosted Nexus UI** (`@nexus/controller` plug
 4. `ui/nexus-controller`: one exact admitted page route serving the dashboard; the dashboard calls only `/nexus/tasks/v1/*`.
 
 Out of scope and untouched: any orchestrator, the qualified verifier/repair/gate logic, provider/model configuration, Native VZ, six-agent qualification, production hardening.
+
+## 6. Added during implementation
+
+- **G7** The Nova journal has no dedicated cancelled state (an owner stop ends a task as `interrupted`); the UI shows Cancelled only when the transition reason names the stop.
+- **G8** The Task API and the controller core stay Sentry-agnostic (architecture guard in `NexusNovaSentry.Foundation.Tests.cjs`): the projection and the record readers know the ledger, the Task API only delegates.

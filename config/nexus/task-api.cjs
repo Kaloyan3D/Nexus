@@ -828,10 +828,10 @@ function createTaskApi(options) {
   }
 
   /**
-   * novaTimeline — READ-ONLY execution history (tasks:read). Projects the durable, hash-chained Nova task journals and the Sentry feature ledger
+   * novaTimeline — READ-ONLY execution history (tasks:read). Projects the durable, hash-chained Nova task journals and the feature verification ledger
    * (replayed through the stores' own integrity checks, never written, never repaired) into the model the execution dashboard renders. It starts
    * nothing, decides nothing and acknowledges nothing.
-   *   {}                          index of Nova tasks and Sentry features
+   *   {}                          index of Nova tasks and verified features
    *   { taskId }                  the task's lifecycle (the whole feature when a ledger registered the task)
    *   { featureId }               the whole feature: every task journal it registered + its ledger
    *   + after: { <source>: seq }  only events newer than the client's per-source cursor (stages and summary are always complete)

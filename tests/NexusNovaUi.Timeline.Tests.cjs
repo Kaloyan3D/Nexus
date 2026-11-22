@@ -153,7 +153,9 @@ async function main() {
   // ── 8. unit level: failure / cancellation / hold / workers, from the REAL record shapes (the projection only; histories above are produced by production code) ──
   {
     const s = await F.run(scratch, 'accepted'); const raw = s.keep || rawRecords(s); await s.dispose()
-    const j = Object.entries(raw).find(([k]) => k.startsWith('journal:'))[1]
+    // task ids are random: take the first journal that really ran a worker session (the owner task runs no executor)
+    const j = Object.entries(raw).filter(([k]) => k.startsWith('journal:')).map(([, v]) => v).find((recs) => recs.some((r) => r.type === 'effect_intent' && r.kind === 'agent-session'))
+    assert.ok(j, 'a journal with a worker session exists')
     const mutate = (to, reason) => { const recs = structuredClone(j); const i = recs.findIndex((r) => r.type === 'state_transition'); recs[i] = { ...recs[i], to, reason }; return recs.slice(0, i + 1) }
     const run = (recs, hold) => T.project({ journals: { nv_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { ok: true, health: 'ok', records: recs, state: recs.at(-1).to, hold: hold || null } } }).summary.outcome
     assert.equal(run(mutate('interrupted', 'owner-cancel')), 'cancelled'); assert.equal(run(mutate('interrupted', 'host-restart')), 'failed'); assert.equal(run(mutate('held', 'verification-interrupted'), { reason: 'x' }), 'held')
@@ -163,6 +165,19 @@ async function main() {
     const out = T.project({ journals: { nv_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { ok: true, health: 'ok', records: [...p, a, b], state: 'executing' } } })
     assert.deepEqual(out.events.filter((e) => e.kind === 'worker-started').map((e) => e.worker).filter((w) => w !== 'engineer').sort(), ['node-a', 'node-b'])
     pass('unit level: an interrupted task is cancelled only when its transition names the stop (else failed), a held task is held, and effects named per node become distinct worker lanes')
+  }
+
+  // ── 9. reopen later: the whole history is reconstructible from durable storage alone, after the Controller is gone ───────────────────────────────────────
+  {
+    const s = await F.run(scratch, 'acknowledged')
+    const live = await tl(s, { featureId: s.featureId }); const root = s.dataRoot
+    await s.dispose()
+    const ledgers = { [s.featureId]: R.readLedger(root, s.featureId) }; const journals = {}
+    for (const t of R.listTaskIds(root)) journals[t] = R.readJournal(root, t)
+    const reopened = T.project({ journals, ledgers })
+    assert.deepEqual(reopened.events, live.events, 'the same events, in the same order, from the files alone'); assert.deepEqual(reopened.stages, live.stages); assert.deepEqual(reopened.summary, live.summary)
+    assert.equal(reopened.summary.decision.outcome, 'accepted'); assert.equal(reopened.summary.operatorAcknowledgements.length, s.result.expect.acknowledgements)
+    pass('reopen later: with the Controller disposed, the timeline, stages and summary (decision, acknowledgements, checks, revisions) are rebuilt identically from the journals and the ledger')
   }
 
   console.log('NexusNovaUiTimeline: ' + passed + ' assertion groups passed.')

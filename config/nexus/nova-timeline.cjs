@@ -59,7 +59,7 @@ function project({ journals = {}, ledgers = {} } = {}) {
     const source = 'journal:' + taskId; const role = taskRole.get(taskId) || { role: 'initial', label: 'Nexus execution' }
     const stageId = stage({ id: 'task:' + taskId, kind: 'nexus', label: role.label, lane: role.role === 'repair' ? 'repair' : 'nexus', taskId, role: role.role, cycle: role.cycle })
     const intents = new Map()
-    taskState.set(taskId, { state: j.state, hold: j.hold, health: j.health })
+    taskState.set(taskId, { state: j.state, hold: j.hold, health: j.health, createdAt: (j.records[0] && j.records[0].at) || '' })
     for (const r of j.records) {
       const base = { stage: stageId, taskId }
       switch (r.type) {
@@ -94,7 +94,6 @@ function project({ journals = {}, ledgers = {} } = {}) {
         case 'evidence_recorded': {
           const ev = r.evidence || {}; const p = ev.payload || {}; const k = ev.kind
           if (k === 'strategy-decision') {
-            if (!strategy) strategy = { taskId, strategy: p.strategy, executorKind: p.executorKind, stage: p.stage, forced: Boolean(p.forced), rationale: (p.rationale || []).slice(0, 12).map((x) => clip(x, 500)), rejected: Object.keys(p.rejected || {}), policyVersion: p.policyVersion, classifierAgreement: p.classifier ? p.classifier.agreement : null }
             push(source, r, { ...base, lane: 'controller', kind: 'strategy-decision', severity: 'info', title: 'Strategy selected: ' + p.strategy, detail: { strategy: p.strategy, executorKind: p.executorKind, stage: p.stage, forced: Boolean(p.forced), rationale: (p.rationale || []).slice(0, 12).map((x) => clip(x, 500)), rejected: Object.keys(p.rejected || {}), policyVersion: p.policyVersion, selectedRoutes: p.routes && p.routes.selected, classifier: p.classifier ? { recommendedStrategy: p.classifier.recommendedStrategy || null, agreement: p.classifier.agreement } : null } })
           } else if (k === 'strategy-classification') push(source, r, { ...base, lane: 'controller', kind: 'strategy-classification', title: 'Task classified', detail: { recommendedStrategy: p.recommendedStrategy || null, outcome: p.outcome || null } })
           else if (k === 'strategy-refusal') push(source, r, { ...base, lane: 'controller', kind: 'strategy-refusal', severity: 'error', title: 'Strategy selection refused', detail: { reasons: (p.reasons || []).slice(0, 8).map((x) => clip(x, 300)) } })
@@ -181,6 +180,9 @@ function project({ journals = {}, ledgers = {} } = {}) {
   }
 
   events.sort(cmp)
+  // the strategy shown at the top is the EARLIEST decision on the timeline (independent of the order the histories were handed in)
+  { const sd = events.find((e) => e.kind === 'strategy-decision'); if (sd) strategy = { taskId: sd.taskId, strategy: sd.detail.strategy, executorKind: sd.detail.executorKind, stage: sd.detail.stage, forced: sd.detail.forced, rationale: sd.detail.rationale, rejected: sd.detail.rejected, policyVersion: sd.detail.policyVersion, classifierAgreement: sd.detail.classifier ? sd.detail.classifier.agreement : null } }
+  const orderedTasks = [...taskState.entries()].map(([taskId, t]) => ({ taskId, ...t })).sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.taskId < b.taskId ? -1 : 1))
 
   // ── stages ──
   const byStage = new Map()
@@ -202,8 +204,8 @@ function project({ journals = {}, ledgers = {} } = {}) {
   const checks = events.filter((e) => e.kind === 'check-result').map((e) => ({ taskId: e.taskId, checkId: e.detail.checkId, verdict: e.detail.verdict, candidateId: e.detail.candidateId, at: e.at }))
   const retestVerdicts = retests.flatMap((t) => t.verdicts)
   const openHolds = holds.filter((h) => !h.cleared); const openEsc = escalations.filter((e) => !e.resolved)
-  const taskHeld = [...taskState.entries()].filter(([, t]) => t.state === 'held').map(([taskId, t]) => ({ taskId, reason: t.hold && t.hold.reason }))
-  const interrupted = [...taskState.entries()].filter(([, t]) => t.state === 'interrupted').map(([taskId]) => taskId)
+  const taskHeld = orderedTasks.filter((t) => t.state === 'held').map((t) => ({ taskId: t.taskId, reason: t.hold && t.hold.reason }))
+  const interrupted = orderedTasks.filter((t) => t.state === 'interrupted').map((t) => t.taskId)
   // the Nova journal has no dedicated cancelled state: an owner stop that ends the task is an `interrupted` transition whose reason names the stop; anything else interrupted is a failure
   const interruptedByCancel = interrupted.length > 0 && interrupted.every((t) => events.some((e) => e.taskId === t && e.kind === 'state' && e.detail.to === 'interrupted' && /cancel|stop/i.test(String(e.detail.reason || ''))))
   let outcome = 'in-progress'
@@ -216,7 +218,7 @@ function project({ journals = {}, ledgers = {} } = {}) {
   const finalInfo = finalAttemptKey ? attemptInfo.get(finalAttemptKey) : null
   const finalStage = events.filter((e) => e.kind === 'qa-planned' && e.detail.positionKind === 'feature-final').pop()
   const revs = events.filter((e) => e.kind === 'qa-revision-bound' || e.kind === 'qa-revision-reused').map((e) => ({ stage: e.stage, revisionId: e.detail.revisionId, contentHash: e.detail.contentHash, hashMatches: e.detail.hashMatches }))
-  const lastTrueTask = [...taskState.entries()].map(([taskId, t]) => ({ taskId, ...t }))
+  const lastTrueTask = orderedTasks
   const summary = {
     outcome,
     decision,
@@ -231,7 +233,7 @@ function project({ journals = {}, ledgers = {} } = {}) {
     checks,
     sourceRevision: decision && decision.outcome === 'accepted' ? { finalTreeDigest: decision.finalTreeDigest, ownerTreeDigest: decision.ownerTreeDigest, treeDigestsMatch: decision.finalTreeDigest === decision.ownerTreeDigest, finalAttemptKey, finalQaProfile: finalInfo && finalInfo.profile, sentryRevisionIds: revs.filter((r) => r.stage === 'qa:' + finalAttemptKey).map((r) => r.revisionId) } : { finalQaPlanned: Boolean(finalStage), sentryRevisionIds: revs.map((r) => r.revisionId) },
     problems,
-    note: decision ? null : 'No Controller acceptance decision is recorded for this feature: the state shown is derived from the durable records, not a Controller decision.',
+    note: decision ? null : 'No Controller acceptance decision is recorded for this execution: the state shown is derived from the durable records, not a Controller decision.',
   }
   return { schema: SCHEMA, events, stages, summary }
 }
