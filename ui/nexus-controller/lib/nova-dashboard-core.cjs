@@ -175,6 +175,13 @@
       '<section><h2>Tasks without a Sentry feature</h2>' + (loose.length ? loose.map((t) => t.problem ? '<div class="runcard">' + esc(t.taskId) + ' ' + chip('unreadable: ' + t.problem, 'error') + '</div>' : card('#/task/' + t.taskId, t.prompt || t.taskId, t.state === 'complete' ? 'accepted' : t.state === 'held' ? 'held' : t.state === 'interrupted' ? 'failed' : 'in-progress', (t.strategy ? 'strategy ' + t.strategy + ' · ' : '') + 'state ' + t.state + ' · ' + t.records + ' records')).join('') : '<p class="muted">None.</p>') + '</section>'
   }
 
+  /** The notice every Nova page carries when the host reports a development activation (hello.novaActivation): scripted model, not for production; or why a requested one was refused. */
+  function renderActivation(a) {
+    if (!a || typeof a !== 'object') return ''
+    if (a.active === true) return '<div class="alert alert--warn" data-activation="active"><strong>Development activation.</strong> This host runs Nexus Nova in <strong>' + esc(a.mode) + '</strong> mode (scenario <strong>' + esc(a.scenario) + '</strong>): the model is scripted and the QA runtime is a deterministic test double. No provider is called. Not for production' + (a.expiresAt ? ' · expires ' + esc(a.expiresAt) : '') + '.</div>'
+    return '<div class="alert alert--error" data-activation="refused"><strong>Development activation refused.</strong> Reason: ' + esc(a.reason) + '. Nothing was enabled.</div>'
+  }
+
   function renderNewTask(nova) {
     const enabled = nova && nova.enabled && nova.lifecycle !== false
     return '<section class="newtask" aria-label="New Nexus Nova task"><h2>New task</h2><p>' + chip('Engine: Nexus Nova', 'lane-nexus', 'lane') + ' <span class="muted">one unified mode — Nexus picks the strategy automatically and records why.</span></p>' +
@@ -182,5 +189,5 @@
         : '<div class="alert alert--warn"><strong>Nexus Nova is not enabled on this host.</strong> ' + esc(nova && nova.reason ? nova.reason : nova && nova.enabled ? 'The Nova Foundation is enabled but the trusted host has not attached the Controller-owned lifecycle, so a task cannot be submitted from here. Existing executions below stay readable.' : 'The trusted host has not enabled the Nova Foundation, so submission is unavailable. Enabling it is a trusted-host composition (options.nova.enabled and the lifecycle manager), never a UI setting; a development activation exists only in the dev harness (ui/nexus-controller/tools/nova-dashboard-dev.cjs). Existing executions below stay readable.') + '</div>') + '</section>'
   }
 
-  return { esc, merge, isTerminal, renderRun, renderGate, renderIndex, renderEvent, renderStage, renderSummary, renderHeader, renderNewTask, detailHtml, OUTCOME, LANES }
+  return { esc, merge, isTerminal, renderRun, renderGate, renderActivation, renderIndex, renderEvent, renderStage, renderSummary, renderHeader, renderNewTask, detailHtml, OUTCOME, LANES }
 })

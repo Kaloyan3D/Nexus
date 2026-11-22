@@ -71,7 +71,7 @@ a{color:var(--nexus)}code,.mono{font-family:var(--mono);font-size:12px;word-brea
 const APP_JS = `(function () {
   'use strict'
   var ND = window.NovaDashboard
-  var app = document.getElementById('app'), main = document.getElementById('main'), gateEl = document.getElementById('gate'), banner = document.getElementById('banner'), live = document.getElementById('live')
+  var app = document.getElementById('app'), main = document.getElementById('main'), gateEl = document.getElementById('gate'), activationEl = document.getElementById('activation'), banner = document.getElementById('banner'), live = document.getElementById('live')
   var S = { view: null, model: null, cursor: null, sig: null, gateSig: null, timer: null, failures: 0, token: 0, userOpen: {}, hello: null }
   function rid() { return 'ui-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
   function call(op, input) {
@@ -134,8 +134,15 @@ const APP_JS = `(function () {
     }).catch(function (err) { btn.disabled = false; out.textContent = 'Request failed: ' + err.message + ' — retrying the same decision is safe (it is idempotent).' })
   })
   function schedule(ms) { clearTimeout(S.timer); S.timer = setTimeout(tick, ms) }
+  function showActivation(hello) {
+    var a = hello && hello.novaActivation, html = a ? ND.renderActivation(a) : ''
+    if (activationEl.getAttribute('data-sig') === html) return
+    activationEl.setAttribute('data-sig', html); activationEl.innerHTML = html
+  }
+  function refreshActivation() { call('hello', {}).then(function (r) { if (r.ok) showActivation(r.data) }).catch(function () {}) }
   function tick() {
     var view = S.view, token = S.token
+    if (S.hello === null) { S.hello = true; refreshActivation() }
     if (!view || view.kind === 'index') return loadIndex(token)
     var input = view.kind === 'feature' ? { featureId: view.id } : { taskId: view.id }
     if (S.cursor) input.after = S.cursor
@@ -154,7 +161,9 @@ const APP_JS = `(function () {
   function loadIndex(token) {
     Promise.all([call('hello', {}), call('novaTimeline', {})]).then(function (rs) {
       if (token !== S.token) return
+      if (rs[0].ok) showActivation(rs[0].data)
       var nova = rs[0].ok && rs[0].data.nova ? rs[0].data.nova : { enabled: false, reason: rs[0].ok ? 'hello reports no Nova Foundation on this host.' : 'hello failed: ' + (rs[0].error && rs[0].error.message) }
+      if (rs[0].ok && rs[0].data.novaActivation && !rs[0].data.novaActivation.active) nova = { enabled: false, reason: 'A development activation was requested on this host but refused (' + rs[0].data.novaActivation.reason + '). Nothing was enabled.' }
       if (!rs[1].ok) { say((rs[1].error && rs[1].error.code) + ': ' + (rs[1].error && rs[1].error.message)); return schedule(8000) }
       var sig = JSON.stringify([rs[1].data, nova]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderIndex(rs[1].data, { nova: nova })); var w = new URLSearchParams(location.search).get('workspace'), wi = main.querySelector('[name=workspace]'); if (w && wi && !wi.value) wi.value = w }   // redraw only when the data changed: a half-typed form is never thrown away
       say(''); setLive('live', 'Updated ' + new Date().toLocaleTimeString()); schedule(5000)
@@ -180,7 +189,7 @@ const APP_JS = `(function () {
 
 const HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nexus Nova — executions</title><link rel="stylesheet" href="/nexus/nova/app.css"></head>
-<body><div id="app"><nav class="topbar" aria-label="Nexus Nova"><span class="brand">Nexus Nova</span><a href="#/">Executions</a><span class="live" id="live" data-state="idle" role="status" aria-live="polite">Loading…</span></nav><div id="banner" role="alert"></div><div id="gate"></div><div id="main">Loading…</div></div><script src="/nexus/nova/core.js"></script><script src="/nexus/nova/app.js"></script></body></html>
+<body><div id="app"><nav class="topbar" aria-label="Nexus Nova"><span class="brand">Nexus Nova</span><a href="#/">Executions</a><span class="live" id="live" data-state="idle" role="status" aria-live="polite">Loading…</span></nav><div id="activation" role="note"></div><div id="banner" role="alert"></div><div id="gate"></div><div id="main">Loading…</div></div><script src="/nexus/nova/core.js"></script><script src="/nexus/nova/app.js"></script></body></html>
 `
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"

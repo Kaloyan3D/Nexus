@@ -532,6 +532,8 @@ function createControllerCore(options = {}) {
     sessionHealth: options.sessionHealth && typeof options.sessionHealth.check === 'function' ? options.sessionHealth : null,
     workspaceRegistrar: typeof options.workspaceRegistrar === 'function' ? options.workspaceRegistrar : null,
     credentials: options.credentials && typeof options.credentials === 'object' ? options.credentials : null,
+    /** Plain-data summary of the development activation (or of why none was accepted); null when the host never asked. Reported by hello and shown by the UI. */
+    novaActivation: options.novaActivation && typeof options.novaActivation === 'object' ? Object.freeze({ ...options.novaActivation }) : null,
     get ownershipHeld() { return ownershipHeld() },
     get closed() { return closed },
     intake: intakeStore,
@@ -727,8 +729,22 @@ function apply(ctx) {
     },
     log,
   })
+  // Nexus Nova stays OFF unless an explicit, expiring, host-bound DEVELOPMENT activation is accepted (nova-activation.cjs). The shipped host has none.
+  const novaActivationModule = require('./nova-activation.cjs')
+  const activation = novaActivationModule.resolveActivation({ installRoot, dataRoot })
+  let novaActivationNote = novaActivationModule.describe(activation)
+  let composition = null
+  if (activation.active) {
+    try { composition = novaActivationModule.loadComposition(activation).compose({ ctx, installRoot, dataRoot, activation, log }) } catch (error) {
+      novaActivationNote = novaActivationModule.describe({ active: false, requested: true, reason: 'development-composition-failed' })
+      log({ event: 'nova-activation-composition-failed', error: String(error && error.message ? error.message : error).slice(0, 300) })
+    }
+  }
+  if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
   const core = createControllerCore({
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
+    ...(composition ? { nova: composition.nova } : {}),
+    ...(activation.requested ? { novaActivation: novaActivationNote } : {}),
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },
     // DSH's credentials controller (the Models page service); values pass
     // through, never logged or returned.
@@ -770,6 +786,26 @@ function apply(ctx) {
       servicesCtx.effect(() => () => { if (!core.closed) core.setManagedGate('dshServicesReady', false) }, 'nexus-controller: managed DSH services')
     })
   }
+  // Nova (development activation only): the DSH services its worker sessions run on. Their loss never attaches anything twice; it only delays the first attach.
+  let markNovaServices
+  const novaServicesReady = new Promise((resolve) => { markNovaServices = resolve })
+  if (composition) ctx.inject(['sessionController', 'sessionPersistence', 'sessions', 'workspaceRegistry'], () => { markNovaServices(true) })
+  let novaAttached = false
+  /** Exactly once per core: wait for ownership + DSH services + a ready Foundation, build THE lifecycle manager, attach it, resume unfinished lifecycles. */
+  async function activateNova() {
+    if (novaAttached || !composition || core.closed) return
+    if (await Promise.race([novaServicesReady, disposed]) !== true || core.closed) return
+    const ready = core.nova.ensure()
+    if (!ready || ready.ok === false) { log({ event: 'nova-lifecycle-not-attached', reason: 'foundation-not-ready', detail: ready && ready.code ? String(ready.code) : null }); return }
+    if (novaAttached || core.lifecycle) return
+    novaAttached = true
+    try {
+      const parts = composition.afterCore(core)
+      core.attachLifecycle(parts.manager)
+      const resumed = parts.manager.recoverAll()
+      log({ event: 'nova-lifecycle-attached', recovered: resumed.length })
+    } catch (error) { log({ event: 'nova-lifecycle-attach-failed', error: String(error && error.message ? error.message : error).slice(0, 300) }) }
+  }
   const acquisition = (async () => {
     let result
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -779,6 +815,7 @@ function apply(ctx) {
     }
     if (core.closed) { await result.release(); return result }
     core.setOwnership(result)
+    if (result.state === 'held' && composition) activateNova().catch((error) => log({ event: 'nova-activation-failed', error: String(error && error.message ? error.message : error).slice(0, 300) }))
     if (result.state === 'held' && process.env.NEXUS_IPC !== '0') {
       try {
         ipcServer = await ipcModule.startIpcServer({ core, dataRoot, generation: result.generation, log })

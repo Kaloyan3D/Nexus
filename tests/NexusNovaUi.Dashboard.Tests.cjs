@@ -116,7 +116,10 @@ async function main() {
     const page = (await answer('/nexus/nova', 'GET')).body; assert.ok(!/<script>[^<]/.test(page) && !/\son[a-z]+=/.test(page), 'no inline script or handler in the page'); assert.match(page, /src="\/nexus\/nova\/core\.js"/)
     const appJs = dash.APP_JS; const called = new Set([...appJs.matchAll(/call\('([A-Za-z]+)'/g)].map((m) => m[1])); assert.deepEqual([...called].sort(), ['hello', 'novaDecide', 'novaGate', 'novaLifecycleResume', 'novaLifecycleStart', 'novaTimeline'], 'the page calls only hello, novaTimeline, novaLifecycleStart/Resume, novaGate and novaDecide: it never orchestrates')
     assert.ok(!/novaOverride|novaComplete|novaVerify|novaCancel|novaAbandon|novaResolveHold|novaInspectHold|novaSubmit|novaRun|acceptFeature|novaAccept/.test(appJs), 'the page has no path to run, verify, complete, override, abandon, release a hold or accept a feature: it only starts a lifecycle, reads, resumes and records authorized decisions')
-    assert.ok(!/innerHTML\s*=/.test(appJs.replace(/main\.innerHTML = markup/g, '').replace(/gateEl\.innerHTML = (markup|'')/g, '')), 'the only innerHTML writes are the renderer output (and clearing the gate)')
+    assert.ok(!/innerHTML\s*=/.test(appJs.replace(/main\.innerHTML = markup/g, '').replace(/gateEl\.innerHTML = (markup|'')/g, '').replace(/activationEl\.innerHTML = html/g, '')), 'the only innerHTML writes are the renderer output (and clearing the gate)')
+    assert.match(appJs, /html = a \? ND\.renderActivation\(a\) : ''/, 'the activation notice is renderer output too (every field escaped by renderActivation)')
+    const act = ND.renderActivation({ active: true, mode: 'scripted', scenario: '<img src=x onerror=alert(1)>', expiresAt: '2026-12-01T00:00:00.000Z' }); assert.ok(!/<img/.test(act) && /Development activation/.test(act) && /Not for production/.test(act))
+    assert.match(ND.renderActivation({ active: false, reason: 'activation-expired' }), /refused[\s\S]*activation-expired[\s\S]*Nothing was enabled/); assert.equal(ND.renderActivation(null), '')
     // registered behind admission in the host plugin
     const idx = fs.readFileSync(path.join(__dirname, '..', 'ui', 'nexus-controller', 'lib', 'index.js'), 'utf8')
     assert.match(idx, /for \(const novaRoute of novaDashboard\.ROUTES\)[\s\S]{0,260}protect\(webCtx, novaDashboard\.handlerFor\(novaRoute\)\)/)

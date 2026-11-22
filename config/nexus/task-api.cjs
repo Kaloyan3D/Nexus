@@ -484,6 +484,7 @@ function createTaskApi(options) {
       refusedOperations: active ? [] : ['submit'],
       managedAdmission: core.admission.state,
       managedBlockedBy: active ? [] : core.activation ? core.activation().problems : ['managed-intake-not-configured'],
+      ...(core.novaActivation ? { novaActivation: core.novaActivation } : {}),
       ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, lifecycle: Boolean(core.lifecycle), operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'] } } : {}),
     })
   }
