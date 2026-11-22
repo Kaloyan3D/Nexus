@@ -478,7 +478,9 @@ try {
     journal.states.set(owner.taskId, 'complete')
     const head = s.vv.view(s.ctx.f).baseline; const acceptance = s.vv.acceptFeature({ featureId: s.ctx.f, authority: { kind: 'controller' }, ownerCandidate: head.candidate }); st.acceptance = acceptance
     results.scenarios.S3.final = { usable: fin.ok ? fin.data.usable : false, blockingFindings: blocking.map((b) => ({ title: String(b.title).slice(0, 80), severity: b.severity, state: b.state })), accepted: acceptance.ok, acceptanceRefusal: acceptance.ok ? null : acceptance.code }
-    rec('S3.feature-accepted-only-with-its-own-accepted-final-scan-and-nothing-open', fin.ok && fin.data.usable ? (blocking.length === 0 || DRY ? acceptance.ok : !acceptance.ok) : !acceptance.ok, { accepted: acceptance.ok, refusal: acceptance.ok ? null : acceptance.code, blocking: blocking.length })
+    // what is still blocking AFTER the operator decisions (authenticated acknowledgements) were applied: acceptance must follow it exactly (refused while anything blocks, accepted when nothing does)
+    const blockingNow = s.vv.view(s.ctx.f).blockingFindings.length
+    rec('S3.feature-accepted-only-with-its-own-accepted-final-scan-and-nothing-open', fin.ok && fin.data.usable ? (blockingNow === 0 ? acceptance.ok : !acceptance.ok) : !acceptance.ok, { accepted: acceptance.ok, refusal: acceptance.ok ? null : acceptance.code, blockingAfterFinalScan: blocking.length, blockingAfterOperatorDecisions: blockingNow })
     rec('S3.retest-never-substituted-for-the-final-scan', s.vv.view(s.ctx.f).attempts['final/0'] !== undefined, {})
     rmSync(ws.root, { recursive: true, force: true })
   }
