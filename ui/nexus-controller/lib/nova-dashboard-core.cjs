@@ -28,8 +28,15 @@
   function merge(state, delta) {
     const events = new Map((state && state.events ? state.events : []).map((e) => [e.id, e]))
     for (const e of delta.events || []) events.set(e.id, e)
-    return { subject: delta.subject, cursor: delta.cursor || (state && state.cursor) || {}, eventCount: delta.eventCount, events: [...events.values()].sort(eventCmp), stages: delta.stages || [], summary: delta.summary || {} }
+    // DSH session activity: de-duplicated by event id (a seq is emitted once), kept per session in seq order; sessions and the cursor are the server's latest.
+    const act = new Map((state && state.activity ? state.activity : []).map((e) => [e.id, e]))
+    for (const e of delta.activity || []) act.set(e.id, e)
+    const activityCursor = Object.assign({}, state && state.activityCursor, delta.activityCursor)
+    return { subject: delta.subject, cursor: delta.cursor || (state && state.cursor) || {}, eventCount: delta.eventCount, events: [...events.values()].sort(eventCmp), stages: delta.stages || [], summary: delta.summary || {},
+      activityShell: delta.activityShell || (state && state.activityShell) || {}, activity: [...act.values()].sort(activityCmp), activitySessions: delta.activitySessions || (state && state.activitySessions) || [], activityCursor, activityTruncated: Boolean(delta.activityTruncated), activityIntegrity: delta.activityIntegrity || (state && state.activityIntegrity) || null, activityUnavailable: delta.activityUnavailable || null }
   }
+  // within one session the record's seq is the only order; across sessions the (clock) time orders whole sessions' rows without ever reordering a session's own
+  const activityCmp = (a, b) => (a.sessionId === b.sessionId ? a.seq - b.seq : ((a.at || '~') < (b.at || '~') ? -1 : (a.at || '~') > (b.at || '~') ? 1 : a.sessionId < b.sessionId ? -1 : 1))
   const isTerminal = (summary) => Boolean(summary && ['accepted', 'refused', 'failed', 'cancelled', 'integrity-error'].includes(summary.outcome))
 
   // ── details ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -88,7 +95,94 @@
     return '<div class="agents" role="list" aria-label="QA agents">' + agents.map((a) => '<div class="agent agent--' + esc(a.severity) + '" role="listitem"><strong>' + esc(a.agent || 'agent') + '</strong>' + chip(a.detail.status || '?', a.severity === 'ok' ? 'ok' : a.severity === 'error' ? 'error' : 'warn') + '<span class="muted">' + esc(a.detail.modelId || a.detail.provider || 'model not reported') + '</span></div>').join('') + '</div>'
   }
 
-  function renderStage(stage, events, opts) {
+
+  // ── DSH session activity (supplementary, observational: trust "dsh-session-record") ─────────────────────────────────────────────────────────────
+  const ORIGIN_CHIP = { 'scripted-test-double': ['Scripted test double', 'warn'], provider: ['Provider execution', 'ok'], unclassified: ['Origin not recorded', 'muted'], invalid: ['Origin record invalid', 'error'], unknown: ['Origin unknown', 'muted'] }
+  const CLASS_LABEL = { 'file-read': 'file read', 'file-write': 'file change', shell: 'shell', search: 'search', other: 'tool' }
+  const SESSION_STATUS = { 'not-recorded': ['No session record yet', 'info'], unreadable: ['Record unreadable', 'error'], degraded: ['Record degraded', 'warn'], 'workspace-mismatch': ['Refused: workspace mismatch', 'error'], 'workspace-not-authorized': ['Refused: workspace not authorized', 'error'], 'unverified-link': ['Refused: unverified session link', 'error'], 'ambiguous-ownership': ['Refused: ambiguous ownership', 'error'], unavailable: ['Session records unavailable', 'warn'] }
+  const originOf = (s) => { const o = s && s.origin; return o && o.state === 'classified' ? o.origin : (o && o.state) || 'unknown' }
+  const originChipOf = (o) => { const c = ORIGIN_CHIP[o] || ORIGIN_CHIP.unknown; return chip(c[0], c[1], 'origin') }
+  /** A tool call and its result are ONE row when both were recorded (joined by the recorded call id only); everything else stays its own row. */
+  function pairActivity(events) {
+    const rows = []; const byCall = new Map()
+    for (const e of events) {
+      const k = e.sessionId + ':' + e.callId
+      if (e.kind === 'tool-call' && e.callId) { const row = { type: 'tool', call: e, result: null, key: e.id, technical: Boolean(e.technical) }; byCall.set(k, row); rows.push(row) }
+      else if (e.kind === 'tool-result' && e.callId && byCall.has(k) && !byCall.get(k).result) byCall.get(k).result = e
+      else if (e.kind === 'shell-job-settled' && e.callId && byCall.has(k) && !byCall.get(k).job) byCall.get(k).job = e
+      else if (e.kind === 'shell-job-registered' && e.callId && byCall.has(k) && !byCall.get(k).jobStart) byCall.get(k).jobStart = e
+      else rows.push({ type: 'single', event: e, key: e.id, technical: Boolean(e.technical) })
+    }
+    return rows
+  }
+  const filesLine = (f) => (f && f.entries ? f.entries.map((x) => (x.path || '(' + x.status + ')') + (x.newChars !== null && x.newChars !== undefined ? ' · ' + x.oldChars + '→' + x.newChars + ' chars, ' + x.oldLines + '→' + x.newLines + ' lines' : '')).join('; ') + (f.truncated ? ' …(+' + (f.total - f.entries.length) + ' more)' : '') : null)
+  const targetText = (t) => (t ? (t.path ? t.path : t.status === 'outside-workspace' ? '(outside the task workspace — path withheld)' : t.status) : null)
+  function toolRowHtml(row, origin, ended, shellMap) {
+    const c = row.call; const r = row.result; const d = c.detail || {}; const rd = (r && r.detail) || {}
+    const job = row.job; const jd = (job && job.detail) || null
+    const failed = Boolean((r && (r.failed || r.isError)) || (job && job.failed)); const klass = CLASS_LABEL[c.toolClass] || 'tool'
+    const sh0 = rd.shell
+    // the exit status DSH's own job record observed outranks the text marker (a command can print a marker-looking line; it cannot write the job record)
+    const sh = sh0 || jd ? Object.assign({}, sh0 || {}, jd ? { exitCode: jd.exitCode !== null ? jd.exitCode : (sh0 && sh0.exitCode), signal: jd.signal || (sh0 && sh0.signal), timedOut: jd.endedByHost ? true : null, backgrounded: jd.endedByHost ? true : null, durationMs: jd.durationMs, jobStatus: jd.status, endedByHost: jd.endedByHost, basis: jd.basis } : {}) : null
+    const pathText = targetText(rd.files && rd.files.entries && rd.files.entries[0] ? rd.files.entries[0] : (rd.target || d.target))
+    const outcome = !r ? chip(ended ? 'no result recorded' : 'awaiting result', ended ? 'warn' : 'info') : failed ? chip('failed', 'error') : chip('completed', 'ok')
+    const cr = (shellMap && c.callId && shellMap[c.callId]) || null
+    const extra = (sh && sh.timedOut ? chip(sh.backgrounded ? 'outlived its timeout' : 'timed out', 'error') : (cr && cr.timedOut ? chip('timed out (Controller record)', 'error') : '')) + (sh && sh.exitCode !== null && sh.exitCode !== undefined ? chip('exit ' + sh.exitCode, failed ? 'error' : 'muted') : '') + (sh && sh.signal ? chip('signal ' + sh.signal, 'error') : '')
+    const rows = [['Tool', c.tool], ['Kind', klass], ['Path (workspace-relative)', pathText], ['Operation', rd.operation], ['Result', r ? (failed ? 'failed' : 'completed') : 'no result recorded'], ['Failure recorded by DSH', rd.failure ? (rd.failure.name || '?') + (rd.failure.code ? ' / ' + rd.failure.code : '') : null],
+      ['Files changed', filesLine(rd.files)], ['Read', rd.read ? 'lines from ' + rd.read.offset + ' (' + rd.read.lineCount + ' of ' + rd.read.totalLines + ' lines)' : null],
+      ['Command', d.shell ? d.shell.commandChars + ' characters · digest ' + d.shell.commandDigest : null], ['Working directory', d.shell && d.shell.workdir ? targetText(d.shell.workdir) : sh && sh.cwd ? targetText(sh.cwd) : null],
+      ['Exit status', sh ? (sh.exitCode !== null && sh.exitCode !== undefined ? sh.exitCode : failed ? 'failed (code not recorded)' : 'no failure marker recorded') : null], ['Timed out', sh && sh.timedOut ? 'yes' : null], ['Signal', sh && sh.signal],
+      ['Exit-status basis', sh ? sh.basis : null], ['Internal tool', c.internalTool ? 'Muse bookkeeping tool: arguments are never shown' : null], ['Process status', sh && sh.jobStatus ? sh.jobStatus + (sh.durationMs !== null && sh.durationMs !== undefined ? ' after ' + sh.durationMs + ' ms' : '') + (sh.endedByHost ? ' (ended by the host after its timeout)' : '') : null], ['Controller record (hash-chained)', cr ? 'shell effect ' + cr.outcome + (cr.isError ? ' · error flag' : '') + (cr.timedOut ? ' · timed out' : '') + (cr.terminatedByController ? ' · ended by the Controller' : '') + ' — ' + cr.source : (d.shell ? 'none joined for this call' : null)], ['Command timeout', sh && sh.timeoutMs ? sh.timeoutMs + ' ms' + (sh.backgrounded ? ' (the command was moved to the background)' : '') : null], ['Output size', rd.outputChars !== undefined ? rd.outputChars + ' characters (text not shown)' : null], ['Argument names', (d.argumentKeys || []).join(', ') || null],
+      ['Turn / step', c.turn !== null && c.turn !== undefined ? 'turn ' + c.turn + ', step ' + c.step : null], ['Execution origin', ORIGIN_CHIP[origin] ? ORIGIN_CHIP[origin][0] : origin]]
+    return '<li class="ev act act--' + (failed ? 'error' : r ? 'ok' : 'pending') + ' ev--nexus sev--' + (failed ? 'error' : r ? 'ok' : 'info') + (c.technical ? ' ev--tech' : '') + '" data-lane="nexus" data-id="' + esc(c.id) + '"' + (c.technical ? ' data-technical="1"' : '') + '><details data-key="act:' + esc(c.id) + '"><summary><time class="ev__time" datetime="' + esc(c.at || '') + '" title="' + esc(c.at || '') + '">' + esc(timeOf(c.at)) + '</time>' + chip(klass, 'lane-nexus', 'lane') + '<span class="ev__title">' + esc(c.tool || 'unrecognized tool') + (pathText ? ' — <span class="mono">' + esc(pathText) + '</span>' : '') + '</span>' + extra + outcome + '</summary><div class="ev__body">' + kv(rows) +
+      (sh && sh.basis ? '<p class="muted">The exit status comes only from the process record DSH wrote for the command (never from the output text, which a command can fake). It is DSH’s own observation, not a Controller record. The command text is never shown.</p>' : '') +
+      '<p class="rec">' + chip('DSH session record · not tamper-evident', 'muted') + ' <code>' + esc(c.id) + '</code>' + (r ? ' → <code>' + esc(r.id) + '</code>' : '') + '</p></div></details></li>'
+  }
+  function singleRowHtml(e, origin) {
+    const d = e.detail || {}
+    let body
+    if (e.kind === 'model-response') { const u = d.usage; body = kv([['Provider route named by the record', (d.provider || '?') + '/' + (d.model || '?')], ['Execution origin', (ORIGIN_CHIP[origin] || ORIGIN_CHIP.unknown)[0]], ['Tool calls requested', d.toolCallCount], ['Usage', u ? 'input ' + u.inputTokens + ' · output ' + u.outputTokens + (u.reasoningTokens ? ' · reasoning ' + u.reasoningTokens : '') + ' — ' + (u.basis === 'synthetic' ? 'SYNTHETIC (test-double counts: not provider usage, not billable)' : u.basis === 'measured' ? 'measured (as the provider reported it)' : 'origin not recorded: not established as provider usage') : null], ['Assistant text', 'not shown']]) }
+    else if (e.kind === 'model-selection') body = kv([['Route named by the record', (d.provider || '?') + '/' + (d.model || '?')], ['Reasoning effort', d.reasoningEffort], ['Execution origin', (ORIGIN_CHIP[origin] || ORIGIN_CHIP.unknown)[0]], ['Note', origin === 'scripted-test-double' ? 'The route is the identity DSH recorded; the answers came from a development test double.' : null]])
+    else body = kv(Object.entries(d).filter(([, v]) => v !== null && v !== undefined && typeof v !== 'object').map(([k, v]) => [k, v]))
+    return '<li class="ev act act--' + esc(e.kind) + ' ev--nexus sev--' + esc(e.severity) + (e.technical ? ' ev--tech' : '') + '" data-lane="nexus" data-id="' + esc(e.id) + '"' + (e.technical ? ' data-technical="1"' : '') + '><details data-key="act:' + esc(e.id) + '"><summary><time class="ev__time" datetime="' + esc(e.at || '') + '">' + esc(timeOf(e.at)) + '</time>' + (e.kind === 'gap' ? chip('gap', 'warn') : e.kind === 'model-response' || e.kind === 'model-selection' ? originChipOf(origin) : '') + '<span class="ev__title">' + esc(e.title) + '</span>' + (e.severity === 'error' ? chip('error', 'error') : '') + '</summary><div class="ev__body">' + body + '<p class="rec">' + chip('DSH session record · not tamper-evident', 'muted') + ' <code>' + esc(e.id) + '</code></p></div></details></li>'
+  }
+  function sessionHtml(s, events, opts, shellMap) {
+    const evs = events.filter((e) => e.sessionId === s.sessionId); const o = originOf(s)
+    const rows = pairActivity(evs); const calls = rows.filter((r) => r.type === 'tool')
+    const failed = calls.filter((r) => r.result && (r.result.failed || r.result.isError)).length; const changed = calls.filter((r) => r.result && r.result.detail && r.result.detail.files).length
+    const ended = evs.some((e) => e.kind === 'turn-end') || s.controllerOutcome === 'succeeded' || s.controllerOutcome === 'failed'
+    const limit = (opts && opts.activityLimit && opts.activityLimit[s.sessionId]) || 200
+    const visible = rows.length > limit ? rows.slice(rows.length - limit) : rows; const hidden = rows.length - visible.length
+    const st = SESSION_STATUS[s.status]
+    const note = s.executorKind === 'nova-complex' ? '<p class="muted">Complex task: one worker session executed the recorded plan. The record does not say which subtask a call served, so activity is not split per subtask.</p>' : ''
+    return '<section class="session" data-session="' + esc(s.sessionId) + '"><header class="session__head"><strong>' + esc(s.worker.label) + '</strong>' + originChipOf(o) + (st ? chip(st[0], st[1]) : '') + (s.controllerOutcome ? chip('Controller: worker ' + s.controllerOutcome, s.controllerOutcome === 'succeeded' ? 'ok' : s.controllerOutcome === 'failed' ? 'error' : 'warn') : '') +
+      '<span class="muted">' + esc(calls.length) + ' tool call(s)' + (failed ? ', ' + failed + ' failed' : '') + (changed ? ', ' + changed + ' with file changes' : '') + ' · session <code>' + esc(short(s.sessionId, 18)) + '</code></span></header>' +
+      '<p class="muted session__origin">' + esc(s.origin && s.origin.summary ? s.origin.summary : '') + ' · ' + esc(s.integrity) + '</p>' + (st && s.reason ? '<p class="session__reason">' + esc(s.reason) + '</p>' : '') + (s.status === 'ok' && s.reason ? '<p class="muted">' + esc(s.reason) + '</p>' : '') + note +
+      (hidden > 0 ? '<button type="button" class="btn" data-activity-more="' + esc(s.sessionId) + '">Show ' + Math.min(200, hidden) + ' earlier of ' + hidden + ' hidden rows</button>' : '') +
+      (visible.length ? '<ol class="events activity">' + visible.map((r) => (r.type === 'tool' ? toolRowHtml(r, o, ended, shellMap) : singleRowHtml(r.event, o))).join('') + '</ol>' : (s.status === 'ok' ? '<p class="muted">No activity has been recorded for this session yet.</p>' : '')) + '</section>'
+  }
+  function renderActivity(stage, model, opts) {
+    const sessions = (model.activitySessions || []).filter((s) => s.stage === stage.id)
+    if (!sessions.length) return ''
+    const parallel = sessions.length > 1
+    return '<div class="activity-block" data-activity-stage="' + esc(stage.id) + '"><h4 class="activity-title">Agent activity <span class="muted">— reported by the DSH session record; supplementary to the Controller records above, which stay authoritative</span></h4>' +
+      (parallel ? '<div class="workers" aria-label="Worker activity streams">' + sessions.map((s) => sessionHtml(s, model.activity || [], opts, model.activityShell)).join('') + '</div>' : sessions.map((s) => sessionHtml(s, model.activity || [], opts, model.activityShell)).join('')) + '</div>'
+  }
+  /** Token usage by execution origin, from the recorded model responses only: synthetic (test double), measured (provider) or unestablished. */
+  function renderUsage(model) {
+    const rows = (model.activity || []).filter((e) => e.kind === 'model-response' && e.detail && e.detail.usage); if (!rows.length) return ''
+    const by = {}; for (const e of rows) { const b = e.detail.usage.basis || 'unknown'; const x = by[b] || (by[b] = { responses: 0, input: 0, output: 0 }); x.responses += 1; x.input += e.detail.usage.inputTokens || 0; x.output += e.detail.usage.outputTokens || 0 }
+    const label = { synthetic: ['Synthetic (scripted test double)', 'warn', 'Artificial counts: not provider usage and not billable.'], measured: ['Measured (provider)', 'ok', 'As the provider reported it through DSH.'], unknown: ['Not established (origin not recorded)', 'muted', 'Not shown as provider usage.'] }
+    return '<h4>Usage by execution origin</h4><table class="tbl"><thead><tr><th>Origin</th><th>Responses</th><th>Input</th><th>Output</th><th></th></tr></thead><tbody>' + Object.keys(by).sort().map((b) => '<tr><td>' + chip((label[b] || label.unknown)[0], (label[b] || label.unknown)[1]) + '</td><td>' + esc(by[b].responses) + '</td><td>' + esc(by[b].input) + '</td><td>' + esc(by[b].output) + '</td><td class="muted">' + esc((label[b] || label.unknown)[2]) + '</td></tr>').join('') + '</tbody></table>'
+  }
+  /** The evidence a user can export: the Controller timeline and the DSH activity, each with its trust class, plus the execution origin of every session. Pure; the caller adds the time. */
+  function exportEvidence(model, exportedAt) {
+    return { schema: 'nexus.timeline-evidence/1', exportedAt: exportedAt || null, subject: model.subject, note: 'Controller records are hash-chained and authoritative. DSH session activity is supplementary, not tamper-evident, and carries each session\'s execution origin.',
+      controller: { events: model.events, stages: model.stages, summary: model.summary },
+      activity: { trust: 'dsh-session-record', integrity: model.activityIntegrity, controllerShellRecords: model.activityShell || {}, sessions: model.activitySessions, events: model.activity, cursor: model.activityCursor, complete: !model.activityTruncated } }
+  }
+
+  function renderStage(stage, events, opts, model) {
     const evs = events.filter((e) => e.stage === stage.id)
     const workers = [...new Set(evs.map((e) => e.worker).filter((w) => w && w !== 'engineer'))]
     const lanes = workers.length > 1
@@ -98,7 +192,7 @@
     return '<section class="stage stage--' + esc(stage.lane) + ' status--' + esc(stage.status) + '" data-stage="' + esc(stage.id) + '"><details data-key="stage:' + esc(stage.id) + '"' + (opts && opts.openAll ? ' open' : stage.status === 'completed' ? '' : ' open') + '>' +
       '<summary><span class="stage__lane">' + esc(LANES[stage.lane] || stage.lane) + '</span><span class="stage__label">' + esc(stage.label) + '</span>' + chip(stage.status, STATUS[stage.status] || 'muted') +
       '<span class="stage__meta">' + esc(stage.eventCount - tech) + ' events' + (tech ? ' + ' + esc(tech) + ' technical' : '') + (stage.firstAt ? ' · ' + esc(timeOf(stage.firstAt)) + '–' + esc(timeOf(stage.lastAt)) : '') + '</span></summary>' +
-      '<div class="stage__body">' + agentStrip(evs) + '<ol class="events">' + mainEvents.map(renderEvent).join('') + '</ol>' + workerHtml + '</div></details></section>'
+      '<div class="stage__body">' + agentStrip(evs) + '<ol class="events">' + mainEvents.map(renderEvent).join('') + '</ol>' + workerHtml + (model ? renderActivity(stage, model, opts) : '') + '</div></details></section>'
   }
 
   function renderSummary(model) {
@@ -122,7 +216,14 @@
     const retests = (s.retests || []).length ? '<h4>Retests</h4><table class="tbl"><thead><tr><th>Retest</th><th>Outcome</th><th>Verdicts</th></tr></thead><tbody>' + s.retests.map((t) => '<tr><td class="mono">' + esc(short(t.retestKey, 20)) + '</td><td>' + esc(t.outcome || 'pending') + '</td><td>' + esc((t.verdicts || []).map((v) => v.verdict).join(', ') || '—') + '</td></tr>').join('') + '</tbody></table>' : ''
     const attention = [...(s.driver && ['held', 'blocked', 'failed', 'refused'].includes(s.driver.outcome) ? ['Controller ' + s.driver.outcome + (s.driver.code ? ' (' + s.driver.code + ')' : '') + ': ' + s.driver.message] : []), ...(s.escalations || []).map((e) => 'Operator decision required: ' + e.code + (e.reason ? ' — ' + e.reason : '')), ...(s.holds || []).map((h) => 'Verification held: ' + h.reason), ...(s.tasks || []).filter((t) => t.state === 'held').map((t) => 'Task ' + short(t.taskId, 14) + ' is held' + (t.hold && t.hold.reason ? ': ' + t.hold.reason : ''))]
     const problems = (s.problems || []).length ? '<div class="alert alert--error"><strong>History problems</strong>' + list(s.problems.map((p) => p.source + ': ' + p.problem + (p.detail ? ' — ' + p.detail : ''))) + '</div>' : ''
-    return '<section class="summary" aria-label="Final summary"><h2>Final summary ' + chip(label, tone) + '</h2>' + problems + decisionHtml + (attention.length ? '<div class="alert alert--warn"><strong>Needs attention</strong>' + list(attention) + '</div>' : '') + '<div class="grid2"><div>' + checks + repairs + retests + '</div><div>' + unresolved_ + acks + '</div></div></section>'
+    return '<section class="summary" aria-label="Final summary"><h2>Final summary ' + chip(label, tone) + '</h2>' + problems + decisionHtml + (attention.length ? '<div class="alert alert--warn"><strong>Needs attention</strong>' + list(attention) + '</div>' : '') + '<div class="grid2"><div>' + checks + repairs + retests + renderUsage(model) + '</div><div>' + unresolved_ + acks + '</div></div></section>'
+  }
+
+  function originSummaryChip(model) {
+    const set = [...new Set((model.activitySessions || []).map(originOf))]
+    if (!set.length) return ''
+    if (set.length === 1) { const c = ORIGIN_CHIP[set[0]] || ORIGIN_CHIP.unknown; return chip('Execution: ' + c[0], c[1], 'big') }
+    return chip('Execution: mixed origins (' + set.map((o) => (ORIGIN_CHIP[o] || ORIGIN_CHIP.unknown)[0]).join(', ') + ')', 'warn', 'big')
   }
 
   function renderHeader(model) {
@@ -130,7 +231,7 @@
     const [label, tone] = OUTCOME[s.outcome] || [s.outcome || 'unknown', 'muted']
     const st = s.strategy
     return '<header class="runhead"><div class="runhead__title"><p class="eyebrow">Nexus Nova · ' + esc(model.subject && model.subject.kind === 'feature' ? 'feature ' + short(model.subject.featureId, 22) : 'task ' + short(model.subject && model.subject.taskId, 22)) + '</p><h1>' + esc(first ? clip(first.detail.prompt, 160) : 'Execution') + '</h1></div>' +
-      '<div class="runhead__chips">' + (s.driver && ['held', 'blocked'].includes(s.driver.outcome) && model.subject && model.subject.kind === 'feature' ? '<button type="button" class="btn" data-resume title="Re-evaluate this lifecycle from its authoritative state (never a new execution)">Resume lifecycle</button>' : '') + (st ? '<details class="strategy" data-key="strategy"><summary>' + chip('Strategy: ' + st.strategy + (st.forced ? ' (forced)' : ' (automatic)'), 'lane-nexus') + '</summary><div class="popover"><h5>Authoritative rationale</h5>' + list(st.rationale, 'rationale') + '<p class="muted">Policy ' + esc(st.policyVersion) + ' · executor ' + esc(st.executorKind) + '</p></div></details>' : chip('Strategy: not recorded', 'muted')) + chip('Controller: ' + label, tone, 'big') + '</div></header>'
+      '<div class="runhead__chips">' + (s.driver && ['held', 'blocked'].includes(s.driver.outcome) && model.subject && model.subject.kind === 'feature' ? '<button type="button" class="btn" data-resume title="Re-evaluate this lifecycle from its authoritative state (never a new execution)">Resume lifecycle</button>' : '') + (st ? '<details class="strategy" data-key="strategy"><summary>' + chip('Strategy: ' + st.strategy + (st.forced ? ' (forced)' : ' (automatic)'), 'lane-nexus') + '</summary><div class="popover"><h5>Authoritative rationale</h5>' + list(st.rationale, 'rationale') + '<p class="muted">Policy ' + esc(st.policyVersion) + ' · executor ' + esc(st.executorKind) + '</p></div></details>' : chip('Strategy: not recorded', 'muted')) + originSummaryChip(model) + chip('Controller: ' + label, tone, 'big') + '</div></header>'
   }
 
   function renderRun(model, opts) {
@@ -139,9 +240,9 @@
     const order = [...stages.filter((x) => x.kind !== 'controller'), ...stages.filter((x) => x.kind === 'controller')]
     const nTech = evs.filter((e) => e.technical).length
     return renderHeader(model) +
-      '<div class="toolbar" role="toolbar" aria-label="Timeline filters"><span class="muted">Show</span>' + ['nexus', 'sentry', 'repair', 'controller'].map((l) => '<label class="filter filter--' + l + '"><input type="checkbox" data-filter-lane="' + l + '" checked> ' + LANES[l] + '</label>').join('') + '<label class="filter"><input type="checkbox" data-filter-technical> Technical records (' + nTech + ')</label><button type="button" data-expand-all>Expand all</button><button type="button" data-collapse-all>Collapse all</button></div>' +
+      '<div class="toolbar" role="toolbar" aria-label="Timeline filters"><span class="muted">Show</span>' + ['nexus', 'sentry', 'repair', 'controller'].map((l) => '<label class="filter filter--' + l + '"><input type="checkbox" data-filter-lane="' + l + '" checked> ' + LANES[l] + '</label>').join('') + '<label class="filter"><input type="checkbox" data-filter-technical> Technical records (' + nTech + ')</label><button type="button" data-expand-all>Expand all</button><button type="button" data-collapse-all>Collapse all</button><button type="button" data-export-evidence title="Download the Controller timeline and the DSH activity, each with its trust class and execution origin">Export evidence (JSON)</button></div>' +
       '<div class="legend" aria-hidden="true">' + Object.entries(LANES).map(([k, v]) => chip(v, 'lane-' + k, 'lane')).join('') + '<span class="muted">⇄ handoff between Sentry and Nexus</span></div>' +
-      '<main class="timeline" aria-label="Execution timeline">' + (order.length ? order.map((s) => renderStage(s, evs, opts)).join('') : '<p class="muted">No execution has been recorded yet.</p>') + '</main>' + renderSummary(model)
+      '<main class="timeline" aria-label="Execution timeline">' + (order.length ? order.map((s) => renderStage(s, evs, opts, model)).join('') : '<p class="muted">No execution has been recorded yet.</p>') + '</main>' + renderSummary(model)
   }
 
   /**
@@ -178,6 +279,7 @@
   /** The notice every Nova page carries when the host reports a development activation (hello.novaActivation): scripted model, not for production; or why a requested one was refused. */
   function renderActivation(a) {
     if (!a || typeof a !== 'object') return ''
+    if (a.active === true && a.mode === 'provider') return '<div class="alert alert--warn" data-activation="active"><strong>Development activation (provider mode).</strong> The worker and the independent reviewer run on the <strong>real provider route</strong> (paid inference, authorized by the owner); the strategy classifier is a scripted double (always Simple) and the QA runtime is a deterministic test double. Not for production' + (a.expiresAt ? ' · expires ' + esc(a.expiresAt) : '') + '.</div>'
     if (a.active === true) return '<div class="alert alert--warn" data-activation="active"><strong>Development activation.</strong> This host runs Nexus Nova in <strong>' + esc(a.mode) + '</strong> mode (scenario <strong>' + esc(a.scenario) + '</strong>): the model is scripted and the QA runtime is a deterministic test double. No provider is called. Not for production' + (a.expiresAt ? ' · expires ' + esc(a.expiresAt) : '') + '.</div>'
     return '<div class="alert alert--error" data-activation="refused"><strong>Development activation refused.</strong> Reason: ' + esc(a.reason) + '. Nothing was enabled.</div>'
   }
@@ -189,5 +291,5 @@
         : '<div class="alert alert--warn"><strong>Nexus Nova is not enabled on this host.</strong> ' + esc(nova && nova.reason ? nova.reason : nova && nova.enabled ? 'The Nova Foundation is enabled but the trusted host has not attached the Controller-owned lifecycle, so a task cannot be submitted from here. Existing executions below stay readable.' : 'The trusted host has not enabled the Nova Foundation, so submission is unavailable. Enabling it is a trusted-host composition (options.nova.enabled and the lifecycle manager), never a UI setting; a development activation exists only in the dev harness (ui/nexus-controller/tools/nova-dashboard-dev.cjs). Existing executions below stay readable.') + '</div>') + '</section>'
   }
 
-  return { esc, merge, isTerminal, renderRun, renderGate, renderActivation, renderIndex, renderEvent, renderStage, renderSummary, renderHeader, renderNewTask, detailHtml, OUTCOME, LANES }
+  return { esc, merge, isTerminal, renderRun, renderGate, renderActivation, renderIndex, renderEvent, renderStage, renderActivity, renderUsage, pairActivity, exportEvidence, originOf, renderSummary, renderHeader, renderNewTask, detailHtml, OUTCOME, LANES }
 })

@@ -16,6 +16,7 @@ const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
 
 const sourceRoot = path.resolve(__dirname, '..')
+const ND = require('../ui/nexus-controller/lib/nova-dashboard-core.cjs')
 const activationModule = require('../config/nexus/nova-activation.cjs')
 const controllerModule = require('../config/nexus/controller.cjs')
 const { localOwnerPrincipal } = require('../config/nexus/task-api.cjs')
@@ -240,8 +241,27 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
     assert.ok(!/sentry/i.test(fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'task-api.cjs'), 'utf8')), 'the Task API stays free of the word that names the QA product')
     const composition = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
     assert.ok(/ctx\.on\('llm\/stream'.*prepend/.test(composition) && /if \(!info\) return next\(\)/.test(composition), 'the scripted model intercepts only sessions the composition created')
-    assert.ok(!/process\.env\.[A-Z_]*(KEY|TOKEN|SECRET)/.test(composition), 'the composition reads no credential')
+    const envReads = composition.match(/process\.env\.[A-Z_]+/g) || []
+    assert.ok(envReads.every((r) => r === 'process.env.OPENCODE_API_KEY' || r === 'process.env.PATH'), 'the composition reads exactly one credential, by name, and only for the provider mode (PATH is the only other variable): ' + [...new Set(envReads)].join(', '))
+    assert.ok(composition.includes('providerMode') && /if \(providerMode && !process\.env\.OPENCODE_API_KEY\) throw/.test(composition), 'the scripted mode never touches it and provider mode refuses to load without it')
+    assert.ok(!/(^|[^.\w])log\([^)]*OPENCODE_API_KEY|JSON\.stringify\([^)]*process\.env|`[^`]*\$\{[^}]*OPENCODE_API_KEY|\+\s*process\.env\.OPENCODE_API_KEY/.test(composition), 'the key is never logged, concatenated or serialized')
     pass('7. static guards: no literal `enabled: true` in the host plugin, the dev composition is unreachable from the shipped graph, scripted model limited to its own sessions, no credential read')
+  }
+
+  // ── 8. provider mode: accepted only as an explicit, bound, expiring activation; the composition refuses to load without the key and never starts the scripted worker ─────────────────
+  {
+    const dataRoot = path.join(scratch, 'prov-data'); fs.mkdirSync(dataRoot, { recursive: true })
+    const made = activationModule.writeActivation({ installRoot: sourceRoot, dataRoot, scenario: 'clean', mode: 'provider', now: NOW, outFile: path.join(scratch, 'prov.json') })
+    const r = resolve({ [activationModule.ENV_VAR]: made.file }, dataRoot); assert.equal(r.active, true); assert.equal(r.summary.mode, 'provider'); assert.equal(r.summary.notForProduction, true)
+    assert.equal(resolve({ [activationModule.ENV_VAR]: made.file, NODE_ENV: 'production' }, dataRoot).reason, 'production-environment', 'production refuses a provider activation too')
+    const saved = process.env.OPENCODE_API_KEY; delete process.env.OPENCODE_API_KEY
+    try {
+      assert.throws(() => activationModule.loadComposition(r).compose({ ctx: { on() { throw new Error('must not register anything before refusing') }, get() {} }, installRoot: sourceRoot, dataRoot, activation: r, log() {} }), /no OPENCODE_API_KEY/, 'without the key in the host environment the composition refuses to load')
+    } finally { if (saved !== undefined) process.env.OPENCODE_API_KEY = saved }
+    assert.equal(activationModule.describe(r).mode, 'provider')
+    assert.ok(ND.renderActivation(activationModule.describe(r)).includes('real provider route'), 'the page says plainly that the worker and reviewer are real in provider mode'); assert.ok(!/No provider is called/.test(ND.renderActivation(activationModule.describe(r))))
+    assert.match(ND.renderActivation({ active: true, mode: 'scripted', scenario: 'tools' }), /No provider is called/)
+    pass('8. provider mode: an explicit, bound, expiring activation; production refuses it; the composition refuses to load without the key (nothing registered); the page states real worker/reviewer vs scripted classifier and QA runtime')
   }
 
   console.log(`NexusNovaActivation: ${passed} assertion groups passed.`)

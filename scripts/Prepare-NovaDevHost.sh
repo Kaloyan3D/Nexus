@@ -7,7 +7,9 @@
 #   scripts/Prepare-NovaDevHost.sh <dest-dir> [donor-install-root]
 #
 # Then:  <dest-dir>/start.sh   (starts the host; Nova stays OFF)
-#        <dest-dir>/start.sh --nova [clean|defect|speculative]   (writes a fresh expiring activation for THIS data root and starts with it)
+#        <dest-dir>/start.sh --nova [clean|defect|speculative|tools]   (writes a fresh expiring SCRIPTED activation for THIS data root and starts with it)
+#        <dest-dir>/start.sh --nova-provider   (PROVIDER mode, owner-authorized paid inference: the worker and the reviewer use the real OpenCode Go route. The key is read BY NAME
+#                                               (OPENCODE_API_KEY) from NOVA_DEV_KEY_ENV_FILE, default ~/Projects/Nexus/.env, handed to the host process only, never printed or written)
 #        <dest-dir>/stop.sh    (stops only the host recorded in its own pid file)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,7 +27,7 @@ NODE="$DONOR/runtime/node/bin/node"; PWSH="$DONOR/runtime/pwsh/pwsh"
 touch "$DEST/.nova-dev-host"; ROOT="$DEST/root"; rm -rf "$ROOT"; mkdir -p "$ROOT" "$DEST/home" "$DEST/tmp"
 ln -s "$DONOR/app" "$ROOT/app"; ln -s "$DONOR/runtime" "$ROOT/runtime"
 for d in config scripts bin ui skills; do cp -R "$SRC/$d" "$ROOT/$d"; done
-mkdir -p "$ROOT/tests/lib" "$ROOT/docs"; cp "$SRC/tests/lib/FakeSentryCli.cjs" "$ROOT/tests/lib/"
+mkdir -p "$ROOT/tests/lib" "$ROOT/docs"; cp "$SRC/tests/lib/FakeSentryCli.cjs" "$SRC/tests/lib/ResponsesTransport.cjs" "$ROOT/tests/lib/"
 cp "$SRC/setup.sh" "$SRC/README.md" "$ROOT/" 2>/dev/null || true
 # data: only the donor's static configuration; never sessions, logs, state, credentials or any Nexus execution record
 mkdir -p "$ROOT/data/routing"
@@ -43,7 +45,7 @@ cat > "$DEST/start.sh" <<EOS
 #!/bin/sh
 # Start the isolated Nexus Nova development host on port $PORT. \`--nova [scenario]\` writes a fresh activation bound to THIS data root.
 set -eu
-T="$DEST"; ROOT="\$T/root"
+T="$DEST"; ROOT="\$T/root"; REAL_HOME="\$HOME"
 export HOME="\$T/home" TMPDIR="\$T/tmp" AIH_INSTALL_ROOT="\$ROOT" DSH_HOME="\$ROOT/data" AIH_HOST_APP="\$ROOT/app" AIH_PORT=$PORT
 export AIH_OAUTH_BASE_URL="http://127.0.0.1:10599/v1" DEEPSEEK_API_KEY="nx-dev-placeholder-not-a-real-key"
 export NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost AIH_PWSH_HOST="$PWSH"
@@ -52,6 +54,14 @@ if [ -f "\$T/pid" ] && kill -0 "\$(cat "\$T/pid")" 2>/dev/null; then echo "alrea
 if [ "\${1:-}" = "--nova" ]; then
   "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --scenario="\${2:-defect}" --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json"; echo "Nova development activation: scenario \${2:-defect} (expires in 24 h)"
+elif [ "\${1:-}" = "--nova-provider" ]; then
+  KEYFILE="\${NOVA_DEV_KEY_ENV_FILE:-\$REAL_HOME/Projects/Nexus/.env}"
+  KEY=\$(sed -n 's/^OPENCODE_API_KEY=//p' "\$KEYFILE" 2>/dev/null | head -n 1); KEY=\${KEY#\"}; KEY=\${KEY%\"}
+  [ -n "\$KEY" ] || { echo "no OPENCODE_API_KEY in \$KEYFILE: nothing started" >&2; exit 1; }
+  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=provider --scenario=clean --out="\$T/nova-dev-activation.json" >/dev/null
+  export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json" OPENCODE_API_KEY="\$KEY"
+  unset NODE_USE_ENV_PROXY HTTPS_PROXY HTTP_PROXY NO_PROXY KEY
+  echo "Nova development activation: PROVIDER mode (worker + reviewer on the real OpenCode Go route; expires in 24 h)"
 else echo "Nova stays OFF (no activation)"; fi
 cd "\$ROOT/data"
 nohup "$NODE" "\$ROOT/app/node_modules/@deepseek-ai/dsh/lib/bin.js" web --no-open --port $PORT > "\$T/dsh.out.log" 2> "\$T/dsh.err.log" &

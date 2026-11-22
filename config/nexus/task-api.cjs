@@ -836,14 +836,28 @@ function createTaskApi(options) {
    *   { taskId }                  the task's lifecycle (the whole feature when a ledger registered the task)
    *   { featureId }               the whole feature: every task journal it registered + its ledger
    *   + after: { <source>: seq }  only events newer than the client's per-source cursor (stages and summary are always complete)
+   *   + activity: true            ALSO project the DSH session records of the sessions the task's own journal links (session-activity.cjs): supplementary,
+   *                               observational, trust `dsh-session-record`; bounded by `activityLimit` and resumable with `activityAfter: { "session:<id>": seq }`.
+   *                               Session ids come only from the verified journal, never from this request.
    */
+  let activityReader = null
+  const activityReaderOf = () => {
+    if (activityReader) return activityReader
+    if (typeof core.sessionRecords !== 'function') return null
+    activityReader = require('./session-activity.cjs').createSessionActivityReader({ persistence: core.sessionRecords, dataRoot: core.dataRoot, authorizeWorkspace: typeof core.workspaceAuthorizer === 'function' ? core.workspaceAuthorizer : undefined })
+    return activityReader
+  }
   const timelineRecords = require('./execution-records.cjs')
   const timelineProjection = require('./nova-timeline.cjs')
   async function novaTimeline(principal, input) {
     const denied = authorize(principal, 'novaTimeline'); if (denied) return denied
     metrics.reads += 1
     const q = input === undefined ? {} : input
-    if (!strictFields(q, ['taskId', 'featureId', 'after'])) return fail('USAGE', 'novaTimeline accepts taskId, featureId and after only.')
+    if (!strictFields(q, ['taskId', 'featureId', 'after', 'activity', 'activityAfter', 'activityLimit'])) return fail('USAGE', 'novaTimeline accepts taskId, featureId, after, activity, activityAfter and activityLimit only.')
+    if (q.activity !== undefined && typeof q.activity !== 'boolean') return fail('USAGE', 'activity must be a boolean.')
+    if ((q.activityAfter !== undefined || q.activityLimit !== undefined) && q.activity !== true) return fail('USAGE', 'activityAfter and activityLimit need activity: true.')
+    if (q.activityLimit !== undefined && !(Number.isInteger(q.activityLimit) && q.activityLimit >= 1 && q.activityLimit <= 1000)) return fail('USAGE', 'activityLimit must be an integer from 1 to 1000.')
+    if (q.activityAfter !== undefined && !(q.activityAfter && typeof q.activityAfter === 'object' && !Array.isArray(q.activityAfter) && Object.keys(q.activityAfter).length <= 64 && Object.entries(q.activityAfter).every(([k, v]) => /^session:nova_[0-9a-f]{32}$/.test(k) && Number.isInteger(v) && v >= -1 && v < 1e12))) return fail('USAGE', 'activityAfter must map "session:<nova session id>" to an integer seq (-1 or more).')
     if (q.taskId !== undefined && !NOVA_TASK_ID.test(String(q.taskId))) return fail('USAGE', 'taskId must be a Nova task id.')
     if (q.featureId !== undefined && !/^ft_[0-9a-f]{12,40}$/.test(String(q.featureId))) return fail('USAGE', 'featureId must be a feature id.')
     if (q.taskId !== undefined && q.featureId !== undefined) return fail('USAGE', 'give a taskId or a featureId, not both.')
@@ -879,9 +893,19 @@ function createTaskApi(options) {
       if (!j.ok && j.problem === 'not-found') return fail('NOT_FOUND', 'No such task.')
       journals[viaTask] = j
     }
-    const model = P.project({ journals, ledgers, lifecycles })
+    let model = P.project({ journals, ledgers, lifecycles })
     const cursor = P.cursorOf(model.events)
-    return ok({ subject: featureId ? { kind: 'feature', featureId, viaTask } : { kind: 'task', taskId: viaTask }, schema: model.schema, cursor, eventCount: model.events.length, events: P.eventsAfter(model.events, q.after), stages: model.stages, summary: model.summary })
+    let activityPart = {}
+    if (q.activity === true) {
+      // Supplementary DSH session activity. Read-only: the reader opens DSH persistence READ handles only; it never writes, flushes, resumes or settles anything.
+      const activityModule = require('./session-activity.cjs')
+      const links = activityModule.linksFromJournals(journals).filter((l) => !(principal && principal.kind === 'local-owner' && l.principalId && l.principalId !== OWNER_PRINCIPAL_ID))
+      const reader = activityReaderOf()
+      const activity = reader ? await reader.read(links, { after: q.activityAfter, limit: q.activityLimit }) : { schema: activityModule.SCHEMA, trust: activityModule.TRUST, integrity: activityModule.INTEGRITY, sessions: [], events: [], cursor: {}, truncated: false, unavailable: 'DSH session persistence is not available on this host' }
+      model = P.mergeActivity(model, activity, links, activityModule.shellEffectsFromJournals(journals))
+      activityPart = { activityShell: model.activityShell, activity: model.activity, activitySessions: model.activitySessions, activityCursor: model.activityCursor, activityTruncated: model.activityTruncated, activityTrust: model.activityTrust, activityIntegrity: model.activityIntegrity, ...(activity.unavailable ? { activityUnavailable: activity.unavailable } : {}) }
+    }
+    return ok({ subject: featureId ? { kind: 'feature', featureId, viaTask } : { kind: 'task', taskId: viaTask }, schema: model.schema, cursor, eventCount: model.events.length, events: P.eventsAfter(model.events, q.after), stages: model.stages, summary: model.summary, ...activityPart })
   }
 
   // ── Controller-owned lifecycle (nova-lifecycle.cjs): these operations only DELEGATE to the manager the trusted host attached; they never accept, verify or

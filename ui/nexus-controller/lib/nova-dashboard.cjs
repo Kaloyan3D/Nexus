@@ -65,6 +65,9 @@ a{color:var(--nexus)}code,.mono{font-family:var(--mono);font-size:12px;word-brea
 .src{margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.5}.src__path{display:block;color:var(--muted);margin-bottom:4px}.src__ln{display:block;white-space:pre}.src__ln b{color:var(--muted);display:inline-block;min-width:30px;font-weight:400}.src__ln--hit{background:#f8717122;border-left:3px solid var(--error);margin-left:-8px;padding-left:5px}
 .gate fieldset{min-width:0;max-width:100%}.gate,.gate *{overflow-wrap:anywhere}.gate select{max-width:100%}.fgroup{list-style:none;padding-left:0}.fgroup li{margin:3px 0}
 .rationale li{margin:2px 0}ul.mono,ul.assigned,ul.unresolved,ul.acks{padding-left:18px}
+.activity-block{margin-top:14px;border-top:1px dashed var(--line);padding-top:8px}.activity-title{margin:0 0 8px;font-size:13px;color:var(--nexus)}.activity-title .muted{font-weight:400;font-size:12px}
+.session{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--panel2)}.session__head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.session__head .muted{margin-left:auto;font-size:12px}.session__origin{margin:4px 0;font-size:12px}.session__reason{margin:4px 0;color:var(--warn)}
+.act--error{border-left-color:var(--error);background:#f8717112}.act--error .ev__title{color:var(--error)}.act--ok{border-left-color:var(--ok)}.act--pending{border-left-color:var(--info)}.act--gap{border-left-color:var(--warn);background:#fbbf2412}.chip.origin{font-weight:600}
 @media (max-width:640px){#app{padding:0 12px 60px}.ev__time{min-width:0}.stage__meta{margin-left:0}}
 `
 
@@ -72,7 +75,7 @@ const APP_JS = `(function () {
   'use strict'
   var ND = window.NovaDashboard
   var app = document.getElementById('app'), main = document.getElementById('main'), gateEl = document.getElementById('gate'), activationEl = document.getElementById('activation'), banner = document.getElementById('banner'), live = document.getElementById('live')
-  var S = { view: null, model: null, cursor: null, sig: null, gateSig: null, timer: null, failures: 0, token: 0, userOpen: {}, hello: null }
+  var S = { view: null, model: null, cursor: null, actCursor: null, actLimit: {}, sig: null, gateSig: null, timer: null, failures: 0, token: 0, userOpen: {}, hello: null }
   function rid() { return 'ui-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
   function call(op, input) {
     return fetch('/nexus/tasks/v1/' + op, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ schemaVersion: 1, requestId: rid(), input: input || {} }) })
@@ -94,6 +97,11 @@ const APP_JS = `(function () {
     var t = e.target
     if (t.matches && t.matches('[data-expand-all]')) Array.prototype.forEach.call(main.querySelectorAll('.stage > details'), function (d) { d.open = true })
     if (t.matches && t.matches('[data-resume]') && S.view && S.view.kind === 'feature') call('novaLifecycleResume', { featureId: S.view.id }).then(function (r) { say(r.ok ? '' : r.error.code + ': ' + r.error.message); clearTimeout(S.timer); tick() })
+    if (t.matches && t.matches('[data-activity-more]') && S.model) { var sid = t.getAttribute('data-activity-more'); S.actLimit[sid] = (S.actLimit[sid] || 200) + 200; S.sig = null; draw(ND.renderRun(S.model, { activityLimit: S.actLimit })) }
+    if (t.matches && t.matches('[data-export-evidence]') && S.model) {
+      var blob = new Blob([JSON.stringify(ND.exportEvidence(S.model, new Date().toISOString()), null, 2)], { type: 'application/json' }), a = document.createElement('a')
+      a.href = URL.createObjectURL(blob); a.download = 'nexus-nova-evidence-' + (S.view ? S.view.id : 'index') + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href) }, 1000)
+    }
     if (t.matches && t.matches('[data-collapse-all]')) Array.prototype.forEach.call(main.querySelectorAll('.stage > details'), function (d) { d.open = false })
   })
   function filterState() { var f = { lanes: {}, tech: false }; Array.prototype.forEach.call(main.querySelectorAll('[data-filter-lane]'), function (c) { f.lanes[c.getAttribute('data-filter-lane')] = c.checked }); var t = main.querySelector('[data-filter-technical]'); f.tech = !!(t && t.checked); return f }
@@ -146,16 +154,17 @@ const APP_JS = `(function () {
     if (!view || view.kind === 'index') return loadIndex(token)
     var input = view.kind === 'feature' ? { featureId: view.id } : { taskId: view.id }
     if (S.cursor) input.after = S.cursor
+    input.activity = true; input.activityLimit = 300; if (S.actCursor) input.activityAfter = S.actCursor
     call('novaTimeline', input).then(function (r) {
       if (token !== S.token) return
       if (!r.ok) { say((r.error && r.error.code) + ': ' + (r.error && r.error.message)); setLive('retry', 'not available'); return schedule(8000) }
       S.failures = 0; say('')
-      S.model = ND.merge(S.model, r.data); S.cursor = S.model.cursor
-      var sig = JSON.stringify([S.model.eventCount, S.model.stages, S.model.summary]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderRun(S.model)) }
+      S.model = ND.merge(S.model, r.data); S.cursor = S.model.cursor; S.actCursor = S.model.activityCursor
+      var sig = JSON.stringify([S.model.eventCount, S.model.stages, S.model.summary, S.model.activity.length, S.model.activitySessions.map(function (x) { return [x.sessionId, x.status, x.nextSeq, x.eventCount, x.reason, x.origin && x.origin.state] }), S.model.activityUnavailable]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderRun(S.model, { activityLimit: S.actLimit })) }
       var term = ND.isTerminal(S.model.summary)
       if (S.view.kind === 'feature') refreshGate(token, S.model.summary.pendingDecision)
       setLive(term ? 'idle' : 'live', term ? 'Finished · history preserved' : 'Live · updated ' + new Date().toLocaleTimeString())
-      schedule(term ? 20000 : 1500)
+      schedule(S.model.activityTruncated ? 60 : term ? 20000 : 1500)   // more recorded activity is waiting: page through it at once (bounded per request)
     }).catch(function () { if (token !== S.token) return; S.failures += 1; say('Connection lost — showing the last known history; retrying…'); setLive('retry', 'reconnecting'); schedule(Math.min(30000, 1500 * Math.pow(2, S.failures))) })
   }
   function loadIndex(token) {
@@ -179,7 +188,7 @@ const APP_JS = `(function () {
       location.hash = '#/feature/' + s.data.featureId
     }).catch(function (err) { out.textContent = 'Request failed: ' + err.message; b.disabled = false })
   })
-  function route() { clearTimeout(S.timer); S.token += 1; S.view = parse(); S.model = null; S.cursor = null; S.sig = null; S.failures = 0; main.textContent = 'Loading…'; setGateNow(); tick() }
+  function route() { clearTimeout(S.timer); S.token += 1; S.view = parse(); S.model = null; S.cursor = null; S.actCursor = null; S.actLimit = {}; S.sig = null; S.failures = 0; main.textContent = 'Loading…'; setGateNow(); tick() }
   function setGateNow() { S.gateSig = null; gateEl.innerHTML = '' }
   window.addEventListener('hashchange', route)
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearTimeout(S.timer); tick() } })

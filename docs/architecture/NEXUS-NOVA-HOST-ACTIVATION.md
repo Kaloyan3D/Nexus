@@ -81,3 +81,14 @@ Not run: Windows/PowerShell harness (the new suite is registered in `scripts/Tes
 ## 8. State left behind
 
 The isolated development host `~/Nexus-Nova-DevHost` (port 3091, activation scenario `defect`, expires 24 h after start) may still be running; stop it with `~/Nexus-Nova-DevHost/stop.sh`. It holds two features (one accepted, one waiting at an operator gate) and its own data root; nothing of the real Nexus on port 3080 was touched.
+
+## 9. Provider mode (added with the durable-activity milestone)
+
+The activation record's `mode` now accepts `provider` besides `scripted`. It exists for owner-authorized paid development runs: the **worker** runs on its real DSH route (the composition does not intercept it) and the **independent reviewer** on the real provider; the strategy classifier stays the scripted double (it always answers Simple: only Simple is wired) and the QA runtime stays the deterministic fake. The page says exactly this.
+
+- Launch: `<dest>/start.sh --nova-provider` reads `OPENCODE_API_KEY` **by name** from `NOVA_DEV_KEY_ENV_FILE` (default `~/Projects/Nexus/.env`), hands it to the host process only, never prints or writes it, and starts without the dead proxy (the scripted launch keeps it). Without the key nothing starts; a composition loaded without the key in the host environment refuses (`no OPENCODE_API_KEY`) before registering anything.
+- Everything else about the activation is unchanged: explicit, bound to the install and data roots, expiring, digest-pinned, refused under `NODE_ENV=production`.
+- The composition reads exactly one credential name, only in this mode, never logs or concatenates it (static guard in `NexusNovaActivation` group 7); group 8 tests acceptance, production refusal and the no-key refusal.
+- Worker sessions get a durable origin record `provider` (usage `measured`); scripted sessions get `scripted-test-double` (usage `synthetic`). See `NEXUS-NOVA-DURABLE-ACTIVITY-REPORT.md` §5.
+- New scripted scenario `tools`: a deterministic mix of successful and failed tool calls (missing-file read, refused outside read, non-zero exit, command that outlives its timeout, stale edit, write, read, edit) so the activity view has real DSH records of every shape. The confined shell (macOS Seatbelt) is now enabled in the composition so `bash` is a real, confined tool.
+- Hosts: `Prepare-NovaDevHost.sh` also copies `tests/lib/ResponsesTransport.cjs` (the Controller-side Responses transport used for the real reviewer).

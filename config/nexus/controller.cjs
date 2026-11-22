@@ -530,6 +530,8 @@ function createControllerCore(options = {}) {
     get transport() { return transport },
     workspaceAuthorizer: typeof options.workspaceAuthorizer === 'function' ? options.workspaceAuthorizer : null,
     sessionHealth: options.sessionHealth && typeof options.sessionHealth.check === 'function' ? options.sessionHealth : null,
+    /** () => the DSH sessionPersistence service (or undefined): the READ-only source of the session activity view. */
+    sessionRecords: typeof options.sessionRecords === 'function' ? options.sessionRecords : null,
     workspaceRegistrar: typeof options.workspaceRegistrar === 'function' ? options.workspaceRegistrar : null,
     credentials: options.credentials && typeof options.credentials === 'object' ? options.credentials : null,
     /** Plain-data summary of the development activation (or of why none was accepted); null when the host never asked. Reported by hello and shown by the UI. */
@@ -745,6 +747,7 @@ function apply(ctx) {
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
     ...(composition ? { nova: composition.nova } : {}),
     ...(activation.requested ? { novaActivation: novaActivationNote } : {}),
+    sessionRecords: () => { try { return ctx.get('sessionPersistence') } catch { return undefined } },
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },
     // DSH's credentials controller (the Models page service); values pass
     // through, never logged or returned.

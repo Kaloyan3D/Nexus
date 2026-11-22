@@ -70,3 +70,8 @@ End-to-end in the browser (live demo, `--findings=speculative`): submit in the p
 ## Next step (not started)
 
 A DSH-browser check of the mode selector entry (or the Rust bridge for the desktop app), and a decision on how the trusted host enables Nova outside the dev harness — both outside this task.
+
+
+## Erratum (durable-activity milestone)
+
+Limit 3 ("no tool/file stream exists") was true of the Controller's session ports only. The DSH session records carry tool calls, results, file-operation metadata and shell process records; they are now projected read-only into the execution dashboard, with provenance and execution-origin labels: see `NEXUS-NOVA-DURABLE-ACTIVITY-REPORT.md`.

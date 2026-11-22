@@ -21,6 +21,9 @@ const clip = (v, n = 400) => { const s = v === undefined || v === null ? '' : St
 const SEVERITY_OF_FINDING = Object.freeze({ critical: 'error', high: 'error', medium: 'warn', low: 'info', info: 'info' })
 const VERDICT_SEVERITY = Object.freeze({ no_longer_reproduces: 'ok', still_reproduces: 'error', cannot_tell: 'warn', inconclusive: 'warn' })
 
+/** Trust class of a Controller-side source: all three are hash-chained append-only records the Controller writes and replays through its own integrity checks. */
+const trustOf = (source) => (source.startsWith('journal:') ? 'controller-journal-hash-chained' : source.startsWith('ledger:') ? 'controller-ledger-hash-chained' : 'controller-lifecycle-log-hash-chained')
+
 const cmp = (a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.source < b.source ? -1 : a.source > b.source ? 1 : a.seq - b.seq || String(a.id).localeCompare(String(b.id)))
 
 function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
@@ -38,7 +41,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   const taskState = new Map()
 
   const stage = (meta) => { if (!stageMeta.has(meta.id)) stageMeta.set(meta.id, meta); return meta.id }
-  const push = (source, rec, e) => { events.push({ id: source + '#' + rec.seq + (e.part ? ':' + e.part : ''), source, seq: rec.seq, at: rec.at, recordType: rec.type, lane: 'nexus', severity: 'info', technical: false, ...e }) }
+  const push = (source, rec, e) => { events.push({ id: source + '#' + rec.seq + (e.part ? ':' + e.part : ''), source, seq: rec.seq, at: rec.at, recordType: rec.type, trust: trustOf(source), lane: 'nexus', severity: 'info', technical: false, ...e }) }
 
   // ── pre-pass over the ledger: roles of tasks, attempts, runs ──
   for (const [featureId, l] of Object.entries(ledgers)) {
@@ -265,10 +268,44 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   return { schema: SCHEMA, events, stages, summary }
 }
 
+/**
+ * Attach DSH session activity (session-activity.cjs) to a projected model WITHOUT touching its Controller events, stages' status or summary. Activity is
+ * returned in its own `activity` array (trust `dsh-session-record`), the verified session links in `activitySessions`, and each Nexus stage gains the
+ * sessions it owns. Execution-origin truth is propagated: every activity event carries its session's origin, model-response usage is labelled synthetic /
+ * measured / unknown, and the Controller's own worker-finished usage (which Nova must report as `provider` because it cannot know better) is annotated
+ * with the origin of the session it belongs to. Pure; returns a NEW object.
+ */
+function mergeActivity(model, activity, links = [], shellEffects = new Map()) {
+  if (!activity) return model
+  const originBySession = new Map(activity.sessions.map((s) => [s.sessionId, s.origin]))
+  const linkByOp = new Map(links.map((l) => [l.opId, l]))
+  const basisOf = (o) => (o && o.state === 'classified' ? (o.usageMeasured ? 'measured' : 'synthetic') : 'unknown')
+  const events = activity.events.map((e) => {
+    const o = originBySession.get(e.sessionId)
+    const tagged = { ...e, origin: o ? (o.origin || o.state) : 'unknown' }
+    if (e.kind === 'model-response' && e.detail && e.detail.usage) tagged.detail = { ...e.detail, usage: { ...e.detail.usage, basis: basisOf(o) } }
+    return tagged
+  })
+  const controllerEvents = model.events.map((e) => {
+    if (e.kind !== 'worker-finished' || !e.detail || !e.detail.usage) return e
+    const link = linkByOp.get(e.detail.opId); const o = link ? originBySession.get(link.sessionId) : null
+    if (!o) return e
+    return { ...e, detail: { ...e.detail, executionOrigin: o.origin || o.state, usage: { ...e.detail.usage, basis: basisOf(o) } } }
+  })
+  const stages = model.stages.map((s) => {
+    const owned = activity.sessions.filter((x) => x.stage === s.id)
+    return owned.length ? { ...s, sessions: owned.map((x) => ({ sessionId: x.sessionId, workerId: x.worker.id, status: x.status, origin: x.origin.state === 'classified' ? x.origin.origin : x.origin.state })) } : s
+  })
+  // the Controller's own (hash-chained) record of each shell command, by recorded call id: sent WHOLE with every response (the journal is replayed in full anyway) and joined by the
+  // client at draw time, so a command whose outcome was written after its call was delivered is never shown as unsettled
+  const activityShell = {}; for (const [callId, rec] of shellEffects) { if (Object.keys(activityShell).length >= 500) break; activityShell[callId] = rec }
+  return { ...model, events: controllerEvents, stages, activityShell, activity: events, activitySessions: activity.sessions, activityCursor: activity.cursor, activityTruncated: activity.truncated, activityTrust: activity.trust, activityIntegrity: activity.integrity }
+}
+
 /** Per-source cursor of a projected event list: the highest seq seen for each source. */
 function cursorOf(events) { const c = {}; for (const e of events) if (!(e.source in c) || e.seq > c[e.source]) c[e.source] = e.seq; return c }
 
 /** Events newer than a cursor `{ source: seq }` (an unknown source is entirely new). Duplicates are harmless: a client de-duplicates by `id`. */
 function eventsAfter(events, cursor) { if (!cursor || typeof cursor !== 'object') return events; return events.filter((e) => !(e.source in cursor) || e.seq > cursor[e.source]) }
 
-module.exports = { project, cursorOf, eventsAfter, SCHEMA }
+module.exports = { project, cursorOf, eventsAfter, mergeActivity, trustOf, SCHEMA }

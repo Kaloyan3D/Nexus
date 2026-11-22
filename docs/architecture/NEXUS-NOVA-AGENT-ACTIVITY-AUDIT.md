@@ -2,6 +2,8 @@
 
 Audit only: no telemetry feature was built in this milestone. Branch `work/nova-ui-visibility`, local. Evidence: `docs/architecture/evidence/nova-host-activation/` (`worker-session-event-census.json`: every event type and one sanitized sample of each from 5 real DSH worker sessions recorded by the isolated activated host; `controller-log-nova-events.jsonl`), the DSH 0.2.2 packages in the pinned app, and this repository's sources.
 
+> **Status update:** the read-only session-record projection recommended below is now implemented — see `NEXUS-NOVA-DURABLE-ACTIVITY-REPORT.md`. Two statements in this audit were refined by running against real records: the shell exit status is taken **only** from DSH's `job/settled` record (a command can print a marker-looking line itself; the output text is never parsed), and provider-composed call ids contain `|`. Items marked *src.* (`bash`, `read`, `edit` shapes) were then observed in real records (scripted tools scenario and a real provider run).
+
 ## Bottom line
 
 **The platform exposes far more than the Controller surfaces.** Every worker turn is a real DSH session whose durable record (`sessions/<workspace-slug>/<sessionId>/session.v4.jsonl.zstd`) and live in-process stream (`session/event`) contain tool calls, tool results with the file and operation touched, model selection, token usage, step/turn boundaries and a changes marker. The Nova journal already links each task to its `sessionId`. What is missing is a **read-only projection** of those session records into the Nova timeline — not new instrumentation. Sentry is different: through the CLI contract Nexus uses, it exposes coarse run-level status and a final result export, not a per-agent activity stream.
