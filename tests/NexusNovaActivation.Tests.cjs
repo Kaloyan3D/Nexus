@@ -242,7 +242,7 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
     const composition = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
     assert.ok(/ctx\.on\('llm\/stream'.*prepend/.test(composition) && /if \(!info\) return next\(\)/.test(composition), 'the scripted model intercepts only sessions the composition created')
     const envReads = composition.match(/process\.env\.[A-Z_]+/g) || []
-    assert.ok(envReads.every((r) => r === 'process.env.OPENCODE_API_KEY' || r === 'process.env.PATH'), 'the composition reads exactly one credential, by name, and only for the provider mode (PATH is the only other variable): ' + [...new Set(envReads)].join(', '))
+    assert.ok(envReads.every((r) => r === 'process.env.OPENCODE_API_KEY' || r === 'process.env.PATH' || r === 'process.env.LIMA_HOME'), 'the composition reads exactly one credential, by name, and only for the provider mode (PATH and LIMA_HOME, for the Sentry launcher, are the only other variables): ' + [...new Set(envReads)].join(', '))
     assert.ok(composition.includes('providerMode') && /if \(providerMode && !process\.env\.OPENCODE_API_KEY\) throw/.test(composition), 'the scripted mode never touches it and provider mode refuses to load without it')
     assert.ok(!/(^|[^.\w])log\([^)]*OPENCODE_API_KEY|JSON\.stringify\([^)]*process\.env|`[^`]*\$\{[^}]*OPENCODE_API_KEY|\+\s*process\.env\.OPENCODE_API_KEY/.test(composition), 'the key is never logged, concatenated or serialized')
     pass('7. static guards: no literal `enabled: true` in the host plugin, the dev composition is unreachable from the shipped graph, scripted model limited to its own sessions, no credential read')
@@ -262,6 +262,48 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
     assert.ok(ND.renderActivation(activationModule.describe(r)).includes('real provider route'), 'the page says plainly that the worker and reviewer are real in provider mode'); assert.ok(!/No provider is called/.test(ND.renderActivation(activationModule.describe(r))))
     assert.match(ND.renderActivation({ active: true, mode: 'scripted', scenario: 'tools' }), /No provider is called/)
     pass('8. provider mode: an explicit, bound, expiring activation; production refuses it; the composition refuses to load without the key (nothing registered); the page states real worker/reviewer vs scripted classifier and QA runtime')
+  }
+
+  // ── 9. real mode: the record names the broker descriptor (exact key set), the composition validates that descriptor strictly, nothing real is reachable otherwise ─────────────────────────
+  {
+    const dataRoot = path.join(scratch, 'real-data'); fs.mkdirSync(dataRoot, { recursive: true })
+    assert.throws(() => activationModule.writeActivation({ installRoot: sourceRoot, dataRoot, scenario: 'clean', mode: 'real', outFile: path.join(scratch, 'r0.json') }), /broker descriptor/)
+    const desc = path.join(scratch, 'broker.json')
+    const made = activationModule.writeActivation({ installRoot: sourceRoot, dataRoot, scenario: 'clean', mode: 'real', brokerDescriptor: desc, now: NOW, outFile: path.join(scratch, 'real.json') })
+    const r = resolve({ [activationModule.ENV_VAR]: made.file }, dataRoot); assert.equal(r.active, true); assert.equal(r.summary.mode, 'real'); assert.equal(r.brokerDescriptor, desc); assert.ok(!JSON.stringify(r.summary).includes(desc), 'the descriptor path is not in the plain-data summary the page receives')
+    const noKey = { ...JSON.parse(fs.readFileSync(made.file, 'utf8')) }; delete noKey.brokerDescriptor; fs.writeFileSync(path.join(scratch, 'r1.json'), JSON.stringify(noKey), { mode: 0o600 }); assert.equal(resolve({ [activationModule.ENV_VAR]: path.join(scratch, 'r1.json') }, dataRoot).reason, 'activation-file-keys', 'a real activation without its broker is refused')
+    const extra = { ...JSON.parse(fs.readFileSync(made.file, 'utf8')), brokerDescriptor: 'relative/path.json' }; fs.writeFileSync(path.join(scratch, 'r2.json'), JSON.stringify(extra), { mode: 0o600 }); assert.equal(resolve({ [activationModule.ENV_VAR]: path.join(scratch, 'r2.json') }, dataRoot).reason, 'activation-broker-descriptor-invalid')
+    const scriptedPlus = { ...JSON.parse(fs.readFileSync(write(dataRoot, 'sp'), 'utf8')), brokerDescriptor: desc }; fs.writeFileSync(path.join(scratch, 'r3.json'), JSON.stringify(scriptedPlus), { mode: 0o600 }); assert.equal(resolve({ [activationModule.ENV_VAR]: path.join(scratch, 'r3.json') }, dataRoot).reason, 'activation-file-keys', 'the broker key exists only in real mode')
+    assert.equal(resolve({ [activationModule.ENV_VAR]: made.file, NODE_ENV: 'production' }, dataRoot).reason, 'production-environment')
+    // the composition: strict descriptor validation (owner-only regular file, live broker, the single authorized provider/agent) before anything is wired
+    const saved = process.env.OPENCODE_API_KEY; process.env.OPENCODE_API_KEY = 'test-key-not-real'
+    const ctx = { on() {}, get() {} }; const composeWith = () => activationModule.loadComposition(r).compose({ ctx, installRoot: sourceRoot, dataRoot, activation: r, log() {} })
+    const good = { schema: 'nexus.sentry-broker/1', pid: process.pid, instance: 'nexus-a1-linux', executable: process.execPath, importRoot: scratch, cliEnv: { HOME: scratch, TMPDIR: scratch + '/' }, provider: 'opencode-go', agents: ['opencode'], model: 'm', variant: 'low', runtimeVersion: '2.0.1' }
+    const put = (obj, mode = 0o600) => { fs.rmSync(desc, { force: true }); fs.writeFileSync(desc, JSON.stringify(obj), { mode }); fs.chmodSync(desc, mode) }
+    try {
+      fs.rmSync(desc, { force: true }); assert.throws(composeWith, /descriptor is missing/)
+      put(good, 0o644); assert.throws(composeWith, /owner-only regular file/)
+      put({ ...good, pid: 2147480000 }); assert.throws(composeWith, /broker process is not running/)
+      put({ ...good, agents: ['opencode', 'glm'] }); assert.throws(composeWith, /single-agent OpenCode Go/)
+      put({ ...good, provider: 'other' }); assert.throws(composeWith, /single-agent OpenCode Go/)
+      put({ ...good, schema: 'x' }); assert.throws(composeWith, /unrecognized broker descriptor/)
+      put({ ...good, executable: path.join(scratch, 'nope') }); assert.throws(composeWith, /path missing: executable/)
+      fs.rmSync(desc, { force: true }); fs.writeFileSync(desc + '.t', JSON.stringify(good), { mode: 0o600 }); fs.symlinkSync(desc + '.t', desc); assert.throws(composeWith, /owner-only regular file/, 'a symlinked descriptor is refused'); fs.rmSync(desc, { force: true })
+      put(good); const c = composeWith(); assert.equal(typeof c.afterCore, 'function'); assert.equal(c.nova.checks.unit.argv[1], 'test/smoke.test.js', 'real mode verifies the project\'s own smoke test'); assert.equal(c.nova.enabled, true)
+      delete process.env.OPENCODE_API_KEY; assert.throws(composeWith, /no OPENCODE_API_KEY/)
+    } finally { if (saved === undefined) delete process.env.OPENCODE_API_KEY; else process.env.OPENCODE_API_KEY = saved }
+    const comp = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
+    assert.ok(/authorizedAgentGuard\(AUTHORIZED_QA_AGENTS\)/.test(comp) && /retestWho: 'all'/.test(comp) && /allowFakeEvidence: false, skipAgentReadiness: false/.test(comp), 'real mode: single-agent guard, explicit retest form, no fake evidence, agent readiness checked')
+    assert.ok(/retestWho: options\.retestWho/.test(fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'sentry-integration.cjs'), 'utf8')), 'the shadow forwards retestWho to the verifier (without it a one-agent retest is refused by Sentry: PROVIDER_NOT_READY)')
+    assert.ok(/!realMode && \/STRATEGY CLASSIFIER/.test(comp), 'only provider mode keeps the scripted classifier; real mode uses the real one')
+    assert.match(ND.renderActivation(activationModule.describe(r)), /real Sentry runtime in a Lima VM/)
+    // found by the first real run: the real router refuses Simple below 240,000 tokens (it includes the reviewer), so a repair budget under that makes every repair STRATEGY_REFUSED; and the repair
+    // controller restores the workspace through a scratch directory that must exist
+    const { REAL_REPAIR } = require(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'))
+    assert.ok(REAL_REPAIR.repair.maxTokens >= 240000 && REAL_REPAIR.repair.maxTokens <= 800000 && REAL_REPAIR.repair.maxCycles === 2 && REAL_REPAIR.repair.findingsPerCycle === 1, 'the real repair budget clears the router minimum and stays bounded')
+    assert.ok(/retestWho: 'all', triage: REAL_REPAIR/.test(comp), 'the verifier (ledger limits) and the repair controller (task budget) get the SAME repair policy')
+    assert.ok(/mkdirSync\(scratchDir, \{ recursive: true/.test(comp), 'the lifecycle scratch directory is created by the composition')
+    pass('9. real mode: the record names the broker descriptor (exact keys, real mode only); the composition refuses a missing, loose, symlinked, stale, wrong-provider or multi-agent broker and a missing key; single-agent guard, explicit retest form and real classifier are in place; the page states what is real')
   }
 
   console.log(`NexusNovaActivation: ${passed} assertion groups passed.`)

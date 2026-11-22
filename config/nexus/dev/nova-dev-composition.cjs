@@ -25,7 +25,8 @@ const nexusDir = path.join(__dirname, '..')
 const { loadModelRoles } = require('../model-roles.cjs')
 const { createNovaSimple, classifyTurnEnd } = require('../nova-simple.cjs')
 const { createStrategyRouter } = require('../strategy-router.cjs')
-const { createSentryHoldBridge, createSentryShadow } = require('../sentry-integration.cjs')
+const { createSentryHoldBridge, createSentryShadow, createLimaRuntimeProbe } = require('../sentry-integration.cjs')
+const { createSentryCli } = require('../sentry-cli.cjs')
 const { createLifecycleManager } = require('../nova-lifecycle.cjs')
 const sessionOrigin = require('../session-origin.cjs')
 const { createNovaShell } = require('../nova-shell.cjs')
@@ -42,6 +43,32 @@ const CLASSIFICATION = JSON.stringify({ recommendedStrategy: 'simple', rationale
 // the scripted transport is a test double: its usage is an ESTIMATE, never reported as provider-measured usage
 const USAGE = { tokens: { input: 100, output: 30, source: 'estimate' }, cost: { source: 'unknown' } }
 
+// real mode: the N03 deterministic check is the synthetic project's OWN smoke test (the independent acceptance of the qualification fixtures is never given to any agent)
+const SMOKE_CHECK = { kind: 'test', version: '1', argv: [process.execPath, 'test/smoke.test.js'], expect: { completionMarker: '^smoke ok$' } }
+// the bounded repair policy of the audited P2.5 single-agent S3 plan (tests/fixtures/sentry-qualification/campaign-plan.json, scenario S3 repairPolicy)
+// The P2.5 plan's repair budget (17 requests / 220k tokens) drove Nova Simple directly; with the REAL strategy router the repair task is routed like any task, and the router refuses
+// Simple below 240,000 tokens (it includes the reviewer): the first real run of this composition hit exactly that (STRATEGY_REFUSED, repair budget-exceeded). The repair budget therefore
+// stays bounded but above the router's minimum; cycles and scans keep the audited single-agent limits (one cycle, one finding per cycle), a second pass per finding is allowed only if an operator grants a cycle.
+// The SAME policy must reach both the repair controller (task budget) and the verifier (the limits the ledger records and enforces): the first real run passed it to the manager only, so
+// the ledger enforced the defaults. One cycle plus one more only if an operator grants it or a final-QA finding needs it within the second allowed cycle.
+const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 6, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
+const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
+const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
+
+/** The descriptor a broker wrote: owner-only regular file, schema, a live broker process, the single authorized provider/agent, names and paths only (no credential). */
+function readBrokerDescriptor(file) {
+  if (typeof file !== 'string' || !path.isAbsolute(file)) throw new Error('real mode: no broker descriptor')
+  let st; try { st = fs.lstatSync(file) } catch { throw new Error('real mode: the Sentry broker descriptor is missing (start tests/live/NovaSentryLimaBroker.mjs first)') }
+  if (!st.isFile() || st.isSymbolicLink() || (st.mode & 0o077) !== 0 || st.size > 8192 || (typeof process.getuid === 'function' && st.uid !== process.getuid())) throw new Error('real mode: the broker descriptor must be an owner-only regular file')
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (!d || d.schema !== 'nexus.sentry-broker/1' || !Number.isInteger(d.pid)) throw new Error('real mode: unrecognized broker descriptor')
+  try { process.kill(d.pid, 0) } catch { throw new Error('real mode: the Sentry broker process is not running') }
+  if (d.provider !== 'opencode-go' || !Array.isArray(d.agents) || d.agents.length !== 1 || d.agents[0] !== AUTHORIZED_QA_AGENTS[0]) throw new Error('real mode: the broker is not the single-agent OpenCode Go configuration')
+  for (const k of ['executable', 'importRoot']) if (typeof d[k] !== 'string' || !path.isAbsolute(d[k]) || !fs.existsSync(d[k])) throw new Error('real mode: broker descriptor path missing: ' + k)
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(String(d.instance)) || !d.cliEnv || typeof d.cliEnv.HOME !== 'string' || typeof d.cliEnv.TMPDIR !== 'string') throw new Error('real mode: broker descriptor is incomplete')
+  return Object.freeze({ executable: d.executable, importRoot: d.importRoot, instance: d.instance, cliEnv: Object.freeze({ HOME: d.cliEnv.HOME, TMPDIR: d.cliEnv.TMPDIR }), model: d.model, variant: d.variant, runtimeVersion: d.runtimeVersion })
+}
+
 /**
  * @param {{ ctx: object, installRoot: string, dataRoot: string, activation: object, log?: Function }} args
  * @returns {{ nova: object, afterCore: (core: object) => object }}
@@ -51,8 +78,13 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // `provider` mode (owner-authorized paid inference): the WORKER runs on its real DSH route and the independent reviewer on the real provider; the strategy classifier stays the
   // scripted double (it always answers Simple: only Simple is wired here) and the QA runtime stays the deterministic fake `sentry`. The key is read BY NAME from the host's own
   // environment when a call is made, never logged, returned or written; without it the composition refuses to load and nothing is enabled.
-  const providerMode = activation.summary.mode === 'provider'
+  // `real` mode goes further: the strategy router's classifier is the real role-routed model too, and the QA runtime is the REAL audited Sentry runtime in the Lima guest, reached
+  // only through the real `sentry cli` launcher of a broker the operator started (tests/live/NovaSentryLimaBroker.mjs; the activation record names its descriptor). The Nexus
+  // side keeps its single-agent guard: a start must name exactly the one authorized QA agent and a retest must use the explicit form.
+  const realMode = activation.summary.mode === 'real'
+  const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')
+  const broker = realMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
   const doc = JSON.parse(fs.readFileSync(path.join(nexusDir, 'nova-models.json'), 'utf8'))
   const regs = { simple: loadModelRoles(doc, { strategy: 'simple' }), complex: loadModelRoles(doc, { strategy: 'complex' }), parallel: loadModelRoles(doc, { strategy: 'parallel' }) }
   if (!regs.simple.ok) throw new Error('the development composition needs a valid model role registry: ' + regs.simple.problems.join('; '))
@@ -72,7 +104,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   } }
 
   const transport = providerMode
-    ? (() => { const real = require(path.join(installRoot, 'tests', 'lib', 'ResponsesTransport.cjs')).createResponsesTransport({ baseURL: 'https://opencode.ai/zen/go/v1', getApiKey: () => process.env.OPENCODE_API_KEY, timeoutMs: 120000 }); return { call: (request, signal) => (/STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
+    ? (() => { const real = require(path.join(installRoot, 'tests', 'lib', 'ResponsesTransport.cjs')).createResponsesTransport({ baseURL: 'https://opencode.ai/zen/go/v1', getApiKey: () => process.env.OPENCODE_API_KEY, timeoutMs: 120000 }); return { call: (request, signal) => (!realMode && /STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
     : scriptedTransport
 
   // ── worker sessions: real DSH sessions whose model turns are scripted; only sessions THIS composition created are intercepted ──
@@ -157,7 +189,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const holdBridge = createSentryHoldBridge()
   const agents = { engineer: { ...worker }, reviewer: { ...reviewer }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
   const nova = {
-    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: UNIT_CHECK }, executorKind: 'nova-adaptive',
+    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK }, executorKind: 'nova-adaptive',
     adaptive: { router, strategies: { simple: { simple, attest, ports } }, defaultBudget: providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
     sessionTimeoutMs: providerMode ? 600000 : 120000, limits: providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, reviewerPolicy: roles.reviewerPolicy(), sentryHold: holdBridge,
   }
@@ -168,15 +200,30 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     afterCore(controllerCore) {
       core = controllerCore
       const detach = simple.attach(ctx)
-      const Fake = require(path.join(installRoot, 'tests', 'lib', 'FakeSentryCli.cjs'))
-      const sentryDir = path.join(dataRoot, 'nexus', 'nova', 'dev-sentry')
-      const fake = Fake.install(sentryDir, { reuse: true })   // a restarted host talks to the SAME (fake) Sentry, so its projects and runs survive the restart
-      const shadow = createSentryShadow({ core, holdBridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, timing: { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 } })
-      const manager = createLifecycleManager({ core, shadow, scratchDir: path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'), checks: ['unit'], log })
+      let shadow; let fakeSentry = null
+      if (realMode) {
+        // the REAL Sentry runtime (Lima) through the real launcher; every start/retest is checked against the single authorized agent BEFORE it is sent, and every mutating CLI call
+        // and run-status change is appended to a durable evidence log (request summaries and response envelopes, no credential: the CLI never sees one)
+        const S3E = require(path.join(installRoot, 'tests', 'lib', 'S3Evidence.cjs'))
+        const rawCli = createSentryCli({ executable: broker.executable, baseEnv: { PATH: process.env.PATH, LIMA_HOME: process.env.LIMA_HOME }, env: { HOME: broker.cliEnv.HOME, TMPDIR: broker.cliEnv.TMPDIR } })
+        const cliLog = []; const logFile = path.join(dataRoot, 'nexus', 'nova', 'sentry-cli-evidence.jsonl'); fs.mkdirSync(path.dirname(logFile), { recursive: true })
+        cliLog.push = function (...entries) { fs.appendFileSync(logFile, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 }); return Array.prototype.push.apply(this, entries) }
+        const cli = S3E.recordingCli(rawCli, cliLog, undefined, { guard: S3E.authorizedAgentGuard(AUTHORIZED_QA_AGENTS) })
+        shadow = createSentryShadow({ core, holdBridge, cli, importRoot: broker.importRoot, runtimeProbe: createLimaRuntimeProbe({ instance: broker.instance }), agents: [...AUTHORIZED_QA_AGENTS], retestWho: 'all', triage: REAL_REPAIR, allowFakeEvidence: false, skipAgentReadiness: false,
+          timing: { pollMs: 3000, monitorDeadlineMs: 1500000, settleMs: 3000, runTimeoutMs: 1200000, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4 } })
+      } else {
+        const Fake = require(path.join(installRoot, 'tests', 'lib', 'FakeSentryCli.cjs'))
+        const sentryDir = path.join(dataRoot, 'nexus', 'nova', 'dev-sentry')
+        const fake = Fake.install(sentryDir, { reuse: true })   // a restarted host talks to the SAME (fake) Sentry, so its projects and runs survive the restart
+        fakeSentry = fake.executable
+        shadow = createSentryShadow({ core, holdBridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, timing: FAKE_TIMING })
+      }
+      const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
+      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), log })
       log({ event: 'nova-dev-composition-ready', scenario, mode: activation.summary.mode })
-      return { manager, shadow, detach, fakeSentry: fake.executable }
+      return { manager, shadow, detach, fakeSentry }
     },
   }
 }
 
-module.exports = { compose, SEEDED, UNIT_CHECK }
+module.exports = { compose, SEEDED, UNIT_CHECK, REAL_REPAIR }

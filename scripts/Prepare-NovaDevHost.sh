@@ -10,6 +10,8 @@
 #        <dest-dir>/start.sh --nova [clean|defect|speculative|tools]   (writes a fresh expiring SCRIPTED activation for THIS data root and starts with it)
 #        <dest-dir>/start.sh --nova-provider   (PROVIDER mode, owner-authorized paid inference: the worker and the reviewer use the real OpenCode Go route. The key is read BY NAME
 #                                               (OPENCODE_API_KEY) from NOVA_DEV_KEY_ENV_FILE, default ~/Projects/Nexus/.env, handed to the host process only, never printed or written)
+#        <dest-dir>/start.sh --nova-real   (REAL mode: as provider, plus the real classifier and the real Sentry runtime in Lima via a running tests/live/NovaSentryLimaBroker.mjs;
+#                                           NOVA_DEV_BROKER_DESCRIPTOR=<its descriptor file>)
 #        <dest-dir>/stop.sh    (stops only the host recorded in its own pid file)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,7 +29,7 @@ NODE="$DONOR/runtime/node/bin/node"; PWSH="$DONOR/runtime/pwsh/pwsh"
 touch "$DEST/.nova-dev-host"; ROOT="$DEST/root"; rm -rf "$ROOT"; mkdir -p "$ROOT" "$DEST/home" "$DEST/tmp"
 ln -s "$DONOR/app" "$ROOT/app"; ln -s "$DONOR/runtime" "$ROOT/runtime"
 for d in config scripts bin ui skills; do cp -R "$SRC/$d" "$ROOT/$d"; done
-mkdir -p "$ROOT/tests/lib" "$ROOT/docs"; cp "$SRC/tests/lib/FakeSentryCli.cjs" "$SRC/tests/lib/ResponsesTransport.cjs" "$ROOT/tests/lib/"
+mkdir -p "$ROOT/tests/lib" "$ROOT/docs"; cp "$SRC/tests/lib/FakeSentryCli.cjs" "$SRC/tests/lib/ResponsesTransport.cjs" "$SRC/tests/lib/S3Evidence.cjs" "$ROOT/tests/lib/"
 cp "$SRC/setup.sh" "$SRC/README.md" "$ROOT/" 2>/dev/null || true
 # data: only the donor's static configuration; never sessions, logs, state, credentials or any Nexus execution record
 mkdir -p "$ROOT/data/routing"
@@ -54,14 +56,16 @@ if [ -f "\$T/pid" ] && kill -0 "\$(cat "\$T/pid")" 2>/dev/null; then echo "alrea
 if [ "\${1:-}" = "--nova" ]; then
   "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --scenario="\${2:-defect}" --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json"; echo "Nova development activation: scenario \${2:-defect} (expires in 24 h)"
-elif [ "\${1:-}" = "--nova-provider" ]; then
+elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ]; then
+  MODE=provider; EXTRA=""
+  if [ "\${1:-}" = "--nova-real" ]; then MODE=real; EXTRA="--broker=\${NOVA_DEV_BROKER_DESCRIPTOR:?--nova-real needs NOVA_DEV_BROKER_DESCRIPTOR (the descriptor tests/live/NovaSentryLimaBroker.mjs wrote)}"; export LIMA_HOME="\${LIMA_HOME:-\$REAL_HOME/.lima}"; fi
   KEYFILE="\${NOVA_DEV_KEY_ENV_FILE:-\$REAL_HOME/Projects/Nexus/.env}"
   KEY=\$(sed -n 's/^OPENCODE_API_KEY=//p' "\$KEYFILE" 2>/dev/null | head -n 1); KEY=\${KEY#\"}; KEY=\${KEY%\"}
   [ -n "\$KEY" ] || { echo "no OPENCODE_API_KEY in \$KEYFILE: nothing started" >&2; exit 1; }
-  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=provider --scenario=clean --out="\$T/nova-dev-activation.json" >/dev/null
+  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=\$MODE \$EXTRA --scenario=clean --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json" OPENCODE_API_KEY="\$KEY"
   unset NODE_USE_ENV_PROXY HTTPS_PROXY HTTP_PROXY NO_PROXY KEY
-  echo "Nova development activation: PROVIDER mode (worker + reviewer on the real OpenCode Go route; expires in 24 h)"
+  echo "Nova development activation: \$MODE mode (expires in 24 h)"
 else echo "Nova stays OFF (no activation)"; fi
 cd "\$ROOT/data"
 nohup "$NODE" "\$ROOT/app/node_modules/@deepseek-ai/dsh/lib/bin.js" web --no-open --port $PORT > "\$T/dsh.out.log" 2> "\$T/dsh.err.log" &

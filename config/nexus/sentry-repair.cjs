@@ -196,7 +196,26 @@ function createRepairController({ shadow, nova, config, clock }) {
     return ok({ recovered: true, cycle: c.cycle })
   }
 
-  return Object.freeze({ runCycle, resumeCycle, settle, recoverOpenCycle, policy: norm.config })
+  /**
+   * An actionable finding reported AFTER the feature was completed (the final Full QA's) can only be repaired in a REOPENED feature. The Controller (a trusted authority) reopens it, but only
+   * while the SAME repair limits allow another cycle; at a limit the finding is escalated to an operator instead (the authenticated gate decides: grant a cycle, or reject). It repairs
+   * nothing by itself: the next settle runs the bounded cycle, and the completed->final QA path then repeats on the new final candidate (the existing, tested reopen path).
+   */
+  function reopenForRepair({ featureId }) {
+    const v = view(featureId)
+    if (!v.exists || v.health !== 'ok') return fail('LEDGER_UNHEALTHY', 'the feature ledger is not readable')
+    if (!v.completed || v.featureAccepted || v.featureRejected) return ok({ outcome: 'not-completed' })
+    if (v.repair.cycles.some((c) => c.status === 'open')) return ok({ outcome: 'cycle-open' })
+    if (v.escalations.some((e) => !e.resolved)) return ok({ outcome: 'escalated' })
+    const pool = v.actionableFindings.filter((f) => f.triage && f.triage.class === 'actionable' && ['outstanding', 'still-reproduces'].includes(f.state))
+    if (!pool.length) return ok({ outcome: 'nothing-to-repair' })
+    const reached = limitReached(v, v.repair.limits || lim0)
+    if (reached) { escalate(featureId, reached.code, pool.map((f) => f.key).slice(0, 20), reached.reason); return ok({ outcome: 'escalated', code: reached.code }) }
+    const r = verifier.reopenFeature({ featureId, authority: { kind: 'controller' }, reason: 'the final QA reported ' + pool.length + ' actionable finding(s): reopened for a bounded repair' })
+    return r.ok ? ok({ outcome: 'reopened', findings: pool.length }) : r
+  }
+
+  return Object.freeze({ runCycle, resumeCycle, settle, recoverOpenCycle, reopenForRepair, policy: norm.config })
 }
 
 module.exports = { createRepairController }

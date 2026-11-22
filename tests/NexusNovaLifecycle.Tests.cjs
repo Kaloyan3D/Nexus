@@ -208,6 +208,10 @@ async function main() {
     const f = await start(c, 'fail-1'); await c.lifecycle.idle()
     const fs1 = await status(c, f.featureId); assert.equal(fs1.phase, 'failed'); assert.equal(fs1.reason.code, 'TASK_VERIFICATION_FAILED'); assert.equal(runsOf(c).length, 0, 'no Sentry run for a candidate that failed N03')
     const ft = await timeline(c, f.featureId); assert.equal(ft.summary.outcome, 'failed'); assert.ok(ft.events.some((e) => e.kind === 'driver-note' && e.severity === 'error'))
+    // found by the real-mode run: a host restart (or a resume) only RE-EVALUATES a failed lifecycle; the Controller's unchanged note must not be shown as "in progress" afterwards, in the timeline or in the index
+    assert.equal(must(await c.api.novaLifecycleResume(OWNER, { featureId: f.featureId })).featureId, f.featureId); await c.lifecycle.idle()
+    const ft2 = await timeline(c, f.featureId); assert.ok(ft2.events.some((e) => e.kind === 'driver-resumed')); assert.equal(ft2.summary.outcome, 'failed', 'a resume is not progress')
+    assert.equal((must(await c.api.novaTimeline(OWNER, {})).features.find((x) => x.featureId === f.featureId)).outcome, 'failed', 'the index agrees')
     await c.core.dispose()
     // the executor changes nothing: there is no candidate to verify; the lifecycle fails explicitly and never reaches Sentry
     const nc = await F.boot(scratch); nc.mode.first = 'exports.add = (a, b) => a - b\n'
@@ -257,6 +261,37 @@ async function main() {
     assert.ok(!('acceptFeature' in c.api) && !Object.keys(c.api).some((k) => /accept/i.test(k) && /nova|lifecycle|feature/i.test(k)), 'no Task API operation accepts a feature')
     await c.core.dispose()
     pass('availability: without the trusted composition every lifecycle operation refuses and hello says so; with it hello reports the lifecycle, the transport allowlist carries the operations and refuses a client-supplied actor, a second manager cannot be attached and there is no operation that accepts a feature')
+  }
+
+  // ── a finding of the FINAL Full QA (found first by the real run of the real-mode composition): the completed feature is reopened by the Controller for a bounded repair, re-completed, re-verified on the new final candidate, then accepted; at the repair limit an operator decides ──
+  {
+    const hidden = 'exports.add = (a, b) => a + b\n// BUG:high:strong:hidden-until-the-final-scan\n'
+    const c = await F.boot(scratch)
+    c.fake.setState({ hideFromTargeted: true })   // a targeted scan cannot see it: only the final Full-depth scan reports it
+    let repairs = 0
+    c.mode.steps = () => [{ tools: [{ write: ['add.js', ++repairs === 1 ? hidden : require('./lib/NovaAdaptiveHarness.cjs').H.GOOD] }] }]
+    const s = await start(c, 'life-final-reopen')
+    await c.lifecycle.idle()
+    const st = await status(c, s.featureId)
+    assert.equal(st.phase, 'accepted', JSON.stringify(st.reason)); assert.equal(st.decision.outcome, 'accepted')
+    const tl = await timeline(c, s.featureId)
+    const handoffs = tl.events.filter((e) => e.kind === 'repair-handoff'); assert.equal(handoffs.length, 2, 'the baseline finding and the final QA finding each caused one bounded repair')
+    assert.equal(tl.events.filter((e) => e.kind === 'feature-reopened').length, 1, 'the Controller reopened the completed feature exactly once, on the final QA finding')
+    assert.deepEqual(tl.events.filter((e) => e.kind === 'qa-planned').map((e) => e.detail.positionKind + '/' + e.detail.profile).filter((x) => /final/.test(x)), ['feature-final/full-full', 'feature-final/full-full'], 'a second final QA covers the new final candidate')
+    assert.ok(tl.events.filter((e) => e.kind === 'retest-verdict').every((e) => e.detail.verdict === 'no_longer_reproduces'))
+    assert.equal(tl.summary.cleanAcceptance, true)
+    const reopener = c.shadow.view(s.featureId); assert.equal(reopener.reopened, 1)
+    await c.core.dispose()
+    // at the limit: the same situation with ONE repair cycle allowed escalates to the authenticated gate instead of reopening (nothing is repaired, nothing accepted)
+    const d = await F.boot(scratch, { triage: { repair: { maxCycles: 1 } } })
+    d.fake.setState({ hideFromTargeted: true }); let n = 0
+    d.mode.steps = () => [{ tools: [{ write: ['add.js', ++n === 1 ? hidden : require('./lib/NovaAdaptiveHarness.cjs').H.GOOD] }] }]
+    const s2 = await start(d, 'life-final-limit'); await d.lifecycle.idle()
+    const g = await gate(d, s2.featureId); const st2 = await status(d, s2.featureId)
+    assert.equal(g.pending, true, 'an operator gate is raised: ' + JSON.stringify(st2.reason)); assert.equal(g.kind, 'escalation'); assert.ok(g.escalations.some((e) => e.code === 'cycle-limit'))
+    assert.notEqual(st2.phase, 'accepted'); assert.equal(d.shadow.view(s2.featureId).reopened, 0, 'no reopen beyond the limit')
+    await d.core.dispose()
+    pass('final QA finding: within the repair limits the Controller reopens the completed feature, repairs, re-completes, re-verifies the new final candidate and accepts; at the limit an authenticated operator gate is raised instead of a silent NO_PROGRESS block')
   }
 
   console.log('NexusNovaLifecycle: ' + passed + ' assertion groups passed.')

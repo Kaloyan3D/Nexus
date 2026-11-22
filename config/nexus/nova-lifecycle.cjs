@@ -100,7 +100,7 @@ function createLifecycleManager(options) {
     const r = shadow.createRepair(facade, options.repairConfig); repairs.set(fid, r); return r
   }
   // progress = a change of the authoritative STATUS (state, reasons, counts) or of a task's state; appending diagnostic records to the ledger is not progress
-  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
+  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
 
   /** The first task of the lifecycle, driven through the existing Task API and the Sentry verification of the adaptive policy. Returns { progress } or { stop }. */
   /** A verification that ended HELD (an uncertain Sentry effect) is a wait for the authenticated hold resolution, not a block. */
@@ -170,6 +170,8 @@ function createLifecycleManager(options) {
           // a cycle that already produced its candidate finishes its verification (no executor run, no second scan); otherwise settle recovers it (abandoned, never replayed)
           if (open.taskId && open.candidate && !(open.violations && open.violations.length)) { const out = await repair.resumeCycle({ featureId: fid }); return repairResult(out) }
         }
+        // an actionable finding of the FINAL QA arrives in a completed feature: reopen it (bounded by the repair limits; at a limit an operator decides) before any repair cycle
+        if (!open && ledger.view(fid).completed) { const r = repair.reopenForRepair({ featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message } }
         return repairResult(await repair.settle({ featureId: fid }))
       }
       case 'tasks-in-progress': {

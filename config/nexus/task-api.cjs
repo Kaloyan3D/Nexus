@@ -869,7 +869,7 @@ function createTaskApi(options) {
     if (q.taskId === undefined && q.featureId === undefined) {
       const features = R.listFeatureIds(dataRoot).map((featureId) => {
         const l = R.readLedger(dataRoot, featureId); if (!l.ok) return { featureId, problem: l.problem }
-        const m = P.project({ ledgers: { [featureId]: l } })
+        const m = P.project({ ledgers: { [featureId]: l }, lifecycles: { [featureId]: R.readLifecycle(dataRoot, featureId) } })   // the Controller's own observations count: a lifecycle it ended as failed is not listed as in progress
         return { featureId, outcome: m.summary.outcome, taskIds: featureTasks(l), createdAt: l.records[0] && l.records[0].at, updatedAt: l.records.at(-1) && l.records.at(-1).at, records: l.records.length }
       })
       const inFeature = new Map(); for (const f of features) for (const t of f.taskIds || []) inFeature.set(t, f.featureId)

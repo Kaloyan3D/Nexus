@@ -233,8 +233,11 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   const interruptedByCancel = interrupted.length > 0 && interrupted.every((t) => events.some((e) => e.taskId === t && e.kind === 'state' && e.detail.to === 'interrupted' && /cancel|stop/i.test(String(e.detail.reason || ''))))
   // the Controller's latest observation counts only until anything else happened after it (a stale "waiting" note is not shown as the present state)
   const lastNote = driverNotes.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq)).at(-1)
-  const driverNow = lastNote && !events.some((e) => !e.technical && e.at > lastNote.at && !(e.source === lastNote.source && e.seq === lastNote.seq)) ? lastNote : null
-  const finalConcluded = events.some((e) => e.kind === 'qa-concluded' && /^qa:final\//.test(e.stage) && ['evidence-accepted', 'not-required'].includes(e.detail.disposition))
+  const driverNow = lastNote && !events.some((e) => !e.technical && e.kind !== 'driver-resumed' && e.at > lastNote.at && !(e.source === lastNote.source && e.seq === lastNote.seq)) ? lastNote : null   // a host-start/operator RESUME is not progress: a failed lifecycle that was merely re-evaluated is still failed
+  // a final QA conclusion counts only until the feature is reopened for a repair (a later `feature-reopened`): the lifecycle is then working again, not waiting for an operator
+  const lastFinalAt = events.reduce((a, e, i) => (e.kind === 'qa-concluded' && /^qa:final\//.test(e.stage) && ['evidence-accepted', 'not-required'].includes(e.detail.disposition) ? i : a), -1)
+  const lastReopenAt = events.reduce((a, e, i) => (e.kind === 'feature-reopened' ? i : a), -1)
+  const finalConcluded = lastFinalAt >= 0 && lastFinalAt > lastReopenAt
   let outcome = 'in-progress'
   if (problems.some((p) => /corrupt|unreadable/.test(p.problem))) outcome = 'integrity-error'
   else if (decision) outcome = decision.outcome

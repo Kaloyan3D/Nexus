@@ -33,6 +33,9 @@ async function main() {
     fs.symlinkSync(path.join(toolchain, 'runtime'), path.join(root, 'runtime'), process.platform === 'win32' ? 'junction' : 'dir')
     fs.mkdirSync(data, { recursive: true })
     fs.copyFileSync(path.join(SOURCE, 'config', 'settings.yaml'), path.join(data, 'nexus-settings.yaml'))
+    // Install-NexusPresets.ps1 re-prepares the dependency-closure manifests only for a SOURCE tree (it has a .git); a root without one is treated as an installed tree that consumes
+    // manifests setup staged. This disposable root is a source tree by construction, so it is made one (the method tests/live/prepare-nexus-qual-root.sh uses).
+    for (const args of [['init', '-q'], ['add', 'config', 'scripts', 'ui'], ['-c', 'user.email=test@example.invalid', '-c', 'user.name=test', 'commit', '-q', '-m', 'disposable source tree']]) { const g = spawnSync('git', args, { cwd: root, encoding: 'utf8' }); assert.equal(g.status, 0, 'git ' + args[0] + ' in the disposable root: ' + (g.stderr || '').slice(0, 200)) }
     const install = spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(root, 'scripts', 'Install-NexusPresets.ps1'), '-InstallRoot', root], { encoding: 'utf8' })
     assert.ifError(install.error)
     assert.equal(install.status, 0, 'disposable plane install must succeed: ' + (install.stderr || install.stdout || '').slice(-300))

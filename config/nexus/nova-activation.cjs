@@ -23,7 +23,8 @@ const SCHEMA = 'nexus-nova-dev-activation/1'
 const ENV_VAR = 'NEXUS_NOVA_DEV_ACTIVATION'
 const ACKNOWLEDGEMENT = 'DEVELOPMENT-ONLY-NOT-FOR-PRODUCTION'
 const COMPOSITION_REL = Object.freeze(['config', 'nexus', 'dev', 'nova-dev-composition.cjs'])
-const MODES = Object.freeze(['scripted', 'provider'])
+// scripted: everything doubled. provider: real worker + reviewer, doubled classifier and QA runtime. real: real worker, router/classifier, reviewer AND the real audited Sentry runtime (a broker the operator started) — the record then also names that broker's descriptor file.
+const MODES = Object.freeze(['scripted', 'provider', 'real'])
 const SCENARIOS = Object.freeze(['clean', 'defect', 'speculative', 'tools'])
 const MAX_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000
 const MAX_FILE_BYTES = 8 * 1024
@@ -51,12 +52,14 @@ function resolveActivation({ env = process.env, installRoot, dataRoot, now = Dat
   try { text = fs.readFileSync(file, 'utf8'); record = JSON.parse(text) } catch { return inactive('activation-file-unreadable') }
   if (!record || typeof record !== 'object' || Array.isArray(record)) return inactive('activation-file-malformed')
   const keys = Object.keys(record)
-  if (keys.length !== KEYS.length || !KEYS.every((k) => keys.includes(k))) return inactive('activation-file-keys', 'expected exactly: ' + KEYS.join(', '))
+  const expectedKeys = record.mode === 'real' ? [...KEYS, 'brokerDescriptor'] : KEYS
+  if (keys.length !== expectedKeys.length || !expectedKeys.every((k) => keys.includes(k))) return inactive('activation-file-keys', 'expected exactly: ' + expectedKeys.join(', '))
   if (record.schema !== SCHEMA) return inactive('activation-schema-unsupported')
   if (record.environment !== 'development') return inactive('activation-not-development')
   if (record.acknowledgement !== ACKNOWLEDGEMENT) return inactive('activation-acknowledgement-missing')
   if (!MODES.includes(record.mode)) return inactive('activation-mode-unsupported', 'supported: ' + MODES.join(', '))
   if (!SCENARIOS.includes(record.scenario)) return inactive('activation-scenario-unsupported', 'supported: ' + SCENARIOS.join(', '))
+  if (record.mode === 'real' && !(typeof record.brokerDescriptor === 'string' && path.isAbsolute(record.brokerDescriptor) && record.brokerDescriptor.length <= 512)) return inactive('activation-broker-descriptor-invalid')
   const issued = Date.parse(record.issuedAt); const expires = Date.parse(record.expiresAt)
   if (!Number.isFinite(issued) || !Number.isFinite(expires)) return inactive('activation-dates-invalid')
   if (issued > now + 5 * 60 * 1000) return inactive('activation-issued-in-the-future')
@@ -73,6 +76,7 @@ function resolveActivation({ env = process.env, installRoot, dataRoot, now = Dat
     active: true, requested: true, reason: 'activated',
     activationId: sha256(text).slice(0, 16),
     composition, compositionSha256: record.compositionSha256,
+    ...(record.mode === 'real' ? { brokerDescriptor: record.brokerDescriptor } : {}),
     summary: Object.freeze({ kind: 'development-activation', active: true, mode: record.mode, scenario: record.scenario, issuedAt: new Date(issued).toISOString(), expiresAt: new Date(expires).toISOString(), activationId: sha256(text).slice(0, 16), notForProduction: true }),
   })
 }
@@ -92,7 +96,7 @@ function loadComposition(activation) {
 const describe = (result) => (result.active ? result.summary : Object.freeze({ kind: 'development-activation', active: false, requested: result.requested, reason: result.reason }))
 
 /** Operator tooling: write an activation file for ONE install/data root pair. Owner-only, short-lived, pinned to the composition's digest. */
-function writeActivation({ installRoot, dataRoot, scenario = 'defect', mode = 'scripted', ttlHours = 24, now = Date.now(), outFile }) {
+function writeActivation({ installRoot, dataRoot, scenario = 'defect', mode = 'scripted', brokerDescriptor, ttlHours = 24, now = Date.now(), outFile }) {
   if (!path.isAbsolute(String(outFile || ''))) throw new Error('the activation file path must be absolute')
   const installReal = real(installRoot); const dataReal = real(dataRoot)
   if (!installReal || !dataReal) throw new Error('install root and data root must exist')
@@ -100,8 +104,9 @@ function writeActivation({ installRoot, dataRoot, scenario = 'defect', mode = 's
   if (!(ttl > 0) || ttl * 3600000 > MAX_LIFETIME_MS) throw new Error('ttlHours must be between 0 and 336')
   if (!MODES.includes(mode)) throw new Error('unsupported mode')
   if (!SCENARIOS.includes(scenario)) throw new Error('unsupported scenario')
+  if (mode === 'real' && !(typeof brokerDescriptor === 'string' && path.isAbsolute(brokerDescriptor))) throw new Error('real mode needs the absolute path of the Sentry broker descriptor')
   let bytes; try { bytes = fs.readFileSync(compositionPath(installReal)) } catch { throw new Error('the development composition is not installed under this install root') }
-  const record = { schema: SCHEMA, environment: 'development', acknowledgement: ACKNOWLEDGEMENT, installRoot: installReal, dataRoot: dataReal, issuedAt: new Date(now).toISOString(), expiresAt: new Date(now + ttl * 3600000).toISOString(), mode, scenario, compositionSha256: sha256(bytes) }
+  const record = { schema: SCHEMA, environment: 'development', acknowledgement: ACKNOWLEDGEMENT, installRoot: installReal, dataRoot: dataReal, issuedAt: new Date(now).toISOString(), expiresAt: new Date(now + ttl * 3600000).toISOString(), mode, scenario, compositionSha256: sha256(bytes), ...(mode === 'real' ? { brokerDescriptor } : {}) }
   fs.mkdirSync(path.dirname(outFile), { recursive: true })
   const fd = fs.openSync(outFile, 'w', 0o600)
   try { fs.writeSync(fd, JSON.stringify(record, null, 2) + '\n'); fs.fsyncSync(fd) } finally { fs.closeSync(fd) }
