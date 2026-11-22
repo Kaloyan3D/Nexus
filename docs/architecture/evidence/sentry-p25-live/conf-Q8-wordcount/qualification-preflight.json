@@ -1,0 +1,918 @@
+{
+ "stamp": "mwrj1ohz",
+ "checks": [
+  {
+   "id": "PREFLIGHT.completed-without-starting-a-run (at most the flagged listing and ONE minimal probe request were made)",
+   "ok": true,
+   "detail": {
+    "verdict": "READY",
+    "forStages": [
+     "S3"
+    ],
+    "ready": 28,
+    "ownerActions": 0,
+    "blocked": 0
+   }
+  },
+  {
+   "id": "LEAK.no-credential-value-or-synthetic-marker-in-the-report",
+   "ok": true,
+   "detail": {
+    "valuesChecked": 2
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "runs": [],
+ "mode": "preflight",
+ "planDigest": "c4e26357e6d0bc46",
+ "baseline": {
+  "nexus": "777b2ad8",
+  "sentryRuntime": "c054f1a (Lima, Sentry 2.0.1)",
+  "backend": "Lima only (no Native VZ)"
+ },
+ "claim": "SINGLE-MODEL INTEGRATION EVALUATION. Nexus and Sentry use the same model, so agreement between them is NOT independent-model agreement and is never reported as such. The qualification shows that the integration is safe and works end to end with one model; independent deterministic acceptance tests, not either model, establish whether a defect is real and whether it was fixed.",
+ "forStages": [
+  "S3"
+ ],
+ "wireProbe": {
+  "requests": [
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 0,
+    "reasoningEffort": "minimal",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "reasoning",
+     "store",
+     "stream"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 0,
+    "reasoningEffort": "minimal",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "reasoning",
+     "store",
+     "stream"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 0,
+    "reasoningEffort": "minimal",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "reasoning",
+     "store",
+     "stream"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   },
+   {
+    "method": "POST",
+    "path": "/responses",
+    "headerNames": [
+     "accept",
+     "accept-encoding",
+     "authorization",
+     "connection",
+     "content-length",
+     "content-type",
+     "host",
+     "user-agent",
+     "x-opencode-client",
+     "x-opencode-project",
+     "x-opencode-request",
+     "x-opencode-session"
+    ],
+    "hasAuth": true,
+    "model": "muse-spark-1.3-contributor",
+    "stream": true,
+    "store": false,
+    "toolCount": 11,
+    "reasoningEffort": "low",
+    "bodyKeys": [
+     "include",
+     "input",
+     "max_output_tokens",
+     "model",
+     "prompt_cache_key",
+     "reasoning",
+     "store",
+     "stream",
+     "tool_choice",
+     "tools"
+    ]
+   }
+  ],
+  "usageMapping": {
+   "total": 1100,
+   "input": 800,
+   "output": 40,
+   "reasoning": 60,
+   "cache": {
+    "write": 0,
+    "read": 200
+   }
+  }
+ },
+ "approvedEnv": {
+  "file": "<named>",
+  "presence": {
+   "OPENCODE_API_KEY": "nonempty"
+  },
+  "fileMode": "644",
+  "groupOrWorldReadable": true
+ },
+ "retestStartGate": {
+  "reporterFormWithoutAgentList": {
+   "ready": false,
+   "refusedStacks": [
+    "stack_chatgpt_main",
+    "stack_deepseek_main",
+    "stack_glm_main"
+   ]
+  },
+  "explicitSingleAgentForm": {
+   "ready": true,
+   "refusedStacks": []
+  }
+ },
+ "repository": {
+  "head": "f0ca8e2be49d00bd33ebd8a24f41d303027373c6",
+  "authorizedCommit": "f0ca8e2be49d00bd33ebd8a24f41d303027373c6",
+  "cleanTree": true,
+  "planDigest": "c4e26357e6d0bc46"
+ },
+ "providerListing": {
+  "httpStatus": 200,
+  "listed": true,
+  "training": true,
+  "zdr": false,
+  "limitedRegions": true,
+  "monthlyUsageRaw": {
+   "go": 60,
+   "go-plus": 120,
+   "go-teams": 65
+  },
+  "toolSupport": true,
+  "reasoningEfforts": [
+   "minimal",
+   "low",
+   "medium",
+   "high",
+   "xhigh"
+  ],
+  "recommendedApi": "responses",
+  "responsesBaseUrl": "https://opencode.ai/inference/go/openai/v1",
+  "listedPrice": {
+   "input": 0.1,
+   "cacheRead": 0.002,
+   "output": 0.2
+  },
+  "interpretation": "training=true and zdr=false mean submitted prompts and completions may be used for training and are retained: synthetic projects only. monthly_usage is the provider's own field; its unit is not documented here and is NOT interpreted."
+ },
+ "providerProbe": {
+  "httpStatus": 200,
+  "ms": 769,
+  "status": "completed",
+  "incompleteReason": null,
+  "reportedModel": "muse-spark-1.3-contributor",
+  "usage": {
+   "input": 13,
+   "output": 37,
+   "reasoning": 27
+  },
+  "error": null,
+  "usageHeadersExposed": []
+ },
+ "attestationProvenance": {
+  "go-subscription-active": "provider-acceptance",
+  "model-enabled-in-the-workspace": "provider-acceptance",
+  "region-eligible": "provider-acceptance",
+  "training-use-consented": "provider-acceptance",
+  "workspace-privacy-setting-allows-contributor-models": "provider-acceptance",
+  "extra-usage-billing-disabled-or-zero-balance": "owner-attested",
+  "usage-limit-set-at-the-provider": "owner-attested"
+ },
+ "ownerAttestations": {
+  "required": [
+   "go-subscription-active",
+   "model-enabled-in-the-workspace",
+   "region-eligible",
+   "training-use-consented",
+   "workspace-privacy-setting-allows-contributor-models",
+   "extra-usage-billing-disabled-or-zero-balance",
+   "usage-limit-set-at-the-provider"
+  ],
+  "attested": [
+   "go-subscription-active",
+   "model-enabled-in-the-workspace",
+   "region-eligible",
+   "training-use-consented",
+   "workspace-privacy-setting-allows-contributor-models",
+   "extra-usage-billing-disabled-or-zero-balance",
+   "usage-limit-set-at-the-provider"
+  ],
+  "kind": "owner attestation, NOT verified by this tool"
+ },
+ "gates": [
+  {
+   "id": "runtime.identity-is-the-audited-build-c054f1a",
+   "status": "READY",
+   "detail": {
+    "filesChecked": 7
+   },
+   "stages": "all"
+  },
+  {
+   "id": "cli.capabilities-satisfy-the-nexus-sentry-revision-1-contract",
+   "status": "READY",
+   "detail": {
+    "cliContractVersion": 1,
+    "ipcProtocolVersion": 1,
+    "productVersion": "2.0.1"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "policy.plan-names-exactly-one-model-one-provider-one-qa-agent-and-no-fallback",
+   "status": "READY",
+   "detail": {
+    "model": "opencode-go/muse-spark-1.3-contributor",
+    "qaAgents": 1,
+    "fallbackAllowed": false,
+    "problems": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "guest.agent-sandbox-works-bubblewrap-with-user-namespaces",
+   "status": "READY",
+   "detail": {
+    "bwrapSmoke": "yes",
+    "apparmorRestrictUserns": "0"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "guest.disk-and-memory-headroom-for-agent-runs",
+   "status": "READY",
+   "detail": {
+    "diskFreeGb": 13,
+    "memAvailableMb": 5400
+   },
+   "stages": "all"
+  },
+  {
+   "id": "harness.opencode-binary-installed-in-the-guest",
+   "status": "READY",
+   "detail": {
+    "installed": true,
+    "version": "1.18.32"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "sentry.opencode-reaches-opencode-go-with-the-authorized-model-on-the-responses-transport",
+   "status": "READY",
+   "detail": {
+    "requestsObservedForOneFailingPrompt": 9,
+    "models": [
+     "muse-spark-1.3-contributor"
+    ],
+    "paths": [
+     "/responses"
+    ],
+    "toolCalling": true,
+    "effortOnToolRequests": [
+     "low"
+    ],
+    "effortOnAuxiliaryRequests": [
+     "minimal"
+    ],
+    "auxiliaryRequestsUseTheSameModel": true,
+    "note": "OpenCode RETRIES a failing provider request inside the run (several attempts for one persistent 500): outside Nexus control, bounded by the run wall clock and token caps"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "accounting.opencode-usage-mapping-known-input-excludes-cache-output-excludes-reasoning",
+   "status": "READY",
+   "detail": {
+    "providerSent": {
+     "input_tokens": 1000,
+     "cached": 200,
+     "output_tokens": 100,
+     "reasoning": 60
+    },
+    "openCodeReported": {
+     "total": 1100,
+     "input": 800,
+     "output": 40,
+     "reasoning": 60,
+     "cache": {
+      "write": 0,
+      "read": 200
+     }
+    },
+    "consequence": "Sentry reports output WITHOUT reasoning: the shared ledger prices input+cache correctly and applies an explicit output factor (assumption until reconciled)"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "credentials.approved-env-file-names-a-nonempty-OPENCODE_API_KEY",
+   "status": "READY",
+   "detail": {
+    "presence": {
+     "OPENCODE_API_KEY": "nonempty"
+    },
+    "fileMode": "644",
+    "groupOrWorldReadable": true,
+    "problems": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "advisory.approved-env-file-is-readable-by-other-local-users",
+   "status": "ADVISORY",
+   "detail": {
+    "fileMode": "644",
+    "suggestion": "chmod 600 the file (not changed by this preflight)"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "credentials.lima-guest-environment-holds-no-provider-credential",
+   "status": "READY",
+   "detail": {
+    "variableNamesFoundInGuest": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "runtime.readiness-gate-passes-for-opencode-go-with-a-synthetic-credential",
+   "status": "READY",
+   "detail": {
+    "reasons": [],
+    "warnings": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "sentry.start-gate-accepts-the-explicit-single-agent-retest-form (the reporter form is reproduced as refused)",
+   "status": "READY",
+   "detail": {
+    "reporterFormWithoutAgentList": {
+     "ready": false,
+     "refusedStacks": [
+      "stack_chatgpt_main",
+      "stack_deepseek_main",
+      "stack_glm_main"
+     ]
+    },
+    "explicitSingleAgentForm": {
+     "ready": true,
+     "refusedStacks": []
+    }
+   },
+   "stages": "all"
+  },
+  {
+   "id": "safety.no-earlier-qualification-execution-remains-active-on-host-or-guest",
+   "status": "READY",
+   "detail": {
+    "hostProcesses": [],
+    "guestProcessesOrDirs": [],
+    "guestScanRan": true
+   },
+   "stages": "all"
+  },
+  {
+   "id": "policy.retest-and-start-can-select-only-the-single-authorized-agent (enforced at the CLI boundary)",
+   "status": "READY",
+   "detail": {
+    "authorizedAgents": [
+     "opencode"
+    ],
+    "table": {
+     "retestExplicitSingleAgent": true,
+     "startSingleAgent": true,
+     "retestReporterForm": true,
+     "retestWithExtraAgent": true,
+     "retestWithOtherAgent": true,
+     "startWithTwoAgents": true,
+     "startWithNoAgentList": true
+    }
+   },
+   "stages": "all"
+  },
+  {
+   "id": "policy.unconfigured-chatgpt-deepseek-and-glm-stacks-cannot-be-executed",
+   "status": "READY",
+   "detail": {
+    "stack_chatgpt_main": {
+     "ready": false,
+     "reasons": [
+      "OpenCode credential missing (OPENAI_API_KEY)",
+      "OpenCode model not set"
+     ]
+    },
+    "stack_deepseek_main": {
+     "ready": false,
+     "reasons": [
+      "DeepSeek credential missing",
+      "DeepSeek model not set"
+     ]
+    },
+    "stack_glm_main": {
+     "ready": false,
+     "reasons": [
+      "GLM credential missing",
+      "GLM model not set"
+     ]
+    }
+   },
+   "stages": "all"
+  },
+  {
+   "id": "repository.head-is-the-authorized-commit-with-a-clean-tree",
+   "status": "READY",
+   "detail": {
+    "head": "f0ca8e2be49d",
+    "authorizedCommit": "f0ca8e2be49d00bd33ebd8a24f41d303027373c6",
+    "dirtyFiles": [],
+    "planDigest": "c4e26357e6d0bc46"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "operator.gate-directory-is-writable-so-blocking-findings-can-be-published-for-an-operator-decision (the runner never acknowledges by itself)",
+   "status": "READY",
+   "detail": {
+    "configured": true,
+    "writable": true,
+    "error": null
+   },
+   "stages": [
+    "S3"
+   ]
+  },
+  {
+   "id": "credentials.leak-search-detects-a-planted-control-marker-so-zero-hits-means-something",
+   "status": "READY",
+   "detail": {
+    "controlFound": true
+   },
+   "stages": "all"
+  },
+  {
+   "id": "credentials.injection-leaves-no-trace-in-guest-files-guest-argv-host-argv-or-the-credential-store",
+   "status": "READY",
+   "detail": {
+    "guestFilesOrArgvHits": 0,
+    "hits": [],
+    "searchRan": true,
+    "hostArgvHit": false,
+    "clearTextInStore": false,
+    "path": "env file → runner memory → AES-GCM in-memory-keyed store → runtime.configure over stdio → runtime process memory"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "provider.model-is-listed-for-this-key-with-tools-and-reasoning-on-the-responses-api",
+   "status": "READY",
+   "detail": {
+    "listed": true,
+    "training": true,
+    "zdr": false,
+    "limitedRegions": true,
+    "monthlyUsageRaw": {
+     "go": 60,
+     "go-plus": 120,
+     "go-teams": 65
+    },
+    "toolSupport": true,
+    "reasoningEfforts": [
+     "minimal",
+     "low",
+     "medium",
+     "high",
+     "xhigh"
+    ],
+    "recommendedApi": "responses",
+    "responsesBaseUrl": "https://opencode.ai/inference/go/openai/v1",
+    "listedPrice": {
+     "input": 0.1,
+     "cacheRead": 0.002,
+     "output": 0.2
+    }
+   },
+   "stages": "all"
+  },
+  {
+   "id": "provider.listed-price-equals-the-plan-price",
+   "status": "READY",
+   "detail": {
+    "listed": {
+     "input": 0.1,
+     "cacheRead": 0.002,
+     "output": 0.2
+    },
+    "plan": {
+     "input": 0.1,
+     "cacheRead": 0.002,
+     "output": 0.2
+    }
+   },
+   "stages": "all"
+  },
+  {
+   "id": "provider.one-minimal-contributor-request-is-accepted-and-answered-by-the-authorized-model",
+   "status": "READY",
+   "detail": {
+    "httpStatus": 200,
+    "ms": 769,
+    "status": "completed",
+    "incompleteReason": null,
+    "reportedModel": "muse-spark-1.3-contributor",
+    "usage": {
+     "input": 13,
+     "output": 37,
+     "reasoning": 27
+    },
+    "error": null,
+    "usageHeadersExposed": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "provider.owner-attests-subscription-region-training-consent-privacy-setting-extra-usage-off-and-a-provider-side-limit",
+   "status": "READY",
+   "detail": {
+    "missing": [],
+    "note": "if any is missing or untrue: do not run; no request is dispatched"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "nexus.host-root-is-prepared-for-the-real-execution-stages",
+   "status": "READY",
+   "detail": {
+    "root": "<named>"
+   },
+   "stages": [
+    "S2",
+    "S3"
+   ]
+  },
+  {
+   "id": "fixtures.every-defect-is-real-the-control-is-clean-and-no-fixture-carries-private-material",
+   "status": "READY",
+   "detail": {
+    "fixtures": 9,
+    "syntheticDeclared": true,
+    "privateMaterialHits": []
+   },
+   "stages": "all"
+  },
+  {
+   "id": "budget.plan-limits-owner-prices-and-the-recorded-spending-authorization-are-valid",
+   "status": "READY",
+   "detail": {
+    "maxCampaignUsd": 16,
+    "maxRunUsd": 2,
+    "maxRuns": 8,
+    "maxCampaignTokens": 8000000
+   },
+   "stages": "all"
+  },
+  {
+   "id": "approval.owner-approved-this-exact-plan",
+   "status": "READY",
+   "detail": {
+    "planDigest": "c4e26357e6d0bc46",
+    "supersededDigestVoid": [
+     "bdbd6a11687ebe30"
+    ],
+    "suppliedIsVoid": false,
+    "how": "the owner sets NEXUS_QUALIFICATION_APPROVED to this digest only after reading the plan"
+   },
+   "stages": "all"
+  },
+  {
+   "id": "safety.no-run-was-started-and-the-disposable-data-root-is-empty",
+   "status": "READY",
+   "detail": {
+    "runStarts": 0,
+    "projects": 0
+   },
+   "stages": "all"
+  }
+ ],
+ "ownerActions": [],
+ "blocked": [],
+ "verdict": "READY",
+ "stageReadiness": {
+  "S0": "READY",
+  "S1": "READY",
+  "S2": "READY",
+  "S3": "READY"
+ },
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {
+  "projects:list": 1
+ },
+ "cliStats": {
+  "calls": 2,
+  "mutating": 0,
+  "byCommand": {
+   "capabilities": 1,
+   "project.list": 1
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 3,
+ "failed": 0
+}

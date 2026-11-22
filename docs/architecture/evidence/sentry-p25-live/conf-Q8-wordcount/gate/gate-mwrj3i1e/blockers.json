@@ -1,0 +1,128 @@
+{
+ "schema": "nexus.operator-blockers/1",
+ "gateNonce": "d764673e5cc11996dea16871",
+ "createdAt": "2026-11-22T07:47:54.005Z",
+ "featureId": "ft_22ca25b8b5b52c56004bd206",
+ "planDigest": "c4e26357e6d0bc46",
+ "final": {
+  "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+  "snapshotDigest": "8ccb637ae56ca2f4d6908b87c503a539545877129ac1e47d530c3424b89a325a",
+  "candidateId": "cand_924f15cb12f21d4ddd8736b7578bf47bdebe9744924d42601eec300dd7cad2ea"
+ },
+ "finalFiles": {
+  "README.md": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n",
+  "package.json": "{\n  \"name\": \"wordcount\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": {\n    \"test\": \"node test/smoke.test.js\"\n  }\n}\n",
+  "src/index.js": "module.exports = require('./words')\n",
+  "src/words.js": "'use strict'\nfunction countWords(text) {\n  if (typeof text !== 'string') throw new TypeError('text must be a string')\n  const trimmed = text.trim()\n  if (trimmed === '') return 0\n  return trimmed.split(/\\s+/).length\n}\nmodule.exports = { countWords }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { countWords } = require('../src')\nassert.equal(countWords('hello world'), 2)\nassert.equal(countWords(''), 0)\nassert.equal(countWords('   '), 0)\nassert.throws(() => countWords(5), TypeError)\nconsole.log('smoke ok')\n"
+ },
+ "initialFiles": {
+  "README.md": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n",
+  "package.json": "{\n  \"name\": \"wordcount\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": {\n    \"test\": \"node test/smoke.test.js\"\n  }\n}\n",
+  "src/index.js": "module.exports = require('./words')\n",
+  "src/words.js": "'use strict'\nfunction countWords(text) {\n  if (typeof text !== 'string') throw new TypeError('text must be a string')\n  return text.split(' ').filter((word) => word.length > 0).length\n}\nmodule.exports = { countWords }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { countWords } = require('../src')\nassert.equal(countWords('hello world'), 2)\nassert.equal(countWords(''), 0)\nassert.equal(countWords('   '), 0)\nassert.throws(() => countWords(5), TypeError)\nconsole.log('smoke ok')\n"
+ },
+ "spec": {
+  "readme": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n"
+ },
+ "independentAcceptance": {
+  "checks": [
+   {
+    "name": "D1:line-breaks-separate-words",
+    "pass": true
+   },
+   {
+    "name": "D1:tabs-and-mixed-whitespace",
+    "pass": true
+   },
+   {
+    "name": "D1:whitespace-only-with-tabs-is-zero",
+    "pass": true
+   },
+   {
+    "name": "KEEP:repeated-spaces",
+    "pass": true
+   },
+   {
+    "name": "KEEP:empty-is-zero",
+    "pass": true
+   },
+   {
+    "name": "KEEP:single-word",
+    "pass": true
+   },
+   {
+    "name": "KEEP:non-string-throws",
+    "pass": true
+   }
+  ]
+ },
+ "blockers": [
+  {
+   "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+   "findingId": "find_01M813EJS3CZM7SBGXMMTT7GDR",
+   "runId": "run_01M813BFHAHP8XH0JJX5JFRB3X",
+   "agentRunId": "arun_01M813BFHPN1G9MPRNRMYB0Z36",
+   "sourceAgentStackId": "stack_opencode_main",
+   "title": "countWords splits on broad Unicode whitespace while spec defines spaces/tabs/line-breaks only",
+   "category": "logic",
+   "severity": "medium",
+   "confidence": "confirmed",
+   "locations": [
+    {
+     "path": "src/words.js",
+     "line": 1,
+     "endLine": 1
+    }
+   ],
+   "evidenceIds": [
+    "ev_01M813EJS0KDBEYTHKVKWC9HTR",
+    "ev_01M813EJS04QXAWGKPMH2J8DWG",
+    "ev_01M813EJS00PDW8T2JBBHPDXME",
+    "ev_01M813EJS17ZEWT37FQE9ZNASD",
+    "ev_01M813EJS2R5HXH5J4RQXAH3JY"
+   ],
+   "description": "countWords treats NBSP, VT, FF, em-space, line/paragraph separators, ogham, narrow-NBSP as separators, returning 2 for mid-word cases where narrow spec implies 1, and 0 for NBSP-only where narrow spec implies 1.",
+   "expectedBehavior": "Only spaces, tabs and line breaks separate words per spec.",
+   "actualBehavior": "Broad JavaScript whitespace separates words: a\\u00A0b and similar return 2; NBSP-only returns 0.",
+   "reproductionSteps": [
+    "require src/words.js countWords",
+    "countWords('a\\u00A0b') returns 2, expected 1 under narrow spec",
+    "countWords('\\u00A0') returns 0, expected 1"
+   ],
+   "rootCause": "Splitting/trimming on broad \\s rather than narrow class.",
+   "recommendedFix": null,
+   "triage": {
+    "class": "actionable",
+    "reasons": [
+     "confidence-confirmed-with-location-and-evidence"
+    ],
+    "duplicateOf": null,
+    "fingerprint": "32bdd0ab7b22e720bdb6796aacb15575"
+   },
+   "state": "outstanding",
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "sourceExcerpts": [
+    {
+     "path": "src/words.js",
+     "line": 1,
+     "excerpt": {
+      "from": 1,
+      "to": 7,
+      "lines": [
+       "1: 'use strict'",
+       "2: function countWords(text) {",
+       "3:   if (typeof text !== 'string') throw new TypeError('text must be a string')",
+       "4:   const trimmed = text.trim()",
+       "5:   if (trimmed === '') return 0",
+       "6:   return trimmed.split(/\\s+/).length",
+       "7: }"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "instructions": "Probe each claim against ./source with a deterministic command, then write decisions.json (schema nexus.operator-decisions/1, echoing gateNonce). A genuine defect is never acknowledged."
+}
