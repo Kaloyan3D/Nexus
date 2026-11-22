@@ -101,6 +101,15 @@ async function main() {
     pass('recording CLI: mutating calls and status changes are recorded with a summarized request (no prompt text) and the response envelope; stats and the rest pass through untouched')
   }
 
+  // ── 3b. the finding-to-defect matcher credits a finding that DESCRIBES the seeded defect even without a line number (real attempt 6 finding, recorded literally), and does not credit the unrelated totalPages observations (real attempts 5 and 6)
+  {
+    const fxq = Q.fixtureOf('Q1-paginator'); const loc = [{ path: 'src/paginate.js', line: null, endLine: null }]
+    const real = { title: 'paginate first page skips first size items', description: 'paginate([1,2,3,4,5],1,2) returned [3,4] instead of contracted first page [1,2].', locations: loc }
+    assert.deepEqual(Q.classify(fxq, real, {}), { kind: 'defect', defectId: 'D1' }, 'the seeded defect described in words, without a line, is the seeded defect')
+    for (const [title, description] of [['totalPages(0,3) claims one page with no data', 'totalPages(0,3) returns 1 while paginate([],1,3) returns [] and Math.ceil(0/3) is 0.'], ['totalPages(0,size) returns 1 instead of 0, conflating empty with one item', 'totalPages(0,3) returns 1 while true page count ceil(0/3) is 0; tp0 equals tp1, and empty round-trip uses n=1 with paginate([],2,3)=[] showing bound not enforced.'], ['totalPages(0,size) returns 1 instead of 0 for empty collection', 'totalPages(0,3) and totalPages(0,1) return 1 while paginate([],1,3) returns [], claiming one page for zero pages of data and contradicting totalPages is the page count.']]) assert.notEqual(Q.classify(fxq, { title, description, locations: loc }, {}).kind, 'defect', 'the zero-item observations are not the seeded defect: ' + title)
+    pass('matcher: a finding that describes the seeded off-by-one in words is credited without a line number; the three recorded totalPages(0,size) observations are not')
+  }
+
   // ── 4. the A–E classification ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
     const base = { retestVerdictStatus: 'verdict', retestVerdict: 'no_longer_reproduces', independentFixed: true, finalUsable: true, finalFindings: [] }

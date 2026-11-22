@@ -37,8 +37,13 @@
             "page",
             "start",
             "off-by-one",
+            "off by one",
             "1-based",
-            "slice"
+            "slice",
+            "skips",
+            "skipped",
+            "first page",
+            "offset"
           ],
           "acceptance": [
             "D1:first-page-is-the-first-items",
