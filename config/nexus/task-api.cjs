@@ -67,7 +67,7 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read', novaLifecycleStart: 'nova:operate', novaLifecycleStatus: 'tasks:read', novaFindings: 'tasks:read', novaGate: 'tasks:read', novaDecide: 'nova:resolve', novaLifecycleResume: 'nova:operate' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
@@ -484,7 +484,7 @@ function createTaskApi(options) {
       refusedOperations: active ? [] : ['submit'],
       managedAdmission: core.admission.state,
       managedBlockedBy: active ? [] : core.activation ? core.activation().problems : ['managed-intake-not-configured'],
-      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'] } } : {}),
+      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, lifecycle: Boolean(core.lifecycle), operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'] } } : {}),
     })
   }
 
@@ -867,21 +867,42 @@ function createTaskApi(options) {
     }
     let featureId = q.featureId || null; const viaTask = q.taskId || null
     if (!featureId && viaTask) featureId = R.featureOfTask(dataRoot, viaTask)
-    const ledgers = {}; const journals = {}
+    const ledgers = {}; const journals = {}; const lifecycles = {}
     if (featureId) {
       const l = R.readLedger(dataRoot, featureId)
       if (!l.ok && l.problem === 'not-found') return fail('NOT_FOUND', 'No such feature.')
-      ledgers[featureId] = l
+      ledgers[featureId] = l; lifecycles[featureId] = R.readLifecycle(dataRoot, featureId)
       for (const t of l.ok ? featureTasks(l) : []) journals[t] = R.readJournal(dataRoot, t)
     } else {
       const j = R.readJournal(dataRoot, viaTask)
       if (!j.ok && j.problem === 'not-found') return fail('NOT_FOUND', 'No such task.')
       journals[viaTask] = j
     }
-    const model = P.project({ journals, ledgers })
+    const model = P.project({ journals, ledgers, lifecycles })
     const cursor = P.cursorOf(model.events)
     return ok({ subject: featureId ? { kind: 'feature', featureId, viaTask } : { kind: 'task', taskId: viaTask }, schema: model.schema, cursor, eventCount: model.events.length, events: P.eventsAfter(model.events, q.after), stages: model.stages, summary: model.summary })
   }
+
+  // ── Controller-owned lifecycle (nova-lifecycle.cjs): these operations only DELEGATE to the manager the trusted host attached; they never accept, verify or
+  // acknowledge by themselves, derive the actor from the authenticated principal and refuse while no manager is attached. ──
+  const lifecycleOf = () => core.lifecycle || null
+  const lifecycleMissing = () => fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The Nexus Nova lifecycle is not enabled on this host: the trusted host has not attached a lifecycle manager.', false, { reason: 'lifecycle-not-attached' })
+  const actorOfPrincipal = (principal) => ({ principalId: principal && principal.kind === 'local-owner' ? OWNER_PRINCIPAL_ID : 'internal', via: principal && principal.kind === 'internal' ? 'internal' : principal && principal.via })
+  const fromManager = (r) => (r.ok ? ok(r.data) : fail(r.code, r.message, false, r.details))
+  async function lifecycleOperation(principal, operation, input, fields, run) {
+    const denied = authorize(principal, operation); if (denied) return denied
+    const m = lifecycleOf(); if (!core.nova || !m) return lifecycleMissing()
+    if (!strictFields(input === undefined ? {} : input, fields)) return fail('USAGE', operation + ' accepts ' + fields.join(', ') + ' only.')
+    if (core.closed) return fail('HOST_NOT_READY', 'The Nexus Controller is shutting down.', true)
+    metrics.reads += 1
+    return fromManager(await run(m, input || {}, actorOfPrincipal(principal)))
+  }
+  const novaLifecycleStart = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, actor }))
+  const novaLifecycleResume = (principal, input) => lifecycleOperation(principal, 'novaLifecycleResume', input, ['featureId'], (m, i) => m.resume(i.featureId))
+  const novaLifecycleStatus = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStatus', input, ['featureId'], (m, i) => m.status(i.featureId))
+  const novaFindings = (principal, input) => lifecycleOperation(principal, 'novaFindings', input, ['featureId', 'findingKey'], (m, i) => m.findings(i.featureId, i.findingKey))
+  const novaGate = (principal, input) => lifecycleOperation(principal, 'novaGate', input, ['featureId'], (m, i) => m.gate(i.featureId))
+  const novaDecide = (principal, input) => lifecycleOperation(principal, 'novaDecide', input, ['featureId', 'gateId', 'idempotencyKey', 'decisions'], (m, i, actor) => m.decide({ featureId: i.featureId, gateId: i.gateId, idempotencyKey: i.idempotencyKey, decisions: i.decisions, actor: { ...actor, ...m.actorOf(actor) } }))
 
   return Object.freeze({
     hello,
@@ -908,6 +929,12 @@ function createTaskApi(options) {
     novaResolveHold,
     novaAbandon,
     novaTimeline,
+    novaLifecycleStart,
+    novaLifecycleStatus,
+    novaLifecycleResume,
+    novaFindings,
+    novaGate,
+    novaDecide,
     metrics: () => ({ ...metrics }),
   })
 }

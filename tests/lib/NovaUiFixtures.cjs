@@ -14,22 +14,27 @@ const A = require('./NovaAdaptiveHarness.cjs')
 const { H } = A
 const Fake = require('./FakeSentryCli.cjs')
 const { createSentryHoldBridge, createSentryShadow, createFoundationNovaFacade } = require('../../config/nexus/sentry-integration.cjs')
+const { createLifecycleManager } = require('../../config/nexus/nova-lifecycle.cjs')
 
 const PR = H.principals.ipc
 const BUGGY = 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref\n'
 let counter = 0
 
 async function boot(scratch, options = {}) {
-  const label = 'ui' + (++counter)
+  const label = options.label || 'ui' + (++counter)
   const bridge = createSentryHoldBridge()
   const mode = { fix: H.GOOD, first: BUGGY, steps: null }
-  const b = A.boot(scratch, label, { novaExtra: { sentryHold: bridge }, simpleSteps: (r) => (/NEXUS REPAIR TASK/.test(r.text) ? (mode.steps ? mode.steps(r) : [{ tools: [{ write: ['add.js', mode.fix] }] }]) : [{ tools: [{ write: ['add.js', mode.first] }] }]) })
-  const fake = Fake.install(path.join(scratch, label + '-fake'), options.fake || {})
+  const b = A.boot(scratch, label, { dirs: options.dirs, novaExtra: { sentryHold: bridge }, simpleSteps: (r) => (/NEXUS REPAIR TASK/.test(r.text) ? (mode.steps ? mode.steps(r) : [{ tools: [{ write: ['add.js', mode.fix] }] }]) : [{ tools: [{ write: ['add.js', mode.first] }] }]) })
+  const fakeDir = options.fakeDir || path.join(scratch, label + '-fake')
+  const fake = Fake.install(fakeDir, { ...(options.fake || {}), reuse: Boolean(options.fakeDir) })
   const shadow = createSentryShadow({ core: b.core, holdBridge: bridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(scratch, label + '-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, triage: options.triage, timing: { pollMs: 1, monitorDeadlineMs: 5, settleMs: 1, settleAttempts: 2, readRetries: 2, cancelWaitMs: 20, maxStatusErrors: 3 }, sleep: async () => {} })
   const facade = createFoundationNovaFacade({ core: b.core, api: b.api, principal: PR, workspace: b.d.workspace, scratchDir: scratch })
   const repair = shadow.createRepair(facade, options.triage)
-  const featureId = shadow.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
-  return { b, fake, shadow, facade, repair, mode, featureId, api: b.api, principal: PR, core: b.core, dataRoot: b.core.dataRoot }
+  const featureId = options.dirs ? null : shadow.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
+  // the trusted host composition of the Controller-owned lifecycle (the shipped host does not attach one)
+  const lifecycle = createLifecycleManager({ core: b.core, shadow, repairConfig: options.triage, scratchDir: path.join(scratch, label + '-lc'), checks: ['unit'], now: options.now, gateTtlMs: options.gateTtlMs, maxSteps: options.maxSteps })
+  b.core.attachLifecycle(lifecycle)
+  return { b, d: b.d, label, fakeDir, fake, shadow, facade, repair, mode, featureId, lifecycle, api: b.api, principal: PR, core: b.core, dataRoot: b.core.dataRoot, workspace: b.d.workspace }
 }
 
 /** Task 1: the initial implementation (with a defect), executed, N03-verified, Sentry-verified inside the feature, completed. */

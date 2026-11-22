@@ -97,9 +97,12 @@ function createSentryVerifier(options) {
   const pausedForJournal = (a, what, extra) => (journal && a.taskId && journal.taskState(a.taskId) === 'held' ? fail('TASK_HELD', 'The task is held in its journal after an uncertain Sentry ' + what + '. Verification continues from the feature ledger once an authenticated operator has resolved and released the hold (novaInspectHold / novaResolveHold).', { kind: what, ...(extra || {}) }) : null)
 
   // ── feature and task registration ───────────────────────────────────────────────────────────────────────────────────────────
-  function registerFeature({ multiTask = true, principal } = {}) {
+  // `featureId` is optional: a Controller-owned lifecycle derives it from its idempotency key so that a retried start registers the SAME feature (the ledger replays the
+  // creation under its operation key); without it every call creates a new random feature, as before.
+  function registerFeature({ multiTask = true, principal, featureId: wanted } = {}) {
     if (!principal || !['operator', 'controller'].includes(principal.kind)) return fail('UNTRUSTED_PRINCIPAL', 'a feature is registered by the Controller or an authenticated operator')
-    const featureId = Ledger.newFeatureId()
+    if (wanted !== undefined && !Ledger.FEATURE_ID.test(String(wanted))) return fail('USAGE', 'a feature id must look like ft_<hex>')
+    const featureId = wanted === undefined ? Ledger.newFeatureId() : String(wanted)
     ledger.append(featureId, 'feature_created', { by: { kind: principal.kind, ...(principal.operatorId ? { operatorId: String(principal.operatorId) } : {}), standalone: !multiTask } }, 'feature-created')
     return ok({ featureId })
   }

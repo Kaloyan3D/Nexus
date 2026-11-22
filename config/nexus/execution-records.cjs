@@ -14,6 +14,7 @@ const path = require('node:path')
 const { replay: replayJournal } = require('./task-store.cjs')
 const { replayText: replayLedger, FEATURE_ID } = require('./sentry-ledger.cjs')
 const { ID_PATTERNS } = require('./contracts.cjs')
+const { replayText: replayLifecycleLog } = require('./lifecycle-log.cjs')
 
 const NOVA_TASK = /^nv_[0-9a-f]{32}$/
 const TASK_ID = ID_PATTERNS && ID_PATTERNS.task ? ID_PATTERNS.task : NOVA_TASK
@@ -50,6 +51,16 @@ function readLedger(dataRoot, featureId) {
   return { ok: true, health: out.health, records: parseLines(text) }
 }
 
+/** The lifecycle log (Controller observations and operator receipts) of one feature, verified with the chain rule it was written under. */
+function readLifecycle(dataRoot, featureId) {
+  if (!FEATURE_ID.test(String(featureId))) return { ok: false, problem: 'bad-feature-id', records: [] }
+  const text = readText(path.join(dataRoot, 'nexus', 'nova', 'lifecycle', featureId, 'log.jsonl'))
+  if (text === null) return { ok: true, health: 'ok', records: [], absent: true }
+  if (text === undefined) return { ok: false, problem: 'unreadable', records: [] }
+  const out = replayLifecycleLog(featureId, text)
+  return out.ok ? { ok: true, health: out.health, records: out.records } : { ok: false, problem: 'lifecycle-' + out.health, detail: String(out.reason || '').slice(0, 200), records: [] }
+}
+
 const listTaskIds = (dataRoot) => listDir(dirs(dataRoot).tasks).filter((n) => NOVA_TASK.test(n)).sort()
 const listFeatureIds = (dataRoot) => listDir(dirs(dataRoot).features).filter((n) => FEATURE_ID.test(n)).sort()
 
@@ -62,4 +73,4 @@ function featureOfTask(dataRoot, taskId) {
   return null
 }
 
-module.exports = { readJournal, readLedger, listTaskIds, listFeatureIds, featureOfTask, NOVA_TASK, TASK_ID }
+module.exports = { readJournal, readLedger, readLifecycle, listTaskIds, listFeatureIds, featureOfTask, NOVA_TASK, TASK_ID }

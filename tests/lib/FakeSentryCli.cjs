@@ -326,7 +326,8 @@ function install(dir, options = {}) {
   fs.mkdirSync(dir, { recursive: true })
   const stateFile = path.join(dir, 'state.json')
   const state = { ...DEFAULT_STATE(), ...(options.state || {}) }
-  saveState(stateFile, state)
+  // `reuse`: a restarted host talks to the SAME Sentry (its projects, runs and faults survive the Controller's restart)
+  if (!(options.reuse && fs.existsSync(stateFile))) saveState(stateFile, state)
   const exe = path.join(dir, 'sentry')
   fs.writeFileSync(exe, '#!/bin/sh\nexec ' + JSON.stringify(process.execPath) + ' ' + JSON.stringify(__filename) + ' ' + JSON.stringify(stateFile) + ' "$@"\n', { mode: 0o755 })
   return {

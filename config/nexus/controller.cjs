@@ -487,6 +487,7 @@ function createControllerCore(options = {}) {
       bridges.clear()
       managed.clear()
       if (broker) broker.dispose()
+      if (lifecycleSlot.manager) { lifecycleSlot.manager.close(); await lifecycleSlot.manager.idle().catch(() => {}) }
       if (novaService) novaService.close()
       if (intakeStore) intakeStore.close()
       log({ event: 'controller-disposed' })
@@ -495,6 +496,7 @@ function createControllerCore(options = {}) {
   }
 
   let novaService = null
+  const lifecycleSlot = { manager: null }
   let transport = { state: 'none' }
   function setTransport(next) { transport = Object.freeze({ ...next }) }
   function setOwnership(next) {
@@ -558,6 +560,17 @@ function createControllerCore(options = {}) {
       return () => gates.routeGuards.delete(token)
     },
     routeVerdict(route, input) { return gatewayPolicyModule.nexusRouteVerdict(service, route, input) },
+    /**
+     * Trusted-composition seam for the Controller-owned Nova lifecycle (nova-lifecycle.cjs). Host code that built the feature verifier attaches the manager ONCE; the
+     * Task API's lifecycle operations delegate to it and refuse while it is absent. A client can never attach one. Closing the core closes the manager.
+     */
+    attachLifecycle(manager) {
+      if (!novaService) throw new Error('the lifecycle needs the Nova Foundation')
+      if (lifecycleSlot.manager) throw new Error('a lifecycle manager is already attached')
+      if (!manager || typeof manager.start !== 'function' || typeof manager.decide !== 'function') throw new Error('not a lifecycle manager')
+      lifecycleSlot.manager = manager
+    },
+    get lifecycle() { return lifecycleSlot.manager },
     get managedGates() { return { hook: gates.hook, policyInstalled: gates.policyInstalled, fetchGuardInstalled: gates.fetchGuardInstalled, brokerInstalled: gates.brokerInstalled, routeGuards: gates.routeGuards.size, workspaceGuardInstalled: gates.workspaceGuardInstalled, dshServicesReady: gates.dshServicesReady } },
   }
   // N04: the Nova Foundation exists only when the TRUSTED host enables it in code

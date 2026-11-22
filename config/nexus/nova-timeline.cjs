@@ -16,13 +16,14 @@
  */
 
 const SCHEMA = 'nexus.execution-timeline/1'
+const short = (v, n = 16) => clip(v, n)
 const clip = (v, n = 400) => { const s = v === undefined || v === null ? '' : String(v); return s.length > n ? s.slice(0, n) + '…' : s }
 const SEVERITY_OF_FINDING = Object.freeze({ critical: 'error', high: 'error', medium: 'warn', low: 'info', info: 'info' })
 const VERDICT_SEVERITY = Object.freeze({ no_longer_reproduces: 'ok', still_reproduces: 'error', cannot_tell: 'warn', inconclusive: 'warn' })
 
 const cmp = (a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.source < b.source ? -1 : a.source > b.source ? 1 : a.seq - b.seq || String(a.id).localeCompare(String(b.id)))
 
-function project({ journals = {}, ledgers = {} } = {}) {
+function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   const events = []
   const problems = []
   const stageMeta = new Map()          // stageId -> { id, kind, label, lane, taskId?, attemptKey?, retestKey?, cycle? }
@@ -179,6 +180,24 @@ function project({ journals = {}, ledgers = {} } = {}) {
     }
   }
 
+  // ── the Controller's own durable observations and operator receipts (the lifecycle log) ──
+  const driverNotes = []
+  for (const [featureId, l] of Object.entries(lifecycles)) {
+    if (!l || !l.ok) { problems.push({ source: 'lifecycle:' + featureId, problem: l ? l.problem : 'missing', detail: l && l.detail || null }); continue }
+    const source = 'lifecycle:' + featureId
+    const sid = stage({ id: 'controller:' + featureId, kind: 'controller', label: 'Controller decisions', lane: 'controller' })
+    for (const r of l.records) {
+      const base = { stage: sid, lane: 'controller' }
+      if (r.type === 'lifecycle_started') push(source, r, { ...base, kind: 'lifecycle-started', title: 'Controller accepted the task and owns its lifecycle', detail: { workspace: r.workspace, promptDigest: short(r.promptDigest) } })
+      else if (r.type === 'driver_note') {
+        driverNotes.push({ source, seq: r.seq, at: r.at, step: r.step, outcome: r.outcome, code: r.code, message: r.message })
+        const label = { 'waiting-operator': 'waiting for an operator decision', held: 'held', blocked: 'blocked', refused: 'refused', failed: 'failed' }[r.outcome] || r.outcome
+        push(source, r, { ...base, kind: 'driver-note', severity: r.outcome === 'failed' || r.outcome === 'refused' ? 'error' : 'warn', title: 'Controller ' + label + (r.code ? ' (' + r.code + ')' : ''), detail: { step: r.step, outcome: r.outcome, code: r.code, message: clip(r.message, 400) } })
+      } else if (r.type === 'driver_resumed') push(source, r, { ...base, kind: 'driver-resumed', title: 'Controller resumed this lifecycle (' + clip(r.reason, 40) + ')', detail: { reason: r.reason } })
+      else if (r.type === 'operator_decision') push(source, r, { ...base, kind: 'operator-decision', severity: 'warn', title: 'Operator decision recorded by ' + (r.actor && r.actor.operatorId) + ' (' + ((r.receipt && r.receipt.results) || []).length + ' decision(s))', detail: { receiptId: r.receipt && r.receipt.receiptId, gateId: r.gateId, revisionAtGate: r.receipt && r.receipt.revisionAtGate, actor: r.actor, results: r.receipt && r.receipt.results, appliedAll: r.receipt && r.receipt.appliedAll } })
+      else push(source, r, { ...base, kind: r.type, technical: true, title: r.type, detail: {} })
+    }
+  }
   events.sort(cmp)
   // the strategy shown at the top is the EARLIEST decision on the timeline (independent of the order the histories were handed in)
   { const sd = events.find((e) => e.kind === 'strategy-decision'); if (sd) strategy = { taskId: sd.taskId, strategy: sd.detail.strategy, executorKind: sd.detail.executorKind, stage: sd.detail.stage, forced: sd.detail.forced, rationale: sd.detail.rationale, rejected: sd.detail.rejected, policyVersion: sd.detail.policyVersion, classifierAgreement: sd.detail.classifier ? sd.detail.classifier.agreement : null } }
@@ -208,12 +227,17 @@ function project({ journals = {}, ledgers = {} } = {}) {
   const interrupted = orderedTasks.filter((t) => t.state === 'interrupted').map((t) => t.taskId)
   // the Nova journal has no dedicated cancelled state: an owner stop that ends the task is an `interrupted` transition whose reason names the stop; anything else interrupted is a failure
   const interruptedByCancel = interrupted.length > 0 && interrupted.every((t) => events.some((e) => e.taskId === t && e.kind === 'state' && e.detail.to === 'interrupted' && /cancel|stop/i.test(String(e.detail.reason || ''))))
+  // the Controller's latest observation counts only until anything else happened after it (a stale "waiting" note is not shown as the present state)
+  const lastNote = driverNotes.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq)).at(-1)
+  const driverNow = lastNote && !events.some((e) => !e.technical && e.at > lastNote.at && !(e.source === lastNote.source && e.seq === lastNote.seq)) ? lastNote : null
+  const finalConcluded = events.some((e) => e.kind === 'qa-concluded' && /^qa:final\//.test(e.stage) && ['evidence-accepted', 'not-required'].includes(e.detail.disposition))
   let outcome = 'in-progress'
   if (problems.some((p) => /corrupt|unreadable/.test(p.problem))) outcome = 'integrity-error'
   else if (decision) outcome = decision.outcome
   else if (interrupted.length) outcome = interruptedByCancel ? 'cancelled' : 'failed'
-  else if (openHolds.length || taskHeld.length) outcome = 'held'
-  else if (openEsc.length) outcome = 'operator-decision-required'
+  else if (driverNow && ['failed', 'refused'].includes(driverNow.outcome)) outcome = 'failed'
+  else if (openHolds.length || taskHeld.length || (driverNow && driverNow.outcome === 'held')) outcome = 'held'
+  else if (openEsc.length || (driverNow && driverNow.outcome === 'waiting-operator') || (finalConcluded && open.length)) outcome = 'operator-decision-required'
   else if (retestVerdicts.some((v) => v.verdict === 'cannot_tell' || v.verdict === 'inconclusive')) outcome = 'retest-inconclusive'
   const finalInfo = finalAttemptKey ? attemptInfo.get(finalAttemptKey) : null
   const finalStage = events.filter((e) => e.kind === 'qa-planned' && e.detail.positionKind === 'feature-final').pop()
@@ -221,6 +245,8 @@ function project({ journals = {}, ledgers = {} } = {}) {
   const lastTrueTask = orderedTasks
   const summary = {
     outcome,
+    driver: driverNow ? { step: driverNow.step, outcome: driverNow.outcome, code: driverNow.code, message: driverNow.message, at: driverNow.at } : null,
+    pendingDecision: outcome === 'operator-decision-required',
     decision,
     /** accepted with NOTHING left to adjudicate: no operator acknowledgement and no unresolved finding (an adjudicated acceptance is `accepted` with cleanAcceptance false) */
     cleanAcceptance: Boolean(decision && decision.outcome === 'accepted' && acks.length === 0 && open.length === 0),
