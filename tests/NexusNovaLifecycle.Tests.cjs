@@ -63,6 +63,8 @@ async function main() {
     // Sentry was independent: every scan was a run of the (fake) Sentry executable, one per planned scan/retest, none duplicated
     assert.equal(runsOf(c).length, 4, 'baseline scan, repaired scan, retest and final QA: ' + runsOf(c).length)
     // the lifecycle log carries the Controller's own record
+    // the cursor of a timeline that includes the lifecycle source is accepted back, and a delta with it is empty (regression: the page polls with it)
+    assert.ok(Object.keys(tl.cursor).some((k) => k.startsWith('lifecycle:')), 'the lifecycle log is a cursor source'); const delta = await c.api.novaTimeline(OWNER, { featureId: s.featureId, after: tl.cursor }); assert.equal(delta.ok, true, JSON.stringify(delta.error)); assert.equal(delta.data.events.length, 0)
     const lc = c.lifecycle.readLog(s.featureId); assert.equal(lc.ok, true); assert.equal(lc.records[0].type, 'lifecycle_started'); assert.ok(tl.events.some((e) => e.kind === 'lifecycle-started'))
     await c.core.dispose()
     pass('one submission: one admitted task, automatic strategy as a Controller event, Sentry under the adaptive policy (full-fast, targeted-fast, full-full), authorized repair, new revision, retest bound to the original finding, final Full QA, Controller acceptance (4 Sentry runs, no duplicates)')

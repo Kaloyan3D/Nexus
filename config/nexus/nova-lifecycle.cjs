@@ -198,6 +198,7 @@ function createLifecycleManager(options) {
   async function advance(fid) {
     const rec = readIntake(fid); if (!rec) return
     for (let i = 0; i < maxSteps && !closed; i += 1) {
+      if (typeof options.beforeStep === 'function') await options.beforeStep(fid, i)   // composition hook (the development demo paces the steps so a person can watch them)
       const before = signature(fid); lastSig.set(fid, before)
       let r; try { r = await step(fid, rec) } catch (error) { note(fid, 'driver', 'failed', 'DRIVER_EXCEPTION', String(error && error.message || error)); logFn({ event: 'nova-lifecycle-error', featureId: fid, error: String(error && error.message || error) }); return }
       if (r.stop) { if (r.stop !== 'terminal') note(fid, 'driver', r.stop, r.code, r.message); return }

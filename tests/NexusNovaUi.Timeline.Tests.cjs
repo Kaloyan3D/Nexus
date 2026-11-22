@@ -164,6 +164,11 @@ async function main() {
     const a = { ...intent, seq: 100, opKey: 'np-intent-node-a-1', opId: 'nop_a', at: '2026-01-01T00:00:01.000Z' }; const b = { ...intent, seq: 101, opKey: 'np-intent-node-b-1', opId: 'nop_b', at: '2026-01-01T00:00:02.000Z' }
     const out = T.project({ journals: { nv_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { ok: true, health: 'ok', records: [...p, a, b], state: 'executing' } } })
     assert.deepEqual(out.events.filter((e) => e.kind === 'worker-started').map((e) => e.worker).filter((w) => w !== 'engineer').sort(), ['node-a', 'node-b'])
+    // a Nova Simple shell command: the real effect shape records the command by digest and length, never its text
+    const sc = { ...j.find((r) => r.type === 'effect_intent'), seq: 200, kind: 'shell-command', opId: 'nop_sh', opKey: 'ns-shell-1', at: '2026-01-01T00:00:03.000Z', params: { callId: 'c1', agentId: 'engineer-1', commandDigest: 'a'.repeat(64), commandChars: 12, workdir: 'src', confinement: 'nova-seatbelt-v1' } }
+    const sOut = { ...j.find((r) => r.type === 'effect_outcome'), seq: 201, opId: 'nop_sh', outcome: 'succeeded', at: '2026-01-01T00:00:04.000Z' }
+    const shell = T.project({ journals: { nv_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: { ok: true, health: 'ok', records: [...j.slice(0, 6), sc, sOut], state: 'executing' } } }).events
+    const st = shell.find((e) => e.kind === 'tool-started'); assert.match(st.title, /Command run by agent engineer-1 \(12 characters\)/); assert.equal(st.detail.commandDigest.startsWith('aaaa'), true); assert.ok(!JSON.stringify(st).includes('"command":'), 'no command text is invented'); assert.equal(shell.find((e) => e.id.endsWith('#201')).kind, 'tool-finished')
     pass('unit level: an interrupted task is cancelled only when its transition names the stop (else failed), a held task is held, and effects named per node become distinct worker lanes')
   }
 

@@ -294,8 +294,28 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It is not a chat agent preset, so
+    // choosing it never changes the session's preset: it opens the Nexus Nova execution page of this same host (same admission, same Task API). Whether the host has
+    // enabled Nova is read from the shared task route (`hello`); a host without it still opens the page, which then states precisely why nothing can be submitted.
+    const NEXUS_NOVA_OPTION = "__nexus-nova";
+    function useNovaAvailability() {
+      const [availability, setAvailability] = react.useState("unknown");
+      react.useEffect(() => {
+        let live = true;
+        try {
+          fetch("/nexus/tasks/v1/hello", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ schemaVersion: 1, requestId: "mode-selector-hello", input: {} }) })
+            .then((response) => response.json())
+            .then((body) => { if (live) setAvailability(body && body.ok && body.data && body.data.nova && body.data.nova.enabled && body.data.nova.lifecycle ? "enabled" : "disabled"); })
+            .catch(() => { if (live) setAvailability("unknown"); });
+        } catch { /* availability stays unknown */ }
+        return () => { live = false; };
+      }, []);
+      return availability;
+    }
+
     function NexusModePicker({ useNexusMode, load, select }) {
       const state = useNexusMode((value) => value);
+      const novaAvailability = useNovaAvailability();
       react.useEffect(() => { void load(); }, [load]);
       if (!state || (state.options.length === 0 && !state.error)) return null;
       return react_jsx_runtime.jsxs("div", {
@@ -309,7 +329,10 @@ window.__ModuleLoader__.load({
             value: state.current,
             disabled: state.busy || state.options.length === 0,
             title: state.error || "Choose the Nexus mode for the next session",
-            onChange: (event) => { void select(event.target.value); },
+            onChange: (event) => {
+              if (event.target.value === NEXUS_NOVA_OPTION) { event.target.value = state.current; window.location.assign("/nexus/nova#/"); return; }
+              void select(event.target.value);
+            },
             style: {
               height: 30,
               maxWidth: 260,
@@ -322,11 +345,15 @@ window.__ModuleLoader__.load({
               fontWeight: 600,
               cursor: state.busy ? "wait" : "pointer"
             },
-            children: state.options.map((option) => react_jsx_runtime.jsx("option", {
+            children: [...state.options.map((option) => react_jsx_runtime.jsx("option", {
               value: option.id,
               title: option.description,
               children: option.name
-            }, option.id))
+            }, option.id)), react_jsx_runtime.jsx("option", {
+              value: NEXUS_NOVA_OPTION,
+              title: "Opens the Nexus Nova execution page: one mode; the Controller selects Simple, Complex or Parallel automatically and shows why.",
+              children: novaAvailability === "disabled" ? "Nexus Nova (not enabled on this host)" : "Nexus Nova (automatic strategy)"
+            }, NEXUS_NOVA_OPTION)]
           }),
           state.busy ? react_jsx_runtime.jsx("span", {
             style: { fontSize: 10, color: "var(--dsw-alias-label-tertiary)" },

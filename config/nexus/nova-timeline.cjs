@@ -74,7 +74,8 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
           if (r.kind === 'agent-session') push(source, r, { ...base, kind: 'worker-started', worker, title: 'Worker started' + (worker && worker !== 'engineer' ? ': ' + worker : ''), detail: { opId: r.opId, executorKind: p.executorKind, sessionId: p.sessionId, preset: p.preset } })
           else if (/^sentry-/.test(r.kind)) push(source, r, { ...base, lane: 'sentry', kind: 'sentry-effect-intent', technical: true, title: 'Controller issues ' + r.kind, detail: { opId: r.opId } })
           else if (r.kind === 'model-permit') push(source, r, { ...base, kind: 'model-request-admitted', technical: true, title: 'Model request admitted', detail: { opId: r.opId, role: p.role, operation: p.operation } })
-          else push(source, r, { ...base, kind: 'tool-started', title: 'Tool execution: ' + r.kind, detail: { opId: r.opId, command: clip(p.command, 300) || undefined, params: p.command ? undefined : Object.keys(p) } })
+          else if (r.kind === 'shell-command') push(source, r, { ...base, kind: 'tool-started', title: 'Command run by agent ' + (p.agentId || '?') + ' (' + (p.commandChars || '?') + ' characters)', detail: { opId: r.opId, callId: p.callId, agent: p.agentId, workdir: p.workdir, confinement: p.confinement, commandDigest: short(p.commandDigest, 24), note: 'The Controller records the command by digest and length, never its text.' } })
+          else push(source, r, { ...base, kind: 'tool-started', title: 'Tool execution: ' + r.kind, detail: { opId: r.opId, params: Object.keys(p) } })
           break
         }
         case 'effect_outcome': {

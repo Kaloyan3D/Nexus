@@ -30,9 +30,9 @@ async function boot(scratch, options = {}) {
   const shadow = createSentryShadow({ core: b.core, holdBridge: bridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(scratch, label + '-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, triage: options.triage, timing: { pollMs: 1, monitorDeadlineMs: 5, settleMs: 1, settleAttempts: 2, readRetries: 2, cancelWaitMs: 20, maxStatusErrors: 3 }, sleep: async () => {} })
   const facade = createFoundationNovaFacade({ core: b.core, api: b.api, principal: PR, workspace: b.d.workspace, scratchDir: scratch })
   const repair = shadow.createRepair(facade, options.triage)
-  const featureId = options.dirs ? null : shadow.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
+  const featureId = options.dirs || options.noFeature ? null : shadow.registerFeature({ multiTask: true, principal: { kind: 'controller' } }).data.featureId
   // the trusted host composition of the Controller-owned lifecycle (the shipped host does not attach one)
-  const lifecycle = createLifecycleManager({ core: b.core, shadow, repairConfig: options.triage, scratchDir: path.join(scratch, label + '-lc'), checks: ['unit'], now: options.now, gateTtlMs: options.gateTtlMs, maxSteps: options.maxSteps })
+  const lifecycle = createLifecycleManager({ core: b.core, shadow, repairConfig: options.triage, scratchDir: path.join(scratch, label + '-lc'), checks: ['unit'], now: options.now, gateTtlMs: options.gateTtlMs, maxSteps: options.maxSteps, beforeStep: options.beforeStep })
   b.core.attachLifecycle(lifecycle)
   return { b, d: b.d, label, fakeDir, fake, shadow, facade, repair, mode, featureId, lifecycle, api: b.api, principal: PR, core: b.core, dataRoot: b.core.dataRoot, workspace: b.d.workspace }
 }

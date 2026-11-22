@@ -21,6 +21,7 @@ const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
 const scratch = F.scratchDir()
 const OWNER = localOwnerPrincipal('gui')
 const model = async (s) => (await s.api.novaTimeline(OWNER, { featureId: s.featureId })).data
+const must = (r) => { assert.equal(r.ok, true, JSON.stringify(r.error || r)); return r.data }
 const count = (html, re) => (html.match(re) || []).length
 const base = (over) => ({ subject: { kind: 'feature', featureId: 'ft_aaaaaaaaaaaa' }, cursor: {}, eventCount: 0, events: [], stages: [], summary: { outcome: 'in-progress', decision: null, tasks: [], findings: [], unresolvedFindings: [], operatorAcknowledgements: [], retests: [], repairIterations: [], escalations: [], holds: [], checks: [], sourceRevision: {}, problems: [], cleanAcceptance: false, note: 'n' }, ...over })
 const ev = (over) => ({ id: 'ledger:ft_a#1', source: 'ledger:ft_a', seq: 1, at: '2026-01-01T00:00:01.000Z', recordType: 'x', lane: 'sentry', severity: 'info', technical: false, stage: 'qa:1', kind: 'qa-agent', title: 't', detail: {}, ...over })
@@ -43,7 +44,8 @@ async function main() {
     // the index lists the feature and the new-task panel names the single unified engine
     const idx = (await s.api.novaTimeline(OWNER, {})).data; const ih = ND.renderIndex(idx, { nova: { enabled: true, ready: true, executor: 'nova-adaptive' } })
     assert.match(ih, /href="#\/feature\//); assert.match(ih, /Engine: Nexus Nova/); assert.match(ih, /data-newtask/); assert.ok(!/Simple|Complex|Parallel/.test(ih.replace(/Strategy/g, '')), 'no strategy choice is offered to the user')
-    const off = ND.renderIndex(idx, { nova: { enabled: false } }); assert.match(off, /Nexus Nova is not enabled on this host/); assert.ok(!/data-newtask/.test(off), 'no form when Nova is not enabled')
+    const off = ND.renderIndex(idx, { nova: { enabled: false } }); assert.match(off, /Nexus Nova is not enabled on this host/); assert.match(off, /never a UI setting/); assert.ok(!/data-newtask/.test(off), 'no form when Nova is not enabled')
+    const nolc = ND.renderIndex(idx, { nova: { enabled: true, lifecycle: false } }); assert.match(nolc, /has not attached the Controller-owned lifecycle/); assert.ok(!/data-newtask/.test(nolc), 'no form without the lifecycle')
     await s.dispose()
     pass('accepted lifecycle drawn from the real model: one card per stage, one row per event with its durable record reference, highlighted handoff with the assigned finding, repair files, clean-acceptance decision; the index offers one unified engine and refuses to pretend when Nova is not enabled')
   }
@@ -112,13 +114,13 @@ async function main() {
     const answer = (route, method) => new Promise((resolve) => { const res = { headers: null, status: 0, body: '', writeHead(code, h) { this.status = code; this.headers = h }, end(b) { this.body = b === undefined ? '' : String(b); resolve(this) } }; dash.handlerFor(route)({ method, url: route }, res) })
     for (const r of dash.ROUTES) { const g = await answer(r, 'GET'); assert.equal(g.status, 200); assert.match(g.headers['content-security-policy'], /script-src 'self'/); assert.ok(!/unsafe-inline|unsafe-eval/.test(g.headers['content-security-policy'])); assert.equal(g.headers['cache-control'], 'no-store'); assert.equal(g.headers['x-content-type-options'], 'nosniff'); assert.ok(g.body.length > 100); assert.equal((await answer(r, 'POST')).status, 405); assert.equal((await answer(r, 'HEAD')).body, '') }
     const page = (await answer('/nexus/nova', 'GET')).body; assert.ok(!/<script>[^<]/.test(page) && !/\son[a-z]+=/.test(page), 'no inline script or handler in the page'); assert.match(page, /src="\/nexus\/nova\/core\.js"/)
-    const appJs = dash.APP_JS; const called = new Set([...appJs.matchAll(/call\('([A-Za-z]+)'/g)].map((m) => m[1])); assert.deepEqual([...called].sort(), ['hello', 'novaRun', 'novaSubmit', 'novaTimeline'], 'the page calls only hello, novaTimeline and (on the new-task form) novaSubmit/novaRun')
-    assert.ok(!/novaOverride|novaComplete|novaVerify|novaCancel|novaAbandon|novaResolveHold|acknowledge|accept/i.test(appJs.replace(/accepted|Task [^']*accepted/g, '')), 'the page has no path to verify, complete, override, abandon, resolve a hold, acknowledge a finding or accept a feature')
-    assert.ok(!/innerHTML\s*=\s*[^m]/.test(appJs.replace(/main\.innerHTML = markup/, '')), 'the only innerHTML write is the renderer output')
+    const appJs = dash.APP_JS; const called = new Set([...appJs.matchAll(/call\('([A-Za-z]+)'/g)].map((m) => m[1])); assert.deepEqual([...called].sort(), ['hello', 'novaDecide', 'novaGate', 'novaLifecycleResume', 'novaLifecycleStart', 'novaTimeline'], 'the page calls only hello, novaTimeline, novaLifecycleStart/Resume, novaGate and novaDecide: it never orchestrates')
+    assert.ok(!/novaOverride|novaComplete|novaVerify|novaCancel|novaAbandon|novaResolveHold|novaInspectHold|novaSubmit|novaRun|acceptFeature|novaAccept/.test(appJs), 'the page has no path to run, verify, complete, override, abandon, release a hold or accept a feature: it only starts a lifecycle, reads, resumes and records authorized decisions')
+    assert.ok(!/innerHTML\s*=/.test(appJs.replace(/main\.innerHTML = markup/g, '').replace(/gateEl\.innerHTML = (markup|'')/g, '')), 'the only innerHTML writes are the renderer output (and clearing the gate)')
     // registered behind admission in the host plugin
     const idx = fs.readFileSync(path.join(__dirname, '..', 'ui', 'nexus-controller', 'lib', 'index.js'), 'utf8')
     assert.match(idx, /for \(const novaRoute of novaDashboard\.ROUTES\)[\s\S]{0,260}protect\(webCtx, novaDashboard\.handlerFor\(novaRoute\)\)/)
-    pass('page routes: four exact routes registered behind protect(), GET/HEAD only, strict CSP without inline code, and the page can call only hello, novaTimeline, novaSubmit and novaRun')
+    pass('page routes: four exact routes registered behind protect(), GET/HEAD only, strict CSP without inline code, and the page can call only hello, novaTimeline, novaLifecycleStart/Resume, novaGate and novaDecide')
   }
 
   // ── 8. the REAL GUI task route over HTTP: admission and the same contract the CLI has ─────────────────────────────────────────────────────────────────
@@ -134,6 +136,64 @@ async function main() {
     admitted = false; const no = await post('novaTimeline', { featureId: s.featureId }); assert.equal(no.status, 403); assert.equal(no.json.ok, false); assert.equal(no.json.error, 'not-admitted'); assert.ok(!JSON.stringify(no.json).includes('events'), 'a refused request reveals no history')
     server.close(); await s.dispose()
     pass('the real GUI task route: admitted requests get the timeline and hello, a client-supplied field is refused, a request that is not admitted gets 403 and no history')
+  }
+
+  // ── 9. the operator gate and the four finding groups, drawn from the REAL gate of a real lifecycle ──────────────────────────────────────────────────
+  {
+    const c = await F.boot(scratch); c.mode.first = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n'
+    const st = must(await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'ui-gate', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })); await c.lifecycle.idle()
+    const g = must(await c.api.novaGate(OWNER, { featureId: st.featureId })); const gh = ND.renderGate(g)
+    assert.match(gh, /Operator decision required/); assert.match(gh, new RegExp(g.gateId)); assert.match(gh, /does <strong>not<\/strong> accept the feature/)
+    assert.equal(count(gh, /<fieldset class="gfinding"/g), g.findings.length)
+    for (const f of g.findings) { assert.ok(gh.includes(ND.esc(f.title))); assert.ok(gh.includes(f.revisionId)); assert.ok(gh.includes(f.evidenceIds[0])); assert.ok(gh.includes(f.key.replace(/"/g, '&quot;'))) }
+    assert.match(gh, /src__ln src__ln--hit/); assert.match(gh, /style-nit/); assert.equal(count(gh, /<option value="(reproduced-by-design|reproduced-outside-contract|not-reproduced)"/g), 3 * g.findings.length, 'exactly the gate\'s verdicts')
+    assert.match(gh, /name="d0" value="keep-open" checked/); assert.ok(!/name="reject" checked/.test(gh), 'nothing is pre-decided: every finding defaults to keep-open')
+    assert.equal(ND.renderGate({ pending: false }), ''); assert.match(ND.renderGate({ ...g, expired: true }), /expired — review again[\s\S]*<button type="submit" disabled/)
+    // the summary separates unresolved findings from verified-fixed, operator-accepted and inconclusive ones
+    const m = (await c.api.novaTimeline(OWNER, { featureId: st.featureId })).data; const mh = ND.renderSummary(m)
+    assert.match(mh, /Unresolved findings \(reproduced, still open\) <span class="chip chip--error">2/); assert.match(mh, /Verified fixed by a retest <span class="chip chip--muted">0/); assert.match(mh, /Accepted by an authorized operator <span class="chip chip--muted">0/); assert.match(ND.renderRun(m), /Operator decision required/)
+    must(await c.api.novaDecide(OWNER, { featureId: st.featureId, gateId: g.gateId, idempotencyKey: 'ui-dec', decisions: [{ findingKey: g.findingKeys[0], decision: 'acknowledge', verdict: 'reproduced-by-design', reason: 'I reviewed the reported behavior against the project and accept it for this synthetic project.' }] }))
+    await c.lifecycle.idle(); const m2 = (await c.api.novaTimeline(OWNER, { featureId: st.featureId })).data; const mh2 = ND.renderSummary(m2)
+    assert.match(mh2, /Accepted by an authorized operator <span class="chip chip--warn">1[\s\S]*op_local_owner/); assert.match(mh2, /Unresolved findings \(reproduced, still open\) <span class="chip chip--error">1/)
+    // hostile text in a gate is inert
+    const evil = '<img src=x onerror=alert(1)>"\'`'; const eh = ND.renderGate({ ...g, findings: g.findings.map((f) => ({ ...f, title: evil, description: evil, evidenceIds: [evil], source: [{ path: evil, line: 1, available: true, lines: [{ n: 1, text: evil, hit: true }] }], locations: [{ path: evil, line: 1 }] })), escalations: [{ index: 0, code: evil, reason: evil, findingKeys: [] }] })
+    assert.ok(!eh.includes('<img') && !eh.includes(evil), 'the gate renders hostile text as inert text')
+    await c.core.dispose()
+    pass('operator gate panel: every finding in full (evidence, exact source with the reported line marked, revision and candidate), exactly the gate\'s verdicts, nothing pre-decided, an expired gate cannot be submitted, hostile text is inert; the summary keeps unresolved, verified-fixed, operator-accepted and inconclusive findings apart')
+  }
+
+  // ── 10. the whole UI path over the REAL admitted GUI route: start, wait, gate, decide, accept ───────────────────────────────────────────────────────────
+  {
+    const c = await F.boot(scratch); c.mode.first = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n'
+    let admitted = true
+    const gui = createGuiTaskHandler({ core: c.core, connection: { admit: () => (admitted ? {} : { rejection: 403 }) } })
+    const server = http.createServer((req, res) => void gui(req, res)); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const port = server.address().port
+    const post = (op, input) => new Promise((resolve, reject) => { const rq = http.request({ host: '127.0.0.1', port, path: '/nexus/tasks/v1/' + op, method: 'POST', headers: { 'content-type': 'application/json' } }, (res) => { let t = ''; res.on('data', (x) => { t += x }); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(t) })) }); rq.on('error', reject); rq.end(JSON.stringify({ schemaVersion: 1, requestId: 'ui-' + op, input })) })
+    // not admitted: nothing starts, nothing is revealed
+    admitted = false; const no = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(no.status, 403); assert.equal(c.core.nova.parts().store.list({ kind: 'internal' }).length, 0, 'a refused request started nothing')
+    admitted = true
+    const a = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(a.json.ok, true)
+    const b = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(b.json.data.replayed, true); assert.equal(b.json.data.featureId, a.json.data.featureId)
+    await c.lifecycle.idle()
+    const g = await post('novaGate', { featureId: a.json.data.featureId }); assert.equal(g.json.data.pending, true)
+    const bad = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g.json.data.gateId, idempotencyKey: 'http-d', actor: { operatorId: 'op_x' }, decisions: [] }); assert.equal(bad.json.error.code, 'USAGE')
+    const d = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g.json.data.gateId, idempotencyKey: 'http-d', decisions: g.json.data.findingKeys.map((k) => ({ findingKey: k, decision: 'acknowledge', verdict: 'reproduced-outside-contract', reason: 'I reviewed the reported behavior against the project and accept it for this synthetic project.' })) }); assert.equal(d.json.ok, true); assert.equal(d.json.data.actor.operatorId, 'op_local_owner', 'derived from the admitted GUI principal')
+    await c.lifecycle.idle(); const t = await post('novaTimeline', { featureId: a.json.data.featureId }); assert.equal(t.json.data.summary.outcome, 'accepted'); assert.equal(t.json.data.summary.cleanAcceptance, false)
+    assert.equal(c.core.nova.parts().store.list({ kind: 'internal' }).filter((x) => /first/.test('')).length, 0)
+    server.close(); await c.core.dispose()
+    pass('the whole UI path over the real admitted GUI route: an unadmitted start starts nothing, a repeated start is the same lifecycle, the gate and the decision work over HTTP with the operator derived from the principal, a forged actor is refused, and the Controller then accepts (adjudicated)')
+  }
+
+  // ── 11. Complex plan dependencies, and the existing mode selector carries ONE Nexus Nova entry ───────────────────────────────────────────────────────
+  {
+    const plan = ev({ id: 'journal:nv_a#9', source: 'journal:nv_a', seq: 9, lane: 'nexus', stage: 'task:1', kind: 'orchestration-plan', title: 'Orchestration plan', detail: { structure: [{ id: 'api', deps: [], title: 'Build the API' }, { id: 'ui', deps: ['api'], title: 'Build the UI <b>' }, { id: 'e2e', deps: ['api', 'ui'], title: '' }], payloadKeys: ['nodes', 'planId'] } })
+    const h = ND.renderEvent(plan); assert.match(h, /Subtasks and dependencies/); assert.match(h, /<td class="mono">ui<\/td><td class="mono">api<\/td>/); assert.match(h, /e2e<\/td><td class="mono">api, ui/); assert.ok(!h.includes('<b>'), 'plan text is inert')
+    assert.match(ND.renderEvent(ev({ ...plan, detail: { payloadKeys: ['x'] } })), /carries no subtask list/, 'no invented dependencies when the record has none')
+    const ms = fs.readFileSync(path.join(__dirname, '..', 'ui', 'nexus-mode-selector', 'lib', 'client.js'), 'utf8')
+    assert.equal(count(ms, /const NEXUS_NOVA_OPTION = "__nexus-nova"/g), 1, 'one entry, not one per strategy'); assert.ok(!/Simple|Complex|Parallel/.test(ms.slice(ms.indexOf('NEXUS_NOVA_OPTION')).split('function NexusModePicker')[0].replace(/Simple, Complex or Parallel/g, '')), 'the user is never asked to choose a strategy')
+    assert.match(ms, /if \(event\.target\.value === NEXUS_NOVA_OPTION\) \{ event\.target\.value = state\.current; window\.location\.assign\("\/nexus\/nova#\/"\); return; \}/, 'choosing it opens the page and never changes the session preset')
+    assert.match(ms, /fetch\("\/nexus\/tasks\/v1\/hello"/); assert.match(ms, /Nexus Nova \(not enabled on this host\)/); assert.match(ms, /nova\.enabled && body\.data\.nova\.lifecycle/)
+    pass('Complex plans show their recorded subtasks and dependencies (and say so when the record has none); the existing mode selector carries exactly one Nexus Nova entry that opens the page, reports an accurate unavailable state and never offers a strategy choice')
   }
 
   console.log('NexusNovaUiDashboard: ' + passed + ' assertion groups passed.')

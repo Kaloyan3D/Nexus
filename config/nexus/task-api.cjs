@@ -846,7 +846,7 @@ function createTaskApi(options) {
     if (q.taskId !== undefined && !NOVA_TASK_ID.test(String(q.taskId))) return fail('USAGE', 'taskId must be a Nova task id.')
     if (q.featureId !== undefined && !/^ft_[0-9a-f]{12,40}$/.test(String(q.featureId))) return fail('USAGE', 'featureId must be a feature id.')
     if (q.taskId !== undefined && q.featureId !== undefined) return fail('USAGE', 'give a taskId or a featureId, not both.')
-    if (q.after !== undefined && !(q.after && typeof q.after === 'object' && !Array.isArray(q.after) && Object.keys(q.after).length <= 256 && Object.entries(q.after).every(([k, v]) => /^(journal|ledger):[A-Za-z0-9_]{1,64}$/.test(k) && Number.isInteger(v) && v >= 0))) return fail('USAGE', 'after must map "<journal|ledger>:<id>" to a non-negative integer seq.')
+    if (q.after !== undefined && !(q.after && typeof q.after === 'object' && !Array.isArray(q.after) && Object.keys(q.after).length <= 256 && Object.entries(q.after).every(([k, v]) => /^(journal|ledger|lifecycle):[A-Za-z0-9_]{1,64}$/.test(k) && Number.isInteger(v) && v >= 0))) return fail('USAGE', 'after must map "<journal|ledger|lifecycle>:<id>" to a non-negative integer seq.')
     const dataRoot = core.dataRoot
     if (!dataRoot) return fail('HOST_NOT_READY', 'The Controller has no data root.', true)
     const R = timelineRecords; const P = timelineProjection

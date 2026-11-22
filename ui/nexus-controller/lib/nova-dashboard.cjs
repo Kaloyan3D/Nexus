@@ -58,6 +58,12 @@ a{color:var(--nexus)}code,.mono{font-family:var(--mono);font-size:12px;word-brea
 .alert{border-radius:var(--radius);padding:8px 12px;margin:8px 0;border:1px solid var(--line)}.alert--warn{background:#3a2a1288;border-color:#6b4a14}.alert--error{background:#3a1616aa;border-color:#7a2a2a}.alert ul{margin:4px 0 0 18px;padding:0}
 .runcard{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);margin:6px 0;text-decoration:none;color:var(--text)}a.runcard:hover{border-color:var(--nexus)}.runcard .muted{margin-left:auto}
 .newtask{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-bottom:18px}.newtask h2,section>h2{font-size:16px;margin:0 0 8px}.newtask form{display:grid;gap:10px;max-width:720px}.newtask label{display:grid;gap:4px;color:var(--muted)}.newtask input,.newtask textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.btn,.gate button,.gate select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer;font:inherit}.btn:hover,.gate button:hover{border-color:var(--nexus)}
+.gate{background:linear-gradient(180deg,#fbbf2412,transparent 60%),var(--panel);border:1px solid #6b5414;border-left:5px solid var(--warn);border-radius:var(--radius);padding:14px 18px;margin-bottom:18px}.gate h2{margin:0 0 6px;font-size:17px}
+.gfinding,.gesc,.gfeature{border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:12px 0;background:var(--panel2)}.gfinding legend,.gesc legend,.gfeature legend{padding:0 6px;font-weight:600}
+.gchoice{display:grid;gap:6px;margin-top:10px}.gchoice label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gate textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.src{margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.5}.src__path{display:block;color:var(--muted);margin-bottom:4px}.src__ln{display:block;white-space:pre}.src__ln b{color:var(--muted);display:inline-block;min-width:30px;font-weight:400}.src__ln--hit{background:#f8717122;border-left:3px solid var(--error);margin-left:-8px;padding-left:5px}
+.gate fieldset{min-width:0;max-width:100%}.gate,.gate *{overflow-wrap:anywhere}.gate select{max-width:100%}.fgroup{list-style:none;padding-left:0}.fgroup li{margin:3px 0}
 .rationale li{margin:2px 0}ul.mono,ul.assigned,ul.unresolved,ul.acks{padding-left:18px}
 @media (max-width:640px){#app{padding:0 12px 60px}.ev__time{min-width:0}.stage__meta{margin-left:0}}
 `
@@ -65,8 +71,8 @@ a{color:var(--nexus)}code,.mono{font-family:var(--mono);font-size:12px;word-brea
 const APP_JS = `(function () {
   'use strict'
   var ND = window.NovaDashboard
-  var app = document.getElementById('app'), main = document.getElementById('main'), banner = document.getElementById('banner'), live = document.getElementById('live')
-  var S = { view: null, model: null, cursor: null, sig: null, timer: null, failures: 0, token: 0, userOpen: {}, hello: null }
+  var app = document.getElementById('app'), main = document.getElementById('main'), gateEl = document.getElementById('gate'), banner = document.getElementById('banner'), live = document.getElementById('live')
+  var S = { view: null, model: null, cursor: null, sig: null, gateSig: null, timer: null, failures: 0, token: 0, userOpen: {}, hello: null }
   function rid() { return 'ui-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
   function call(op, input) {
     return fetch('/nexus/tasks/v1/' + op, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ schemaVersion: 1, requestId: rid(), input: input || {} }) })
@@ -87,11 +93,46 @@ const APP_JS = `(function () {
   main.addEventListener('click', function (e) {
     var t = e.target
     if (t.matches && t.matches('[data-expand-all]')) Array.prototype.forEach.call(main.querySelectorAll('.stage > details'), function (d) { d.open = true })
+    if (t.matches && t.matches('[data-resume]') && S.view && S.view.kind === 'feature') call('novaLifecycleResume', { featureId: S.view.id }).then(function (r) { say(r.ok ? '' : r.error.code + ': ' + r.error.message); clearTimeout(S.timer); tick() })
     if (t.matches && t.matches('[data-collapse-all]')) Array.prototype.forEach.call(main.querySelectorAll('.stage > details'), function (d) { d.open = false })
   })
   function filterState() { var f = { lanes: {}, tech: false }; Array.prototype.forEach.call(main.querySelectorAll('[data-filter-lane]'), function (c) { f.lanes[c.getAttribute('data-filter-lane')] = c.checked }); var t = main.querySelector('[data-filter-technical]'); f.tech = !!(t && t.checked); return f }
   function restoreFilters() { if (!S.filters) return; Object.keys(S.filters.lanes).forEach(function (l) { var c = main.querySelector('[data-filter-lane="' + l + '"]'); if (c) c.checked = S.filters.lanes[l] }); var t = main.querySelector('[data-filter-technical]'); if (t) t.checked = S.filters.tech }
   function draw(markup) { scrollKeep(function () { remember(); main.innerHTML = markup; restore(); restoreFilters(); applyFilters() }) }
+  function setGate(markup, sig) {
+    if (sig === S.gateSig) return
+    if (sig && gateEl.querySelector('form') && gateEl.contains(document.activeElement)) return   // never throw away what is being typed
+    S.gateSig = sig; gateEl.innerHTML = markup
+  }
+  function refreshGate(token, pending) {
+    if (!pending) { setGate('', ''); return }
+    call('novaGate', { featureId: S.view.id }).then(function (r) {
+      if (token !== S.token) return
+      if (r.ok && r.data.pending) setGate(ND.renderGate(r.data), r.data.gateId + ':' + r.data.expired); else setGate('', '')
+    }).catch(function () { /* the timeline poll reports the connection problem */ })
+  }
+  function fnv(text) { var h1 = 0x811c9dc5, h2 = 0x01000193; for (var i = 0; i < text.length; i++) { h1 = Math.imul(h1 ^ text.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 + text.charCodeAt(i), 2246822519) >>> 0 } return h1.toString(16) + h2.toString(16) }
+  gateEl.addEventListener('submit', function (e) {
+    var f = e.target; if (!f.matches || !f.matches('[data-gate-form]')) return; e.preventDefault()
+    var out = f.querySelector('[data-gate-out]'), btn = f.querySelector('button[type=submit]'), gateId = gateEl.querySelector('[data-gate-id]').getAttribute('data-gate-id')
+    var decisions = []
+    Array.prototype.forEach.call(f.querySelectorAll('.gfinding'), function (fs, i) {
+      var k = fs.getAttribute('data-finding-key'), v = f.elements['d' + i].value
+      if (v === 'acknowledge') decisions.push({ findingKey: k, decision: 'acknowledge', verdict: f.elements['v' + i].value, reason: f.elements['r' + i].value.trim() })
+    })
+    Array.prototype.forEach.call(f.querySelectorAll('.gesc'), function (fs, i) {
+      var v = f.elements['e' + i].value; if (v !== 'none') decisions.push({ decision: 'resolve-escalation', escalationIndex: Number(fs.getAttribute('data-escalation')), grantCycles: Number(v), reason: f.elements['er' + i].value.trim() })
+    })
+    if (f.elements.reject && f.elements.reject.checked) decisions.push({ decision: 'reject-feature', reason: f.elements.rejectReason.value.trim() })
+    if (!decisions.length) { out.textContent = 'Nothing to record: choose “Accept as…”, resolve an escalation or reject the feature. Findings you keep open stay blocking.'; return }
+    btn.disabled = true; out.textContent = 'Recording…'
+    call('novaDecide', { featureId: S.view.id, gateId: gateId, idempotencyKey: 'ui-' + fnv(gateId + JSON.stringify(decisions)), decisions: decisions }).then(function (r) {
+      btn.disabled = false
+      if (!r.ok) { out.textContent = r.error.code + ': ' + r.error.message; if (/^GATE_(STALE|EXPIRED)$/.test(r.error.code) || r.error.code === 'NO_PENDING_GATE') { S.gateSig = null; refreshGate(S.token, true) } return }
+      out.textContent = 'Recorded as ' + r.data.actor.operatorId + ' (receipt ' + r.data.receiptId + (r.data.replayed ? ', replay' : '') + '). The Controller is re-checking every gate.'
+      S.gateSig = null; clearTimeout(S.timer); tick()
+    }).catch(function (err) { btn.disabled = false; out.textContent = 'Request failed: ' + err.message + ' — retrying the same decision is safe (it is idempotent).' })
+  })
   function schedule(ms) { clearTimeout(S.timer); S.timer = setTimeout(tick, ms) }
   function tick() {
     var view = S.view, token = S.token
@@ -105,6 +146,7 @@ const APP_JS = `(function () {
       S.model = ND.merge(S.model, r.data); S.cursor = S.model.cursor
       var sig = JSON.stringify([S.model.eventCount, S.model.stages, S.model.summary]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderRun(S.model)) }
       var term = ND.isTerminal(S.model.summary)
+      if (S.view.kind === 'feature') refreshGate(token, S.model.summary.pendingDecision)
       setLive(term ? 'idle' : 'live', term ? 'Finished · history preserved' : 'Live · updated ' + new Date().toLocaleTimeString())
       schedule(term ? 20000 : 1500)
     }).catch(function () { if (token !== S.token) return; S.failures += 1; say('Connection lost — showing the last known history; retrying…'); setLive('retry', 'reconnecting'); schedule(Math.min(30000, 1500 * Math.pow(2, S.failures))) })
@@ -114,7 +156,7 @@ const APP_JS = `(function () {
       if (token !== S.token) return
       var nova = rs[0].ok && rs[0].data.nova ? rs[0].data.nova : { enabled: false, reason: rs[0].ok ? 'hello reports no Nova Foundation on this host.' : 'hello failed: ' + (rs[0].error && rs[0].error.message) }
       if (!rs[1].ok) { say((rs[1].error && rs[1].error.code) + ': ' + (rs[1].error && rs[1].error.message)); return schedule(8000) }
-      var sig = JSON.stringify([rs[1].data, nova]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderIndex(rs[1].data, { nova: nova })) }   // redraw only when the data changed: a half-typed form is never thrown away
+      var sig = JSON.stringify([rs[1].data, nova]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderIndex(rs[1].data, { nova: nova })); var w = new URLSearchParams(location.search).get('workspace'), wi = main.querySelector('[name=workspace]'); if (w && wi && !wi.value) wi.value = w }   // redraw only when the data changed: a half-typed form is never thrown away
       say(''); setLive('live', 'Updated ' + new Date().toLocaleTimeString()); schedule(5000)
     }).catch(function () { if (token !== S.token) return; S.failures += 1; say('Connection lost — retrying…'); setLive('retry', 'reconnecting'); schedule(Math.min(30000, 1500 * Math.pow(2, S.failures))) })
   }
@@ -122,13 +164,14 @@ const APP_JS = `(function () {
     var f = e.target; if (!f.matches || !f.matches('[data-newtask]')) return; e.preventDefault()
     var out = f.querySelector('[data-newtask-out]'), b = f.querySelector('button'); b.disabled = true; out.textContent = 'Submitting to the Controller…'
     var key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : rid()
-    call('novaSubmit', { idempotencyKey: 'ui-' + key, workspace: f.workspace.value.trim(), prompt: f.prompt.value }).then(function (s) {
+    call('novaLifecycleStart', { idempotencyKey: 'ui-' + key, workspace: f.workspace.value.trim(), prompt: f.prompt.value }).then(function (s) {
       if (!s.ok) { out.textContent = s.error.code + ': ' + s.error.message; b.disabled = false; return }
-      out.textContent = 'Task ' + s.data.taskId + ' accepted. Starting the run…'
-      return call('novaRun', { taskId: s.data.taskId, expectedRevision: s.data.revision }).then(function (r) { out.textContent = r.ok ? 'Running.' : 'The run was refused — ' + r.error.code + ': ' + r.error.message; location.hash = '#/task/' + s.data.taskId })
+      out.textContent = 'Accepted by the Controller. It owns the lifecycle and runs it in the background.'
+      location.hash = '#/feature/' + s.data.featureId
     }).catch(function (err) { out.textContent = 'Request failed: ' + err.message; b.disabled = false })
   })
-  function route() { clearTimeout(S.timer); S.token += 1; S.view = parse(); S.model = null; S.cursor = null; S.sig = null; S.failures = 0; main.textContent = 'Loading…'; tick() }
+  function route() { clearTimeout(S.timer); S.token += 1; S.view = parse(); S.model = null; S.cursor = null; S.sig = null; S.failures = 0; main.textContent = 'Loading…'; setGateNow(); tick() }
+  function setGateNow() { S.gateSig = null; gateEl.innerHTML = '' }
   window.addEventListener('hashchange', route)
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearTimeout(S.timer); tick() } })
   route()
@@ -137,7 +180,7 @@ const APP_JS = `(function () {
 
 const HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Nexus Nova — executions</title><link rel="stylesheet" href="/nexus/nova/app.css"></head>
-<body><div id="app"><nav class="topbar" aria-label="Nexus Nova"><span class="brand">Nexus Nova</span><a href="#/">Executions</a><span class="live" id="live" data-state="idle" role="status" aria-live="polite">Loading…</span></nav><div id="banner" role="alert"></div><div id="main">Loading…</div></div><script src="/nexus/nova/core.js"></script><script src="/nexus/nova/app.js"></script></body></html>
+<body><div id="app"><nav class="topbar" aria-label="Nexus Nova"><span class="brand">Nexus Nova</span><a href="#/">Executions</a><span class="live" id="live" data-state="idle" role="status" aria-live="polite">Loading…</span></nav><div id="banner" role="alert"></div><div id="gate"></div><div id="main">Loading…</div></div><script src="/nexus/nova/core.js"></script><script src="/nexus/nova/app.js"></script></body></html>
 `
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
