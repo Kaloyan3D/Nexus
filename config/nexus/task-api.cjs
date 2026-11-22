@@ -67,7 +67,7 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
@@ -827,6 +827,62 @@ function createTaskApi(options) {
     return novaOperation(principal, 'novaVerify', input, ['checks', 'review'], (actor) => core.nova.verify(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, checks: input.checks, review: input.review }))
   }
 
+  /**
+   * novaTimeline — READ-ONLY execution history (tasks:read). Projects the durable, hash-chained Nova task journals and the Sentry feature ledger
+   * (replayed through the stores' own integrity checks, never written, never repaired) into the model the execution dashboard renders. It starts
+   * nothing, decides nothing and acknowledges nothing.
+   *   {}                          index of Nova tasks and Sentry features
+   *   { taskId }                  the task's lifecycle (the whole feature when a ledger registered the task)
+   *   { featureId }               the whole feature: every task journal it registered + its ledger
+   *   + after: { <source>: seq }  only events newer than the client's per-source cursor (stages and summary are always complete)
+   */
+  const timelineRecords = require('./execution-records.cjs')
+  const timelineProjection = require('./nova-timeline.cjs')
+  async function novaTimeline(principal, input) {
+    const denied = authorize(principal, 'novaTimeline'); if (denied) return denied
+    metrics.reads += 1
+    const q = input === undefined ? {} : input
+    if (!strictFields(q, ['taskId', 'featureId', 'after'])) return fail('USAGE', 'novaTimeline accepts taskId, featureId and after only.')
+    if (q.taskId !== undefined && !NOVA_TASK_ID.test(String(q.taskId))) return fail('USAGE', 'taskId must be a Nova task id.')
+    if (q.featureId !== undefined && !/^ft_[0-9a-f]{12,40}$/.test(String(q.featureId))) return fail('USAGE', 'featureId must be a feature id.')
+    if (q.taskId !== undefined && q.featureId !== undefined) return fail('USAGE', 'give a taskId or a featureId, not both.')
+    if (q.after !== undefined && !(q.after && typeof q.after === 'object' && !Array.isArray(q.after) && Object.keys(q.after).length <= 256 && Object.entries(q.after).every(([k, v]) => /^(journal|ledger):[A-Za-z0-9_]{1,64}$/.test(k) && Number.isInteger(v) && v >= 0))) return fail('USAGE', 'after must map "<journal|ledger>:<id>" to a non-negative integer seq.')
+    const dataRoot = core.dataRoot
+    if (!dataRoot) return fail('HOST_NOT_READY', 'The Controller has no data root.', true)
+    const R = timelineRecords; const P = timelineProjection
+    const featureTasks = (l) => [...new Set(l.records.filter((r) => ['task_registered', 'repair_task_bound', 'owner_bound'].includes(r.type)).map((r) => r.taskId))]
+    if (q.taskId === undefined && q.featureId === undefined) {
+      const features = R.listFeatureIds(dataRoot).map((featureId) => {
+        const l = R.readLedger(dataRoot, featureId); if (!l.ok) return { featureId, problem: l.problem }
+        const m = P.project({ ledgers: { [featureId]: l } })
+        return { featureId, outcome: m.summary.outcome, taskIds: featureTasks(l), createdAt: l.records[0] && l.records[0].at, updatedAt: l.records.at(-1) && l.records.at(-1).at, records: l.records.length }
+      })
+      const inFeature = new Map(); for (const f of features) for (const t of f.taskIds || []) inFeature.set(t, f.featureId)
+      const tasks = R.listTaskIds(dataRoot).map((taskId) => {
+        const j = R.readJournal(dataRoot, taskId); if (!j.ok) return { taskId, problem: j.problem }
+        const first = j.records[0] || {}; const dec = j.records.find((r) => r.type === 'evidence_recorded' && r.evidence && r.evidence.kind === 'strategy-decision')
+        return { taskId, state: j.state, hold: j.hold, createdAt: first.at, updatedAt: j.records.at(-1) && j.records.at(-1).at, prompt: String(first.request && first.request.prompt || '').slice(0, 200), strategy: dec ? dec.evidence.payload.strategy : null, featureId: inFeature.get(taskId) || null, records: j.records.length }
+      })
+      return ok({ subject: { kind: 'index' }, tasks, features })
+    }
+    let featureId = q.featureId || null; const viaTask = q.taskId || null
+    if (!featureId && viaTask) featureId = R.featureOfTask(dataRoot, viaTask)
+    const ledgers = {}; const journals = {}
+    if (featureId) {
+      const l = R.readLedger(dataRoot, featureId)
+      if (!l.ok && l.problem === 'not-found') return fail('NOT_FOUND', 'No such feature.')
+      ledgers[featureId] = l
+      for (const t of l.ok ? featureTasks(l) : []) journals[t] = R.readJournal(dataRoot, t)
+    } else {
+      const j = R.readJournal(dataRoot, viaTask)
+      if (!j.ok && j.problem === 'not-found') return fail('NOT_FOUND', 'No such task.')
+      journals[viaTask] = j
+    }
+    const model = P.project({ journals, ledgers })
+    const cursor = P.cursorOf(model.events)
+    return ok({ subject: featureId ? { kind: 'feature', featureId, viaTask } : { kind: 'task', taskId: viaTask }, schema: model.schema, cursor, eventCount: model.events.length, events: P.eventsAfter(model.events, q.after), stages: model.stages, summary: model.summary })
+  }
+
   return Object.freeze({
     hello,
     listModes,
@@ -851,6 +907,7 @@ function createTaskApi(options) {
     novaInspectHold,
     novaResolveHold,
     novaAbandon,
+    novaTimeline,
     metrics: () => ({ ...metrics }),
   })
 }
