@@ -119,3 +119,20 @@ Feature `ft_e36d10f31efcf985bb6764f7`, submitted from the Nova page (no force; s
 * The revalidation change had nothing to revalidate in this run (one other open finding, evidenced on the head revision), so **it was not exercised by this real run**; its evidence is the deterministic suite and mutants only.
 * Budget: 2 of 8 scans used, 2 of 2 cycles: **a granted cycle (2 scans) plus the final Full QA (1) is fundable here** (unlike the first two gates).
 * **A known critical defect remains in this feature's current source and Sentry did not report it this time.** My independent probe: `parse("[__proto__]\npolluted=yes\n")` sets `Object.prototype.polluted` globally (the same pollution that was a critical finding in the second run). The hidden acceptance (236 tests) still passes, so it does not test it. If this gate were resolved with a cycle that fixes only the low finding, the Controller's own policy could accept a feature that I know is vulnerable. **Recommendation: do not accept this feature as it stands.** Either leave it pending, reject it, or, if you grant a cycle, treat acceptance as conditional on a separate check of the pollution; the Controller cannot know about it unless Sentry reports it again.
+
+---
+
+# Fifth update (2026-11-23, evening): evidence-only revalidation, admission and the security gate are in; four gates are pending, none decided
+
+Nothing here was decided, acknowledged, granted or rejected by the assistant. Gate times are the last ledger record plus 24 h and are not extended by reading.
+
+| # | Feature | Strategy | Scans (used/max) | Cycles | What blocks | Expires |
+|---|---|---|---|---|---|---|
+| 1 | `ft_cef926fa…` (legacy Complex) | complex, natural | 4 / 6 | 2 / 2 | C and D, fixed in the source, never retested | 2026-11-24 12:19Z |
+| 2 | `ft_9e0d0b3e…` (legacy Parallel) | parallel, natural | 4 / 6 | 2 / 2 | critical `[__proto__]` pollution (reproduced), others | 2026-11-24 13:32Z |
+| 3 | `ft_e36d10f3…` (Parallel) | parallel, natural | 2 / 8 | 2 / 2 | a low round-trip finding; **final source still has the pollution Sentry did not report** | ~2026-11-24 16:12Z |
+| 4 | `ft_b08a6ca1…` (fresh Complex) | complex, natural | 6 / 8 | 2 / 2 | a low final-QA finding ("newline SKU splits a rendered line") | 2026-11-24 18:11Z |
+
+**What changed for these gates with the new code (verified in deterministic fixtures, not on these ledgers).** For #1 and #2 a resolution **without** a granted cycle (`grantCycles: 0`, a human decision) is now meaningful and cheap: the Controller would complete the feature, run the mandatory final QA (scan 5) and one evidence-only retest on the unchanged head (scan 6, exactly the budget) instead of re-escalating; C and D (#1) would be judged by authoritative verdicts. A cycle grant is still unfundable for #1 and #2 (final QA would not fit). For #2 the critical finding is *current* on the head, so the same path would end in a reopen/repair attempt and a new gate, not in acceptance. For #3 a grant is fundable, but see the security warning above. For #4 neither option helps: a grant needs 3 more scans (cycle 2 + final 1) and 2 remain, so the admission policy would refuse it with a `scan-budget` escalation; leaving it or rejecting it are the real options.
+
+**What the new gates protect.** Every feature started on this code carries the versioned security check `nexus.security-regression/1` in its deterministic verification, so a candidate with the reproduced pollution is refused before any Sentry scan (shown on a real run, below). Gates #1 to #3 predate it and keep their old check list.
