@@ -76,7 +76,7 @@ function importDir(dir) {
 
 const tick = (s) => { s.clock += 1; return new Date(s.clock * 1000).toISOString() }
 const nid = (s, prefix) => { s.counter += 1; return ulid(prefix, s.counter) }
-const consume = (s, name) => { if (s.faults[name]) { const f = s.faults[name]; if (f === true || f.times === undefined) delete s.faults[name]; else { f.times -= 1; if (f.times <= 0) delete s.faults[name] } return f === true ? {} : f } return null }
+const consume = (s, name) => { if (s.faults[name]) { const f = s.faults[name]; if (f !== true && f.skip > 0) { f.skip -= 1; return null } if (f === true || f.times === undefined) delete s.faults[name]; else { f.times -= 1; if (f.times <= 0) delete s.faults[name] } return f === true ? {} : f } return null }
 
 function scenarioOf(instructions) { const m = /E2E-SCENARIO:([a-z-]+)/.exec(instructions || ''); return m ? m[1] : 'success' }
 const TERMINAL = ['completed', 'partial', 'failed', 'cancelled']
@@ -201,7 +201,7 @@ function main(argv) {
         const rv = revisions.find((x) => x.revisionId === run.revisionId)
         for (const a of run.agents) {
           const mine = run.retest.items.filter((it) => it.assignedAgentStackIds.includes(a.agentStackId))
-          const retest = mine.map((it) => { const src = p.runs[it.sourceRunId]; const f = findingsOfRun(p, src, s).find((x) => x.id === it.findingId); const cannot = Boolean(s.faults.retestCannotTell); const verdict = cannot ? 'cannot_tell' : reproducesIn(p, f, run.revisionId, s) ? 'still_reproduces' : 'no_longer_reproduces'; return { n: it.n, findingId: it.findingId, title: it.title, verdict, details: 'agent ' + a.agentStackId + ' says ' + verdict } })
+          const retest = mine.map((it) => { const src = p.runs[it.sourceRunId]; const f = findingsOfRun(p, src, s).find((x) => x.id === it.findingId); const cannot = Boolean(s.faults.retestCannotTell) || Boolean(run.cannotTell); const verdict = cannot ? 'cannot_tell' : reproducesIn(p, f, run.revisionId, s) ? 'still_reproduces' : 'no_longer_reproduces'; return { n: it.n, findingId: it.findingId, title: it.title, verdict, details: 'agent ' + a.agentStackId + ' says ' + verdict } })
           let ag = rv.agents.find((x) => x.agentStackId === a.agentStackId); if (!ag) { ag = { agentStackId: a.agentStackId, runs: [] }; rv.agents.push(ag) }
           ag.runs.push({ runId: run.id, runStatus: run.status, agentStatus: a.status, retest })
         }
@@ -240,9 +240,10 @@ function main(argv) {
       const stacks = who === 'reporter' ? [...new Set(parsed.map((x) => x.reporter))] : String(o['--agents'] || 'opencode').split(',').map((a) => 'stack_' + a + '_main')
       const agents = stacks.map((st) => ({ id: ulidFrom('arun', 'retest|' + s.counter + '|' + st), agentStackId: st, status: 'running' }))
       const sc = consume(s, 'retestScenario')
+      const cannotTellRun = Boolean(consume(s, 'retestCannotTellRun'))   // per-run: `{ skip: n }` lets the first n retest runs answer normally
       if (consume(s, 'startNotCreatedError')) return err('run.start', 'INTERNAL_ERROR', 'Sentry could not complete the command.', 1)
       const id = nid(s, 'run')
-      const run = { id, projectId: pid, revisionId: p.currentRevisionId, snapshotId: nid(s, 'snap'), mode: 'full', depth: null, paths: [], instructions: '', scenario: sc && sc.scenario ? sc.scenario : 'success', status: 'agents_running', polls: 0, createdAt: tick(s), agents, invalidPaths: false, runTimeoutMs: Number(o['--timeout-ms'] || 0), retest: { who, items: parsed.map((x, i) => ({ n: i + 1, findingId: x.findingId, sourceRunId: x.sourceRunId, sourceAgentStackId: x.reporter, title: x.finding.title.slice(0, 200), assignedAgentStackIds: who === 'reporter' ? [x.reporter] : stacks })) } }
+      const run = { id, projectId: pid, revisionId: p.currentRevisionId, snapshotId: nid(s, 'snap'), mode: 'full', depth: null, paths: [], instructions: '', scenario: sc && sc.scenario ? sc.scenario : 'success', cannotTell: cannotTellRun, status: 'agents_running', polls: 0, createdAt: tick(s), agents, invalidPaths: false, runTimeoutMs: Number(o['--timeout-ms'] || 0), retest: { who, items: parsed.map((x, i) => ({ n: i + 1, findingId: x.findingId, sourceRunId: x.sourceRunId, sourceAgentStackId: x.reporter, title: x.finding.title.slice(0, 200), assignedAgentStackIds: who === 'reporter' ? [x.reporter] : stacks })) } }
       if (s.faults.resultTooLarge) run.tooLarge = true
       p.runs[id] = run
       if (consume(s, 'retestWrongItems')) { const src = p.runs[run.retest.items[0].sourceRunId]; const other = findingsOfRun(p, src, s).find((x) => !run.retest.items.some((i) => i.findingId === x.id)); if (other) run.retest.items = run.retest.items.map((it, i) => (i === 0 ? { ...it, findingId: other.id, sourceAgentStackId: other.sourceAgentStackId, title: other.title.slice(0, 200) } : it)) }

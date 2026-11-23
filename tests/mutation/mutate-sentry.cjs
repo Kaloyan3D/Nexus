@@ -12,6 +12,7 @@ const SQL = 'config/nexus/sentry-qualification-ledger.cjs'; const AE = 'tests/li
 const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence.cjs'; const QEV = ['tests/NexusNovaSentry.Qualification.Evidence.Tests.cjs']
 const NDH_ = NDH; const OG = 'tests/lib/OperatorGate.cjs'; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
+const SRV = 'config/nexus/sentry-revalidation.cjs'; const REVT = 'tests/NexusNovaSentryRevalidation.Tests.cjs'
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
   // ── contract: how Sentry's answers are judged ──
@@ -160,6 +161,19 @@ const M = [
   ['X3 repair: reached limits do not escalate', SR, "if (reached) { escalate(featureId, reached.code,", "if (false) { escalate(featureId, reached.code,", [P2F]],
   ['X4 repair: a recurring finding is repaired again', SR, "if (exhausted.length) {", "if (false) {", [P2F]],
   ['X5 repair: a held verification is judged as a failed repair', SR, "if (!sv.ok && ['TASK_HELD',", "if (false && ['TASK_HELD',", [P2F]],
+  // ── revision-aware revalidation (selector + the repair controller's one guarded retest) ──
+  ['RV1 revalidation: a resolved finding is selected again', SRV, "if (!OPEN.includes(f.state)) continue", "", [REVT]],
+  ['RV2 revalidation: a finding already evidenced on the head revision is asked again', SRV, "if (rev === input.headRevisionId) {", "if (false) {", [REVT]],
+  ['RV3 revalidation: the dependency signal is dropped', SRV, "else if (locs.some((p) => { const deps", "else if (false && locs.some((p) => { const deps", [REVT]],
+  ['RV4 revalidation: an unlocatable finding is never asked', SRV, "if (!locs.length) reasons.push('no-location')", "if (!locs.length) void 0", [REVT]],
+  ['RV5 revalidation: the cap ignores the cycle\'s own findings', SRV, "- (input.ownCount || 0)", "- 0", [REVT]],
+  ['RV6 revalidation: an unrelated finding is selected', SRV, "if (!reasons.length) continue", "if (false) continue", [REVT]],
+  ['RV7 revalidation: the scan budget is not checked before the paid call', SR, "if (v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans) return { selected, omitted: sel.omitted, skipped: 'scan-budget' }", "", [REVT]],
+  ['RV11 revalidation: the budget check keeps no reserve for the final QA or the remaining cycles', SR, "v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans", "v.repair.scans + 1 > lim.maxScans", [REVT]],
+  ['RV12 revalidation: the reserve forgets the final QA scan', SR, "v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans", "v.repair.scans + 1 + 2 * needCycles > lim.maxScans", [REVT]],
+  ['RV8 revalidation: asked even when the cycle\'s own retest was inconclusive', SR, "&& !base.findingKeys.some((k) => view(featureId).findings[k].state === 'retest-inconclusive')", "", [REVT]],
+  ['RV9 revalidation: nothing is changed => everything is asked', SRV, "if (!changed.length) return empty", "", [REVT]],
+  ['RV10 revalidation: the controller never issues it', SR, "out.revalidation = await revalidate({", "out.revalidation = { skipped: 'merged-mutant' }; void ({", [REVT]],
   ['X6 integration: acceptance proceeds without the final verification', SI, "if (!v.finalDone) return fail('FINAL_QA_NOT_ACCEPTED'", "if (false) return fail('FINAL_QA_NOT_ACCEPTED'", [P2F]],
   ['X7 integration: the owner completes on other workspace content', SI, "if (Snapshot.workspaceDigest(root, { git: false }) !== v.completed.headCandidate.snapshotDigest)", "if (false)", [P2F]],
   ['X8 integration: blockers do not stop the owner from completing', SI, "if (blockers.length) return fail('ACCEPTANCE_BLOCKED'", "if (false) return fail('ACCEPTANCE_BLOCKED'", [P2F]],

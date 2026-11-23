@@ -165,7 +165,7 @@ async function main() {
     assert.equal(K.buildEnv(base, {}).env.LIMA_HOME, undefined, 'no backend variable is passed by default'); assert.equal(K.buildEnv(base, { passThrough: ['VM_SOCKET_DIR'] }).env.VM_SOCKET_DIR, '/s'); assert.equal(K.buildEnv(base, { passThrough: ['VM_SOCKET_DIR'] }).env.SENTRY_DATA_ROOT, undefined)
     for (const bad of ['SENTRY_DATA_ROOT', 'lower', 'A B', '']) assert.throws(() => K.buildEnv(base, { passThrough: [bad] }), (e) => e.code === 'ENV_NOT_ALLOWED')
     // no backend-specific name, path, port or identifier in the backend-independent modules (the dev-only Lima adapter is the one labelled exception)
-    for (const file of ['sentry-contract.cjs', 'sentry-scope.cjs', 'sentry-policy.cjs', 'sentry-triage.cjs', 'sentry-ledger.cjs', 'sentry-verifier.cjs', 'sentry-repair.cjs']) {
+    for (const file of ['sentry-contract.cjs', 'sentry-scope.cjs', 'sentry-policy.cjs', 'sentry-triage.cjs', 'sentry-ledger.cjs', 'sentry-verifier.cjs', 'sentry-repair.cjs', 'sentry-revalidation.cjs']) {
       const src = fs.readFileSync(path.join(NX, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
       assert.ok(!/lima|limactl|virtualization|nexus-a1|\bssh\b|127\.0\.0\.1|\/home\/|guest/i.test(src), file + ' names no backend, VM, port or guest identifier')
     }

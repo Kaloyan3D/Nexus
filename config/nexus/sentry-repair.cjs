@@ -19,6 +19,7 @@
 const crypto = require('node:crypto')
 const Scope = require('./sentry-scope.cjs')
 const Triage = require('./sentry-triage.cjs')
+const Revalidation = require('./sentry-revalidation.cjs')
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const ok = (data) => ({ ok: true, data })
@@ -143,9 +144,39 @@ function createRepairController({ shadow, nova, config, clock }) {
       rt = await verifier.retest({ featureId, attemptKey, findingKeys: left })
     }
     out.retest = rt.ok ? { retestKey: rt.data.retestKey, accepted: rt.data.accepted, verdicts: rt.data.verdicts.map((x) => ({ findingKey: x.findingKey, verdict: x.verdict, state: view(featureId).findings[x.findingKey].state })) } : { ok: false, code: rt.code, message: rt.message }
+    // revision-aware revalidation: OTHER open findings this revision may have fixed incidentally are offered to ONE more independent retest on the same exact revision, before the task completes
+    out.revalidation = await revalidate({ featureId, attemptKey, ownKeys: base.findingKeys, changedPaths, primaryAccepted: rt.ok && rt.data.accepted === true && !base.findingKeys.some((k) => view(featureId).findings[k].state === 'retest-inconclusive') })
     const comp = nova.complete ? await nova.complete({ taskId }) : { ok: true }
     out.completion = comp.ok === false ? { ok: false, code: comp.code } : { ok: true }
     return ok(out)
+  }
+
+  /**
+   * Evidence-only revalidation of open findings that a newly published repair revision may have affected (selection: sentry-revalidation.cjs; signals are reasons to ASK, never proof).
+   * It runs inside the already-counted, already-verified cycle and BEFORE the repair task completes (N01 admits no Sentry effect afterwards), as a SEPARATE retest so that a missing
+   * verdict for one of these findings can never turn the cycle target's own resolution into an inconclusive one. It never raises a limit (an exhausted scan budget skips it, recorded),
+   * never counts as a repair cycle, never acknowledges or suppresses a finding, and never fails the cycle: its outcome is reported, and an inconclusive finding simply stays open.
+   */
+  async function revalidate({ featureId, attemptKey, ownKeys, changedPaths, primaryAccepted }) {
+    try {
+      if (!primaryAccepted) return { skipped: 'primary-retest-not-conclusive' }
+      const v = view(featureId); const att = v.attempts[attemptKey]
+      if (!att) return { skipped: 'unknown-attempt' }
+      let graph = null; try { graph = verifier.inspectCandidate(att.candidate).graph } catch { graph = null }
+      const sel = Revalidation.selectRevalidation({ findings: Object.values(v.findings), runs: v.runs, changedPaths, graph, headRevisionId: att.revisionId || v.currentRevisionId, exclude: ownKeys })
+      const selected = sel.selected.map((x) => ({ findingKey: x.key, reasons: x.reasons }))
+      if (!selected.length) return { selected: [], omitted: sel.omitted, skipped: 'nothing-affected' }
+      const lim = v.repair.limits || lim0
+      // the budget counts EVERY run after a repair began, including the final Full QA, and a grant never raises it: revalidation may spend a scan only if the work that is still
+      // unavoidable afterwards (one cycle's verification run + retest per remaining actionable finding that is not being revalidated, then the final QA) still fits
+      const asked = new Set(selected.map((x) => x.findingKey))
+      const rest = v.actionableFindings.filter((f) => !asked.has(f.key))
+      const needCycles = Math.max(0, Math.min(lim.maxCycles - v.repair.cycles.length, Math.ceil(rest.length / Math.max(1, lim.findingsPerCycle))))
+      if (v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans) return { selected, omitted: sel.omitted, skipped: 'scan-budget' }
+      const rt = await verifier.retest({ featureId, attemptKey, findingKeys: selected.map((x) => x.findingKey) })
+      if (!rt.ok) return { selected, omitted: sel.omitted, retest: { ok: false, code: rt.code, message: rt.message } }
+      return { selected, omitted: sel.omitted, retest: { retestKey: rt.data.retestKey, accepted: rt.data.accepted, verdicts: rt.data.verdicts.map((x) => ({ findingKey: x.findingKey, verdict: x.verdict, state: view(featureId).findings[x.findingKey].state })) } }
+    } catch (error) { return { skipped: 'error', message: String(error && error.message || error).slice(0, 160) } }
   }
 
   /** Resume a cycle left open by a held/unavailable verification (after the operator released the hold or Sentry is back). Never re-runs the executor. */

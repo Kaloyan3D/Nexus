@@ -54,7 +54,9 @@ const SMOKE_CHECK = { kind: 'test', version: '1', argv: [process.execPath, 'test
 // stays bounded but above the router's minimum; cycles and scans keep the audited single-agent limits (one cycle, one finding per cycle), a second pass per finding is allowed only if an operator grants a cycle.
 // The SAME policy must reach both the repair controller (task budget) and the verifier (the limits the ledger records and enforces): the first real run passed it to the manager only, so
 // the ledger enforced the defaults. One cycle plus one more only if an operator grants it or a final-QA finding needs it within the second allowed cycle.
-const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 6, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
+// Scan budget arithmetic (every Sentry run after a repair began counts, the final Full QA included; an operator grant raises maxCycles but never maxScans): a cycle costs 2 scans (verification
+// run + retest), so N cycles + the final QA need 2N + 1. With maxCycles 2 and ONE granted cycle that is 7 (the first qualification used 6, which made a granted third cycle unfundable: its final QA would be refused).
+const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 8, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
 const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
 const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
 
