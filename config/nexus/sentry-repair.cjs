@@ -26,7 +26,7 @@ const ok = (data) => ({ ok: true, data })
 const fail = (code, message, details) => ({ ok: false, code, message, ...(details ? { details } : {}) })
 const SEV = { critical: 5, high: 4, medium: 3, low: 2, info: 1 }
 
-function createRepairController({ shadow, nova, config, clock }) {
+function createRepairController({ shadow, nova, config, clock, inCycleRevalidation = true }) {
   if (!shadow || !shadow.verifier || !nova) throw new Error('the repair controller needs the Sentry shadow and a Nova facade')
   const verifier = shadow.verifier
   const norm = Triage.normalizeConfig(config || (verifier.triagePolicy && verifier.triagePolicy.config))
@@ -40,10 +40,17 @@ function createRepairController({ shadow, nova, config, clock }) {
     if (v.escalations.some((e) => !e.resolved)) return
     verifier.escalate({ featureId, code, findingKeys: keys, reason })
   }
-  /** The first limit that is already reached (a refusal the ledger would also enforce), or null. */
-  function limitReached(v, lim) {
+  /**
+   * Worst-case external scans, counted by the ledger against `maxScans` from the first repair cycle on (EVERY run counts, the final Full QA too; an operator grant raises the cycle
+   * count but never this budget): one repair cycle = its verification run + its own retest (CYCLE_SCANS); the feature's final Full QA = FINAL_SCANS (mandatory, one per completed head);
+   * an optional evidence-only revalidation = one retest on the final attempt (REVALIDATION_SCANS). A step is ADMITTED only if its scans fit AND the mandatory final QA still fits after it.
+   */
+  const CYCLE_SCANS = 2; const FINAL_SCANS = 1; const REVALIDATION_SCANS = 1
+  /** The first limit that is already reached (a refusal the ledger would also enforce) or that the step cannot be funded under (admission), or null. `needScans` = the step's own scans + the final QA it must leave room for. */
+  function limitReached(v, lim, needScans = CYCLE_SCANS + FINAL_SCANS) {
     if (v.repair.cycles.length >= lim.maxCycles) return { code: 'cycle-limit', reason: 'the repair cycle limit (' + lim.maxCycles + ') is reached' }
     if (v.repair.scans >= lim.maxScans) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') is exhausted' }
+    if (v.repair.scans + needScans > lim.maxScans) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') cannot fund this step and still leave the mandatory final Full QA: ' + v.repair.scans + ' used, ' + needScans + ' needed (an operator grant raises the cycle count, never the scan budget)' }
     const first = v.repair.cycles[0]
     if (first && first.startedAt && now() - Date.parse(first.startedAt) > lim.timeMs) return { code: 'time-limit', reason: 'the repair time limit is exceeded' }
     return null
@@ -145,7 +152,7 @@ function createRepairController({ shadow, nova, config, clock }) {
     }
     out.retest = rt.ok ? { retestKey: rt.data.retestKey, accepted: rt.data.accepted, verdicts: rt.data.verdicts.map((x) => ({ findingKey: x.findingKey, verdict: x.verdict, state: view(featureId).findings[x.findingKey].state })) } : { ok: false, code: rt.code, message: rt.message }
     // revision-aware revalidation: OTHER open findings this revision may have fixed incidentally are offered to ONE more independent retest on the same exact revision, before the task completes
-    out.revalidation = await revalidate({ featureId, attemptKey, ownKeys: base.findingKeys, changedPaths, primaryAccepted: rt.ok && rt.data.accepted === true && !base.findingKeys.some((k) => view(featureId).findings[k].state === 'retest-inconclusive') })
+    out.revalidation = inCycleRevalidation === false ? { skipped: 'disabled' } : await revalidate({ featureId, attemptKey, ownKeys: base.findingKeys, changedPaths, primaryAccepted: rt.ok && rt.data.accepted === true && !base.findingKeys.some((k) => view(featureId).findings[k].state === 'retest-inconclusive') })
     const comp = nova.complete ? await nova.complete({ taskId }) : { ok: true }
     out.completion = comp.ok === false ? { ok: false, code: comp.code } : { ok: true }
     return ok(out)
@@ -179,6 +186,66 @@ function createRepairController({ shadow, nova, config, clock }) {
     } catch (error) { return { skipped: 'error', message: String(error && error.message || error).slice(0, 160) } }
   }
 
+  // ── evidence-only revalidation (no repair cycle, no new candidate, no new revision) ──────────────────────────────────────────────────────────────────────────────────
+  const headOf = (v) => {
+    const base = v.baseline && v.attempts[v.baseline.attemptKey] || null
+    const same = (x, c) => x && c && x.candidate && x.candidate.candidateId === c.candidateId && x.candidate.snapshotDigest === c.snapshotDigest
+    const final = v.completed ? Object.values(v.attempts).filter((x) => x.positionKind === 'feature-final' && same(x, v.completed.headCandidate)).pop() || null : null
+    return { base, final, candidate: v.completed ? v.completed.headCandidate : (v.baseline && v.baseline.candidate) || null, revisionId: (final && final.revisionId) || (base && base.revisionId) || v.currentRevisionId || null }
+  }
+  /** The paths changed by VERIFIED repair cycles after this finding's own evidence (its retest, else its source run): cumulative over several revisions. */
+  const changedSinceOf = (v) => (f) => {
+    const evidenceSeq = (f.retest && f.retest.seq) || (v.runs[f.runId] && v.runs[f.runId].seq) || 0
+    const out = new Set(); for (const c of v.repair.cycles) if (c.outcome === 'verified' && (c.startedSeq || 0) > evidenceSeq) for (const p of c.changedPaths || []) out.add(p)
+    return [...out]
+  }
+  /**
+   * READ-ONLY. Which open findings could have been fixed by a revision published after their evidence, and may the Controller ask Sentry about them WITHOUT a repair?
+   * `wanted` only when every actionable finding is such a stale one (otherwise something known-current still needs a repair, and the in-cycle revalidation covers the stale ones).
+   * The signals (a changed location, a changed transitive import) are reasons to ASK, never proof that anything is fixed.
+   */
+  function revalidationPlan({ featureId }) {
+    const v = view(featureId)
+    if (!v.exists || v.health !== 'ok') return { ok: false, wanted: false, reason: 'ledger-not-readable' }
+    const none = (reason, extra = {}) => ({ ok: true, wanted: false, reason, stale: [], omitted: [], ...extra })
+    if (v.featureAccepted || v.featureRejected) return none('feature-closed')
+    if (v.repair.cycles.some((c) => c.status === 'open')) return none('cycle-open')
+    if (v.escalations.some((e) => !e.resolved) || v.unresolvedEffects.length) return none('held')
+    const head = headOf(v); if (!head.revisionId) return none('no-head-revision')
+    const open = (v.blockingFindings || []).filter((f) => ['outstanding', 'still-reproduces', 'retest-inconclusive'].includes(f.state))
+    let graph = null; try { if (head.candidate) graph = verifier.inspectCandidate(head.candidate).graph } catch { graph = null }
+    const sel = Revalidation.selectRevalidation({ findings: open, runs: v.runs, headRevisionId: head.revisionId, graph, changedSince: changedSinceOf(v), exclude: [] })
+    const staleKeys = new Set(sel.selected.map((x) => x.key))
+    const needsRepair = (v.actionableFindings || []).filter((f) => !staleKeys.has(f.key))
+    const lim = v.repair.limits || lim0
+    const needScans = REVALIDATION_SCANS + (v.finalDone ? 0 : FINAL_SCANS)
+    const fits = !v.repair.limits || v.repair.scans + needScans <= lim.maxScans
+    const wanted = sel.selected.length > 0 && (v.actionableFindings || []).length > 0 && needsRepair.length === 0
+    return { ok: true, wanted, reason: wanted ? 'stale-actionable-findings-only' : sel.selected.length ? 'a-known-current-finding-needs-repair' : 'nothing-affected', stale: sel.selected.map((x) => ({ findingKey: x.key, reasons: x.reasons })), omitted: sel.omitted, headRevisionId: head.revisionId, completed: Boolean(v.completed), finalDone: Boolean(v.finalDone), needScans, scansUsed: v.repair.scans, maxScans: lim.maxScans, fits }
+  }
+  /**
+   * Independent retest of stale findings on the CURRENT, UNCHANGED head candidate, carried by the accepted FINAL QA attempt of the feature owner (the only open N01 task that may carry a
+   * Sentry effect on the head candidate: a repair task is complete by then). No repair task, no new candidate, no new revision, no cycle count. The ledger's existing retest contracts
+   * apply unchanged: revision- and content-bound, exactly-once (retest_planned -> run-retest effect -> retest_concluded; an interrupted one is resumed, an ambiguous start reconciled, never
+   * replayed), only an accepted `no_longer_reproduces` closes a finding, anything else stays open. Nothing is acknowledged.
+   */
+  async function revalidateEvidenceOnly({ featureId }) {
+    const plan = revalidationPlan({ featureId })
+    if (!plan.ok) return fail('LEDGER_UNHEALTHY', 'the feature ledger is not readable')
+    if (!plan.wanted) return ok({ outcome: 'not-wanted', reason: plan.reason })
+    const v = view(featureId); const head = headOf(v)
+    if (!head.final || !head.final.conclusion || head.final.conclusion.disposition !== 'evidence-accepted') return fail('FINAL_QA_NOT_ACCEPTED', 'the evidence-only revalidation is carried by the accepted final QA attempt of the head candidate')
+    if (!plan.fits) { escalate(featureId, 'scan-budget', plan.stale.map((x) => x.findingKey).slice(0, 20), 'an evidence-only revalidation needs ' + plan.needScans + ' scan(s) but only ' + (plan.maxScans - plan.scansUsed) + ' remain'); return ok({ outcome: 'skipped', code: 'scan-budget', stale: plan.stale }) }
+    const keys = plan.stale.map((x) => x.findingKey).slice(0, Revalidation.RETEST_MAX)
+    const rt = await verifier.retest({ featureId, attemptKey: head.final.key, findingKeys: keys })
+    if (!rt.ok) {
+      if (!['TASK_STATE_REFUSES_SENTRY', 'SCAN_BUDGET_EXHAUSTED', 'STALE_CANDIDATE', 'NO_FINDINGS_TO_RETEST'].includes(rt.code)) return rt   // held / unavailable: the caller waits, nothing is decided
+      escalate(featureId, 'retest-inconclusive', keys, 'an evidence-only revalidation could not be completed: ' + rt.code)
+      return ok({ outcome: 'refused', code: rt.code, message: rt.message, stale: plan.stale })
+    }
+    return ok({ outcome: 'revalidated', retestKey: rt.data.retestKey, accepted: rt.data.accepted, revisionId: rt.data.revisionId, stale: plan.stale, verdicts: rt.data.verdicts.map((x) => ({ findingKey: x.findingKey, verdict: x.verdict, state: view(featureId).findings[x.findingKey].state })) })
+  }
+
   /** Resume a cycle left open by a held/unavailable verification (after the operator released the hold or Sentry is back). Never re-runs the executor. */
   async function resumeCycle({ featureId }) {
     const v = view(featureId); const c = v.repair.cycles.find((x) => x.status === 'open')
@@ -196,11 +263,17 @@ function createRepairController({ shadow, nova, config, clock }) {
       const v = view(featureId)
       if (v.escalations.some((e) => !e.resolved)) { steps.push({ stopped: 'escalation' }); break }
       const head = v.baseline
+      // every actionable finding is a STALE one (a later revision may have fixed it): ask Sentry on the unchanged head candidate (evidence-only) BEFORE spending a repair cycle on code that may already be correct
+      if (!v.completed) {
+        const rp = revalidationPlan({ featureId })
+        if (rp.ok && rp.wanted && rp.fits) { steps.push({ stopped: 'revalidate', stale: rp.stale.length }); break }
+        if (rp.ok && rp.wanted && !rp.fits) steps.push({ note: 'revalidation-skipped', code: 'scan-budget', stale: rp.stale.length })
+      }
       // an inconclusive retest of a finding that is still actionable is asked again (bounded by the scan budget), not "repaired"
       const inconclusive = Object.values(v.findings).filter((f) => f.state === 'retest-inconclusive' && f.triage && f.triage.class === 'actionable' && head && f.retest && f.retest.revisionId === (v.attempts[head.attemptKey] || {}).revisionId)
       if (inconclusive.length && !v.actionableFindings.length) {
         const lim = v.repair.limits || lim0
-        const reached = limitReached(v, lim)
+        const reached = limitReached(v, lim, REVALIDATION_SCANS + FINAL_SCANS)
         if (reached) { escalate(featureId, reached.code, inconclusive.map((f) => f.key), reached.reason); steps.push({ stopped: reached.code }); break }
         const rt = await verifier.retest({ featureId, attemptKey: head.attemptKey, findingKeys: inconclusive.map((f) => f.key).slice(0, 12) })
         steps.push({ retest: rt.ok ? { accepted: rt.data.accepted } : { code: rt.code } })
@@ -246,7 +319,7 @@ function createRepairController({ shadow, nova, config, clock }) {
     return r.ok ? ok({ outcome: 'reopened', findings: pool.length }) : r
   }
 
-  return Object.freeze({ runCycle, resumeCycle, settle, recoverOpenCycle, reopenForRepair, policy: norm.config })
+  return Object.freeze({ runCycle, resumeCycle, settle, recoverOpenCycle, reopenForRepair, revalidationPlan, revalidateEvidenceOnly, policy: norm.config })
 }
 
 module.exports = { createRepairController }

@@ -48,6 +48,12 @@ const USAGE = { tokens: { input: 100, output: 30, source: 'estimate' }, cost: { 
 
 // real mode: the N03 deterministic check is the synthetic project's OWN smoke test (the independent acceptance of the qualification fixtures is never given to any agent)
 const SMOKE_CHECK = { kind: 'test', version: '1', argv: [process.execPath, 'test/smoke.test.js'], expect: { completionMarker: '^smoke ok$' } }
+// real mode ALSO admits the versioned deterministic security regression (nexus.security-regression/1): a reproduced critical defect class (prototype pollution through attacker-controlled text) must not be
+// accepted because one stochastic QA scan missed it. The composition is hash-pinned by the activation, so it pins the exact pack bytes too.
+const SECURITY_PACK = require('./security-regression-pack.cjs')
+const SECURITY_PACK_DIGEST = '9104fd8aa353d2fcc906500d26e1657eabf66fea750536d9290020cea58e9aee'
+if (SECURITY_PACK.digest() !== SECURITY_PACK_DIGEST || SECURITY_PACK.VERSION !== 'nexus.security-regression/1') throw new Error('the security regression pack is not the version this composition pins')
+const SECURITY_CHECK = SECURITY_PACK.SECURITY_CHECK
 // the bounded repair policy of the audited P2.5 single-agent S3 plan (tests/fixtures/sentry-qualification/campaign-plan.json, scenario S3 repairPolicy)
 // The P2.5 plan's repair budget (17 requests / 220k tokens) drove Nova Simple directly; with the REAL strategy router the repair task is routed like any task, and the router refuses
 // Simple below 240,000 tokens (it includes the reviewer): the first real run of this composition hit exactly that (STRATEGY_REFUSED, repair budget-exceeded). The repair budget therefore
@@ -209,7 +215,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const parallelDriver = realMode ? createNovaParallel({ roles: regs.parallel, transport, maxConcurrent: 3, maxNodes: 6, callOutputTokens: 24576, orchestratorReasoningEffort: 'low' }) : null
   const strategies = { simple: { simple, attest, ports }, ...(realMode ? { complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } } : {}) }
   const nova = {
-    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK }, executorKind: 'nova-adaptive',
+    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, executorKind: 'nova-adaptive',
     adaptive: { router, strategies, defaultBudget: realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
     sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), sentryHold: holdBridge,
   }
@@ -244,11 +250,11 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
         shadow = createSentryShadow({ core, holdBridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, timing: FAKE_TIMING })
       }
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
-      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), log })
+      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), log })
       log({ event: 'nova-dev-composition-ready', scenario, mode: activation.summary.mode })
       return { manager, shadow, detach, fakeSentry }
     },
   }
 }
 
-module.exports = { compose, SEEDED, UNIT_CHECK, REAL_REPAIR }
+module.exports = { compose, SEEDED, UNIT_CHECK, REAL_REPAIR, SECURITY_CHECK, SECURITY_PACK_DIGEST }

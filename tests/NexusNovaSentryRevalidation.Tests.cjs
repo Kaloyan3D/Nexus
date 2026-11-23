@@ -234,13 +234,13 @@ async function main() {
 
   // ═══ 14. scan budget: no room → skipped and recorded, no external call, limits unchanged ═══
   {
-    // findingsPerCycle 1, maxScans 2: the cycle's verification run + its own retest use both scans; revalidation must not exceed the budget
-    const triage = { repair: { findingsPerCycle: 1, maxScans: 2 } }
+    // findingsPerCycle 1, maxScans 3 (the smallest budget that ADMITS a cycle: 2 + the final QA): the cycle's verification run + its own retest leave one scan, which belongs to the final QA
+    const triage = { repair: { findingsPerCycle: 1, maxScans: 3 } }
     const c = await boot({ first: [['add.js', W.addBug], ['other.js', W.otherBug]], fix: [['add.js', W.addFix], ['other.js', W.otherFix]] }, { triage })
     const b0 = one(c, 'bug-b'); const out = await c.repair.runCycle({ featureId: c.featureId })
     assert.equal(out.ok, true, JSON.stringify(out)); assert.equal(out.data.outcome, 'verified')
     assert.equal(out.data.revalidation.skipped, 'scan-budget'); assert.deepEqual(out.data.revalidation.selected.map((x) => x.findingKey), [b0.key], 'the candidate is still named, for the record')
-    const v = c.shadow.view(c.featureId); assert.equal(v.repair.scans, 2); assert.equal(v.repair.limits.maxScans, 2, 'limits unchanged'); assert.equal(v.findings[b0.key].state, 'outstanding'); assert.equal(retests(c).length, 1)
+    const v = c.shadow.view(c.featureId); assert.equal(v.repair.scans, 2); assert.equal(v.repair.limits.maxScans, 3, 'limits unchanged'); assert.equal(v.findings[b0.key].state, 'outstanding'); assert.equal(retests(c).length, 1)
     assert.equal(retestRuns(c), 1, 'only the cycle\'s own retest reached Sentry')
     pass('scan budget: with no scan left the revalidation is skipped (recorded with its candidates), no external call is made, the budget and every limit are unchanged')
   }
@@ -283,10 +283,10 @@ async function main() {
     const src = fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'sentry-revalidation.cjs'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     assert.ok(!/require\(/.test(src), 'a pure module: no imports at all'); assert.ok(!/acknowledge|resolveEscalation|appendFile|writeFile|spawn|fetch\(|Date\.now|Math\.random/.test(src), 'no write path, no clock, no randomness')
     const rep = fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'sentry-repair.cjs'), 'utf8')
-    const body = rep.slice(rep.indexOf('async function revalidate('), rep.indexOf('/** Resume a cycle left open'))
+    const body = rep.slice(rep.indexOf('async function revalidate('), rep.indexOf('// ── evidence-only revalidation'))
     assert.ok(!/acknowledge|resolveEscalation|reopenFeature|endRepairCycle|startRepairCycle/.test(body), 'revalidation never acknowledges, escalates, reopens or touches cycle accounting'); assert.ok(/verifier\.retest\(/.test(body) && (body.match(/verifier\.retest\(/g) || []).length === 1, 'exactly one retest call')
     assert.ok(body.indexOf('lim.maxScans') > 0 && body.indexOf('lim.maxScans') < body.indexOf('verifier.retest('), 'the budget is checked before the paid call')
-    assert.ok(/out\.revalidation = await revalidate\(/.test(rep) && rep.indexOf('out.revalidation = await revalidate(') < rep.indexOf('nova.complete ? await nova.complete'), 'revalidation happens before the task completes (N01 admits no effect afterwards)')
+    assert.ok(/out\.revalidation = .*await revalidate\(/.test(rep) && rep.indexOf('out.revalidation = ') < rep.indexOf('nova.complete ? await nova.complete'), 'revalidation happens before the task completes (N01 admits no effect afterwards)')
     assert.ok(!/sentry/i.test(fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'task-api.cjs'), 'utf8')), 'the Task API stays free of the word that names the QA product')
     pass('architecture: the selector is pure (no import, I/O, clock or write path); the controller adds one guarded retest call before task completion and never acknowledges, escalates, reopens or counts a cycle')
   }

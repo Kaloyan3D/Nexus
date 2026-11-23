@@ -39,16 +39,19 @@ function evidenceRevisionOf(f, runs) {
 }
 
 /**
- * @param {{ findings: Array<object>, runs?: object, changedPaths: string[], graph?: object, headRevisionId: string, exclude?: Iterable<string>, ownCount?: number, limit?: number }} input
+ * @param {{ findings: Array<object>, runs?: object, changedPaths?: string[], changedSince?: (finding: object) => string[], graph?: object, headRevisionId: string, exclude?: Iterable<string>, ownCount?: number, limit?: number }} input
  *   findings: the ledger view's finding records (key, state, severity, triage, locations, runId, retest); runs: the ledger view's `runs` (revisionId by runId)
  * @returns {{ selected: Array<{ key: string, reasons: string[] }>, omitted: string[], skipped: Array<{ key: string, why: string }> }}
  */
 function selectRevalidation(input) {
   const empty = { selected: [], omitted: [], skipped: [] }
   if (!input || !Array.isArray(input.findings) || !input.headRevisionId) return empty
-  const changed = (Array.isArray(input.changedPaths) ? input.changedPaths : []).filter((p) => typeof p === 'string' && p).slice(0, MAX_CHANGED)
-  if (!changed.length) return empty                      // nothing changed: there is no reason to ask again
-  const changedSet = new Set(changed); const exclude = asSet(input.exclude ? [...input.exclude] : [])
+  const clean = (arr) => (Array.isArray(arr) ? arr : []).filter((p) => typeof p === 'string' && p).slice(0, MAX_CHANGED)
+  const changed = clean(input.changedPaths)
+  // `changedSince(finding)` (optional) gives the paths changed AFTER that finding's evidence (cumulative over several revisions); without it one global list applies
+  const perFinding = typeof input.changedSince === 'function' ? input.changedSince : null
+  if (!perFinding && !changed.length) return empty       // nothing changed: there is no reason to ask again
+  const exclude = asSet(input.exclude ? [...input.exclude] : [])
   const room = Math.max(0, Math.min(input.limit === undefined ? RETEST_MAX : input.limit, RETEST_MAX) - (input.ownCount || 0))
   const skipped = []; const picked = []
   for (const f of input.findings) {
@@ -58,10 +61,13 @@ function selectRevalidation(input) {
     const rev = evidenceRevisionOf(f, input.runs)
     if (rev === input.headRevisionId) { skipped.push({ key: f.key, why: 'already-evidenced-on-this-revision' }); continue }   // current evidence: never asked twice
     const locs = pathsOf(f); const reasons = []
+    const mine = perFinding ? clean(perFinding(f)) : changed
+    if (!mine.length) continue                                                              // nothing changed since this finding's evidence
+    const changedSet = new Set(mine)
     if (!locs.length) reasons.push('no-location')
     else {
       if (locs.some((p) => changedSet.has(p))) reasons.push('location-changed')
-      else if (locs.some((p) => { const deps = transitiveImports(input.graph, p); return changed.some((c) => deps.has(c)) })) reasons.push('dependency-changed')
+      else if (locs.some((p) => { const deps = transitiveImports(input.graph, p); return mine.some((c) => deps.has(c)) })) reasons.push('dependency-changed')
     }
     if (!reasons.length) continue                                                           // unrelated to every changed file
     picked.push({ f, reasons })

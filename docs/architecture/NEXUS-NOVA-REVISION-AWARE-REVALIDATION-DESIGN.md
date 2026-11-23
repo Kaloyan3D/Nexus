@@ -89,3 +89,31 @@ Controller with the real Nova foundation and the deterministic fake Sentry (exte
 3. A retest cannot be issued on top of an inconclusive cycle retest (skipped, recorded): an unreliable answer is not extended with more paid questions.
 4. The timeline labels a retest none of whose findings belongs to the cycle as "Sentry revalidation" (`purpose: revalidation`), derived from existing ledger records; no schema change.
 5. Not implemented, as designed: the second increment (final-QA revalidation of findings no cycle can reach). It would be the only way to give an already-escalated feature like the Complex run an independent verdict, and it changes a qualified ordering of `featureStatus`.
+
+## 8. Second increment, implemented: evidence-only revalidation on the unchanged head candidate, and scan-budget admission
+
+### 8.1 Why the final QA attempt of the feature owner is the carrier (the N01 contract)
+A Sentry effect may only be journaled against a task in `executing | candidate_frozen | verifying | reviewing_or_exempt`. The head candidate's own task (the last repair task) is `complete` by the time a stale finding is looked at, so it can no longer carry anything. The feature OWNER task is created in `executing` (`createOwner`) and stays open until acceptance; its **final QA attempt** (`positionKind: feature-final`, `taskId` = owner) is bound to exactly the head candidate (`completed.headCandidate`), shares the head's Sentry revision (the final QA reuses it, no new revision is created) and is already a supported carrier of `verifier.retest` (`a0.positionKind === 'feature-final'`). So no ledger, N01 or verifier change is needed: the retest is the existing retest, carried by the existing owner attempt.
+
+### 8.2 Control flow (Controller-owned, `nova-lifecycle.cjs` stepper + `sentry-repair.cjs`)
+1. `settle()` (feature not yet completed): `revalidationPlan` computes the **stale** open findings (their evidence is older than the head revision AND a verified repair after that evidence changed their location or a transitive import; cumulative over cycles, `changedSince`). The plan is `wanted` only if every actionable finding is stale (otherwise something known-current still needs a repair and the in-cycle revalidation handles the stale ones) and the allowance fits (final QA + retest). `settle` then stops with `revalidate` instead of spending a cycle, and the stepper completes the feature with the Controller authority.
+2. Stepper, feature completed, plan still `wanted`: create the owner (if absent), run the mandatory final Full QA (which is needed anyway), then `revalidateEvidenceOnly` = ONE `verifier.retest` of the stale findings (up to 12) carried by the accepted final attempt. No repair task, no new candidate, no new revision, no cycle count.
+3. Outcomes by the ledger's unchanged rules: an accepted `no_longer_reproduces` bound to the revision and content hash closes a finding; `still_reproduces` makes it actionable again and the existing reopen-for-repair path runs (within its limits and the admission below); `cannot_tell`, partial, failed or invalid evidence leave it `retest-inconclusive`, still blocking acceptance, surfaced as the operator's findings gate; nothing is acknowledged.
+4. Durable and exactly-once by the existing records: `retest_planned` (the request) -> effect intent / outcome for `run-retest` -> `retest_concluded` (the result). A crash after the plan is resumed from the same record (never planned or started twice); an ambiguous start is recorded uncertain, reconciled to the existing Sentry run and the owner task is held for an authenticated operator (the existing hold contract), never replayed.
+5. A legacy feature that already escalated (`cycle-limit`) is not touched. After an authenticated operator resolves the escalation WITHOUT granting a cycle (a human decision the assistant did not take), the same stepper completes it, runs the final QA and the revalidation instead of re-escalating.
+
+### 8.3 Scan budget: worst case and admission
+Counted by the ledger against `maxScans` from the first repair cycle on: every registered run and retest run. Units: cycle = verification run + its own retest = **2**; mandatory final Full QA = **1**; evidence-only revalidation = **1**; in-cycle revalidation = **1**.
+
+| Path | Scans after the first cycle began |
+|---|---|
+| each repair cycle | 2 (+1 if in-cycle revalidation runs) |
+| final Full QA of a head | 1 (once per completed head; again after a reopen) |
+| evidence-only revalidation | 1 |
+| stale-only, no cycle needed | final 1 + revalidation 1 = 2 |
+| still_reproduces then one more cycle | final 1 + revalidation 1 + cycle 2 + final 1 = 5 |
+
+Admission (`limitReached(v, lim, needScans)`): a repair cycle, a reopen-for-repair and a retry of an inconclusive retest are admitted only if `used + own scans + the final QA <= maxScans`; otherwise a `scan-budget` escalation is recorded with the numbers (`... cannot fund this step and still leave the mandatory final Full QA: u used, n needed; an operator grant raises the cycle count, never the scan budget`). The evidence-only revalidation is admitted only if final + retest fit; if not, the findings stay unresolved and the plan says why. Limits of existing ledgers are never changed.
+
+### 8.4 Security gate (contract found, implemented as an N03 check)
+`config/nexus/dev/security-regression-pack.cjs`, contract `nexus.security-regression/1`, is registered as the N03 check `security` next to the project's own `unit` check in the real-mode development composition (hash-pinned together with the composition) and requested by the lifecycle for every task and repair of a feature. A failing candidate fails deterministic verification (a refusal, no Sentry scan, no repair cycle, never accepted). It is not a general scanner; what a production-wide gate would require is stated in the report (limitations).

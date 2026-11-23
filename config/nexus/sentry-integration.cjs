@@ -199,7 +199,7 @@ function createSentryShadow(options) {
     recover(featureId) { return verifier.recover(featureId) },
     view(featureId) { return ledger.view(featureId) },
     /** The bounded repair lifecycle over a Nova facade (see sentry-repair.cjs). */
-    createRepair(nova, config) { return Repair.createRepairController({ shadow, nova, config }) },
+    createRepair(nova, config, options) { return Repair.createRepairController({ shadow, nova, config, ...(options || {}) }) },
     /**
      * The feature OWNER: an N01 task of the same workspace that carries the feature-level effects (the final Full-depth QA) and is driven, with the trusted
      * N03/N04 calls, to completion on the exact final candidate. It never runs an executor and never changes the workspace.

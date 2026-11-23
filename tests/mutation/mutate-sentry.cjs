@@ -13,6 +13,7 @@ const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence
 const NDH_ = NDH; const OG = 'tests/lib/OperatorGate.cjs'; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
 const SRV = 'config/nexus/sentry-revalidation.cjs'; const REVT = 'tests/NexusNovaSentryRevalidation.Tests.cjs'
+const SLC = 'config/nexus/nova-lifecycle.cjs'; const EVT = 'tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; const SPK = 'config/nexus/dev/security-regression-pack.cjs'; const SECT = 'tests/NexusSecurityRegression.Tests.cjs'
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
   // ── contract: how Sentry's answers are judged ──
@@ -162,6 +163,20 @@ const M = [
   ['X4 repair: a recurring finding is repaired again', SR, "if (exhausted.length) {", "if (false) {", [P2F]],
   ['X5 repair: a held verification is judged as a failed repair', SR, "if (!sv.ok && ['TASK_HELD',", "if (false && ['TASK_HELD',", [P2F]],
   // ── revision-aware revalidation (selector + the repair controller's one guarded retest) ──
+  // ── evidence-only revalidation, scan-budget admission and the versioned security regression ──
+  ['EVR1 admission: a cycle is admitted without leaving room for the final Full QA', SR, "if (v.repair.scans + needScans > lim.maxScans) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') cannot fund", "if (false) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') cannot fund", [EVT]],
+  ['EVR2 admission: the final QA is not counted in the reserve', SR, "const CYCLE_SCANS = 2; const FINAL_SCANS = 1;", "const CYCLE_SCANS = 2; const FINAL_SCANS = 0;", [EVT]],
+  ['EVR3 plan: a known-current finding that needs repair does not stop the evidence-only path', SR, "(v.actionableFindings || []).length > 0 && needsRepair.length === 0", "(v.actionableFindings || []).length > 0", [EVT]],
+  ['EVR4 evidence-only retest is not required to be carried by the ACCEPTED final attempt', SR, "if (!head.final || !head.final.conclusion || head.final.conclusion.disposition !== 'evidence-accepted') return fail('FINAL_QA_NOT_ACCEPTED'", "if (false) return fail('FINAL_QA_NOT_ACCEPTED'", [EVT]],
+  ['EVR5 settle never hands stale-only findings to the evidence-only path', SR, "if (rp.ok && rp.wanted && rp.fits) { steps.push({ stopped: 'revalidate'", "if (false && rp.ok && rp.wanted && rp.fits) { steps.push({ stopped: 'revalidate'", [EVT]],
+  ['EVR6 plan ignores the scan allowance', SR, "const fits = !v.repair.limits || v.repair.scans + needScans <= lim.maxScans", "const fits = true", [EVT]],
+  ['EVR7 lifecycle never takes the evidence-only branch', SLC, "if (rp.ok && rp.wanted) {", "if (false) {", [EVT]],
+  ['SECR1 security pack: the prototypes are not restored between payloads', SPK, "pollutes the global prototype'); restore() }", "pollutes the global prototype') }", [SECT]],
+  ['SECR2 security pack: Array.prototype pollution is ignored', SPK, " || ownKeys(Array.prototype) !== BASE.arr", "", [SECT]],
+  ['SECR3 security pack: test files are treated as parsers under test', SPK, "&& !/\\\\.test\\\\.js$/.test(f)", "", [SECT]],
+  ['SECR4 security pack: the JSON __proto__ payload is dropped', SPK, "  ['json-proto-member', '{\"__proto__\":{\"polluted\":\"yes\"}}'],\n", "", [SECT]],
+  ['SECR5 security pack: pollution at load time is not detected', SPK, "if (polluted()) { failures.push(f + ' pollutes Object.prototype or Array.prototype merely by being loaded'); restore(); continue }", "", [SECT]],
+  ['SECR6 security pack: a failure does not set the exit code', SPK, "process.exit(1) }", "process.exit(0) }", [SECT]],
   ['RV1 revalidation: a resolved finding is selected again', SRV, "if (!OPEN.includes(f.state)) continue", "", [REVT]],
   ['RV2 revalidation: a finding already evidenced on the head revision is asked again', SRV, "if (rev === input.headRevisionId) {", "if (false) {", [REVT]],
   ['RV3 revalidation: the dependency signal is dropped', SRV, "else if (locs.some((p) => { const deps", "else if (false && locs.some((p) => { const deps", [REVT]],

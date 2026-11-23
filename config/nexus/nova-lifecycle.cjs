@@ -97,10 +97,10 @@ function createLifecycleManager(options) {
   const repairFor = (fid, rec) => {
     if (repairs.has(fid)) return repairs.get(fid)
     const facade = createFoundationNovaFacade({ core, api: api(), principal, workspace: rec.workspace, checks: rec.checks || checks, scratchDir: options.scratchDir || path.join(root, '.scratch') })
-    const r = shadow.createRepair(facade, options.repairConfig); repairs.set(fid, r); return r
+    const r = shadow.createRepair(facade, options.repairConfig, options.repairOptions); repairs.set(fid, r); return r
   }
   // progress = a change of the authoritative STATUS (state, reasons, counts) or of a task's state; appending diagnostic records to the ledger is not progress
-  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
+  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened, Boolean(v.owner), Boolean(v.finalDone), Object.values(v.retests || {}).filter((t) => t.conclusion).length] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
 
   /** The first task of the lifecycle, driven through the existing Task API and the Sentry verification of the adaptive policy. Returns { progress } or { stop }. */
   /** A verification that ended HELD (an uncertain Sentry effect) is a wait for the authenticated hold resolution, not a block. */
@@ -170,9 +170,23 @@ function createLifecycleManager(options) {
           // a cycle that already produced its candidate finishes its verification (no executor run, no second scan); otherwise settle recovers it (abandoned, never replayed)
           if (open.taskId && open.candidate && !(open.violations && open.violations.length)) { const out = await repair.resumeCycle({ featureId: fid }); return repairResult(out) }
         }
-        // an actionable finding of the FINAL QA arrives in a completed feature: reopen it (bounded by the repair limits; at a limit an operator decides) before any repair cycle
-        if (!open && ledger.view(fid).completed) { const r = repair.reopenForRepair({ featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message } }
-        return repairResult(await repair.settle({ featureId: fid }))
+        // every actionable finding is STALE (a later revision may have fixed it): the feature goes to its final QA, whose accepted attempt carries an independent EVIDENCE-ONLY retest on the unchanged
+        // head candidate; nothing is repaired, accepted or acknowledged by this step (a finding that still reproduces then follows the normal reopen-for-repair path, within its limits)
+        if (!open && ledger.view(fid).completed) {
+          const rp = repair.revalidationPlan({ featureId: fid })
+          if (rp.ok && rp.wanted) {
+            const vv = ledger.view(fid)
+            if (!vv.owner) { const o = await shadow.createOwner({ featureId: fid, workspace: rec.workspace, api: api(), principal }); if (!o.ok) return { stop: 'blocked', code: o.code, message: o.message } }
+            if (!vv.finalDone) { const f = await shadow.verifyFinal({ featureId: fid }); return f.ok ? { progress: true } : stopFor(f) }
+            const rv = await repair.revalidateEvidenceOnly({ featureId: fid })
+            return rv.ok ? { progress: true } : stopFor(rv)
+          }
+          // an actionable finding of the FINAL QA arrives in a completed feature: reopen it (bounded by the repair limits; at a limit an operator decides) before any repair cycle
+          const r = repair.reopenForRepair({ featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message }
+        }
+        const settled = await repair.settle({ featureId: fid })
+        if (settled.ok && settled.data.steps.some((x) => x && x.stopped === 'revalidate')) { const c = shadow.completeFeature({ featureId: fid, authority: { kind: 'controller' } }); return c.ok ? { progress: true } : { stop: 'blocked', code: c.code, message: c.message } }
+        return repairResult(settled)
       }
       case 'tasks-in-progress': {
         const all = ledger.view(fid).tasks.filter((t) => !ledger.view(fid).abandoned[t.taskId])
