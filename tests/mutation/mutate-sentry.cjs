@@ -13,7 +13,7 @@ const NDH = 'tests/lib/NovaSimpleDevHost.mjs'; const S3E = 'tests/lib/S3Evidence
 const NDH_ = NDH; const OG = 'tests/lib/OperatorGate.cjs'; const PF = 'tests/live/NexusNovaSentry.Qualification.Preflight.mjs'
 const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentry.Qualification.Core.Tests.cjs', 'tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs']
 const SRV = 'config/nexus/sentry-revalidation.cjs'; const REVT = 'tests/NexusNovaSentryRevalidation.Tests.cjs'
-const SLC = 'config/nexus/nova-lifecycle.cjs'; const EVT = 'tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; const SPK = 'config/nexus/dev/security-regression-pack.cjs'; const SECT = 'tests/NexusSecurityRegression.Tests.cjs'
+const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const SLC = 'config/nexus/nova-lifecycle.cjs'; const EVT = 'tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; const SPK = 'config/nexus/dev/security-regression-pack.cjs'; const SECT = 'tests/NexusSecurityRegression.Tests.cjs'
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const M = [
   // ── contract: how Sentry's answers are judged ──
@@ -171,6 +171,9 @@ const M = [
   ['EVR5 settle never hands stale-only findings to the evidence-only path', SR, "if (rp.ok && rp.wanted && rp.fits) { steps.push({ stopped: 'revalidate'", "if (false && rp.ok && rp.wanted && rp.fits) { steps.push({ stopped: 'revalidate'", [EVT]],
   ['EVR6 plan ignores the scan allowance', SR, "const fits = !v.repair.limits || v.repair.scans + needScans <= lim.maxScans", "const fits = true", [EVT]],
   ['EVR7 lifecycle never takes the evidence-only branch', SLC, "if (rp.ok && rp.wanted) {", "if (false) {", [EVT]],
+  ['INV1 invariants: a cycle is admitted without room for the final Full QA', SR, "if (v.repair.scans + needScans > lim.maxScans) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') cannot fund", "if (false) return { code: 'scan-budget', reason: 'the external Sentry scan budget (' + lim.maxScans + ') cannot fund", [INVT]],
+  ['INV2 invariants: the in-cycle revalidation reserve forgets the final QA', SR, "v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans", "v.repair.scans + 1 + 2 * needCycles > lim.maxScans", [INVT]],
+  ['INV3 invariants: the evidence-only plan forgets the final QA scan', SR, "const needScans = REVALIDATION_SCANS + (v.finalDone ? 0 : FINAL_SCANS)", "const needScans = REVALIDATION_SCANS", [INVT]],
   ['SECR1 security pack: the prototypes are not restored between payloads', SPK, "pollutes the global prototype'); restore() }", "pollutes the global prototype') }", [SECT]],
   ['SECR2 security pack: Array.prototype pollution is ignored', SPK, " || ownKeys(Array.prototype) !== BASE.arr", "", [SECT]],
   ['SECR3 security pack: test files are treated as parsers under test', SPK, "&& !/\\\\.test\\\\.js$/.test(f)", "", [SECT]],

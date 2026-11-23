@@ -1,0 +1,5 @@
+# Read-only dry run on a COPY of the real ledger (the real ledger was never opened for writing); the owner's resolution is simulated on the copy only, with a test operator id.
+before {"wanted":false,"reason":"held","stale":[]}
+resolve (copy) true 
+after simulated resolution {"wanted":true,"reason":"stale-actionable-findings-only","stale":["V29WTMDY:location-changed","HR5TG353:location-changed"],"needScans":2,"scansUsed":4,"maxScans":6,"fits":true,"completed":false,"finalDone":false}
+settle steps [{"stopped":"revalidate","stale":2}] status {"state":"needs-repair","reasons":["actionable-findings:1"]}

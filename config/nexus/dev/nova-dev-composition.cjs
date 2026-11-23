@@ -60,9 +60,11 @@ const SECURITY_CHECK = SECURITY_PACK.SECURITY_CHECK
 // stays bounded but above the router's minimum; cycles and scans keep the audited single-agent limits (one cycle, one finding per cycle), a second pass per finding is allowed only if an operator grants a cycle.
 // The SAME policy must reach both the repair controller (task budget) and the verifier (the limits the ledger records and enforces): the first real run passed it to the manager only, so
 // the ledger enforced the defaults. One cycle plus one more only if an operator grants it or a final-QA finding needs it within the second allowed cycle.
-// Scan budget arithmetic (every Sentry run after a repair began counts, the final Full QA included; an operator grant raises maxCycles but never maxScans): a cycle costs 2 scans (verification
-// run + retest), so N cycles + the final QA need 2N + 1. With maxCycles 2 and ONE granted cycle that is 7 (the first qualification used 6, which made a granted third cycle unfundable: its final QA would be refused).
-const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 8, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
+// Scan budget arithmetic (every Sentry run after a repair began counts, the final Full QA included; an operator grant raises maxCycles but never maxScans). Units: a cycle = verification run + its own
+// retest (2), its in-cycle revalidation (1, optional, skipped when it would not fit), the final Full QA (1, mandatory, reserved by the admission policy). With maxCycles 2 and ONE granted cycle that is
+// 3 cycles x (2 + 1) + the final QA = 10, so a granted cycle stays fundable even when every cycle revalidated. 6 stranded the first two gated features (the granted cycle's final QA was refused); 8 funded
+// the grant only while no revalidation ran. The value applies to NEW features only: a ledger freezes its limits when its first repair cycle starts.
+const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 10, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
 const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
 const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
 

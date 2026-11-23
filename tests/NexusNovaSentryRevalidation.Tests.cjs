@@ -295,9 +295,9 @@ async function main() {
   {
     const { REAL_REPAIR } = require('../config/nexus/dev/nova-dev-composition.cjs')
     const r = REAL_REPAIR.repair; const grantMax = 2   // an operator grants at most two more cycles (ledger rule); one is what the owner would grant
-    assert.ok(r.maxScans >= 2 * (r.maxCycles + 1) + 1, 'maxScans ' + r.maxScans + ' must fund maxCycles ' + r.maxCycles + ' + one granted cycle (2 scans each) + the final QA (1)')
+    assert.ok(r.maxScans >= 3 * (r.maxCycles + 1) + 1, 'maxScans ' + r.maxScans + ' must fund maxCycles ' + r.maxCycles + ' + one granted cycle, each as verification + retest (2) + an in-cycle revalidation (1), + the final QA (1)'); assert.equal(r.maxScans, 10, 'the development default for NEW features')
     assert.ok(grantMax >= 1); assert.equal(r.findingsPerCycle, 1)
-    pass('qualification budget: maxScans funds every planned cycle, one granted cycle and the final Full QA (2 x (maxCycles + 1) + 1), so a grant can end in acceptance')
+    pass('qualification budget: maxScans funds every planned cycle, one granted cycle (each with its in-cycle revalidation) and the final Full QA (3 x (maxCycles + 1) + 1 = 10), so a grant can end in acceptance')
   }
 
   console.log('NexusNovaSentryRevalidation: ' + passed + ' assertion groups passed.')

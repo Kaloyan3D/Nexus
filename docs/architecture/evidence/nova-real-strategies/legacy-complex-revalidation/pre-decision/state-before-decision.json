@@ -1,0 +1,145 @@
+{
+ "schema": "nexus.evidence/legacy-complex-pre-decision/1",
+ "featureId": "ft_cef926fafbaec595a61fb307",
+ "ledgerHealth": "ok",
+ "ledgerRecords": 71,
+ "ledgerHeadHash": "49567e8bff4f933ebafd8fc45acfd08e5c2e1755138c73ddfbca658bf180b928",
+ "scansUsed": 4,
+ "limits": {
+  "maxFiles": 8,
+  "maxBytes": 65536,
+  "maxCycles": 2,
+  "maxPerFinding": 2,
+  "maxScans": 6,
+  "maxRequests": 40,
+  "maxTokens": 500000,
+  "timeMs": 1800000,
+  "findingsPerCycle": 1
+ },
+ "cycles": [
+  {
+   "cycle": 1,
+   "outcome": "verified",
+   "changedPaths": [
+    "src/parse/index.js"
+   ],
+   "candidate": "169ee2d9367460850e018a19714442761de6813bc11968d3a88505af0ee47c36"
+  },
+  {
+   "cycle": 2,
+   "outcome": "verified",
+   "changedPaths": [
+    "src/rules/index.js"
+   ],
+   "candidate": "f128a5acceedc5f859bfadcbcf6cf72c152323fcca3caecb532c66007a8c59aa"
+  }
+ ],
+ "headCandidate": {
+  "candidateId": "cand_24992db21ef59f7897c684244752e6ad09944852d207785f83c40e9f567c5a3a",
+  "snapshotDigest": "f128a5acceedc5f859bfadcbcf6cf72c152323fcca3caecb532c66007a8c59aa",
+  "attemptKey": "nv_d321e28e2429429cdcc7d176e3c94a84/na_9a6604a7562b61382ca43131493d2af5"
+ },
+ "sourceIdentity": {
+  "allFilesIdentical": true,
+  "files": [
+   {
+    "path": "README.md",
+    "blobSha256": "bd61752bd6761072c730064fe85594415db226f0feddb77f998fe8c08d312de3",
+    "workspaceSha256": "bd61752bd6761072c730064fe85594415db226f0feddb77f998fe8c08d312de3"
+   },
+   {
+    "path": "pipeline.test.js",
+    "blobSha256": "1ef857b9b3cea9c5b5a3fcc02d29728a03b0e74ffd3763ab9f8aa5840b701461",
+    "workspaceSha256": "1ef857b9b3cea9c5b5a3fcc02d29728a03b0e74ffd3763ab9f8aa5840b701461"
+   },
+   {
+    "path": "src/format/index.js",
+    "blobSha256": "1bf551a48fac1429e9b984616eb5a11765b7d3d9952584c9f40d60357cddadbe",
+    "workspaceSha256": "1bf551a48fac1429e9b984616eb5a11765b7d3d9952584c9f40d60357cddadbe"
+   },
+   {
+    "path": "src/parse/index.js",
+    "blobSha256": "fc715435103c92f9456af1e20e4e0312dc36cc5aceb0466bdc5d200389c3dbf4",
+    "workspaceSha256": "fc715435103c92f9456af1e20e4e0312dc36cc5aceb0466bdc5d200389c3dbf4"
+   },
+   {
+    "path": "src/pipeline/index.js",
+    "blobSha256": "a46036d7fae1c162eaacb6cdeafa2ae2433801ba2ae412e5f8ff95399fa0bd1c",
+    "workspaceSha256": "a46036d7fae1c162eaacb6cdeafa2ae2433801ba2ae412e5f8ff95399fa0bd1c"
+   },
+   {
+    "path": "src/rules/index.js",
+    "blobSha256": "ccaf41de55356418051323da580984c20c722a80a0fee2bb4fba37b176def176",
+    "workspaceSha256": "ccaf41de55356418051323da580984c20c722a80a0fee2bb4fba37b176def176"
+   },
+   {
+    "path": "test/smoke.test.js",
+    "blobSha256": "fe37ffa740f9f2f34d3a0671ad8c23fb7c2d0728c39826c5dc4edaf020ada8e5",
+    "workspaceSha256": "fe37ffa740f9f2f34d3a0671ad8c23fb7c2d0728c39826c5dc4edaf020ada8e5"
+   }
+  ]
+ },
+ "escalations": [
+  {
+   "index": 0,
+   "code": "cycle-limit",
+   "findingKeys": [
+    "run_01M84550FN06TKJ2Z8A2BVT5ZF:find_01M845AE5CDJPZVXBNV29WTMDY"
+   ],
+   "reason": "the repair cycle limit (2) is reached",
+   "seq": 71,
+   "resolved": null
+  }
+ ],
+ "openFindings": [
+  {
+   "key": "run_01M84550FN06TKJ2Z8A2BVT5ZF:find_01M845AE5CDJPZVXBNV29WTMDY",
+   "title": "Large-magnitude discount rounding off-by-one via float pct",
+   "severity": "medium",
+   "state": "outstanding",
+   "triage": "actionable",
+   "evidenceRun": "run_01M84550FN06TKJ2Z8A2BVT5ZF",
+   "evidenceRevision": "rev_01M8454YXJNYK92SNFE09X6T2V",
+   "locations": [
+    "src/rules/index.js"
+   ]
+  },
+  {
+   "key": "run_01M84550FN06TKJ2Z8A2BVT5ZF:find_01M845AE5CEXMQYYYMHR5TG353",
+   "title": "Accumulated subtotal exceeds safe integer without error",
+   "severity": "medium",
+   "state": "outstanding",
+   "triage": "potential-duplicate",
+   "evidenceRun": "run_01M84550FN06TKJ2Z8A2BVT5ZF",
+   "evidenceRevision": "rev_01M8454YXJNYK92SNFE09X6T2V",
+   "locations": [
+    "src/rules/index.js"
+   ]
+  }
+ ],
+ "resolvedFindings": [
+  {
+   "key": "run_01M844Y3HY2SXNKCFQC6VAQPN1:find_01M8453G852HVABVTGVAJFTSVY",
+   "title": "Grammar-valid huge price accepted by parse/validate but rejected by format/pipeline",
+   "retestRevision": "rev_01M8454YXJNYK92SNFE09X6T2V"
+  },
+  {
+   "key": "run_01M844Y3HY2SXNKCFQC6VAQPN1:find_01M8453G863PRGDP08ZRDKG3MQ",
+   "title": "Large qty x unitCents silently yields inexact subtotal",
+   "retestRevision": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y"
+  }
+ ],
+ "revisions": {
+  "rev_01M844Y1W116SBJ4JVANQMAXQJ": {
+   "contentHash": "75c953af21eee04ec83a875c9ce290b21f44f17534bf97a43efd103011f6c52f"
+  },
+  "rev_01M8454YXJNYK92SNFE09X6T2V": {
+   "contentHash": "89493da5802714d61d63449b5d7907ec3d44bf20b0d6656d6a408895fe564702"
+  },
+  "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y": {
+   "contentHash": "2f076a99f1434856bfd2c2192aceda7b0ca8c71220d31b60b1555fbdb9d7b21c"
+  }
+ },
+ "headRevisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+ "acknowledgements": 0
+}

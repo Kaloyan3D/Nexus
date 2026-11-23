@@ -17,6 +17,13 @@
  *     prototypes between payloads so every payload is judged on its own.
  *   - completion marker: `security-regression ok ...` on success, `SECURITY FAIL` lines and exit code 1 on failure.
  * The pack is not a general scanner: it is the exact, reproducible contract for the defect class that was observed. Extending it requires a new version.
+ *
+ * COVERAGE STATEMENT (what this is and is not):
+ *   COVERS  one defect class, prototype pollution through attacker-controlled TEXT handed to a top-level module's `parse` function, for six fixed payloads. A PASS means exactly: those
+ *           payloads, fed to those parsers in an isolated process, did not change Object.prototype or Array.prototype.
+ *   DOES NOT COVER  any other vulnerability class (injection, path traversal, unsafe eval or deserialization, ReDoS, secrets, authentication...), pollution reached through other APIs
+ *           (`merge`, `set`, `stringify`, option objects), modules that are not at the workspace top level or are not named `parse`, other languages, or inputs outside the payload set. It
+ *           cannot prove the absence of pollution; it can only reject the reproduced one. It is NOT general security coverage and must never be described as such.
  */
 
 const crypto = require('node:crypto')

@@ -1,0 +1,13 @@
+{
+ "schema": "nexus.nova-lifecycle/1",
+ "featureId": "ft_cef926fafbaec595a61fb307",
+ "principalId": "local-owner",
+ "keyHash": "aa9ba39eec8d3f8abaf9606b3c41cdd0822c07dd3a1806905bda6b7f57e39faa",
+ "workspace": "~/Nexus-Nova-DevHost-real/workspace/cx",
+ "prompt": "This is a cross-cutting architectural migration across four tightly coupled modules (src/parse, src/rules, src/format and src/pipeline), and the invariant is strict: all money must be integer cents end to end, with exact amounts as README.md describes. It needs careful planning and supervision: first decide the new data shapes and interfaces, then migrate the modules in dependency order and update every caller, then check the exact amounts in the README yourself. Run pipeline.test.js before finishing.",
+ "promptDigest": "cabc27b72ffab478ad98312101d17bce59d06d6aa8e72cc9f5dc7ac3b5b1dd81",
+ "checks": [
+  "unit"
+ ],
+ "createdAt": "2026-11-23T12:07:19.080Z"
+}
