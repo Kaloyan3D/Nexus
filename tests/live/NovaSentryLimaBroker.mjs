@@ -20,7 +20,7 @@ import { pathToFileURL } from 'node:url'
 
 const require = createRequire(import.meta.url)
 const CLEAN = process.argv.includes('--clean')
-const descriptorFile = process.argv.slice(2).find((a) => !a.startsWith('--'))
+const descriptorFile = process.argv.slice(2).find((a, i, arr) => !a.startsWith('--') && arr[i - 1] !== '--reuse-stamp')
 const B = process.env.SENTRY_B
 const INSTANCE = process.env.SENTRY_LIMA_INSTANCE_NAME || 'nexus-a1-linux'
 if (!descriptorFile || !require('node:path').isAbsolute(descriptorFile)) { console.error('usage: NovaSentryLimaBroker.mjs <absolute descriptor file>'); process.exit(2) }
@@ -32,7 +32,12 @@ const PLAN = JSON.parse(readFileSync(new URL('../fixtures/sentry-qualification/c
 const REAL_HOME = homedir()
 process.env.LIMA_HOME = process.env.LIMA_HOME || join(REAL_HOME, '.lima')
 
-const stamp = Date.now().toString(36)
+// `--reuse-stamp <stamp>`: continue on the guest data root and import root of an EARLIER broker (the disposable state those runs left KEPT as evidence). Without it every start allocates a fresh guest
+// data root, so a feature whose Sentry project lives in an earlier root can never continue after a broker restart (the Controller sees PROJECT_NOT_FOUND). Nothing else changes: credentials are
+// configured again into the runtime's memory, the host-side scratch directory is new.
+const reuseAt = process.argv.indexOf('--reuse-stamp'); const REUSE = reuseAt > 0 ? process.argv[reuseAt + 1] : null
+if (REUSE && !/^[a-z0-9]{4,12}$/.test(REUSE)) { console.error('--reuse-stamp must be an earlier broker stamp'); process.exit(2) }
+const stamp = REUSE || Date.now().toString(36)
 const D = mkdtempSync('/tmp/nsb-')
 const D_HOME = join(D, 'home'); const D_TMP = join(D, 'tmp'); mkdirSync(D_HOME, { recursive: true }); mkdirSync(D_TMP, { recursive: true })
 const IMPORT_ROOT = join(REAL_HOME, `nexus-sentry-ui-${stamp}`, 'import')   // under $HOME: the guest sees it through the read-only mount

@@ -226,13 +226,15 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   // ── stages ──
   const byStage = new Map()
   for (const e of events) { if (!byStage.has(e.stage)) byStage.set(e.stage, []); byStage.get(e.stage).push(e) }
+  // an attempt that was planned but never started a run, while a later attempt of the same position did (e.g. a first drive that found Sentry unavailable), is superseded, not 'running'
+  const ranAttempts = new Set([...runInfo.values()].map((x) => x.attemptKey))
   const stages = [...stageMeta.values()].map((m) => {
     const evs = byStage.get(m.id) || []
     const last = (k) => [...evs].reverse().find((e) => e.kind === k)
     let status = evs.length ? 'running' : 'pending'
     if (m.kind === 'nexus') { const t = taskState.get(m.taskId); status = !t ? 'unknown' : t.state === 'complete' ? 'completed' : t.state === 'interrupted' ? 'failed' : t.state === 'held' ? 'held' : t.state === 'repair_pending' ? 'needs-repair' : 'running' }
     else if (m.kind === 'sentry' && m.retestKey) { const c = last('retest-concluded'); status = c ? (c.detail.accepted ? 'completed' : 'unavailable') : (last('retest-abandoned') ? 'failed' : 'running') }
-    else if (m.kind === 'sentry') { const c = last('qa-concluded'); const rs = last('qa-run-status'); status = c ? (['evidence-accepted', 'not-required'].includes(c.detail.disposition) ? 'completed' : 'unavailable') : (rs && rs.detail.status === 'failed' ? 'failed' : 'running') }
+    else if (m.kind === 'sentry') { const c = last('qa-concluded'); const rs = last('qa-run-status'); const kind0 = attemptKind.get(m.attemptKey); const superseded = !c && m.attemptKey && !ranAttempts.has(m.attemptKey) && [...attemptKind].some(([k, p]) => p === kind0 && k !== m.attemptKey && ranAttempts.has(k)); status = c ? (['evidence-accepted', 'not-required'].includes(c.detail.disposition) ? 'completed' : 'unavailable') : superseded ? 'superseded' : (rs && rs.detail.status === 'failed' ? 'failed' : 'running') }
     else if (m.kind === 'repair') { const x = repairs.find((c) => c.cycle === m.cycle); status = x && x.status === 'ended' ? (x.outcome === 'verified' ? 'completed' : 'failed') : 'running' }
     else if (m.kind === 'controller') status = decision ? (decision.outcome === 'accepted' ? 'completed' : 'failed') : 'running'
     return { id: m.id, kind: m.kind, lane: m.lane, label: m.label, taskId: m.taskId || null, role: m.role || null, attemptKey: m.attemptKey || null, retestKey: m.retestKey || null, cycle: m.cycle || null, status, firstAt: evs.length ? evs[0].at : null, lastAt: evs.length ? evs[evs.length - 1].at : null, eventCount: evs.length, technicalEventCount: evs.filter((e) => e.technical).length }

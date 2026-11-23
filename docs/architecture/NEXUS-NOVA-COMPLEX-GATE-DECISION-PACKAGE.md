@@ -136,3 +136,11 @@ Nothing here was decided, acknowledged, granted or rejected by the assistant. Ga
 **What changed for these gates with the new code (verified in deterministic fixtures, not on these ledgers).** For #1 and #2 a resolution **without** a granted cycle (`grantCycles: 0`, a human decision) is now meaningful and cheap: the Controller would complete the feature, run the mandatory final QA (scan 5) and one evidence-only retest on the unchanged head (scan 6, exactly the budget) instead of re-escalating; C and D (#1) would be judged by authoritative verdicts. A cycle grant is still unfundable for #1 and #2 (final QA would not fit). For #2 the critical finding is *current* on the head, so the same path would end in a reopen/repair attempt and a new gate, not in acceptance. For #3 a grant is fundable, but see the security warning above. For #4 neither option helps: a grant needs 3 more scans (cycle 2 + final 1) and 2 remain, so the admission policy would refuse it with a `scan-budget` escalation; leaving it or rejecting it are the real options.
 
 **What the new gates protect.** Every feature started on this code carries the versioned security check `nexus.security-regression/1` in its deterministic verification, so a candidate with the reproduced pollution is refused before any Sentry scan (shown on a real run, below). Gates #1 to #3 predate it and keep their old check list.
+
+---
+
+# Sixth update (2026-11-23, 20:35Z): gate #1 resolved by the owner and accepted by the Controller
+
+`ft_cef926fa…` (legacy Complex): the owner recorded the zero-grant resolution personally (ledger #72, host confirmation `os-dialog`); the Controller then ran the mandatory final QA and ONE evidence-only retest of C and D on the unchanged head candidate; both `no_longer_reproduces`; accepted by the Controller (#96), clean acceptance, no cycle, no new candidate or revision, no acknowledgement, scans 6/6 (legacy limit untouched). Report: `NEXUS-NOVA-EVIDENCE-ONLY-REVALIDATION-QUALIFICATION-REPORT.md`.
+
+Still pending and the owner's: `ft_9e0d0b3e…` and `ft_e36d10f3…` (rejection recommended, not executed by the assistant; neither needs Sentry, so rejecting works with any broker); `ft_b08a6ca1…` unresolved by instruction (a grant is unfundable: 3 scans needed, 2 left under its frozen budget of 8).
