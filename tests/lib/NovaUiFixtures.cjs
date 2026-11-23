@@ -24,7 +24,7 @@ async function boot(scratch, options = {}) {
   const label = options.label || 'ui' + (++counter)
   const bridge = createSentryHoldBridge()
   const mode = { fix: H.GOOD, first: BUGGY, steps: null }
-  const b = A.boot(scratch, label, { dirs: options.dirs, novaExtra: { sentryHold: bridge }, simpleSteps: (r) => (/NEXUS REPAIR TASK/.test(r.text) ? (mode.steps ? mode.steps(r) : [{ tools: [{ write: ['add.js', mode.fix] }] }]) : [{ tools: [{ write: ['add.js', mode.first] }] }]) })
+  const b = A.boot(scratch, label, { ...(options.hooks || {}), dirs: options.dirs || (options.hooks && options.hooks.dirs), novaExtra: { sentryHold: bridge }, simpleSteps: (r) => (/NEXUS REPAIR TASK/.test(r.text) ? (mode.steps ? mode.steps(r) : [{ tools: [{ write: ['add.js', mode.fix] }] }]) : [{ tools: [{ write: ['add.js', mode.first] }] }]) })
   const fakeDir = options.fakeDir || path.join(scratch, label + '-fake')
   const fake = Fake.install(fakeDir, { ...(options.fake || {}), reuse: Boolean(options.fakeDir) })
   const shadow = createSentryShadow({ core: b.core, holdBridge: bridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(scratch, label + '-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, triage: options.triage, timing: { pollMs: 1, monitorDeadlineMs: 5, settleMs: 1, settleAttempts: 2, readRetries: 2, cancelWaitMs: 20, maxStatusErrors: 3 }, sleep: async () => {} })

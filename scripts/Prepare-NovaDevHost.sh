@@ -10,7 +10,7 @@
 #        <dest-dir>/start.sh --nova [clean|defect|speculative|tools]   (writes a fresh expiring SCRIPTED activation for THIS data root and starts with it)
 #        <dest-dir>/start.sh --nova-provider   (PROVIDER mode, owner-authorized paid inference: the worker and the reviewer use the real OpenCode Go route. The key is read BY NAME
 #                                               (OPENCODE_API_KEY) from NOVA_DEV_KEY_ENV_FILE, default ~/Projects/Nexus/.env, handed to the host process only, never printed or written)
-#        <dest-dir>/start.sh --nova-real   (REAL mode: as provider, plus the real classifier and the real Sentry runtime in Lima via a running tests/live/NovaSentryLimaBroker.mjs;
+#        <dest-dir>/start.sh --nova-real [clean|force-complex|force-parallel]   (REAL mode: as provider, plus the real classifier and the real Sentry runtime in Lima via a running tests/live/NovaSentryLimaBroker.mjs;
 #                                           NOVA_DEV_BROKER_DESCRIPTOR=<its descriptor file>)
 #        <dest-dir>/stop.sh    (stops only the host recorded in its own pid file)
 set -eu
@@ -62,7 +62,7 @@ elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ]; then
   KEYFILE="\${NOVA_DEV_KEY_ENV_FILE:-\$REAL_HOME/Projects/Nexus/.env}"
   KEY=\$(sed -n 's/^OPENCODE_API_KEY=//p' "\$KEYFILE" 2>/dev/null | head -n 1); KEY=\${KEY#\"}; KEY=\${KEY%\"}
   [ -n "\$KEY" ] || { echo "no OPENCODE_API_KEY in \$KEYFILE: nothing started" >&2; exit 1; }
-  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=\$MODE \$EXTRA --scenario=clean --out="\$T/nova-dev-activation.json" >/dev/null
+  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=\$MODE \$EXTRA --scenario=\${2:-clean} --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json" OPENCODE_API_KEY="\$KEY"
   unset NODE_USE_ENV_PROXY HTTPS_PROXY HTTP_PROXY NO_PROXY KEY
   echo "Nova development activation: \$MODE mode (expires in 24 h)"

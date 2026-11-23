@@ -35,6 +35,16 @@ const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const text = (v, max) => String(v === undefined || v === null ? '' : v).slice(0, max)
 const oneOf = (v, list) => (list.includes(v) ? v : null)
 
+/**
+ * WHY a path was refused, for the audit trail (the validation itself is unchanged and strict): the kind of fault and a short plain-text sample of what the model wrote. The sample is
+ * untrusted model text, clipped and stripped of control characters; it is recorded, never executed or used as a path.
+ */
+function pathFault(p) {
+  const raw = typeof p === 'string' ? p : null
+  const kind = raw === null ? 'not-a-string' : raw.length === 0 ? 'empty' : raw.length > LIMITS.path ? 'too-long' : raw.includes('\0') ? 'nul-character' : raw.includes('\\') ? 'backslash' : raw.startsWith('/') ? 'absolute' : /^[A-Za-z]:/.test(raw) ? 'drive-letter'
+    : raw.split('/').some((x) => x === '..') ? 'parent-segment' : raw.split('/').some((x) => x === '.') ? 'dot-segment' : raw.endsWith('/') ? 'trailing-slash (a directory, not a file)' : raw.split('/').some((x) => x === '') ? 'empty-segment' : 'other'
+  return { kind, sample: raw === null ? String(typeof p) : raw.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 60) }
+}
 const safeRelPath = (p) => typeof p === 'string' && p.length > 0 && p.length <= LIMITS.path && !p.includes('\0') && !p.includes('\\') && !p.startsWith('/') && !/^[A-Za-z]:/.test(p) && !p.split('/').some((s) => s === '' || s === '.' || s === '..')
 
 /** Is there a dependency path from `a` to `b`? (components are validated acyclic first) */
@@ -63,7 +73,7 @@ function parseClassification(reply) {
     const size = oneOf(c.size, SIZES); if (!size) return { ok: false, reason: 'component-size-invalid' }
     if (typeof c.title !== 'string' || c.title.trim() === '') return { ok: false, reason: 'component-title-missing' }
     const paths = Array.isArray(c.paths) ? c.paths.slice(0, LIMITS.paths).filter(safeRelPath) : []
-    if (Array.isArray(c.paths) && c.paths.slice(0, LIMITS.paths).some((p) => !safeRelPath(p))) return { ok: false, reason: 'component-path-unsafe' }
+    if (Array.isArray(c.paths) && c.paths.slice(0, LIMITS.paths).some((p) => !safeRelPath(p))) return { ok: false, reason: 'component-path-unsafe', detail: { rejected: c.paths.slice(0, LIMITS.paths).filter((p) => !safeRelPath(p)).slice(0, 3).map(pathFault) } }
     if (c.dependsOn !== undefined && !Array.isArray(c.dependsOn)) return { ok: false, reason: 'component-dependencies-invalid' }
     ids.add(c.id); components.push({ id: c.id, title: text(c.title, LIMITS.title), paths, size, dependsOn: Array.isArray(c.dependsOn) ? [...new Set(c.dependsOn.map(String))] : [] })
   }

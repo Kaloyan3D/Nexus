@@ -24,11 +24,14 @@ const crypto = require('node:crypto')
 const nexusDir = path.join(__dirname, '..')
 const { loadModelRoles } = require('../model-roles.cjs')
 const { createNovaSimple, classifyTurnEnd } = require('../nova-simple.cjs')
+const { createNovaComplex } = require('../nova-complex.cjs')
+const { createNovaParallel } = require('../nova-parallel.cjs')
 const { createStrategyRouter } = require('../strategy-router.cjs')
 const { createSentryHoldBridge, createSentryShadow, createLimaRuntimeProbe } = require('../sentry-integration.cjs')
 const { createSentryCli } = require('../sentry-cli.cjs')
 const { createLifecycleManager } = require('../nova-lifecycle.cjs')
 const sessionOrigin = require('../session-origin.cjs')
+const { createOperatorPresence, osDialogProvider } = require('../operator-presence.cjs')
 const { createNovaShell } = require('../nova-shell.cjs')
 
 const GOOD = 'exports.add = (a, b) => a + b\n'
@@ -85,6 +88,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')
   const broker = realMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
+  const forced = /^force-(complex|parallel)$/.exec(scenario)
+  if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
+  const forceStrategy = forced ? forced[1] : null
   const doc = JSON.parse(fs.readFileSync(path.join(nexusDir, 'nova-models.json'), 'utf8'))
   const regs = { simple: loadModelRoles(doc, { strategy: 'simple' }), complex: loadModelRoles(doc, { strategy: 'complex' }), parallel: loadModelRoles(doc, { strategy: 'parallel' }) }
   if (!regs.simple.ok) throw new Error('the development composition needs a valid model role registry: ' + regs.simple.problems.join('; '))
@@ -126,7 +132,12 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
       armTurn(r.sessionId); owned.set(r.sessionId, { workspaceRoot: r.workspaceRoot })
       const registry = service('workspaceRegistry'); const controller = service('sessionController')
       if (!registry || !controller) throw new Error('DSH services unavailable')
-      const workspace = await registry.resolveByPath(r.workspaceRoot)
+      let workspace
+      if (r.nodeId) {
+        // a Parallel worker's isolated directory is its OWN DSH workspace: the real tool executor and sandbox resolve paths against it (the directory was allocated by the Controller)
+        const wc = service('workspaceController'); if (!wc) throw new Error('the DSH workspace controller is unavailable')
+        const registered = await wc.create({ path: r.workspaceRoot }); workspace = registered && registered.workspace
+      } else workspace = await registry.resolveByPath(r.workspaceRoot)
       if (!workspace) throw new Error('the task workspace is not registered with DSH')
       const created = await controller.create({ sessionId: r.sessionId, workspaceId: workspace.id ?? workspace.workspaceId, agentPreset: r.agentPreset })
       return created && created.sessionId
@@ -183,19 +194,31 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // ── the Nova composition: router + the Simple strategy over the ports above ──
   // the OS-confined shell (macOS Seatbelt; fails closed elsewhere): bash is available to the worker only where it can be confined, exactly as on the live hosts
   const shell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot] })
-  const simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: 4096, protectedRoots: [dataRoot], shell })
+  // Real mode composes ALL THREE strategies behind the one router (the existing drivers, unchanged). Parallel workers run in isolated directories OUTSIDE the Controller's data root,
+  // under the adapter's trusted isolated root; each directory is registered as its own DSH workspace when its session is created.
+  const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
+  const simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
-  const router = createStrategyRouter({ registries: regs, roles, transport })
+  const router = createStrategyRouter({ registries: regs, roles, transport, ...(forceStrategy ? { force: forceStrategy } : {}) })
   const holdBridge = createSentryHoldBridge()
   const agents = { engineer: { ...worker }, reviewer: { ...reviewer }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
+  // limits and orchestrator settings are those of the audited router live campaign (tests/live/NexusNovaRouter.Live.mjs)
+  const complexDriver = realMode ? createNovaComplex({ roles: regs.complex, transport, maxRounds: 2, callOutputTokens: 24576, orchestratorReasoningEffort: 'low' }) : null
+  const parallelDriver = realMode ? createNovaParallel({ roles: regs.parallel, transport, maxConcurrent: 3, maxNodes: 6, callOutputTokens: 24576, orchestratorReasoningEffort: 'low' }) : null
+  const strategies = { simple: { simple, attest, ports }, ...(realMode ? { complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } } : {}) }
   const nova = {
     enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK }, executorKind: 'nova-adaptive',
-    adaptive: { router, strategies: { simple: { simple, attest, ports } }, defaultBudget: providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
-    sessionTimeoutMs: providerMode ? 600000 : 120000, limits: providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, reviewerPolicy: roles.reviewerPolicy(), sentryHold: holdBridge,
+    adaptive: { router, strategies, defaultBudget: realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
+    sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), sentryHold: holdBridge,
   }
+
+  // Provider and real modes spend real money and act on real agents: every privileged OPERATOR action (gate decisions, hold resolution, override, review waiver) needs a human at the host
+  // to approve a native dialog (operator-presence.cjs). The owner principal alone is not proof of a person: an AI agent driving the owner's browser session holds it too.
+  const operatorPresence = providerMode ? createOperatorPresence({ provider: osDialogProvider(), log }) : null
 
   return {
     nova,
+    ...(operatorPresence ? { operatorPresence } : {}),
     /** Called once the Foundation is ready (the host holds ownership): the Sentry shadow and THE lifecycle manager. Returns the manager; the host attaches it. */
     afterCore(controllerCore) {
       core = controllerCore

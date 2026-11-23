@@ -27,7 +27,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-nova-activation-'))
 const OWNER = localOwnerPrincipal('gui')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
-const NOW = Date.UTC(2026, 10, 22, 12, 0, 0)
+// the host plugin reads the REAL clock, so activations in this suite are issued relative to it (a fixed date made the suite fail the day after it was written)
+const NOW = Date.now() - 5 * 60 * 1000
 
 function locateApp() {
   const candidates = [process.env.AIH_HOST_APP, path.join(sourceRoot, 'app')].filter(Boolean)
@@ -230,7 +231,7 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
   {
     const controllerSource = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'controller.cjs'), 'utf8')
     assert.ok(!/enabled:\s*true/.test(controllerSource), 'controller.cjs never writes `enabled: true`: only an accepted activation can supply the Nova options')
-    assert.ok(/composition \? \{ nova: composition\.nova \}/.test(controllerSource))
+    assert.ok(/composition \? \{ nova: composition\.nova(, \.\.\.\(composition\.operatorPresence \? \{ operatorPresence: composition\.operatorPresence \} : \{\}\))? \}/.test(controllerSource))
     assert.ok(/loadComposition\(activation\)/.test(controllerSource) && !/createRequire/.test(controllerSource.slice(controllerSource.indexOf('Nexus Nova stays OFF'), controllerSource.indexOf('Nexus Nova stays OFF') + 1200)), 'the host plugin loads the composition only through the activation module')
     assert.throws(() => activationModule.loadComposition({ active: false }), /no accepted development activation/, 'a refused activation loads nothing')
     // the development composition is not part of the shipped require graph: no module names it by a literal require
@@ -242,7 +243,7 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
     const composition = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
     assert.ok(/ctx\.on\('llm\/stream'.*prepend/.test(composition) && /if \(!info\) return next\(\)/.test(composition), 'the scripted model intercepts only sessions the composition created')
     const envReads = composition.match(/process\.env\.[A-Z_]+/g) || []
-    assert.ok(envReads.every((r) => r === 'process.env.OPENCODE_API_KEY' || r === 'process.env.PATH' || r === 'process.env.LIMA_HOME'), 'the composition reads exactly one credential, by name, and only for the provider mode (PATH and LIMA_HOME, for the Sentry launcher, are the only other variables): ' + [...new Set(envReads)].join(', '))
+    assert.ok(envReads.every((r) => r === 'process.env.OPENCODE_API_KEY' || r === 'process.env.PATH' || r === 'process.env.LIMA_HOME' || r === 'process.env.TMPDIR'), 'the composition reads exactly one credential, by name, and only for the provider mode (PATH, LIMA_HOME for the Sentry launcher and TMPDIR for the worker directories are the only other variables): ' + [...new Set(envReads)].join(', '))
     assert.ok(composition.includes('providerMode') && /if \(providerMode && !process\.env\.OPENCODE_API_KEY\) throw/.test(composition), 'the scripted mode never touches it and provider mode refuses to load without it')
     assert.ok(!/(^|[^.\w])log\([^)]*OPENCODE_API_KEY|JSON\.stringify\([^)]*process\.env|`[^`]*\$\{[^}]*OPENCODE_API_KEY|\+\s*process\.env\.OPENCODE_API_KEY/.test(composition), 'the key is never logged, concatenated or serialized')
     pass('7. static guards: no literal `enabled: true` in the host plugin, the dev composition is unreachable from the shipped graph, scripted model limited to its own sessions, no credential read')
@@ -289,7 +290,16 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
       put({ ...good, schema: 'x' }); assert.throws(composeWith, /unrecognized broker descriptor/)
       put({ ...good, executable: path.join(scratch, 'nope') }); assert.throws(composeWith, /path missing: executable/)
       fs.rmSync(desc, { force: true }); fs.writeFileSync(desc + '.t', JSON.stringify(good), { mode: 0o600 }); fs.symlinkSync(desc + '.t', desc); assert.throws(composeWith, /owner-only regular file/, 'a symlinked descriptor is refused'); fs.rmSync(desc, { force: true })
-      put(good); const c = composeWith(); assert.equal(typeof c.afterCore, 'function'); assert.equal(c.nova.checks.unit.argv[1], 'test/smoke.test.js', 'real mode verifies the project\'s own smoke test'); assert.equal(c.nova.enabled, true)
+      put(good); const c = composeWith(); assert.equal(typeof c.afterCore, 'function')
+      assert.deepEqual(Object.keys(c.nova.adaptive.strategies).sort(), ['complex', 'parallel', 'simple'], 'real mode composes all three existing strategies behind the one router')
+      assert.ok(c.nova.adaptive.strategies.parallel.workspacesRoot && path.isAbsolute(c.nova.adaptive.strategies.parallel.workspacesRoot) && !c.nova.adaptive.strategies.parallel.workspacesRoot.startsWith(dataRoot), 'Parallel workers run outside the Controller data root')
+      assert.ok(c.operatorPresence && typeof c.operatorPresence.confirm === 'function', 'privileged operator actions need a human confirmation in real mode')
+      // the documented router seam: a forced strategy is a SCENARIO of a real activation (explicit, bound, expiring, pinned), refused anywhere else
+      const forcedFile = activationModule.writeActivation({ installRoot: sourceRoot, dataRoot, scenario: 'force-parallel', mode: 'real', brokerDescriptor: desc, now: NOW, outFile: path.join(scratch, 'forced.json') })
+      const rf = resolve({ [activationModule.ENV_VAR]: forcedFile.file }, dataRoot); assert.equal(rf.active, true); assert.equal(rf.summary.scenario, 'force-parallel')
+      assert.doesNotThrow(() => activationModule.loadComposition(rf).compose({ ctx, installRoot: sourceRoot, dataRoot, activation: rf, log() {} }))
+      const scriptedForced = activationModule.writeActivation({ installRoot: sourceRoot, dataRoot, scenario: 'force-complex', mode: 'scripted', now: NOW, outFile: path.join(scratch, 'sf.json') }); const rs = resolve({ [activationModule.ENV_VAR]: scriptedForced.file }, dataRoot)
+      assert.throws(() => activationModule.loadComposition(rs).compose({ ctx, installRoot: sourceRoot, dataRoot, activation: rs, log() {} }), /needs real mode/, 'a forced strategy is refused outside real mode'); assert.equal(c.nova.checks.unit.argv[1], 'test/smoke.test.js', 'real mode verifies the project\'s own smoke test'); assert.equal(c.nova.enabled, true)
       delete process.env.OPENCODE_API_KEY; assert.throws(composeWith, /no OPENCODE_API_KEY/)
     } finally { if (saved === undefined) delete process.env.OPENCODE_API_KEY; else process.env.OPENCODE_API_KEY = saved }
     const comp = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
@@ -297,6 +307,7 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
     assert.ok(/retestWho: options\.retestWho/.test(fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'sentry-integration.cjs'), 'utf8')), 'the shadow forwards retestWho to the verifier (without it a one-agent retest is refused by Sentry: PROVIDER_NOT_READY)')
     assert.ok(/!realMode && \/STRATEGY CLASSIFIER/.test(comp), 'only provider mode keeps the scripted classifier; real mode uses the real one')
     assert.match(ND.renderActivation(activationModule.describe(r)), /real Sentry runtime in a Lima VM/)
+    assert.match(ND.renderActivation({ active: true, mode: 'real', scenario: 'clean' }), /the router chooses and no strategy is forced/); assert.match(ND.renderActivation({ active: true, mode: 'real', scenario: 'force-parallel' }), /FORCES the parallel strategy/)
     // found by the first real run: the real router refuses Simple below 240,000 tokens (it includes the reviewer), so a repair budget under that makes every repair STRATEGY_REFUSED; and the repair
     // controller restores the workspace through a scratch directory that must exist
     const { REAL_REPAIR } = require(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'))

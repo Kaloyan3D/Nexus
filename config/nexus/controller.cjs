@@ -532,6 +532,8 @@ function createControllerCore(options = {}) {
     sessionHealth: options.sessionHealth && typeof options.sessionHealth.check === 'function' ? options.sessionHealth : null,
     /** () => the DSH sessionPersistence service (or undefined): the READ-only source of the session activity view. */
     sessionRecords: typeof options.sessionRecords === 'function' ? options.sessionRecords : null,
+    /** { confirm } or null: the human-presence confirmation privileged operator operations require (operator-presence.cjs). Set only by trusted host composition. */
+    operatorPresence: options.operatorPresence && typeof options.operatorPresence.confirm === 'function' ? options.operatorPresence : null,
     workspaceRegistrar: typeof options.workspaceRegistrar === 'function' ? options.workspaceRegistrar : null,
     credentials: options.credentials && typeof options.credentials === 'object' ? options.credentials : null,
     /** Plain-data summary of the development activation (or of why none was accepted); null when the host never asked. Reported by hello and shown by the UI. */
@@ -745,7 +747,7 @@ function apply(ctx) {
   if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
   const core = createControllerCore({
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
-    ...(composition ? { nova: composition.nova } : {}),
+    ...(composition ? { nova: composition.nova, ...(composition.operatorPresence ? { operatorPresence: composition.operatorPresence } : {}) } : {}),
     ...(activation.requested ? { novaActivation: novaActivationNote } : {}),
     sessionRecords: () => { try { return ctx.get('sessionPersistence') } catch { return undefined } },
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },

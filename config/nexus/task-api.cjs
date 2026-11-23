@@ -770,6 +770,17 @@ function createTaskApi(options) {
   }
   const strictFields = (input, allowed) => input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).every((key) => allowed.includes(key))
   const fromResult = (r) => r.ok ? ok(r.data) : fail(r.code, r.message, Boolean(r.retryable), r.details)
+  /**
+   * Privileged OPERATOR actions (gate decisions, hold resolution/abandon, check override, waiving the independent review) need a human-presence confirmation when the trusted host
+   * configured one (operator-presence.cjs; mandatory in the real/provider development activations): the operator identity is derived from the authenticated owner principal, which an
+   * AI agent driving the owner's browser session also holds, so the principal alone is not proof that a person decided. Returns { presence } (to be recorded) or { refusal } (a manager-
+   * or result-shaped refusal). Hosts without the control behave as before.
+   */
+  async function presenceFor(operation, subject, lines) {
+    const gate = core.operatorPresence; if (!gate) return { presence: null }
+    const r = await gate.confirm({ operation, subject, lines })
+    return r.ok ? { presence: r.presence } : { refusal: { ok: false, code: r.code, message: r.message, retryable: true, details: { reason: 'operator-presence' } } }
+  }
 
   async function novaSubmit(principal, input) {
     const denied = authorize(principal, 'novaSubmit'); if (denied) return denied
@@ -795,7 +806,7 @@ function createTaskApi(options) {
   const novaRun = (principal, input) => novaOperation(principal, 'novaRun', input, [], (actor) => core.nova.run(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaCancel = (principal, input) => novaOperation(principal, 'novaCancel', input, [], (actor) => core.nova.cancel(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
   const novaComplete = (principal, input) => novaOperation(principal, 'novaComplete', input, [], (actor) => core.nova.complete(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
-  const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], (actor) => core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
+  const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], async (actor) => { const pr = await presenceFor('Override a failed verification check', input.taskId, ['Reason given: ' + input.reason]); return pr.refusal || core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }) })
   // HELD-TASK RESOLUTION (authenticated, Controller-owned). Resolving or abandoning needs `nova:resolve`, which only the host-derived local-owner
   // principal carries (never a plugin principal), and the operator named in the journal is derived HERE from that principal, never from the request.
   const holdActor = (principal) => ({ ...novaActor(principal), via: principal.kind === 'internal' ? 'internal' : principal.via })
@@ -816,16 +827,16 @@ function createTaskApi(options) {
       if (!reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'a resolution needs a reason of 1-300 characters.'))
       if (input.release !== undefined && typeof input.release !== 'boolean') return Promise.resolve(fail('USAGE', 'release must be true or false.'))
     }
-    return novaOperation(principal, 'novaResolveHold', input, ['decisions', 'release', 'reason'], (actor) => core.nova.resolveHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, decisions: input.decisions, release: input.release === true, reason: input.reason }))
+    return novaOperation(principal, 'novaResolveHold', input, ['decisions', 'release', 'reason'], async (actor) => { const pr = await presenceFor('Resolve a held task', input.taskId, [(input.decisions || []).length + ' effect decision(s)', input.release === true ? 'release the hold' : 'keep the hold', 'Reason given: ' + input.reason]); if (pr.refusal) return pr.refusal; return core.nova.resolveHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, decisions: input.decisions, release: input.release === true, reason: input.reason }) })
   }
   function novaAbandon(principal, input) {
     if (principal && principal.kind === 'local-owner' && !authorize(principal, 'novaAbandon') && input && typeof input === 'object' && !reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'abandoning a task needs a reason of 1-300 characters.'))
-    return novaOperation(principal, 'novaAbandon', input, ['reason'], (actor) => core.nova.abandonHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }))
+    return novaOperation(principal, 'novaAbandon', input, ['reason'], async (actor) => { const pr = await presenceFor('Abandon a held task', input.taskId, ['Reason given: ' + input.reason]); return pr.refusal || core.nova.abandonHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }) })
   }
   const novaVerify = (principal, input) => {
     if (input && typeof input === 'object' && input.checks !== undefined && !(Array.isArray(input.checks) && input.checks.length <= 16 && input.checks.every((id) => typeof id === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(id)))) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'checks must be up to 16 catalog check ids.'))
     if (input && typeof input === 'object' && input.review !== undefined && !['required', 'none'].includes(input.review)) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'review must be required or none.'))
-    return novaOperation(principal, 'novaVerify', input, ['checks', 'review'], (actor) => core.nova.verify(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, checks: input.checks, review: input.review }))
+    return novaOperation(principal, 'novaVerify', input, ['checks', 'review'], async (actor) => { if (input.review === 'none') { const pr = await presenceFor('Waive the independent review', input.taskId, ['The verification would run WITHOUT the independent reviewer']); if (pr.refusal) return pr.refusal } return core.nova.verify(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, checks: input.checks, review: input.review }) })
   }
 
   /**
@@ -927,7 +938,13 @@ function createTaskApi(options) {
   const novaLifecycleStatus = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStatus', input, ['featureId'], (m, i) => m.status(i.featureId))
   const novaFindings = (principal, input) => lifecycleOperation(principal, 'novaFindings', input, ['featureId', 'findingKey'], (m, i) => m.findings(i.featureId, i.findingKey))
   const novaGate = (principal, input) => lifecycleOperation(principal, 'novaGate', input, ['featureId'], (m, i) => m.gate(i.featureId))
-  const novaDecide = (principal, input) => lifecycleOperation(principal, 'novaDecide', input, ['featureId', 'gateId', 'idempotencyKey', 'decisions'], (m, i, actor) => m.decide({ featureId: i.featureId, gateId: i.gateId, idempotencyKey: i.idempotencyKey, decisions: i.decisions, actor: { ...actor, ...m.actorOf(actor) } }))
+  const decisionLines = (ds) => (Array.isArray(ds) ? ds : []).slice(0, 8).map((d) => d && d.decision === 'resolve-escalation' ? 'resolve an escalation' + (d.grantCycles ? ' and GRANT ' + Number(d.grantCycles) + ' more repair cycle(s)' : '') + ': ' + String(d.reason || '').slice(0, 100)
+    : d && d.decision === 'acknowledge' ? 'ACKNOWLEDGE a finding as ' + String(d.verdict || '?').slice(0, 40) + ': ' + String(d.reason || '').slice(0, 100)
+      : d && d.decision === 'reject-feature' ? 'REJECT the feature: ' + String(d.reason || '').slice(0, 100) : String(d && d.decision || '?').slice(0, 40))
+  const novaDecide = (principal, input) => lifecycleOperation(principal, 'novaDecide', input, ['featureId', 'gateId', 'idempotencyKey', 'decisions'], async (m, i, actor) => {
+    const pr = await presenceFor('Gate decision', i.featureId, decisionLines(i.decisions)); if (pr.refusal) return pr.refusal
+    return m.decide({ featureId: i.featureId, gateId: i.gateId, idempotencyKey: i.idempotencyKey, decisions: i.decisions, actor: { ...actor, ...m.actorOf(actor), ...(pr.presence ? { presence: pr.presence } : {}) } })
+  })
 
   return Object.freeze({
     hello,

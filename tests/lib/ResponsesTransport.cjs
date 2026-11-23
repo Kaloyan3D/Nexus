@@ -23,6 +23,9 @@ function scrub(message, key) {
  * raw body, never headers or credentials. Only the text of `message` items'
  * `output_text` parts is the reply; `reasoning` items are not reply text.
  */
+/** The gateway states per response which allowance paid for it (`usage.opencode.billing_source`, e.g. `go` = the Go subscription): the only billing-route evidence an API key can read. A bounded plain word or null. */
+const billingSourceOf = (json) => { const b = json && json.usage && json.usage.opencode && json.usage.opencode.billing_source; return typeof b === 'string' && /^[a-z0-9_-]{1,24}$/i.test(b) ? b : null }
+
 function describe(json) {
   const items = Array.isArray(json.output) ? json.output : []
   const itemTypes = items.map((o) => String((o && o.type) || 'unknown').slice(0, 40))
@@ -34,7 +37,7 @@ function describe(json) {
     text,
     status: typeof json.status === 'string' ? json.status : null,
     incompleteReason: json.incomplete_details && typeof json.incomplete_details.reason === 'string' ? json.incomplete_details.reason : null,
-    diagnostics: { status: typeof json.status === 'string' ? json.status : null, incompleteReason: json.incomplete_details && typeof json.incomplete_details.reason === 'string' ? json.incomplete_details.reason : null, itemTypes, contentTypes, textChars: text.length, reasoningTokens: Number.isSafeInteger(details.reasoning_tokens) ? details.reasoning_tokens : null, hasOutputTextField: typeof json.output_text === 'string' },
+    diagnostics: { status: typeof json.status === 'string' ? json.status : null, incompleteReason: json.incomplete_details && typeof json.incomplete_details.reason === 'string' ? json.incomplete_details.reason : null, itemTypes, contentTypes, textChars: text.length, reasoningTokens: Number.isSafeInteger(details.reasoning_tokens) ? details.reasoning_tokens : null, hasOutputTextField: typeof json.output_text === 'string', billingSource: billingSourceOf(json), reportedCost: Number.isFinite(u.cost) ? u.cost : null },
   }
 }
 
