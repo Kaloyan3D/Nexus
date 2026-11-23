@@ -106,3 +106,16 @@ Gate validity: Complex `gate_27b829b5…` valid until 2026-11-24T12:19:39Z; natu
 **Natural Parallel — the finding is genuine and must not be accepted, but this feature cannot carry the fix to acceptance.** Do not grant; the critical `[__proto__]` pollution stays documented as unresolved in this feature. The way to obtain a verified fix and acceptance is a **fresh** natural run on the corrected budget with the new revalidation code (see the report); the owner's authorization for that run is already in place and no gate decision is needed for it.
 
 How to record a decision, should you still choose to: new broker, host start, the Nova page, then the macOS dialog that only you can approve (design/decision package §8).
+
+---
+
+# Third pending gate — the fresh natural Parallel run on the corrected budget (2026-11-23, 16:13Z)
+
+Feature `ft_e36d10f31efcf985bb6764f7`, submitted from the Nova page (no force; same task text as the second run, new code: revalidation + `maxScans` 8). Stage B routed it to Parallel again (`forced: no`). It ended at a `cycle-limit` gate: ledger revision 50, gate time = last ledger record (about 2026-11-23T16:12:18Z), so it expires about **2026-11-24T16:12Z**. Nothing was decided.
+
+* Cycle 1 repaired the baseline finding (INI empty-array round trip, `ini.js`): `verified`, retest `no_longer_reproduces`.
+* The Sentry scan of that candidate reported one more finding (low, actionable): "`__proto__` key/section round-trip silently drops data".
+* Cycle 2 produced a candidate that the **independent reviewer (kimi-k3) rejected** (`n03:failed:["independent-review:reviewer-findings"]`); the workspace was restored, the cycle ended `failed`, the limit (2) was reached.
+* The revalidation change had nothing to revalidate in this run (one other open finding, evidenced on the head revision), so **it was not exercised by this real run**; its evidence is the deterministic suite and mutants only.
+* Budget: 2 of 8 scans used, 2 of 2 cycles: **a granted cycle (2 scans) plus the final Full QA (1) is fundable here** (unlike the first two gates).
+* **A known critical defect remains in this feature's current source and Sentry did not report it this time.** My independent probe: `parse("[__proto__]\npolluted=yes\n")` sets `Object.prototype.polluted` globally (the same pollution that was a critical finding in the second run). The hidden acceptance (236 tests) still passes, so it does not test it. If this gate were resolved with a cycle that fixes only the low finding, the Controller's own policy could accept a feature that I know is vulnerable. **Recommendation: do not accept this feature as it stands.** Either leave it pending, reject it, or, if you grant a cycle, treat acceptance as conditional on a separate check of the pollution; the Controller cannot know about it unless Sentry reports it again.
