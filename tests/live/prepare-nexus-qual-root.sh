@@ -16,6 +16,8 @@ cp -Rc "$TEMPLATE" "$DEST"
 rm -f "$DEST/data/.credentials.yaml"
 for d in scripts tests ui config skills docs; do rsync -a --delete --exclude node_modules --exclude '.*closure*.json' "$HERE/$d/" "$DEST/$d/"; done
 printf '%s' "$HERE" > "$DEST/data/install-source-root"
+# the two data-root plugin files the installer (Complete-Install.ps1) copies: the clone's copies are the TEMPLATE's old ones
+cp "$HERE/config/Routing-Integrity.cjs" "$HERE/config/OpenCode-SessionHeader.cjs" "$DEST/data/"
 H="$DEST.home"; T="$DEST.tmp"; mkdir -p "$H" "$T"; [ -f "$TEMPLATE_HOME/.gitconfig" ] && cp "$TEMPLATE_HOME/.gitconfig" "$H/.gitconfig"
 (
   export HOME="$H" TMPDIR="$T" PATH="$DEST/runtime/pwsh:$DEST/runtime/node/bin:$PATH" AIH_TOOLCHAIN_ROOT="$DEST" NEXUS_RUNTIME_ROOT="$DEST" AIH_HOST_APP="$DEST/app"
