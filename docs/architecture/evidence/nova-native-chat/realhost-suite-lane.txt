@@ -1,0 +1,17 @@
+0 4s tests/NexusOwnerPeerGuard.Tests.mjs
+0 8s tests/NexusHostEnforcement.Tests.mjs
+0 6s tests/NexusManagedTasks.RealHost.Tests.mjs
+0 7s tests/NexusNovaBoundary.RealHost.Tests.mjs
+0 48s tests/NexusNovaSimple.RealHost.Tests.mjs
+0 7s tests/NexusNovaSandbox.RealHost.Tests.mjs
+0 74s tests/NexusNovaShell.RealHost.Tests.mjs
+0 26s tests/NexusNovaComplex.RealHost.Tests.mjs
+0 103s tests/NexusNovaParallel.RealHost.Tests.mjs
+0 38s tests/NexusNovaRouter.RealHost.Tests.mjs
+0 20s tests/NexusMuseGovernorEffort.RealHost.Tests.mjs
+0 50s tests/NexusSessionColdRestore.RealHost.Tests.mjs
+0 47s tests/NexusDurabilityRestart.RealHost.Tests.mjs
+0 19s tests/NexusTaskVerification.RealHost.Tests.mjs
+0 13s tests/NexusTaskContinuation.RealHost.Tests.mjs
+0 17s tests/NexusTaskGates.RealHost.Tests.mjs
+DONE

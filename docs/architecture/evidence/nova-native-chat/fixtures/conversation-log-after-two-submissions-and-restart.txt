@@ -1,0 +1,5 @@
+system/message 1 | assistant/message 0 | request/header 0 | tool/result 0
+user messages ['user: Fix the bug in add.js: add(2, 3) returns -1 instead of 5.', 'user: Fix the bug in add.js: add(2, 3) returns -1 instead of 5. Se']
+turn ends ['blocked', 'blocked']
+distinct nodes 18 | node records 43
+nodes with duplicate or out-of-order revisions none

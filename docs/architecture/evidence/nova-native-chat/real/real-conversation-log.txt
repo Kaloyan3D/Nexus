@@ -1,0 +1,5 @@
+system/message 1 | assistant/message 0 | request/header 0 | tool/result 0
+user messages ['user: Add a function splitWeighted(total, weights) to src/money.js']
+turn ends ['blocked']
+distinct nodes 11 | node records 39
+nodes with duplicate or out-of-order revisions none

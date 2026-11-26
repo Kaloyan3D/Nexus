@@ -1,0 +1,28 @@
+window.__ModuleLoader__.load({ id: "@nexus/nova-spike", factory: (require) => {
+  var module = { exports: {} }; var exports = module.exports
+  const jsx = require("react/jsx-runtime")
+  const def = {
+    kind: 'nova-spike', target: 'chat',
+    match: (event) => event.type === 'plugin:nexus-nova-spike/node' ? { id: String(event.data.key), role: event.data.rev === 1 ? 'start' : 'update' } : null,
+    start: (_c, m) => ({ ...m.event.data }), update: (c, m) => ({ ...c.state, ...m.event.data }),
+    buildViewNode: (c) => c.start ? { key: c.key, kind: 'nova-spike', id: c.id, target: 'chat', anchorSeq: c.start.event.seq, location: c.start.location, visibility: 'visible', data: c.state } : null,
+  }
+  function View(props) {
+    const d = props.node.data
+    window.__spikeProps = Object.keys(props)
+    return jsx.jsxs('div', { 'data-spike': d.key, style: { border: '1px solid var(--dsw-alias-border-l2)', borderRadius: 8, padding: 8 }, children: [
+      jsx.jsx('div', { children: 'SPIKE NODE ' + d.key + ' status=' + d.status + ' rev=' + d.rev }),
+      d.target ? jsx.jsx('button', { type: 'button', onClick: () => props.openSession(d.target), children: 'Open worker session' }) : null ] })
+  }
+  exports.inject = ['uiConversation', 'uiWorkspace', 'slots']
+  exports.apply = (ctx) => {
+    ctx.uiConversation.events.register(def)
+    ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({ name: 'conversation.chat.node', key: 'nova-spike', inject: () => ({ openSession: (t) => ctx.uiWorkspace.openSession(t) }) }, View))
+    console.log('spike apply'); ctx.inject(['conversation', 'sessions'], (scope) => { console.log('spike injected', typeof scope.conversation.blocks.set);
+      const done = new Set()
+      const sync = () => { const s = scope.sessions.list.getSnapshot(); console.log('spike sync', Object.keys(s || {}).join(','), Object.keys(s.byId || {}).length); for (const id of Object.keys(s.byId || {})) if (id.startsWith('nova_') && !done.has(id)) { done.add(id); scope.conversation.blocks.set(id, { reason: 'Nexus Nova worker session: read-only. Send new requests in the parent conversation.' }) } }
+      scope.effect(() => scope.sessions.list.subscribe(sync), 'spike: worker composer block'); sync()
+    })
+  }
+  return module.exports
+} })

@@ -1,0 +1,15 @@
+CAUGHT NC1 claim enters the default chain
+CAUGHT NC2 worker guard disabled
+CAUGHT NC3 idempotency key not bound to the submission
+CAUGHT NC4 no system head
+CAUGHT NC5 append into an open turn
+CAUGHT NC6 no content dedup
+CAUGHT NC7 mirror forgets the log after restart
+CAUGHT NC8 duplicate submission accepted again
+CAUGHT NC9 busy conversation starts another
+CAUGHT NC10 non-user wake-up enters
+CAUGHT NC11 damaged binding treated as ordinary
+CAUGHT NC12 history accepted for Nova
+CAUGHT NC13 claim not durable before start
+CAUGHT NC14 steered foreign input kept
+14/14 mutants caught
