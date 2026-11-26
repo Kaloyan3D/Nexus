@@ -3452,17 +3452,24 @@ function ExecutorChip({ session, sessionId: slotSessionId }) {
 }
 
 /** The text of the model seat in a Nova session: a worker names the provider, model and effort of its OWN session record; anything else says who selects. */
-function novaSeatText(sessionId, session) {
+function novaSeatText(sessionId, session, selected) {
     if (!NOVA_WORKER_SESSION.test(String(sessionId || ""))) return "Nexus Nova \u00b7 models chosen by the Controller";
-    const projection = session && session.projectionValues && session.projectionValues.modelSelection;
-    const ran = sessionModelSelectionOf(session) || (projection && (projection.lastUsed || projection.next)) || null;
+    const ran = (selected && selected.provider && selected.model ? selected : null) || sessionModelSelectionOf(session);
     if (!ran || !ran.provider || !ran.model) return "Nexus Nova worker";
     return "Nexus Nova worker \u00b7 " + ran.provider + " / " + ran.model + (ran.reasoningEffort ? " \u00b7 " + ran.reasoningEffort : "");
+}
+/** Read-only: for a worker session, DSH's per-session model directory holds the selection recorded in that session (the one the Controller applied). */
+function NovaSeatLabel({ sessionId, session, directory, load }) {
+    const worker = NOVA_WORKER_SESSION.test(String(sessionId || ""));
+    const store = directory || NO_DIRECTORY_STORE;
+    const state = react.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+    react.useEffect(() => { if (worker && typeof load === "function") load(); }, [worker, load]);
+    return novaSeatText(sessionId, session, state && state.current);
 }
 // Installed into the pinned model seat by Patch-NexusComposer.ps1. The original
 // upstream component is supplied as a React element, so its hooks run ONLY in
 // legacy mode. No DOM mutation, slot priority race, or copied Model/Effort UI.
-function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
+function ComposerPreference({ sessionId, useSession, useSessions, legacy, directory, load }) {
     const session = useSession ? useSession((value) => value) : null;
     const sessions = useSessions ? useSessions((value) => value) : null;
     const summary = sessions && sessions.byId ? sessions.byId[sessionId] : null;
@@ -3478,7 +3485,7 @@ function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
             "data-nexus-mode-source": derivedMode.source,
             className: "nx-eng-meta",
             title: "Nexus Nova selects the model for every role. The Engineering Profile does not apply here.",
-            children: novaSeatText(sessionId, session),
+            children: react_jsx_runtime.jsx(NovaSeatLabel, { sessionId, session, directory, load }),
         });
     }
     if (derivedMode.mode === "legacy" && !legacy) return null;
@@ -3532,7 +3539,7 @@ function LegacyModelChooser({ directory, load, select, locked, available }) {
 }
 function NexusModelSeat(props) {
     const legacy = react_jsx_runtime.jsx(LegacyModelChooser, { directory: props.directory, load: props.load, select: props.select, locked: props.locked, available: props.available });
-    return react_jsx_runtime.jsx(ComposerPreference, { sessionId: props.sessionId, useSession: props.useSession, useSessions: props.useSessions, legacy });
+    return react_jsx_runtime.jsx(ComposerPreference, { sessionId: props.sessionId, useSession: props.useSession, useSessions: props.useSessions, legacy, directory: props.directory, load: props.load });
 }
 //#region styles
 /**
