@@ -97,6 +97,7 @@ try {
     const mid = await ask({ op: 'task', taskId: t.taskId }); const attemptId = mid.attempt.attemptId
     const sid = (n) => sessionIdOf(t.taskId, attemptId, n, 1)
     const [fix, docs, readme] = [await ask({ op: 'inspect', sessionId: sid('fix') }), await ask({ op: 'inspect', sessionId: sid('docs') }), await ask({ op: 'inspect', sessionId: sid('readme') })]
+    assert.deepEqual([...new Set([fix, docs, readme].flatMap((x) => x.observed.map((o) => [o.provider + '/' + o.model, o.effort, o.maxTokens].join('|'))))], ['opencode-go/muse-spark-1.3-contributor|medium|32768'], 'every parallel worker sends the whole Controller target')
     assert.deepEqual([fix.toolCalls, fix.turnEnds, fix.llmCalls], [['read', 'edit'], ['completed'], 3]); assert.deepEqual([docs.toolCalls, docs.turnEnds, docs.llmCalls], [['write'], ['completed'], 2]); assert.deepEqual([readme.toolCalls, readme.turnEnds], [['edit'], ['completed']])
     const life = (await ask({ op: 'lifecycle' })).events; const at = (id, type, first = true) => { const es = life.filter((e) => e.sessionId === sid(id) && e.type === type); return es[first ? 0 : es.length - 1].at }
     assert.ok(at('fix', 'assistant/message') < at('docs', 'turn/end') && at('docs', 'assistant/message') < at('fix', 'turn/end'), 'the DSH event timeline overlaps: each worker produced output before the other finished')

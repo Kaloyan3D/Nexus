@@ -107,6 +107,8 @@ try {
     assert.deepEqual(calls.map((c) => c.model), ['glm-5.3', 'glm-5.3']); assert.ok(calls.every((c) => c.maxOutputTokens === 8192))
     const session = await ask({ op: 'inspect', sessionId: run.sessionId })
     assert.deepEqual(session.toolCalls, ['read', 'edit']); assert.deepEqual(session.turnEnds, ['completed']); assert.equal(session.llmCalls, 3)
+    // what reached the provider position: the Controller's whole worker target, not a provider-route default for effort or output cap
+    assert.deepEqual([...new Set(session.observed.map((o) => [o.provider + '/' + o.model, o.effort, o.maxTokens].join('|')))], ['opencode-go/muse-spark-1.3-contributor|medium|32768'])
     assert.equal(fs.readFileSync(path.join(t.ws, 'add.js'), 'utf8').includes('a + b'), true, 'the real tool executor edited the workspace')
     const mid = await ask({ op: 'task', taskId: t.taskId })
     assert.deepEqual(mid.budget.operations.map((o) => o.agentId.slice(0, 3) + ':' + o.state), ['orc:settled', 'eng:settled', 'eng:settled', 'eng:settled', 'orc:settled'], 'every request of every agent is one settled N02 operation, in the order the agents ran')

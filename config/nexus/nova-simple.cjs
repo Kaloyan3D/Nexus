@@ -316,11 +316,14 @@ function createNovaSimple(options) {
   }
 
   function assertTransportTarget(target, request) {
+    // EXACT, absent values included: a target without an effort must leave without one. Otherwise DSH would fill in the provider route's own
+    // default (its `reasoning:` setting) and the Controller would not have chosen what is sent. The same holds for the output cap.
     const effort = request.reasoningEffort === undefined ? null : request.reasoningEffort
-    if (request.provider === target.provider && request.model === target.model && (!target.reasoningEffort || effort === target.reasoningEffort)) return
+    const withinCap = !target.maxOutputTokens || request.maxTokens <= target.maxOutputTokens
+    if (request.provider === target.provider && request.model === target.model && effort === (target.reasoningEffort || null) && withinCap) return
     metrics.requestsRefused += 1
     metrics.lastRefusal = { code: 'ROUTE_NOT_AUTHORIZED', message: 'the outgoing request is not the authorized target', at: new Date().toISOString() }
-    throw new NovaSimpleError('ROUTE_NOT_AUTHORIZED', 'the outgoing request (' + request.provider + '/' + request.model + ', effort ' + String(effort) + ') is not the target the Nova Controller authorized; nothing was sent', { providerContacted: false })
+    throw new NovaSimpleError('ROUTE_NOT_AUTHORIZED', 'the outgoing request (' + request.provider + '/' + request.model + ', effort ' + String(effort) + ', output cap ' + String(request.maxTokens) + ') is not the target the Nova Controller authorized; nothing was sent', { providerContacted: false })
   }
 
   /** N01: a shell command is an external effect. Durable intent BEFORE dispatch; it is never replayed. */

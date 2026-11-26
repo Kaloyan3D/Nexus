@@ -96,9 +96,14 @@ async function main() {
     adapter.bindSession({ sessionId: 'bound-1', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: fs.realpathSync(b.d.workspace) })
     assert.deepEqual({ ...(await ctx.waterfall('nova/worker-target', 'bound-1', () => null)) }, { provider: 'p', model: 'm', reasoningEffort: 'low', maxOutputTokens: 100 })
     const send = (request) => ctx.waterfall('llm/stream', request, () => 'sent')
-    const exact = { sessionId: 'bound-1', provider: 'p', model: 'm', reasoningEffort: 'low' }
+    const exact = { sessionId: 'bound-1', provider: 'p', model: 'm', reasoningEffort: 'low', maxTokens: 100 }
     assert.equal(await send(exact), 'sent')
-    for (const wrong of [{ provider: 'q' }, { model: 'other' }, { reasoningEffort: 'xhigh' }, { reasoningEffort: undefined }]) await assert.rejects(send({ ...exact, ...wrong }), /ROUTE_NOT_AUTHORIZED/, JSON.stringify(wrong))
+    for (const wrong of [{ provider: 'q' }, { model: 'other' }, { reasoningEffort: 'xhigh' }, { reasoningEffort: undefined }, { maxTokens: 101 }, { maxTokens: undefined }]) await assert.rejects(send({ ...exact, ...wrong }), /ROUTE_NOT_AUTHORIZED/, JSON.stringify(wrong))
+    // a target that names no effort must leave WITHOUT one: a provider default filled in by DSH is not the Controller's choice
+    const bare = createNovaSimple({ foundation: { ensure: () => b.core.nova.ensure() }, route: { provider: 'p', model: 'm' } }); const bareCtx = createFakeCtx(); bare.attach(bareCtx)
+    bare.bindSession({ sessionId: 'bare-1', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: fs.realpathSync(b.d.workspace) })
+    assert.equal(await bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm' }, () => 'sent'), 'sent')
+    await assert.rejects(bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm', reasoningEffort: 'xhigh' }, () => 'sent'), /ROUTE_NOT_AUTHORIZED/)
     assert.equal(await send({ ...exact, purpose: 'session-title', model: 'other' }), 'sent', 'DSH auxiliary calls are not task requests')
     assert.equal(await send({ ...exact, sessionId: 'someone-else', model: 'other' }), 'sent', 'other sessions are untouched')
     pass('the adapter is the only source of a bound session\'s target: recorded durably before the session, admission refuses another effort before provider contact, and the transport check refuses any other provider, model or effort')

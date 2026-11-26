@@ -246,7 +246,7 @@ async function handle(msg) {
         transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }),
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
-      simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      simple = createNovaSimple({ foundation, route: worker, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
       complex.simple = simple
       complex.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       detach = simple.attach(ctx)
@@ -288,7 +288,7 @@ async function handle(msg) {
         transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
-      simple = createNovaSimple({ foundation, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      simple = createNovaSimple({ foundation, route: worker, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
       parallel.simple = simple
       parallel.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       detach = simple.attach(ctx)
@@ -340,7 +340,7 @@ async function handle(msg) {
         async inspectSession(sessionId) { return recordOfSession(sessionId) },
         async progressDigest(sessionId) { const info = await inspectSession(sessionId); return { toolCalls: info.toolCalls.slice(-30), bashCommands: info.commands.slice(-8), lastMessage: info.lastText, turnsEnded: info.turnEnds.length } },
       }
-      simple = createNovaSimple({ foundation: { ensure: () => foundation.ensure() }, route: { provider: worker.provider, model: worker.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      simple = createNovaSimple({ foundation: { ensure: () => foundation.ensure() }, route: worker, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
       const attest = () => (msg.attestFail ? { ok: false, reason: 'test-protection-not-verified' } : simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       const strategies = { simple: { simple, attest, ports }, complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } }
       for (const [name, off] of Object.entries(msg.disable || {})) if (off) delete strategies[name]
