@@ -306,10 +306,12 @@ async function main() {
     {
       // a conversation already on the Nova preset, before the host has answered whether it is bound
       const scope = makeModeScope({ installedPresets: withNova, session: { blank: true, agentPreset: 'aih-nova-worker' } })
-      const controller = modePlugin.createModeController(scope, () => new Promise(() => {}))
+      // only the "is it Nova?" lookup stays unanswered; a mode change would be answered at once, so a wrong auto-apply would be observable
+      const changes = []
+      const controller = modePlugin.createModeController(scope, (id, enabled) => (enabled === undefined ? new Promise(() => {}) : (changes.push({ id, enabled }), Promise.resolve({ nova: enabled }))))
       controller.attachEngineState(mutableEngineFacade(museSnapshot))
       await controller.load(); await settleAsyncWork(); scope._newSession({ id: 's2', blank: true, agentPreset: 'aih-nova-worker' }); await settleAsyncWork()
-      assert.deepEqual(scope._selectCalls, [], 'the engine auto-apply never rewrites a Nova session')
+      assert.deepEqual(scope._selectCalls, [], 'the engine auto-apply never rewrites a Nova session'); assert.deepEqual(changes, [], 'and never unbinds one')
       controller.dispose()
       pass('A20: a session on the Nova preset is never auto-switched to an Engineering plane, even before the host answers')
     }
