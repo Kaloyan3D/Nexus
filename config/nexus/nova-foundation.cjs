@@ -46,6 +46,8 @@ const reviewModule = require('./review.cjs')
 const snapshots = require('./snapshot.cjs')
 const { createModelCallAdapter } = require('./model-call-adapter.cjs')
 const holdModule = require('./hold-resolution.cjs')
+const { NOVA_WORKER_PRESET, sessionRoute } = require('./nova-simple.cjs')
+const { ROLE_PIN_KIND, ROLE_PIN_SCHEMA } = require('./strategy-router.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const MODE = 'nova-foundation'
@@ -175,6 +177,40 @@ function createNovaFoundation(options) {
   }
 
   const viewOf = (taskId) => parts.store.getTask(INTERNAL, taskId)
+  /**
+   * THE target of one role for one task. A routed task is PINNED to what its strategy decision recorded: a configuration change never moves a
+   * running or later step of that task to another model, effort or cap. A decision recorded before role pins existed names routes only; if the
+   * configured route no longer equals it, the step is refused rather than silently moved. Eligibility stays N02's job on every call.
+   */
+  function taskTarget(view, role, configured) {
+    const decision = router && typeof router.decisionOf === 'function' ? router.decisionOf(view) : null
+    if (!decision) return configured || null
+    const pin = decision.rolePins && decision.rolePins[role]
+    if (pin) return pin
+    const recorded = decision.routes && decision.routes.selected && decision.routes.selected[role]
+    if (recorded && configured && recorded !== configured.provider + '/' + configured.model) throw new C.NovaError('PINNED_ROUTE_CHANGED', role + ' was routed to ' + recorded + ' for this task, and the configuration now names ' + configured.provider + '/' + configured.model)
+    return configured || null
+  }
+  /** The reviewer request options of the PINNED reviewer: the configured policy when the pin is the configured route, else that of the pinned model. */
+  function reviewerPolicyOf(target) {
+    if (!target || (agents.reviewer.provider === target.provider && agents.reviewer.model === target.model)) return config.reviewerPolicy || null
+    return typeof config.reviewerPolicyFor === 'function' ? config.reviewerPolicyFor(target) : null
+  }
+  /** Internal (trusted composition code, never a request): a follow-up task of the same execution keeps the role targets of its origin task. */
+  function inheritRolePins(taskId, originTaskId) {
+    if (!router) return ok({ taskId, inherited: false, reason: 'no-router' })
+    const target = locateTask(taskId); if (target.error) return target.error
+    const origin = locateTask(originTaskId); if (origin.error) return origin.error
+    const decision = router.decisionOf(origin.view)
+    if (!decision) return ok({ taskId, inherited: false, reason: 'origin-not-routed' })
+    // a decision from before role pins: its recorded routes are all it fixed (effort and cap come from the defaults of that route)
+    const pins = decision.rolePins || Object.fromEntries(Object.entries((decision.routes && decision.routes.selected) || {}).filter(([, v]) => typeof v === 'string').map(([role, v]) => [role, { provider: v.slice(0, v.indexOf('/')), model: v.slice(v.indexOf('/') + 1) }]))
+    if (router.decisionOf(target.view)) return fail('PIN_TOO_LATE', 'The task is already routed.')
+    const attempt = attemptOf(target.view)
+    const payload = { schema: ROLE_PIN_SCHEMA, taskId, fromTaskId: originTaskId, pins }
+    try { parts.store.recordObservation(INTERNAL, { taskId, attemptId: attempt.attemptId, kind: ROLE_PIN_KIND, opKey: 'ns-role-pin-' + attempt.attemptId, subjectDigest: sha256(C.canonicalize(payload)), payload }) } catch (error) { return mapError(error) }
+    return ok({ taskId, inherited: true, revision: String(viewOf(taskId).revision) })
+  }
   const attemptOf = (view) => view.attempts.find((a) => a.attemptId === view.currentAttemptId) || null
   const revisionOk = (view, expected) => {
     if (typeof expected !== 'string' || !/^\d+$/.test(expected)) return fail('USAGE', 'expectedRevision must be a decimal string from getStatus.')
@@ -243,7 +279,7 @@ function createNovaFoundation(options) {
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
   const strategyConfig = (kind = config.executorKind) => { const c = scopedConfig(kind); return c ? (kind === COMPLEX_KIND ? c.complex : kind === PARALLEL_KIND ? c.parallel : null) : null }
   const sessionPorts = (kind = config.executorKind) => { const c = scopedConfig(kind); return STRATEGY_KINDS.has(kind) ? strategyConfig(kind) && strategyConfig(kind).ports : c && c.emv2 && c.emv2.ports }
-  const complexHost = (kind = config.executorKind) => ({ INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
+  const complexHost = (kind = config.executorKind) => ({ taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
 
   // ── adaptive routing: the facade the strategy router sees (it can read, record and carve scopes; it cannot run, verify or complete) ──
   function availabilityOf() {
@@ -425,7 +461,7 @@ function createNovaFoundation(options) {
     })
   }
 
-  // ── run (real): one EMv2 Muse session, every model request admitted by N02 through the adapter ──
+  // ── run (real): one Nova worker session, every model request admitted by N02 through the adapter (`emv2` is the historical name of this executor kind) ──
   async function runEmv2(actor, input, cfg = config) {
     const { store } = parts
     const e = cfg.emv2
@@ -440,19 +476,20 @@ function createNovaFoundation(options) {
     metrics.runs += 1
     const prompt = String(view.request && view.request.prompt || '')
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
+    const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null
     try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
     // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
-    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'n05-session-intent', kind: 'agent-session', params: { sessionId, preset: 'aih-muse', promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
+    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'n05-session-intent', kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
     faultPoint('run:after-intent')
     const entry = { sessionId, cancelRequested: false, cancelOutcome: null }
     live.set(input.taskId, entry)
     let end
     let bound = false
     try {
-      await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, agentPreset: 'aih-muse' })
-      await e.ports.prepare({ sessionId, cwd: view.workspace.root, preset: 'aih-muse' })
-      e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: agents.engineer.agentId, workspaceRoot: view.workspace.root }); bound = true
+      await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, agentPreset: NOVA_WORKER_PRESET })
+      await e.ports.prepare({ sessionId, cwd: view.workspace.root, preset: NOVA_WORKER_PRESET })
+      e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: agents.engineer.agentId, workspaceRoot: view.workspace.root, ...(workerRoute ? { route: workerRoute } : {}) }); bound = true
       faultPoint('run:after-bind')
       await e.ports.prompt({ sessionId, requestId: 'nova-' + sha256(sessionId).slice(0, 24), text: prompt })
       end = await e.ports.awaitTurnEnd(sessionId, { timeoutMs: cfg.sessionTimeoutMs || 15 * 60 * 1000 })
@@ -603,7 +640,9 @@ function createNovaFoundation(options) {
           const state = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
           if (!state || state.state === 'missing') {
             const reviewerBudget = viewOf(input.taskId).budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
-            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: agents.reviewer.provider, model: agents.reviewer.model }, maxOutputTokens: (config.reviewerPolicy && config.reviewerPolicy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(config.reviewerPolicy ? { responseFormat: config.reviewerPolicy.responseFormat || undefined, reasoningEffort: config.reviewerPolicy.reasoningEffort || undefined, timeoutMs: config.reviewerPolicy.timeoutMs || undefined, fitInputToBudget: config.reviewerPolicy.fitInputToBudget === true } : {}) })
+            const reviewerTarget = taskTarget(viewOf(input.taskId), 'reviewer', agents.reviewer)
+            const policy = reviewerPolicyOf(reviewerTarget)
+            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: reviewerTarget.provider, model: reviewerTarget.model }, maxOutputTokens: (policy && policy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(policy ? { responseFormat: policy.responseFormat || undefined, reasoningEffort: policy.reasoningEffort || undefined, timeoutMs: policy.timeoutMs || undefined, fitInputToBudget: policy.fitInputToBudget === true } : {}) })
             faultPoint('verify:after-review')
           }
           const after = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
@@ -765,7 +804,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, inheritRolePins, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

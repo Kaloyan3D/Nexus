@@ -138,12 +138,13 @@ try {
   const registered = await owner.api('workspace/create', { path: workspace })
   const workspaceId = registered.value && registered.value.workspace && registered.value.workspace.workspaceId
   assert.ok(workspaceId, 'workspace registered')
-  const mk = async () => { const r = await owner.api('session/create', { workspaceId, agentPreset: 'aih-muse' }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
+  // every Nova-bound session is on the Nova preset; only the ordinary comparison session is on an Engineering plane
+  const mk = async (agentPreset = 'aih-nova-worker') => { const r = await owner.api('session/create', { workspaceId, agentPreset }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
   const prompt = (id, text) => owner.api('session/prompt', { requestId: crypto.randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] })
   const turnEnd = async (id, n = 1) => waitFor(async () => { const r = await ask({ op: 'inspect', sessionId: id }); return r.turnEnds.length >= n ? r : null }, 'turn end of ' + id, 90000)
 
   // 0. an ordinary Muse session (no Nova binding) on the real Muse plane teaches the route the Controller picked
-  const probe = await mk(); await prompt(probe, 'hello'); const probed = await turnEnd(probe)
+  const probe = await mk('aih-muse'); await prompt(probe, 'hello'); const probed = await turnEnd(probe)
   const route = (probed.modelSelections[probed.modelSelections.length - 1] || '').split('/')
   assert.ok(route.length >= 2, 'the Muse plane selected a route: ' + JSON.stringify(probed.modelSelections))
   const provider = route[0]; const model = route.slice(1).join('/')
@@ -167,7 +168,8 @@ try {
     assert.equal(r.toolResults, 2, 'the REAL DSH tool executor ran both tool calls'); assert.deepEqual(r.toolCalls, ['working_directory', 'working_directory'])
     assert.ok(r.observed[1].messages > r.observed[0].messages && r.observed[2].messages > r.observed[1].messages, 'each request carried the growing session history, not a rebuilt conversation: ' + JSON.stringify(r.observed))
     assert.equal(r.observed[2].toolResults, 2, 'the third request saw both earlier tool results (session continuity)')
-    assert.equal(new Set(r.observed.map((o) => o.provider + '/' + o.model)).size, 1, 'one route for the whole session')
+    // the transport saw exactly the Controller's authorized target on every request: provider, model, effort and output cap
+    assert.deepEqual([...new Set(r.observed.map((o) => [o.provider + '/' + o.model, o.effort, o.maxTokens].join('|')))], [[provider + '/' + model, 'medium', 32768].join('|')], 'one authorized target for the whole session')
     const v = await ask({ op: 'task', taskId: t.taskId })
     assert.equal(permits(v).length, 3, 'one N02 permit per model request'); assert.ok(permits(v).every((o) => o.state === 'settled'))
     assert.equal(startedPermits(v), 3, 'a durable permit-start for every request'); assert.equal(v.budget.scopes.find((b) => b.ownerAgentId === 'engineer-1').ledger.reportedTokens, 110 + 162 + 220, 'settled from the usage the real loop recorded')
@@ -288,9 +290,14 @@ try {
     assert.ok(bodies[2].includes('protected-workspace-state')); assert.ok(bodies[3].includes('path-outside-task-workspace')); assert.ok(bodies[4].includes('tool-not-available-in-nova-simple:bash'))
     const m = await ask({ op: 'metrics' }); assert.ok(m.simple.toolsRefused >= 5 && m.simple.toolsAllowed >= 1)
     // an ordinary session on the same host keeps the stock tool behaviour (nothing outside Nova is restricted)
-    const ordinary = await mk(); const free = path.join(scratch, 'ordinary-' + crypto.randomBytes(4).toString('hex') + '.txt')
+    const ordinary = await mk('aih-muse'); const free = path.join(scratch, 'ordinary-' + crypto.randomBytes(4).toString('hex') + '.txt')
     await ask({ op: 'script', sessionId: ordinary, steps: [{ tool: { name: 'write', args: { file_path: free, content: 'ordinary' } } }, { text: 'done' }] })
     await prompt(ordinary, 'Ordinary.'); await turnEnd(ordinary); assert.equal(fs.existsSync(free), true, 'an unbound session is not affected by the Nova tool boundary')
+    // a session on the Nova preset that Nova did not bind has no authorized target: no model is contacted, and the user's message and the reason stay in its log
+    const stray = await mk(); await prompt(stray, 'Run something without Nova.'); const s = await turnEnd(stray)
+    assert.equal(s.llmCalls, 0, 'no model request left an unbound Nova session'); assert.notDeepEqual(s.turnEnds, ['completed'])
+    assert.equal(s.userInputs, 1, 'the submitted message is not lost'); assert.ok(s.turnErrors.some((x) => x.includes('nova-session-not-bound')), 'the reason is recorded: ' + JSON.stringify(s.turnErrors))
+    pass('an unbound session on the Nova preset is refused before any model request, with the message and a visible reason kept in its log')
     pass('worker tool surface: for a bound session the real tool pipeline refuses writes outside the workspace, relative escapes, VCS state, the Controller journal and every shell command, and allows an in-workspace write; an ordinary session on the same host is unrestricted as before')
   }
   // 8. inventory: EVERY tool the installed DSH defines is either allowlisted-and-confined or denied for a bound session
@@ -302,14 +309,14 @@ try {
       for (const file of fs.readdirSync(lib).filter((f) => f.endsWith('.js'))) for (const m of fs.readFileSync(path.join(lib, file), 'utf8').matchAll(/name: ["']([a-z_]+)["']/g)) names.add(m[1])
     }
     for (const stale of ['tool', 'name']) names.delete(stale)
-    const allowed = ['edit', 'glob', 'grep', 'read', 'read_image', 'str_replace_editor', 'todo_write', 'working_directory', 'write', 'muse_update_reasoning_state']
+    const allowed = ['edit', 'glob', 'grep', 'read', 'read_image', 'str_replace_editor', 'todo_write', 'working_directory', 'write']
     const binding = { workspaceRoot: fs.realpathSync(workspace) }
     const decisions = [...names].sort().map((n) => [n, ns.toolVerdict(binding, n, {}, [dataRoot]) === null])
     const permitted = decisions.filter(([, ok]) => ok).map(([n]) => n)
     assert.ok(names.size >= 40, 'the scan found the installed tool inventory (' + names.size + ')')
     assert.deepEqual(permitted, allowed.filter((n) => names.has(n)).sort(), 'exactly the allowlisted file tools are permitted; every other installed tool (shell, terminal, web, MCP, sub-agent, team, schedule, goal, jobs, skill, session-query, cordis-inspect, run_code, apply_patch, worktree, present, ask-user, ...) is denied')
     for (const dangerous of ['bash', 'pwsh', 'terminal_open', 'terminal_send', 'web_fetch', 'spawn_teammate', 'send_message', 'session_search', 'session_event_read', 'cordis_inspect_query', 'skill', 'schedule_create', 'create_worktree', 'run_code', 'apply_patch', 'job_output']) assert.ok(names.has(dangerous) && ns.toolVerdict(binding, dangerous, {}, []) !== null, dangerous + ' is installed and denied')
-    pass('tool inventory of the installed DSH (' + names.size + ' tools): exactly nine file/search/working-directory tools plus the Muse Governor signal tool plus the Muse Governor signal tool are permitted for a bound Nova session and every other tool, including shell, terminal, web, sub-agent/team, session-query, cordis-inspect, run_code and apply_patch, is denied')
+    pass('tool inventory of the installed DSH (' + names.size + ' tools): exactly nine file/search/working-directory tools are permitted (the Muse reasoning signal tool is now denied) for a bound Nova session and every other tool, including shell, terminal, web, sub-agent/team, session-query, cordis-inspect, run_code and apply_patch, is denied')
   }
   assert.equal(fs.existsSync(path.join(dataRoot, 'nexus', 'intake')) ? fs.readdirSync(path.join(dataRoot, 'nexus', 'intake')).length : 0, 0, 'no managed task or intake record was created: standard managed submission was neither used nor weakened')
 } catch (error) {

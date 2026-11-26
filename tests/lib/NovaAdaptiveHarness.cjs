@@ -93,7 +93,7 @@ function boot(scratch, label, hooks = {}) {
         : (hooks.simpleSteps ? hooks.simpleSteps(r) : [{ tools: [{ write: ['add.js', H.GOOD] }] }])
       state.active.add(r.sessionId); state.starts.push({ sessionId: r.sessionId, nodeId: info.nodeId, at: Date.now() }); state.peak = Math.max(state.peak, state.active.size)
       const binding = adaptiveSimple.bindingOf(r.sessionId)
-      turns.set(r.sessionId, runTurn({ ctx, sessionId: r.sessionId, workspace: info.workspace, steps, route: binding ? { provider: binding.provider, model: binding.model } : worker, turn: 1 }).finally(() => { state.active.delete(r.sessionId) }))
+      turns.set(r.sessionId, runTurn({ ctx, sessionId: r.sessionId, workspace: info.workspace, steps, route: binding ? { provider: binding.provider, model: binding.model, reasoningEffort: binding.reasoningEffort } : worker, turn: 1 }).finally(() => { state.active.delete(r.sessionId) }))
     },
     async awaitTurnEnd(sessionId, options) {
       if (hooks.awaitTurnEnd) return hooks.awaitTurnEnd(sessionId, options, () => turns.get(sessionId))
@@ -106,7 +106,8 @@ function boot(scratch, label, hooks = {}) {
   const complexDriver = createNovaComplex({ roles: regs.complex.ok ? regs.complex : roles, transport })
   const parallelDriver = createNovaParallel({ roles: regs.parallel.ok ? regs.parallel : roles, transport, maxConcurrent: hooks.maxConcurrent || 3, maxNodes: hooks.maxNodes || 4 })
   const adaptiveSimple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 500, perRequestOutputTokens: 100, protectedRoots: [d.dataRoot], isolatedRoots: hooks.isolation === false ? [] : [wsRoot], ...(hooks.shell ? { shell: hooks.shell } : {}) })
-  const router = createStrategyRouter({ registries: regs, roles, transport: hooks.noClassifier ? undefined : transport, policy: hooks.policy, force: hooks.force })
+  const built = createStrategyRouter({ registries: regs, roles, transport: hooks.noClassifier ? undefined : transport, policy: hooks.policy, force: hooks.force })
+  const router = hooks.routerWrap ? hooks.routerWrap(built) : built
   const strategies = {
     simple: { simple: adaptiveSimple, attest, ports },
     complex: { driver: complexDriver, simple: adaptiveSimple, attest, ports },
@@ -114,7 +115,7 @@ function boot(scratch, label, hooks = {}) {
   }
   for (const [s, off] of Object.entries(hooks.available || {})) if (off === false) delete strategies[s]
   const agents = { engineer: { ...worker }, reviewer: { ...roles.route('reviewer') }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
-  const core = H.bootCore(d, state.base, { executor: undefined, transport, generation: hooks.generation, faultPoint: hooks.faultPoint, novaExtra: { models: roles.catalog(), agents, executorKind: 'nova-adaptive', executor: undefined, adaptive: { router, strategies, defaultBudget: hooks.defaultBudget || { requests: 120, tokens: 3000000 }, ...(hooks.requireConfinedShell ? { requireConfinedShell: true } : {}) }, checks: { unit: H.UNIT_CHECK, calc: P.UNIT }, limits: hooks.limits || { maxRequests: 200, maxTokens: 6000000 }, ...(hooks.novaExtra || {}) } })
+  const core = H.bootCore(d, state.base, { executor: undefined, transport, generation: hooks.generation, faultPoint: hooks.faultPoint, novaExtra: { models: roles.catalog(), agents, reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), executorKind: 'nova-adaptive', executor: undefined, adaptive: { router, strategies, defaultBudget: hooks.defaultBudget || { requests: 120, tokens: 3000000 }, ...(hooks.requireConfinedShell ? { requireConfinedShell: true } : {}) }, checks: { unit: H.UNIT_CHECK, calc: P.UNIT }, limits: hooks.limits || { maxRequests: 200, maxTokens: 6000000 }, ...(hooks.novaExtra || {}) } })
   adaptiveSimple.attach(ctx)
   return { d, state, core, api: core.tasks, simple: adaptiveSimple, ctx, router, strategies, roles, regs, wsRoot, ports, transport }
 }

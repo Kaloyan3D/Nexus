@@ -1,16 +1,15 @@
 'use strict'
 
 /**
- * nexus/nova-simple — Nova Simple adapter (post-P3, roadmap P4/S02).
+ * nexus/nova-simple — the Nova worker-session adapter (post-P3, roadmap P4/S02).
  *
- * Nova Simple is the existing EMv2 Muse main agent (`muse_main`), running in the
- * DSH agent loop, coordinated by the P3 Foundation. This module is the smallest
- * adapter between the two. It adds NO agent loop, NO tool execution, NO session
- * store, NO reasoning logic, NO task store and NO budget ledger:
+ * A Nova worker is an ordinary DSH agent on the Nova preset (`aih-nova-worker`), coordinated by the Nova Foundation. This module is the
+ * smallest adapter between the two, shared by Simple, Complex and Parallel. It adds NO agent loop, NO tool execution, NO session store,
+ * NO task store and NO budget ledger:
  *
- *   agent loop / tools / sessions / context ... DSH + the existing Muse plane (unchanged)
- *   Adaptive Reasoning Governor ............... Muse-ReasoningGovernor (unchanged; it picks effort,
- *                                               this adapter only admits the route+effort it chose)
+ *   agent loop / tools / sessions / context ... DSH (unchanged)
+ *   model, reasoning effort, output cap ....... the Nova Controller's role target, bound to the session here; config/Nova-WorkerPlane.cjs
+ *                                               applies it and this adapter admits and re-checks it. No Engineering profile is involved.
  *   task identity, journal, evidence .......... N01 (the session is bound to ONE nv_ task + attempt)
  *   admission, budgets, permits ............... N02 (one reservation per MODEL REQUEST, every retry too)
  *   candidate, verification, review ........... N03 (the Foundation captures the workspace; the agent
@@ -40,6 +39,9 @@ const path = require('node:path')
 const C = require('./contracts.cjs')
 
 const INTERNAL = { kind: 'internal' }
+/** The agent preset every Nova worker session is created on (config/Nova-WorkerPlane.cjs). It belongs to Nova alone. */
+const NOVA_WORKER_PRESET = 'aih-nova-worker'
+const TARGET_EVENT = 'nova/worker-target'
 const STRATEGY_ID = 'nexus.nova-simple'
 const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/
 // Failure codes that mean the provider answered definitively without consuming a request. Anything else
@@ -63,10 +65,7 @@ function classifyTurnEnd(kind) {
 // touch must stay inside the task workspace (never the Controller's data root, never VCS or Nexus state).
 // Shell, terminal, web, MCP, sub-agent, workflow, scheduling and run-code tools are refused: a shell cannot be
 // confined by inspecting its arguments, so it stays unavailable until a verified sandbox is attested.
-const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'working_directory', 'todo_write',
-  // the existing Muse plane's own Adaptive Reasoning Governor signal tool (state only, no filesystem or process access):
-  // denying it would break the Governor, so it is part of the EMv2 behavior Nova Simple preserves
-  'muse_update_reasoning_state'])
+const FILE_TOOLS = new Set(['read', 'write', 'edit', 'str_replace_editor', 'read_image', 'grep', 'glob', 'working_directory', 'todo_write'])
 // Glob-valued arguments are paths in disguise: they must be relative and must not climb out of the workspace.
 const GLOB_KEYS = { glob: ['pattern'], grep: ['include'] }
 const PATH_KEYS = ['file_path', 'path', 'paths', 'cd', 'directory', 'dir', 'cwd', 'root', 'workdir']
@@ -126,6 +125,9 @@ function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = fa
   return null
 }
 
+/** The target fields of a role route, as recorded with a worker session's durable intent. */
+const sessionRoute = (route) => ({ provider: route.provider, model: route.model, ...(route.reasoningEffort ? { reasoningEffort: route.reasoningEffort } : {}), ...(route.maxOutputTokens ? { maxOutputTokens: route.maxOutputTokens } : {}) })
+
 class NovaSimpleError extends Error {
   constructor(code, message, details) { super(code + ': ' + message); this.name = 'NovaSimpleError'; this.code = code; this.details = details }
 }
@@ -133,7 +135,7 @@ class NovaSimpleError extends Error {
 /**
  * @param {object} options
  * @param {object} options.foundation the Nova Foundation service (`ensure()`, `parts()`)
- * @param {object} options.route { provider, model } the N02-eligible route of the engineer agent
+ * @param {object} options.route { provider, model, reasoningEffort?, maxOutputTokens? } the N02-eligible worker target used when `bindSession` names none
  * @param {number} [options.perRequestInputTokens] N02 reservation upper bound for one request's input
  * @param {number} [options.perRequestOutputTokens] N02 reservation / output cap for one request
  */
@@ -204,7 +206,7 @@ function createNovaSimple(options) {
     const budget = view.budgets.find((b) => b.ownerAgentId === input.agentId)
     if (!budget) throw new NovaSimpleError('NO_BUDGET', 'the agent has no budget scope on this task')
     const route = input.route || options.route
-    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, isolated, tempKey: isolated ? input.sessionId : input.taskId })
+    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, reasoningEffort: route.reasoningEffort || null, maxOutputTokens: route.maxOutputTokens || null, isolated, tempKey: isolated ? input.sessionId : input.taskId })
     bindings.set(input.sessionId, binding)
     if (!byTask.has(input.taskId)) byTask.set(input.taskId, new Set())
     byTask.get(input.taskId).add(input.sessionId)
@@ -219,12 +221,14 @@ function createNovaSimple(options) {
   }
   const isBound = (sessionId) => bindings.has(sessionId)
   const bindingOf = (sessionId) => bindings.get(sessionId) || null
+  /** THE authoritative request target of a bound worker session: what the Nova worker plane applies and every request is checked against. */
+  const targetOf = (sessionId) => { const b = bindings.get(sessionId); return b ? Object.freeze({ provider: b.provider, model: b.model, reasoningEffort: b.reasoningEffort, maxOutputTokens: b.maxOutputTokens }) : null }
 
   const keyOf = (sessionId, turn, step) => sessionId + ':' + turn + ':' + step
 
   /**
    * One model request, one N02 admission. Called with the FINAL route of the
-   * request (after the Muse request boundary and the Governor chose route and
+   * request (after the Nova worker plane applied the authorized route and
    * effort). Throws (request never sent) unless admitted AND started.
    */
   function admitRequest(request) {
@@ -238,6 +242,7 @@ function createNovaSimple(options) {
     if (view.state !== 'executing') refuse('TASK_NOT_EXECUTING', 'the task is ' + view.state)
     if (view.hold) refuse('TASK_HELD', 'the task is held: ' + view.hold.reason)
     if (request.provider !== binding.provider || request.model !== binding.model) refuse('ROUTE_NOT_AUTHORIZED', 'the request route is not the route admitted for this agent', { route: request.provider + '/' + request.model })
+    if (binding.reasoningEffort && request.reasoningEffort !== binding.reasoningEffort) refuse('ROUTE_NOT_AUTHORIZED', 'the request reasoning effort is not the effort authorized for this agent', { reasoningEffort: String(request.reasoningEffort || 'provider-default') })
     const key = keyOf(request.sessionId, request.turn, request.step)
     if (open.has(key)) refuse('REQUEST_ALREADY_OPEN', 'a request for this step is still unsettled')
     const attemptNo = attempts.get(key) || 0
@@ -310,6 +315,14 @@ function createNovaSimple(options) {
     }
   }
 
+  function assertTransportTarget(target, request) {
+    const effort = request.reasoningEffort === undefined ? null : request.reasoningEffort
+    if (request.provider === target.provider && request.model === target.model && (!target.reasoningEffort || effort === target.reasoningEffort)) return
+    metrics.requestsRefused += 1
+    metrics.lastRefusal = { code: 'ROUTE_NOT_AUTHORIZED', message: 'the outgoing request is not the authorized target', at: new Date().toISOString() }
+    throw new NovaSimpleError('ROUTE_NOT_AUTHORIZED', 'the outgoing request (' + request.provider + '/' + request.model + ', effort ' + String(effort) + ') is not the target the Nova Controller authorized; nothing was sent', { providerContacted: false })
+  }
+
   /** N01: a shell command is an external effect. Durable intent BEFORE dispatch; it is never replayed. */
   function beginShell(binding, exec, args) {
     const parts = ready()
@@ -353,7 +366,7 @@ function createNovaSimple(options) {
 
   /**
    * Attach to the DSH agent events (trusted Cordis listeners). Sessions that are
-   * not bound are passed through untouched, so ordinary Muse/Dual sessions are
+   * not bound are passed through untouched, so ordinary Engineering sessions are
    * unaffected whether or not Nova is enabled.
    */
   function attach(ctx) {
@@ -361,10 +374,19 @@ function createNovaSimple(options) {
     disposers.push(ctx.on('agent/request', async (payload, next) => {
       const sessionId = payload && payload.agent && payload.agent.session && payload.agent.session.id
       if (!sessionId || !isBound(sessionId)) return next()
-      const proposed = await next()                       // the Muse request boundary + Governor choose route/effort first
-      admitRequest({ sessionId, turn: payload.turn, step: payload.step, provider: proposed.provider, model: proposed.model, maxOutputTokens: proposed.maxOutputTokens })
+      const proposed = await next()                       // the preset's request boundary has applied the Controller's target by now
+      admitRequest({ sessionId, turn: payload.turn, step: payload.step, provider: proposed.provider, model: proposed.model, reasoningEffort: proposed.reasoningEffort, maxOutputTokens: proposed.maxOutputTokens })
       return proposed
     }, { prepend: true }))
+    // The worker plane (a preset scope) asks for the authorized target of a session; only the adapter that bound it answers.
+    disposers.push(ctx.on(TARGET_EVENT, (sessionId, next) => targetOf(sessionId) || next(), { global: true, prepend: true }))
+    // LAST CHECK, at the transport: what is about to leave for a provider must be the authorized target. DSH's own auxiliary calls (title,
+    // compaction) carry a purpose, run no task step and are not admitted requests; everything else of a bound session must match exactly.
+    disposers.push(ctx.on('llm/stream', (request, next) => {
+      const target = request && !request.purpose && typeof request.sessionId === 'string' ? targetOf(request.sessionId) : null
+      if (target) assertTransportTarget(target, request)
+      return next()
+    }, { global: true, prepend: true }))
     disposers.push(ctx.on('agent/request-error', async (payload, next) => {
       const sessionId = payload && payload.agent && payload.agent.session && payload.agent.session.id
       if (!sessionId || !isBound(sessionId)) return next()
@@ -419,7 +441,7 @@ function createNovaSimple(options) {
     return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
   }
 
-  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, liveSessions: (taskId) => [...(byTask.get(taskId) || [])].map((id) => bindings.get(id)).filter(Boolean), admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, targetOf, defaultRoute: () => options.route || null, liveSessions: (taskId) => [...(byTask.get(taskId) || [])].map((id) => bindings.get(id)).filter(Boolean), admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
 }
 
-module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES }
+module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES, NOVA_WORKER_PRESET, TARGET_EVENT, sessionRoute }

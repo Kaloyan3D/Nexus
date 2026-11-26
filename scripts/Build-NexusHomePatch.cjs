@@ -27,7 +27,7 @@
 //     Nexus controller planes may be selected, so no session can run outside the
 //     deterministic controller
 //   - agent-default-model and llm-pi-ai provider routes (from nexus-settings)
-//   - three presets: aih-engineering, aih-deepseek, aih-muse
+//   - three Engineering presets (aih-engineering, aih-deepseek, aih-muse) and the independent Nexus Nova preset (aih-nova-worker)
 //   - one trusted host row, nexus-controller-host (P1): the `nexusController`
 //     service (strategy dispatch, single legacy CLI runner, transition lanes,
 //     session-event claims, readiness). The per-plane aih-controller rows are
@@ -65,7 +65,20 @@ const PLANES = Object.freeze({
     codexSubagent: false,
     tail: [['aih-muse-isolation', 'aih-muse/Muse-Isolation.cjs'], ['aih-muse-reasoning-signals', 'aih-muse/Muse-ReasoningSignals.cjs'], ['aih-controller', 'aih-muse/AihController.cjs']],
   },
+  // Nexus Nova: conversations and Controller-owned worker sessions. One boundary plugin and nothing of the Engineering planes (no Engineering
+  // controller bridge, isolation, reasoning governor or delegation); the Nova Controller chooses model and effort per role.
+  'aih-nova-worker': {
+    metadata: 'preset-nova.yml',
+    personaEnv: 'AIH_PERSONA_NOVA',
+    persona: 'You are a Nexus Nova worker agent. Complete the task you are given in this workspace. Inspect the repository evidence first, follow repository-local instructions, use the available tools as required, and verify with a targeted check before reporting. Return concrete evidence for what you changed and verified. The Nexus Nova Controller selects your model, authorizes every request and tool call, verifies your work and decides completion; you never declare completion yourself. You work alone. There are no subagents or reviewers inside this session.',
+    delegation: 'none',
+    codexSubagent: false,
+    engineering: false,
+    tail: [['aih-nova-worker', 'aih-nova-worker/Nova-WorkerPlane.cjs']],
+  },
 })
+// Only an Engineering plane can be the saved default of a new session: Nova is entered per conversation through the mode selector.
+const DEFAULT_PLANES = Object.freeze(Object.keys(PLANES).filter((id) => PLANES[id].engineering !== false))
 const STOCK_PRESET_ROWS = Object.freeze(['preset-standard', 'preset-ptc', 'preset-minimal', 'preset-cordis'])
 // P1 host Controller: one allowlisted host row, closure published by
 // Install-NexusPresets.ps1 (MusePresetDependencyClosure profile `host`).
@@ -115,6 +128,8 @@ function indentBlock(text, spaces) {
 function quote(text) { return "'" + String(text).replace(/'/g, "''") + "'" }
 
 function personaItem(plane) {
+  // the persona is written as a plain `!!js` scalar: `: ` or ` #` inside it would silently turn the value into a mapping or truncate it
+  if (/: | #/.test(plane.persona)) fail('persona-shape', 'a plane persona must not contain ": " or " #"')
   return [
     '- id: persona',
     "  name: '@deepseek-ai/dsh-persona'",
@@ -184,7 +199,7 @@ function build(installRoot, options = {}) {
     : path.join(configDir, 'settings.yaml')
   const settings = yaml.load(fs.readFileSync(settingsPath, 'utf8')) || {}
   const defaultPreset = settings['agent-presets'] && settings['agent-presets'].default
-  if (!Object.hasOwn(PLANES, defaultPreset)) fail('default-preset', `agent-presets.default must be one of ${Object.keys(PLANES).join(', ')} (got ${defaultPreset})`)
+  if (!DEFAULT_PLANES.includes(defaultPreset)) fail('default-preset', `agent-presets.default must be one of ${DEFAULT_PLANES.join(', ')} (got ${defaultPreset})`)
   const defaultModel = settings['agent-default-model']
   if (!defaultModel || !defaultModel.provider || !defaultModel.model) fail('default-model', 'agent-default-model needs provider and model')
   const piAi = settings['llm-pi-ai']
@@ -223,7 +238,7 @@ function build(installRoot, options = {}) {
   return { output, planes: Object.keys(PLANES), defaultPreset, settingsPath }
 }
 
-module.exports = { build, standardPluginItems, PLANES, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
+module.exports = { build, standardPluginItems, PLANES, DEFAULT_PLANES, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
 
 if (require.main === module) {
   try {

@@ -1,8 +1,9 @@
 // EMv2 Governor x request boundary on a REAL DSH host (real agent loop, real Muse plane with the real Governor, request
 // boundary and tools). A scripted model calls the REAL muse_update_reasoning_state tool between requests so the Governor
 // changes the effective reasoning effort mid-turn. Before the boundary fix such a turn ended in
-// `effective-effort-differs-from-armed-effort`; it must now continue, the effort change must take effect on a LATER request,
-// and Nova-bound sessions must keep exact N02 accounting. The model is scripted (not live-model evidence).
+// `effective-effort-differs-from-armed-effort`; it must now continue and the effort change must take effect on a LATER request.
+// Nova is INDEPENDENT of this Governor: the same script on a Nova worker (its own preset) cannot move the effort the Nova
+// Controller authorized, and keeps exact N02 accounting. The model is scripted (not live-model evidence).
 import { IPC_SUPPORTED, taskOp, assertWindowsCliRefused, declareWindowsIpcGap } from './lib/NexusRealHostPlatform.mjs'
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
@@ -133,7 +134,7 @@ try {
   const owner = await ownerClient(ready)
   const registered = await owner.api('workspace/create', { path: workspace })
   const workspaceId = registered.value.workspace.workspaceId
-  const mk = async () => { const r = await owner.api('session/create', { workspaceId, agentPreset: 'aih-muse' }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
+  const mk = async (agentPreset = 'aih-muse') => { const r = await owner.api('session/create', { workspaceId, agentPreset }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
   const prompt = (id, text) => owner.api('session/prompt', { requestId: crypto.randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] })
   const turnEnd = async (id, n = 1) => waitFor(async () => { const r = await ask({ op: 'inspect', sessionId: id }); return r.turnEnds.length >= n ? r : null }, 'turn end of ' + id, 120000)
   const probe = await mk(); await prompt(probe, 'hello'); const probed = await turnEnd(probe)
@@ -162,18 +163,21 @@ try {
   evidence.ordinaryEfforts = efforts1
   pass('ordinary Muse session, real Governor tool: effort changed mid-turn (' + efforts1.join(' -> ') + '), all 6 requests were made and the turn completed')
 
-  // 2. the same script on a Nova-bound session: the session continues, every request has its N02 permit, accounting is exact
-  const t = await ask({ op: 'newTask', key: 'gov-1', workspace, prompt: 'task', budget: { engineerRequests: 10 } }); const sid = await mk()
+  // 2. the same script on a Nova worker: the Muse Governor has no say. The signal tool is not offered or allowed, and every request keeps the authorized effort
+  const t = await ask({ op: 'newTask', key: 'gov-1', workspace, prompt: 'task', budget: { engineerRequests: 10 } }); const sid = await mk('aih-nova-worker')
   assert.equal((await ask({ op: 'bind', sessionId: sid, taskId: t.taskId, workspace })).bound, true)
   await ask({ op: 'script', sessionId: sid, steps: steps() }); await prompt(sid, 'Work through it.')
   const r2 = await turnEnd(sid); const efforts2 = r2.observed.map((o) => o.effort)
-  assert.deepEqual(r2.turnEnds, ['completed'], JSON.stringify({ turnEnds: r2.turnEnds, efforts: efforts2 })); assert.equal(r2.llmCalls, 6); assert.ok(new Set(efforts2).size >= 2, JSON.stringify(efforts2))
+  assert.deepEqual(r2.turnEnds, ['completed'], JSON.stringify({ turnEnds: r2.turnEnds, efforts: efforts2 })); assert.equal(r2.llmCalls, 6)
+  assert.deepEqual([...new Set(efforts2)], ['medium'], 'the effort the Nova Controller authorized, on every request: ' + JSON.stringify(efforts2))
+  assert.deepEqual([...new Set(r2.observed.map((o) => o.provider + '/' + o.model))], [provider + '/' + model])
+  assert.equal(r2.toolResultBodies.filter((b) => /muse_update_reasoning_state|unknown tool|not available|tool-not-available/i.test(b) && /isError":true|error/i.test(b)).length >= 2, true, 'both reasoning signals were refused: ' + JSON.stringify(r2.toolResultBodies.map((b) => b.slice(0, 200))))
   const v = await ask({ op: 'task', taskId: t.taskId })
   assert.equal(v.budget.operations.length, 6, 'one N02 permit per request'); assert.ok(v.budget.operations.every((o) => o.state === 'settled'))
   const ledger = v.budget.scopes.find((b) => b.ownerAgentId === 'engineer-1').ledger.reportedTokens
   assert.equal(ledger, (100 + 110 + 120 + 130 + 140 + 150) + 6 * 10, 'provider-reported usage settled exactly for every request')
   evidence.novaEfforts = efforts2
-  pass('Nova-bound session, same script: the effort change did not interrupt the session; 6 requests, 6 settled permits, exact provider-reported token accounting (' + efforts2.join(' -> ') + ')')
+  pass('Nova worker, same script: the Muse reasoning signals are refused and cannot change the authorized effort; 6 requests, 6 settled permits, exact provider-reported token accounting (' + efforts2.join(' -> ') + ')')
 
   // 3. a continued session (second turn) keeps working with the effort the Governor left
   await ask({ op: 'script', sessionId: ord, steps: [] }); await prompt(ord, 'One more thing.')

@@ -94,10 +94,13 @@ function createRepairController({ shadow, nova, config, clock, inCycleRevalidati
     const end = (outcome, reason, extra = {}) => { const r = verifier.endRepairCycle({ featureId, cycle, outcome, reason, ...extra }); return r.ok ? null : r }
     const abandon = (reason) => { if (taskId) verifier.abandonRepairTask({ featureId, taskId, reason }) }
 
+    // the first task registered in the feature is the execution being repaired
+    const registered = verifier.featureStatus(featureId)
+    const originTaskId = registered && registered.ok && registered.data.tasks.length ? registered.data.tasks[0].taskId : null
     let res
     try {
       res = await nova.runRepairTask({
-        featureId, cycle, brief, headCandidate: head.candidate, budget: { totalRequests: lim.maxRequests, totalTokens: lim.maxTokens }, timeMs: lim.timeMs, key: 'sentry-repair-' + featureId.slice(3, 23) + '-' + cycle,
+        featureId, cycle, brief, originTaskId, headCandidate: head.candidate, budget: { totalRequests: lim.maxRequests, totalTokens: lim.maxTokens }, timeMs: lim.timeMs, key: 'sentry-repair-' + featureId.slice(3, 23) + '-' + cycle,
         onTask: (t) => { taskId = t.taskId; const r = verifier.registerTask(featureId, taskId); if (!r.ok) throw new Error('the repair task could not be registered: ' + r.code); const b = verifier.bindRepairTask({ featureId, cycle, taskId, workspaceDigest: headInfo.treeDigest }); if (!b.ok) throw new Error('the repair task could not be bound: ' + b.code) },
       })
     } catch (error) { res = { status: 'failed', reason: 'facade-error:' + String(error && error.message || error).slice(0, 120) } }

@@ -34,6 +34,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const C = require('./contracts.cjs')
 const snapshots = require('./snapshot.cjs')
+const { NOVA_WORKER_PRESET, sessionRoute } = require('./nova-simple.cjs')
 const { createOrchestratorClient, extractJson, recordObservation, evidenceOf } = require('./nova-orchestrator.cjs')
 
 const INTERNAL = { kind: 'internal' }
@@ -246,18 +247,19 @@ function createNovaComplex(options) {
     // 2. WORKER SESSION (the existing EMv2 path; intent is durable before any session exists)
     const brief = workerPrompt({ objective, plan: planEvidence.plan })
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
+    const workerRoute = host.taskTarget(view, 'primaryWorker', typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest
     try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
     const baseline = listTree(view.workspace.root)
-    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'nc-session-intent', kind: 'agent-session', params: { sessionId, preset: 'aih-muse', promptDigest: sha256(brief), baselineDigest, planDigest: planEvidence.planDigest, executorKind: 'nova-complex' }, replay: { policy: 'never' } })
+    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'nc-session-intent', kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(brief), baselineDigest, planDigest: planEvidence.planDigest, executorKind: 'nova-complex' }, replay: { policy: 'never' } })
     host.faultPoint('complex:after-intent')
     entry.sessionId = sessionId
     let end = null; let bound = false; let rounds = 0; let finalDecision = null; let orchestrationFailure = null
     const awaitEnd = async () => e.ports.awaitTurnEnd(sessionId, { timeoutMs: host.config.sessionTimeoutMs || 15 * 60 * 1000 })
     try {
-      await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, agentPreset: 'aih-muse' })
-      await e.ports.prepare({ sessionId, cwd: view.workspace.root, preset: 'aih-muse' })
-      e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: host.agents.engineer.agentId, workspaceRoot: view.workspace.root }); bound = true
+      await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: view.workspace.root, agentPreset: NOVA_WORKER_PRESET })
+      await e.ports.prepare({ sessionId, cwd: view.workspace.root, preset: NOVA_WORKER_PRESET })
+      e.simple.bindSession({ sessionId, taskId: input.taskId, agentId: host.agents.engineer.agentId, workspaceRoot: view.workspace.root, ...(workerRoute ? { route: workerRoute } : {}) }); bound = true
       host.faultPoint('complex:after-bind')
       await e.ports.prompt({ sessionId, requestId: 'nova-' + sha256(sessionId + ':0').slice(0, 24), text: brief })
       end = await awaitEnd()

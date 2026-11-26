@@ -6,6 +6,7 @@ const path = require('node:path')
 const profiles = require('../config/Engineering-Profiles.cjs')
 const muse = require('../config/Muse-Isolation.cjs')
 const engineering = require('../config/Engineering-Isolation.cjs')
+const nova = require('../config/Nova-WorkerPlane.cjs')
 
 function bindingFor(installRoot, sessionId) {
   let document
@@ -48,11 +49,24 @@ function expectedTargetFor(installRoot, binding) {
   assertRoutingIntegrity(binding, null, null)
 }
 
+/** Whether a live session is on the Nova preset. An unreadable session is not Nova: the Engineering assertions then apply as before. */
+function isNovaSession(ctx, sessionId) {
+  try {
+    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
+    const live = sessions && typeof sessions.get === 'function' ? sessions.get(sessionId) : null
+    return Boolean(live) && nova.sessionPreset(live) === nova.NOVA_PRESET
+  } catch { return false }
+}
+
 function apply(ctx) {
   ctx.on('llm/stream', (request, next) => {
     // These auxiliary calls do not execute a controller-bound task step.
     if (request.purpose === 'compaction' || request.purpose === 'session-title') return next()
     if (typeof request.sessionId !== 'string' || request.sessionId === '') return next()
+    // A Nexus Nova session is not an Engineering execution: its final route is asserted by the Nova adapter against the Nova Controller's
+    // own target (nova-simple.cjs). Decided BEFORE the Engineering binding store is read, so Engineering state (even a damaged one) cannot
+    // affect Nova.
+    if (isNovaSession(ctx, request.sessionId)) return next()
     const installRoot = profiles.installRootOf()
     const binding = bindingFor(installRoot, request.sessionId)
     if (!binding) {

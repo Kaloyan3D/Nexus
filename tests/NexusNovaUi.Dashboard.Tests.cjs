@@ -194,9 +194,10 @@ async function main() {
     assert.match(ND.renderEvent(ev({ ...plan, detail: { payloadKeys: ['x'] } })), /carries no subtask list/, 'no invented dependencies when the record has none')
     const ms = fs.readFileSync(path.join(__dirname, '..', 'ui', 'nexus-mode-selector', 'lib', 'client.js'), 'utf8')
     assert.equal(count(ms, /const NEXUS_NOVA_OPTION = "__nexus-nova"/g), 1, 'one entry, not one per strategy'); assert.ok(!/Simple|Complex|Parallel/.test(ms.slice(ms.indexOf('NEXUS_NOVA_OPTION')).split('function NexusModePicker')[0].replace(/Simple, Complex or Parallel/g, '')), 'the user is never asked to choose a strategy')
-    // the native integration (Nova inside the conversation): choosing it binds the blank conversation on the host and never navigates away or changes the preset
+    // the native integration (Nova inside the conversation): choosing it binds the blank conversation on the host, never navigates away, and moves the conversation
+    // only to Nova's OWN preset (so no Engineering plane runs in it)
     assert.ok(!/window\.location/.test(ms), 'choosing Nexus Nova keeps the conversation open'); assert.match(ms, /const NOVA_CONVERSATION_ROUTE = "\/nexus\/nova-chat\/conversation";/)
-    const novaBranch = ms.slice(ms.indexOf('if (id === NEXUS_NOVA_OPTION) {'), ms.indexOf('// Permanent replacement')); assert.match(novaBranch, /await novaRequest\(session\.id, true\)/); assert.ok(!/agentPresets/.test(novaBranch), 'the session preset is never changed by choosing Nova')
+    const novaBranch = ms.slice(ms.indexOf('if (id === NEXUS_NOVA_OPTION) {'), ms.indexOf('// Permanent replacement')); assert.match(novaBranch, /await novaRequest\(session\.id, true\)/); assert.deepEqual(novaBranch.match(/agentPresets\.select\([^)]*\)/g), ['agentPresets.select(session.id, NOVA_PRESET)'], 'the only preset Nova ever applies is its own'); assert.match(ms, /const NOVA_PRESET = "aih-nova-worker";/)
     assert.match(ms, /fetch\("\/nexus\/tasks\/v1\/hello"/); assert.match(ms, /Nexus Nova \(not enabled on this host\)/); assert.match(ms, /nova\.enabled && body\.data\.nova\.lifecycle/)
     pass('Complex plans show their recorded subtasks and dependencies (and say so when the record has none); the existing mode selector carries exactly one Nexus Nova entry that opens the page, reports an accurate unavailable state and never offers a strategy choice')
   }

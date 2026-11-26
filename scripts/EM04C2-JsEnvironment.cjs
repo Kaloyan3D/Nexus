@@ -98,7 +98,7 @@ fs.appendFileSync(path.join(root, '.git', 'info', 'exclude'), 'app\nruntime/node
 git('add', '-A')
 git('commit', '-qm', 'disposable copy of the working tree')
 const steps = []
-for (const profile of ['', 'engineering', 'deepseek']) {
+for (const profile of ['', 'engineering', 'deepseek', 'nova']) {
   const r = run(nodeBin, ['scripts/MusePresetDependencyClosure.cjs', 'prepare', root, root, ...(profile ? [profile] : [])], { cwd: root, env })
   steps.push({ step: 'closure prepare ' + (profile || 'muse'), status: r.status })
 }
@@ -125,7 +125,7 @@ link(appSrc, path.join(dest, 'app'))
 link(path.join(rtSrc, 'node'), path.join(dest, 'runtime', 'node'))
 link(path.join(rtSrc, 'pwsh'), path.join(dest, 'runtime', 'pwsh'))
 for (const d of ['data', 'logs']) fs.mkdirSync(path.join(dest, d), { recursive: true })
-for (const profile of ['', 'engineering', 'deepseek']) {
+for (const profile of ['', 'engineering', 'deepseek', 'nova']) {
   steps.push({ step: 'tmp/install closure ' + (profile || 'muse'), status: run(nodeBin, ['scripts/MusePresetDependencyClosure.cjs', 'prepare', root, dest, ...(profile ? [profile] : [])], { cwd: root, env }).status })
 }
 steps.push({ step: 'tmp/install Complete-Install.ps1', status: run('pwsh', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dest, 'scripts', 'Complete-Install.ps1'), '-InstallRoot', dest], { cwd: root, env }).status })

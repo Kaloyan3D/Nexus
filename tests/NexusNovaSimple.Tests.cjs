@@ -18,8 +18,6 @@ const H = require('./lib/NovaControllerHarness.cjs')
 const { createFakeCtx, runTurn } = require('./lib/FakeDshAgent.cjs')
 const { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError } = require('../config/nexus/nova-simple.cjs')
 const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
-const novaSimpleStrategy = require('../config/nexus/strategies/nova-simple.cjs')
-const museStrategy = require('../config/nexus/strategies/muse.cjs')
 const controllerModule = require('../config/nexus/controller.cjs')
 const { SimulatedCrash } = require('../config/nexus/task-store.cjs')
 
@@ -62,19 +60,17 @@ function boot(label, hooks = {}) {
 async function submit(b, key, budget, prompt = 'fix add so add(2,3) is 5') { return H.submitTask(b.api, P, b.d, key, prompt, budget) }
 
 async function main() {
-  // ───────────── 1. strategy descriptor: Muse reuse, no new engine, not registered by default ─────────────
+  // ───────────── 1. Nova Simple is no Engineering strategy: not in the shipped set, no Muse descriptor, no governor or provider path ─────────────
   {
-    assert.deepEqual(novaSimpleStrategy.descriptor.roles, museStrategy.descriptor.roles); assert.equal(novaSimpleStrategy.descriptor.capabilities.coordinatorCalls, 0)
-    assert.deepEqual(novaSimpleStrategy.decide({}, { type: 'engineering-turn' }), museStrategy.decide({}, { type: 'engineering-turn' }), 'one implementing agent, Muse execution policy, no classifier')
-    assert.equal(novaSimpleStrategy.decide({}, { type: 'explicit-review' })[0].kind, 'refuse')
     const plain = H.bootCore(H.dirs(scratch, 'strategies'), { calls: [] }, { nova: false })
-    assert.ok(!plain.readiness().strategies.some((s) => s.id === novaSimpleStrategy.NOVA_SIMPLE_STRATEGY_ID), 'the shipped strategy set does not contain Nova Simple')
-    assert.deepEqual(plain.readiness().strategies.map((s) => s.id).sort(), ['nexus.legacy-dual', 'nexus.muse'])
+    assert.deepEqual(plain.readiness().strategies.map((s) => s.id).sort(), ['nexus.legacy-dual', 'nexus.muse'], 'the shipped Engineering strategy set contains no Nova strategy')
     await plain.dispose()
+    assert.ok(!fs.existsSync(path.join(H.sourceRoot, 'config', 'nexus', 'strategies', 'nova-simple.cjs')), 'no descriptor makes Nova Simple a form of the Muse strategy')
     const src = fs.readFileSync(path.join(H.sourceRoot, 'config', 'nexus', 'nova-simple.cjs'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    assert.doesNotMatch(src, /Muse-Reasoning|spawn|child_process|llm\/stream|fetch\(/, 'the adapter implements no reasoning governor, tool runner or provider path')
+    assert.doesNotMatch(src, /Muse|muse_|require\([^)]*(Engineering|Muse|Routing|AihController)|spawn|child_process|fetch\(/, 'the adapter depends on no Engineering or Muse module and implements no reasoning governor, tool runner or provider path')
+    assert.equal(src.match(/ctx\.on\('llm\/stream'/g).length, 1, 'the only transport hook is the authorized-target check, which always continues the chain or throws')
     assert.deepEqual(['completed', 'aborted', 'cancelled', 'error', 'blocked', 'weird', undefined].map(classifyTurnEnd), ['end', 'aborted', 'aborted', 'error', 'error', 'unknown', 'unknown'], 'only a recognised DSH turn end proves a stop; anything else is unconfirmed')
-    pass('Nova Simple is the Muse strategy for one agent (zero coordinator calls), absent from the shipped strategy set, and the adapter contains no reasoning governor, process runner or provider path')
+    pass('Nova Simple is absent from the shipped strategy set, depends on no Engineering or Muse module, and contains no reasoning governor, process runner or provider path')
   }
 
   // ───────────── 2. binding: one session, one task, one attempt, one workspace ─────────────

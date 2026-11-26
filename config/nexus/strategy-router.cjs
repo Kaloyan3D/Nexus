@@ -34,6 +34,13 @@ const DECISION_KIND = 'strategy-decision'
 const CLASSIFICATION_KIND = 'strategy-classification'
 const REFUSAL_KIND = 'strategy-refusal'
 const DECISION_SCHEMA = 'nexus.strategy-decision/1'
+/** ROLE PINS: the complete role targets a decision fixes for its task. A later task of the same execution (a repair) inherits them instead of re-reading the configuration. */
+const ROLE_PIN_KIND = 'strategy-role-pin'
+const ROLE_PIN_SCHEMA = 'nexus.nova-role-pins/1'
+const PIN_ROLES = require('./model-roles.cjs').ROLES
+const REQUIRED_ROLES = require('./model-roles.cjs').REQUIRED_ROLES
+const PIN_FIELDS = Object.freeze(['provider', 'model', 'reasoningEffort', 'maxOutputTokens'])
+const pinOf = (route) => Object.fromEntries(PIN_FIELDS.filter((k) => route[k] !== undefined).map((k) => [k, route[k]]))
 const STRATEGIES = policyModule.STRATEGIES
 const EXECUTOR_KIND = Object.freeze({ simple: 'emv2-muse', complex: 'nova-complex', parallel: 'nova-parallel' })
 
@@ -44,6 +51,13 @@ const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n
 function decisionOf(view) {
   const attemptId = view.currentAttemptId || (view.attempts[view.attempts.length - 1] || {}).attemptId
   const found = evidenceOf(view, DECISION_KIND, attemptId).filter((e) => e.payload && e.payload.schema === DECISION_SCHEMA && e.payload.taskId === view.taskId && e.payload.attemptId === attemptId && STRATEGIES.includes(e.payload.strategy))
+  return found.length ? found[found.length - 1].payload : null
+}
+
+/** The pins this task's current attempt INHERITED (recorded by the Controller before routing), or null. */
+function inheritedPinsOf(view) {
+  const attemptId = view.currentAttemptId
+  const found = evidenceOf(view, ROLE_PIN_KIND, attemptId).filter((e) => e.payload && e.payload.schema === ROLE_PIN_SCHEMA && e.payload.taskId === view.taskId && e.payload.pins && typeof e.payload.pins === 'object')
   return found.length ? found[found.length - 1].payload : null
 }
 
@@ -77,6 +91,21 @@ function createStrategyRouter(options) {
       try { const r = registries[strategy].route(role); out[role] = r.provider + '/' + r.model } catch (error) { out[role] = null }
     }
     return out
+  }
+  /** Every role's resolved target as configured NOW, validated by the chosen strategy's registry (the classifier's own registry as fallback). */
+  function configuredPins(strategy) {
+    const out = {}
+    for (const role of PIN_ROLES) {
+      let found = null
+      for (const registry of [registries[strategy], roles]) { try { found = registry.route(role); break } catch { /* try the next source */ } }
+      if (found) out[role] = pinOf(found)
+    }
+    return out
+  }
+  /** Why inherited pins may no longer serve `strategy` (a model withdrawn or de-authorized since), or []. Never repaired by substituting another model. */
+  function pinProblems(strategy, pins) {
+    const registry = registries[strategy]
+    return REQUIRED_ROLES[strategy].map((role) => (!pins[role] ? role + ': the inherited execution pinned no target for this role' : (typeof registry.routeProblem === 'function' ? registry.routeProblem(role, pins[role], strategy) : null))).filter(Boolean)
   }
   function classifierRoute() { try { const r = roles.route('classifier'); return { provider: r.provider, model: r.model } } catch { return null } }
 
@@ -255,11 +284,18 @@ function createStrategyRouter(options) {
 
     // ── 4. record the decision, then the scopes ──
     const dview = host.viewOf(taskId)
-    const routes = { classifier: classifierRoute() ? classifierRoute().provider + '/' + classifierRoute().model : null, selected: routesFor(choice), available: Object.fromEntries(STRATEGIES.map((s) => [s, { available: availability[s].available, reasons: availability[s].reasons.slice(0, 4).map((r) => clip(r, 160)) }])) }
+    const inherited = inheritedPinsOf(dview)
+    if (inherited) {
+      const problems = pinProblems(choice, inherited.pins)
+      if (problems.length) return fail('PINNED_ROUTE_NOT_ELIGIBLE', 'This execution is pinned to the models of its original task, and the configuration no longer allows one of them. Nothing was substituted.', { fromTaskId: inherited.fromTaskId, problems: problems.slice(0, 5) })
+    }
+    const rolePins = inherited ? inherited.pins : configuredPins(choice)
+    const selected = Object.fromEntries(Object.keys(routesFor(choice)).map((role) => [role, rolePins[role] ? rolePins[role].provider + '/' + rolePins[role].model : null]))
+    const routes = { classifier: classifierRoute() ? classifierRoute().provider + '/' + classifierRoute().model : null, selected, available: Object.fromEntries(STRATEGIES.map((s) => [s, { available: availability[s].available, reasons: availability[s].reasons.slice(0, 4).map((r) => clip(r, 160)) }])) }
     const decision = {
       schema: DECISION_SCHEMA, policyVersion: cfg.version, policyConfigDigest: normalized.digest, taskId, attemptId: attempt.attemptId, taskRevision: dview.revision, decidedAtRevision: dview.revision,
       requestDigest: sha256(prompt), strategy: choice, executorKind: EXECUTOR_KIND[choice], stage, ...(forcedBy ? { forced: true } : {}),
-      routes, budget: { total: { requests: root.limits.requests, tokens: root.limits.tokens }, remainingAtDecision: remainingFinal, classifierReserve: classifierScopeExists || classifier.used || (classifier.outcome === 'refused') ? { requests: shapes.classifier.requests, tokens: shapes.classifier.tokens } : null, allocation: ev.resources.allocation, parallelNodes: ev.resources.nodes, assumptions: { secondsPerKiloToken: cfg.exchange.secondsPerKiloToken, riskyMultiplier: cfg.riskyMultiplier, sizes: cfg.sizes, preferredResources: ev.resources.usesPreferred } },
+      routes, rolePins, ...(inherited ? { rolePinsFrom: inherited.fromTaskId } : {}), budget: { total: { requests: root.limits.requests, tokens: root.limits.tokens }, remainingAtDecision: remainingFinal, classifierReserve: classifierScopeExists || classifier.used || (classifier.outcome === 'refused') ? { requests: shapes.classifier.requests, tokens: shapes.classifier.tokens } : null, allocation: ev.resources.allocation, parallelNodes: ev.resources.nodes, assumptions: { secondsPerKiloToken: cfg.exchange.secondsPerKiloToken, riskyMultiplier: cfg.riskyMultiplier, sizes: cfg.sizes, preferredResources: ev.resources.usesPreferred } },
       signals: { digest: signals.digest, workspace: { files: signals.workspace.files, sourceFiles: signals.workspace.sourceFiles, testFiles: signals.workspace.testFiles, units: signals.workspace.units.length, edges: signals.workspace.edges.length, couplingComponents: signals.workspace.couplingComponents, empty: signals.workspace.empty, truncated: signals.workspace.truncated }, task: { chars: signals.task.chars, items: signals.task.items, cues: signals.task.cues, referencedUnits: signals.task.referencedUnits.slice(0, 12), declaredDeliverables: signals.task.declaredDeliverables.slice(0, 12) }, structure: { source: signals.structure.source, depsKnown: signals.structure.depsKnown, components: signals.structure.components.length } },
       stageA: { clear: clar.clear, clearChoice: clar.choice || null, reason: clar.reason, profile: { components: profileA.components.map((c) => ({ id: c.id, size: c.size, deps: c.deps })), width: profileA.width, coupling: profileA.coupling, difficulty: profileA.difficulty, planningNeed: profileA.planningNeed, size: profileA.size, unknowns: profileA.unknowns }, deterministicChoice: evalA.choice },
       assessment: { source: profile.source, ...(profile.groundedOverrides && profile.groundedOverrides.length ? { groundedOverrides: profile.groundedOverrides } : {}), components: profile.components.map((c) => ({ id: c.id, size: c.size, deps: c.deps })), width: profile.width, depth: profile.depth, coupling: profile.coupling, difficulty: profile.difficulty, planningNeed: profile.planningNeed, size: profile.size, depsKnown: profile.depsKnown },
@@ -280,4 +316,4 @@ function createStrategyRouter(options) {
   return Object.freeze({ route, decisionOf, routingView, consistent, summarize, registryProblems, routesFor, classifierRoute, policyVersion: cfg.version, policyConfig: cfg, policyConfigDigest: normalized.digest, forced: force, hasClassifier: Boolean(client), classifierPolicy, stats: () => ({ ...stats, classifier: client ? client.stats.calls : 0 }), reserveFor: client ? client.reserveFor : null })
 }
 
-module.exports = { createStrategyRouter, decisionOf, classificationOf, DECISION_KIND, CLASSIFICATION_KIND, REFUSAL_KIND, DECISION_SCHEMA, EXECUTOR_KIND }
+module.exports = { createStrategyRouter, decisionOf, classificationOf, inheritedPinsOf, ROLE_PIN_KIND, ROLE_PIN_SCHEMA, DECISION_KIND, CLASSIFICATION_KIND, REFUSAL_KIND, DECISION_SCHEMA, EXECUTOR_KIND }

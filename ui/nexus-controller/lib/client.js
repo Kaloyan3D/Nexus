@@ -2893,6 +2893,28 @@ function ControllerDrawer({ useSessions }) {
 	}, [open, close]);
 
 	if (!open) return null;
+	// A Nova session has no Engineering task, profile or controller state: the Engineering drawer and Control Room are not shown for it.
+	const novaSession = composerModeOfSession(null, null, null, sessionId).mode === "nova" || Boolean(snapshot && snapshot.composer && snapshot.composer.mode === "nova");
+	if (novaSession) {
+		return react_jsx_runtime.jsx("div", {
+			className: "nx-drawer",
+			"data-nexus-drawer": true,
+			"data-nexus-nova-drawer": true,
+			"aria-label": "Controller panel",
+			style: { width: "min(" + DRAWER_WIDTH + "px, calc(100vw - 40px))" },
+			children: react_jsx_runtime.jsxs("div", {
+				className: "nx-panel",
+				"data-nexus-controller": true,
+				children: [
+					react_jsx_runtime.jsxs("div", { className: "nx-head", children: [
+						react_jsx_runtime.jsx("div", { className: "nx-title", children: "NEXUS NOVA" }),
+						react_jsx_runtime.jsx("button", { type: "button", className: "nx-close", "aria-label": "Close controller panel", onClick: close, children: "\u00d7" }),
+					] }),
+					react_jsx_runtime.jsx("div", { className: "nx-body", children: react_jsx_runtime.jsx("div", { className: "nx-empty", children: "Nexus Nova runs this session. Its strategy, workers, verification and decision appear in the conversation. The Engineering Profile and Engineering controller do not apply." }) }),
+				],
+			}),
+		});
+	}
 	if (roomOpen && bound) {
 		return react_jsx_runtime.jsx("div", {
 			className: "nx-drawer nx-drawer--room",
@@ -3149,6 +3171,7 @@ function sessionModelSelectionOf(session) {
 	return chosen && typeof chosen.provider === "string" && typeof chosen.model === "string" ? chosen : null;
 }
 function executorChipContent(snapshot, editor, composerMode, sessionSelection) {
+	if (composerMode === "nova" || (snapshot && snapshot.composer && snapshot.composer.mode === "nova")) return null;
 	if (!snapshot || snapshot.error) return null;
 	const composer = snapshot.composer && typeof snapshot.composer === "object" ? snapshot.composer : null;
 	// TASK-0038: the pills obey the SAME authoritative mode the chip derived
@@ -3305,7 +3328,12 @@ const NEXUS_COMPOSER_PRESET_MODES = Object.freeze({
 	"aih-engineering": "engineering",
 	"aih-muse": "engineering",
 	"aih-deepseek": "legacy",
+	// Nexus Nova (its preset, and the mode selector's staged Nova choice): the Engineering Profile and controller do not apply.
+	"aih-nova-worker": "nova",
+	"__nexus-nova": "nova",
 });
+/** A Controller-owned Nova worker session (the host derives the same id shape); recognised before the first snapshot arrives. */
+const NOVA_WORKER_SESSION = /^nova_[0-9a-f]{32}$/;
 /** Classify a preset id, or return null when it is not a known Nexus mode. */
 function classifyNexusPreset(preset) {
 	if (typeof preset !== "string" || preset === "") return null;
@@ -3347,9 +3375,12 @@ function classifyNexusPreset(preset) {
  * it describes the persisted DEFAULT mode, which a staged hero selection
  * outranks until a session is created.
  */
-function composerModeOfSession(session, snapshot, nexusPreset) {
+function composerModeOfSession(session, snapshot, nexusPreset, sessionId) {
+	if (typeof sessionId === "string" && NOVA_WORKER_SESSION.test(sessionId)) return { mode: "nova", source: "nova-worker-session" };
 	if (session) {
 		const composer = snapshot && snapshot.composer && typeof snapshot.composer === "object" ? snapshot.composer : null;
+		// the host knows which conversations Nova bound, whatever preset they were created on
+		if (composer && composer.mode === "nova") return { mode: "nova", source: "snapshot" };
 		if (composer && composer.mode === "engineering") return { mode: "engineering", source: "snapshot" };
 		if (composer && composer.mode === "legacy") return { mode: "legacy", source: "snapshot" };
 		let preset = typeof session.agentPreset === "string" ? session.agentPreset : "";
@@ -3380,7 +3411,7 @@ function useComposerState(session, explicitSessionId) {
 	// nexusModeState service (subscription re-renders synchronously with the
 	// mode picker's store, so a hero mode change updates immediately).
 	const nexusPreset = react.useSyncExternalStore(subscribeNexusMode, currentNexusModePreset, currentNexusModePreset);
-	const derivedMode = composerModeOfSession(session, snapshot, nexusPreset);
+	const derivedMode = composerModeOfSession(session, snapshot, nexusPreset, sessionId);
 	const engineeringMode = derivedMode.mode === "engineering";
 	// The global profile catalog loads whenever the Engineering surface is
 	// enabled — hero included (no sessionId gate; the endpoint is global).
@@ -3420,6 +3451,14 @@ function ExecutorChip({ session, sessionId: slotSessionId }) {
     });
 }
 
+/** The text of the model seat in a Nova session: a worker names the provider, model and effort of its OWN session record; anything else says who selects. */
+function novaSeatText(sessionId, session) {
+    if (!NOVA_WORKER_SESSION.test(String(sessionId || ""))) return "Nexus Nova \u00b7 models chosen by the Controller";
+    const projection = session && session.projectionValues && session.projectionValues.modelSelection;
+    const ran = sessionModelSelectionOf(session) || (projection && (projection.lastUsed || projection.next)) || null;
+    if (!ran || !ran.provider || !ran.model) return "Nexus Nova worker";
+    return "Nexus Nova worker \u00b7 " + ran.provider + " / " + ran.model + (ran.reasoningEffort ? " \u00b7 " + ran.reasoningEffort : "");
+}
 // Installed into the pinned model seat by Patch-NexusComposer.ps1. The original
 // upstream component is supplied as a React element, so its hooks run ONLY in
 // legacy mode. No DOM mutation, slot priority race, or copied Model/Effort UI.
@@ -3431,6 +3470,17 @@ function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
     // outranks a polled snapshot of the previous preset during mode switching.
     const current = !sessionId || (summary && summary.blank) ? null : session;
     const { editor, derivedMode, nexusPreset } = useComposerState(current, sessionId);
+    if (derivedMode.mode === "nova") {
+        // no profile and no model picker: the Nova Controller selects models. A worker session shows the model its own record says it ran.
+        return react_jsx_runtime.jsx("span", {
+            "data-nexus-preference-owner": "nova-controller",
+            "data-nexus-composer-mode": "nova",
+            "data-nexus-mode-source": derivedMode.source,
+            className: "nx-eng-meta",
+            title: "Nexus Nova selects the model for every role. The Engineering Profile does not apply here.",
+            children: novaSeatText(sessionId, session),
+        });
+    }
     if (derivedMode.mode === "legacy" && !legacy) return null;
     return react_jsx_runtime.jsx("span", {
         "data-nexus-preference-owner": derivedMode.mode === "engineering" ? "profiles" : "upstream-model",

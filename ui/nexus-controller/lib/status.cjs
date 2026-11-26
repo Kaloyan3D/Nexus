@@ -799,6 +799,26 @@ function composerModeOf(activePreset, policyPath, readFile) {
   return 'legacy'
 }
 
+const NOVA_PRESET = 'aih-nova-worker'
+/**
+ * Is this a Nexus Nova session: a Controller-owned worker session, a conversation Nova bound (its durable record, whatever preset the
+ * conversation was created on), or any session on the Nova preset. An unreadable binding record counts as Nova: it never falls back to
+ * showing Engineering controls over a conversation Nova may own.
+ */
+function novaSessionOf(dataRoot, sessionId, preset, readFile) {
+  if (typeof sessionId === 'string' && /^nova_[0-9a-f]{32}$/.test(sessionId)) return { kind: 'worker' }
+  if (typeof sessionId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(sessionId)) {
+    let text = null
+    try { text = readFile(path.join(dataRoot, 'nexus', 'nova', 'conversations', sessionId + '.json')) } catch { text = null }
+    if (typeof text === 'string' && text !== '') {
+      let record = null
+      try { record = JSON.parse(text) } catch { record = null }
+      if (record === null || record.nova === true) return { kind: 'conversation' }
+    }
+  }
+  return preset === NOVA_PRESET ? { kind: 'session' } : null
+}
+
 /**
  * Derive the PREFERRED engineer for the composer label: preferred profile ->
  * primaryEngineer binding -> Model Registry displayName + resolved provider.
@@ -887,11 +907,15 @@ async function buildControllerSnapshot(options) {
   // Both are configuration/preference display; RUNNING is never touched.
   const settingsText = settingsPath ? readJsonSafeText(settingsPath, readFile) : null
   const composerPreset = composerPresetOf(binding, settingsText)
-  const composer = {
-    mode: composerModeOf(composerPreset, policyPath, readFile),
-    preset: composerPreset,
-    preferredEngineer: preferredEngineerOf(settingsText, profilesPath, customProfilesPath, registryPath, readFile),
-  }
+  const nova = novaSessionOf(dataRoot, sessionId, binding ? binding.preset : null, readFile)
+  const composer = nova
+    // no Engineering preference is reported for a Nova session: no profile applies to it
+    ? { mode: 'nova', preset: NOVA_PRESET, preferredEngineer: null, nova }
+    : {
+        mode: composerModeOf(composerPreset, policyPath, readFile),
+        preset: composerPreset,
+        preferredEngineer: preferredEngineerOf(settingsText, profilesPath, customProfilesPath, registryPath, readFile),
+      }
 
   let task = null
   let routingState = null
@@ -1015,6 +1039,7 @@ module.exports = {
   parseAgentPresetsDefault,
   composerPresetOf,
   composerModeOf,
+  novaSessionOf,
   preferredEngineerOf,
   normalizeWorkspacePath,
   parseDefaultModel,

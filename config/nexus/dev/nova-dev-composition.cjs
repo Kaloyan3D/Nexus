@@ -221,7 +221,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const nova = {
     enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, executorKind: 'nova-adaptive',
     adaptive: { router, strategies, defaultBudget: realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
-    sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), sentryHold: holdBridge,
+    sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), sentryHold: holdBridge,
   }
 
   // Provider and real modes spend real money and act on real agents: every privileged OPERATOR action (gate decisions, hold resolution, override, review waiver) needs a human at the host

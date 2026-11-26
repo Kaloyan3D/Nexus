@@ -56,6 +56,10 @@ async function main() {
     const revs = tl.events.filter((e) => e.kind === 'qa-revision-bound').map((e) => e.detail.revisionId); assert.ok(new Set(revs).size >= 2, 'baseline and repaired candidate carry different revisions: ' + revs.join(','))
     // H. the retest is bound to the ORIGINAL finding and to the repaired revision
     const v = c.shadow.view(s.featureId); const rt = v.retests[v.retestOrder[0]]; assert.equal(rt.items[0].findingId, handoff.detail.findings[0].findingKey.split(':')[1]); assert.equal(rt.revisionId, v.currentRevisionId === rt.revisionId ? rt.revisionId : rt.revisionId)
+    // the repair the lifecycle started on its own kept the ORIGINAL task's role targets (inherited and recorded before it was routed)
+    const decisionRecord = (id) => c.core.nova.parts().store.getTask({ kind: 'internal' }, id).evidence.find((e) => e.trusted && e.kind === 'strategy-decision').payload
+    const repairTaskId = v.repair.cycles[0].taskId; assert.notEqual(repairTaskId, s.taskId)
+    assert.equal(decisionRecord(repairTaskId).rolePinsFrom, s.taskId); assert.deepEqual(decisionRecord(repairTaskId).rolePins, decisionRecord(s.taskId).rolePins)
     const verdict = tl.events.find((e) => e.kind === 'retest-verdict'); assert.equal(verdict.detail.verdict, 'no_longer_reproduces'); assert.equal(sum.findings[0].state, 'resolved-by-retest')
     // I. the final Full QA ran on the exact final candidate; L. acceptance only after every gate: nothing blocks, tree digests identical
     assert.equal(sum.sourceRevision.finalQaProfile, 'full-full'); assert.equal(sum.sourceRevision.treeDigestsMatch, true); assert.equal(sum.cleanAcceptance, true)

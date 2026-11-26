@@ -43,6 +43,7 @@ const D = require('./parallel-dag.cjs')
 const W = require('./worktrees.cjs')
 const IN = require('./integration.cjs')
 const { workspaceSummary, shellFacts } = require('./nova-complex.cjs')
+const { NOVA_WORKER_PRESET, sessionRoute } = require('./nova-simple.cjs')
 
 const { INTERNAL, extractJson, sha256, evidenceOf } = O
 const STRATEGY = 'parallel'
@@ -439,7 +440,10 @@ function createNovaParallel(options) {
     const jstore = host.parts().store
     const e = rc.cfg
     if (entry.cancelRequested) return { state: 'cancelled', reason: 'stopped-before-start' }   // no intent, no session, no attempt consumed
-    const role = workerRole(rc.plan, node); const route = roles.route(role)
+    const role = workerRole(rc.plan, node)
+    // the target this task is pinned to; the configured route serves only a task without a recorded decision (or must still equal a pre-pin one)
+    let configured = null; try { configured = roles.route(role) } catch (error) { if (!(host.taskTarget(host.viewOf(taskId), role, null))) throw error }
+    const route = host.taskTarget(host.viewOf(taskId), role, configured)
     const agentId = agentOf(node)
     const sessionId = sessionIdOf(taskId, attemptId, node.id, n)
     const base = rc.tree
@@ -457,7 +461,7 @@ function createNovaParallel(options) {
     if (rebase) stats.rebases += 1
     fp('parallel:node-before-intent')
     const view = host.viewOf(taskId)
-    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: 'np-intent-' + node.id + '-' + n, kind: 'agent-session', params: { nodeId: node.id, nodeAttempt: n, sessionId, preset: 'aih-muse', promptDigest: sha256(prompt), baseTreeDigest: baseDigest, baseManifestDigest: manifestDigest, workspaceRoot: real, workerRole: role, route: route.provider + '/' + route.model, planDigest: rc.planDigest, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
+    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: 'np-intent-' + node.id + '-' + n, kind: 'agent-session', params: { nodeId: node.id, nodeAttempt: n, sessionId, preset: NOVA_WORKER_PRESET, target: sessionRoute(route), promptDigest: sha256(prompt), baseTreeDigest: baseDigest, baseManifestDigest: manifestDigest, workspaceRoot: real, workerRole: role, route: route.provider + '/' + route.model, planDigest: rc.planDigest, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
     fp('parallel:node-after-intent')
     stats.nodesStarted += 1
     entry.sessions.add(sessionId)
@@ -467,8 +471,8 @@ function createNovaParallel(options) {
     try {
       if (entry.cancelRequested) end = { reason: 'aborted' }   // stopped before a turn ever started: a confirmed, harmless stop
       else {
-        await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: real, agentPreset: 'aih-muse', nodeId: node.id })
-        await e.ports.prepare({ sessionId, cwd: real, preset: 'aih-muse' })
+        await e.ports.createSession({ sessionId, workspaceId: view.workspace.id, workspaceRoot: real, agentPreset: NOVA_WORKER_PRESET, nodeId: node.id })
+        await e.ports.prepare({ sessionId, cwd: real, preset: NOVA_WORKER_PRESET })
         e.simple.bindSession({ sessionId, taskId, agentId, workspaceRoot: real, isolated: { root: real }, route }); bound = true
         fp('parallel:node-after-bind')
         prompted = true   // from here a model request may exist: any ambiguity below is an UNCERTAIN outcome

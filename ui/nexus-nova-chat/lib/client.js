@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
       },
         sessions.length === 0 && body.status === "running" ? h(Line, null, "Preparing the worker session…") : null,
         ...sessions.map((s) => h("div", { key: s.sessionId, style: { ...STYLE.row, alignItems: "center" } },
-          h("span", { style: STYLE.grow }, s.label),
+          h("span", { style: STYLE.grow }, s.label, s.model ? h("span", { style: { color: faint } }, "  " + s.model + (s.reasoningEffort ? " \u00b7 " + s.reasoningEffort : "")) : null),
           h("span", { style: STYLE.small }, words(s.status)),
           h("button", { type: "button", style: STYLE.button, "data-nexus-nova-open": s.sessionId, onClick: () => openSession(s.sessionId) }, "Open session"))),
         body.checks && body.checks.length ? h(Line, null, "Verification: " + body.checks.map((c) => c.checkId + " " + c.verdict).join(" · ")) : null);

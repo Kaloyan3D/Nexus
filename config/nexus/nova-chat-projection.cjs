@@ -48,7 +48,8 @@ function workersOf(mine) {
     const named = e.worker && e.worker !== 'engineer' ? 'Worker ' + e.worker : (e.detail.executorKind === 'nova-complex' ? 'Complex worker' : 'Engineer')
     const outcome = finished.get(e.detail.opId)
     // one row per session: a later round of the same session replaces its state
-    sessions.set(e.detail.sessionId, { sessionId: e.detail.sessionId, label: clip(named, 80), status: outcome === undefined ? 'running' : (outcome === 'succeeded' ? 'finished' : clip(outcome, 40)) })
+    // the target the Controller authorized for this session, as its durable intent recorded it (records from before it was recorded show none)
+    sessions.set(e.detail.sessionId, { sessionId: e.detail.sessionId, label: clip(named, 80), status: outcome === undefined ? 'running' : (outcome === 'succeeded' ? 'finished' : clip(outcome, 40)), ...(e.detail.model ? { model: e.detail.model, reasoningEffort: e.detail.reasoningEffort } : {}) })
   }
   return [...sessions.values()].slice(0, MAX_LIST)
 }

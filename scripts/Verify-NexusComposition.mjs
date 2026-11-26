@@ -48,6 +48,8 @@ const appRequire = createRequire(join(root, 'app', 'package.json'))
 const load = (name) => import(pathToFileURL(appRequire.resolve(name)).href)
 
 const NEXUS_PLANES = ['aih-engineering', 'aih-deepseek', 'aih-muse']
+// Nexus Nova's preset must mount too. It has NO Engineering controller bridge (that is the point), so no plane attachment is expected of it.
+const NOVA_PLANE = 'aih-nova-worker'
 const STOCK = ['standard', 'ptc', 'minimal', 'cordis']
 const evidence = { dshVersion: appRequire('@deepseek-ai/dsh/package.json').version, node: process.version, platform: process.platform, bootRoot: 'private-thin-root' }
 let shutdown
@@ -64,7 +66,7 @@ try {
   evidence.defaultPreset = registry.defaultId
   evidence.roster = roster.map((row) => ({ id: row.id, broken: row.broken ?? null, name: row.name ?? null }))
   const byId = new Map(roster.map((row) => [row.id, row]))
-  evidence.planes = Object.fromEntries(NEXUS_PLANES.map((id) => [id, byId.has(id) ? (byId.get(id).broken ? 'BROKEN: ' + byId.get(id).broken : 'mounted') : 'ABSENT']))
+  evidence.planes = Object.fromEntries([...NEXUS_PLANES, NOVA_PLANE].map((id) => [id, byId.has(id) ? (byId.get(id).broken ? 'BROKEN: ' + byId.get(id).broken : 'mounted') : 'ABSENT']))
   evidence.stockPresetsPresent = STOCK.filter((id) => byId.has(id))
   const inspections = registry.inspectCompositions()
   evidence.compositions = inspections.map((c) => ({ preset: c.presetId ?? c.agentPreset ?? c.id ?? null, keys: Object.keys(c), modules: (c.modules ?? c.activeModules ?? []).length, leakedServices: c.leakedServices ?? [] }))
@@ -95,7 +97,7 @@ try {
   const controllerOk = evidence.controller.ready === true && evidence.controller.contractMajor === 1 &&
     evidence.controller.ownership && evidence.controller.ownership.state === 'held' && evidence.controller.ownership.enforced === true &&
     NEXUS_PLANES.every((id) => evidence.controller.planesAttached && evidence.controller.planesAttached[id] === true)
-  evidence.ok = NEXUS_PLANES.every((id) => evidence.planes[id] === 'mounted') && evidence.stockPresetsPresent.length === 0 && NEXUS_PLANES.includes(declared) && evidence.defaultPreset === declared && controllerOk
+  evidence.ok = [...NEXUS_PLANES, NOVA_PLANE].every((id) => evidence.planes[id] === 'mounted') && evidence.stockPresetsPresent.length === 0 && NEXUS_PLANES.includes(declared) && evidence.defaultPreset === declared && controllerOk
 } catch (error) {
   evidence.ok = false
   evidence.error = String(error && error.stack ? error.stack : error).slice(0, 2000)

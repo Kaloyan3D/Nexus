@@ -49,7 +49,8 @@ function createOrchestratorClient(options) {
     const parts = host.parts()
     const budget = view.budgets.find((b) => b.ownerAgentId === host.agents.orchestrator.agentId)
     if (!budget) return { ok: false, code: 'BUDGET_INVALID', message: 'The task has no orchestrator budget scope.' }
-    const route = roles.route('orchestrator')
+    let configured = null; try { configured = roles.route('orchestrator') } catch (error) { if (typeof host.taskTarget !== 'function' || !host.taskTarget(view, 'orchestrator', null)) throw error }
+    const route = typeof host.taskTarget === 'function' ? host.taskTarget(view, 'orchestrator', configured) : configured
     if (!adapter) adapter = createModelCallAdapter({ admission: parts.admission, transport })
     const ordinal = parts.admission.status(INTERNAL, view.taskId).operations.filter((o) => o.agentId === host.agents.orchestrator.agentId).length
     const decision = parts.admission.admit(INTERNAL, {
@@ -62,8 +63,8 @@ function createOrchestratorClient(options) {
     stats.orchestratorCalls += 1
     // Structured output (json_object) only for a model the registry has VERIFIED for it: it removes the stray-bracket / extra-brace failures
     // seen from plain-text replies. The strict schema parse still decides; a model without the capability gets plain text + the same parse.
-    const structured = typeof roles.supports === 'function' && roles.supports('orchestrator', 'json-object')
-    const withEffort = effort !== null && typeof roles.reasoningEffort === 'function' && roles.reasoningEffort('orchestrator', effort)
+    const structured = typeof roles.supports === 'function' && roles.supports('orchestrator', 'json-object', route)
+    const withEffort = effort !== null && typeof roles.reasoningEffort === 'function' && roles.reasoningEffort('orchestrator', effort, route)
     const run = await adapter.run(decision.permit, { taskId: view.taskId, agentId: host.agents.orchestrator.agentId }, { input, sessionId: view.taskId + ':orchestrator', maxOutputTokens: cap, ...(structured ? { responseFormat: 'json_object' } : {}), ...(withEffort ? { reasoningEffort: effort } : {}) })
     if (!run.ok) return run.code === 'outcome-uncertain'
       ? { ok: false, code: 'OUTCOME_UNCERTAIN', message: 'The orchestrator call outcome is uncertain; the task is held and nothing is retried.', details: { stage: run.stage, providerContacted: run.providerContacted } }

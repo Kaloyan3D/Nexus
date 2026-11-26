@@ -140,10 +140,11 @@ try {
   const owner = await ownerClient(ready)
   const registered = await owner.api('workspace/create', { path: workspace })
   const workspaceId = registered.value.workspace.workspaceId
-  const mk = async () => { const r = await owner.api('session/create', { workspaceId, agentPreset: 'aih-muse' }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
+  // Nova-bound sessions are on the Nova preset; the two comparison sessions below are ordinary Muse sessions
+  const mk = async (agentPreset = 'aih-nova-worker') => { const r = await owner.api('session/create', { workspaceId, agentPreset }); assert.equal(r.ok, true, JSON.stringify(r)); return r.value.sessionId }
   const prompt = (id, text) => owner.api('session/prompt', { requestId: crypto.randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] })
   const turnEnd = async (id, n = 1, timeout = 120000) => waitFor(async () => { const r = await ask({ op: 'inspect', sessionId: id }); return r.turnEnds.length >= n ? r : null }, 'turn end of ' + id, timeout)
-  const probe0 = await mk(); await prompt(probe0, 'hello'); const probed = await turnEnd(probe0)
+  const probe0 = await mk('aih-muse'); await prompt(probe0, 'hello'); const probed = await turnEnd(probe0)
   const route = (probed.modelSelections[probed.modelSelections.length - 1] || '').split('/'); const provider = route[0]; const model = route.slice(1).join('/')
   assert.equal((await ask({ op: 'configure', provider, model, shell: true })).ready, true)
   assert.equal((await ask({ op: 'shellStatus' })).available, true, 'the confined shell is available on this platform')
@@ -238,7 +239,7 @@ try {
 
   // 4. legacy: an ordinary (unbound) Muse session keeps DSH's stock sandboxed shell (unchanged behavior)
   {
-    const ordinary = await mk()
+    const ordinary = await mk('aih-muse')
     await ask({ op: 'script', sessionId: ordinary, steps: [{ tool: { name: 'bash', args: { command: `cat '${credential}' | head -c 10`, description: 'stock' } } }, { text: 'done' }] })
     await prompt(ordinary, 'Ordinary.'); const r = await turnEnd(ordinary)
     assert.ok(String(r.toolResultBodies[0]).includes('SYNTH-CRED'), String(r.toolResultBodies[0]).slice(0, 500) + ' | an ordinary session still reads files like before (stock DSH behavior, NOT changed by Nova; this is the product-level finding)')
@@ -298,7 +299,7 @@ try {
     assert.ok(eff.some((e) => e.state === 'held'), 'the command that was running when the host died is held as uncertain: ' + JSON.stringify(eff)); assert.equal(v.status, 'held')
     assert.deepEqual(pgrep(marker), [], 'the command was NOT started again by recovery')
     const owner2 = await ownerClient(ready2)
-    const sid2 = await (async () => { const r = await owner2.api('session/create', { workspaceId, agentPreset: 'aih-muse' }); return r.ok ? r.value.sessionId : null })()
+    const sid2 = await (async () => { const r = await owner2.api('session/create', { workspaceId, agentPreset: 'aih-nova-worker' }); return r.ok ? r.value.sessionId : null })()
     if (sid2) assert.equal((await ask({ op: 'bind', sessionId: sid2, taskId: t.taskId, workspace: ws })).bound, false, 'a held task accepts no new session')
     pass('host crash during a running confined command: the durable intent survives and the restarted host holds the task (never re-runs the command); a child that outlived the Controller stayed confined (every protected read denied) — it is NOT terminated automatically (recorded limitation, cleaned up by the test)')
   }

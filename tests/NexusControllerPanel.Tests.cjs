@@ -3427,7 +3427,7 @@ async function main() {
     assert.equal(status.composerModeOf('aih-muse', routingPolicyPath), 'engineering', 'Muse Normal Engineering is Profile-owned server-side after binding/response/reload')
     assert.equal(status.composerModeOf('aih-deepseek', routingPolicyPath), 'legacy', 'DeepSeek Only keeps upstream model ownership')
 
-    assert.ok(source.includes("composerModeOfSession(session, snapshot, nexusPreset)"), 'ExecutorChip derives its mode through the shared mode-ownership heuristic')
+    assert.ok(source.includes("composerModeOfSession(session, snapshot, nexusPreset, sessionId)"), 'ExecutorChip derives its mode through the shared mode-ownership heuristic')
     assert.ok(source.includes("react.useSyncExternalStore(subscribeNexusMode, currentNexusModePreset, currentNexusModePreset)"), 'ExecutorChip subscribes to the shared nexus mode state')
     assert.ok(source.includes('ctx.inject(["nexusModeState"]'), 'controller consumes the shared nexusModeState service (late-binding)')
     assert.ok(source.includes("useEngineeringEditor(sessionId, engineeringMode)"), 'composer editor loading follows the Engineering surface, not session existence')

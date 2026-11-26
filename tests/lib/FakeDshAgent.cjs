@@ -45,7 +45,7 @@ async function runTurn({ ctx, sessionId, workspace, steps, route = { provider: '
       const spec = steps[step - 1]
       let done = false
       for (let attempt = 0; attempt < maxAttempts && !done; attempt += 1) {
-        const proposed = await ctx.waterfall('agent/request', { agent, turn, step }, () => ({ ...route, reasoningEffort: spec.effort || 'medium' }))
+        const proposed = await ctx.waterfall('agent/request', { agent, turn, step }, () => ({ ...route, reasoningEffort: spec.effort || route.reasoningEffort || 'medium' }))
         const reply = await Promise.resolve(spec.provider ? spec.provider(proposed, attempt) : { usage: { inputTokens: 100, outputTokens: 20 }, text: 'ok' })
         record.providerCalls += 1
         if (onProviderCall) onProviderCall(proposed, attempt)

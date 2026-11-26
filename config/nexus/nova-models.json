@@ -70,7 +70,7 @@
         "verifiedAt": "2026-11-15",
         "evidence": "docs/architecture/evidence/complex/model-probe.json; live Nova Simple campaigns (S02)"
       },
-      "notes": "The EMv2 Muse plane executes only this model (its Muse profile is the worker route); worker roles for other models need a matching Muse profile/registry entry and are not configured."
+      "notes": "The only model with verified tool calling, so the only worker-eligible one. A worker runs on the Nova worker preset with the route, reasoning effort and output cap configured under roleRouting; another model needs verified tool calling here and a model entry on the provider route in DSH (llm-pi-ai), but no Engineering profile and no new preset."
     },
     {
       "provider": "opencode-go",
@@ -219,11 +219,15 @@
     },
     "primaryWorker": {
       "provider": "opencode-go",
-      "model": "muse-spark-1.3-contributor"
+      "model": "muse-spark-1.3-contributor",
+      "reasoningEffort": "medium",
+      "maxOutputTokens": 32768
     },
     "secondaryWorker": {
       "provider": "opencode-go",
-      "model": "muse-spark-1.3-contributor"
+      "model": "muse-spark-1.3-contributor",
+      "reasoningEffort": "medium",
+      "maxOutputTokens": 32768
     },
     "reviewer": {
       "provider": "opencode-go",

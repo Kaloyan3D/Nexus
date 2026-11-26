@@ -59,7 +59,7 @@ function makeModeScope(options) {
   const modelSelectCalls = []
   const defaultPatches = []
   defaultPostSink = defaultPatches
-  let failSelection = false
+  let failSelection = opts.failSelection === true
   const scope = {
     slots: { inject(_name, fn) { return fn() }, register(spec, component) { scope._registered.push({ spec, component }); return () => {} } },
     // DSH 0.2.x: the selector talks to the injectable Remote namespaces.
@@ -277,6 +277,51 @@ async function main() {
     assert.equal(JSON.stringify(scope._selectCalls), JSON.stringify([{ sessionId: 's2', agentPreset: 'aih-muse' }]))
     pass('A18: an engine change never rewrites non-blank history and applies Muse to the next blank session')
     controller.dispose()
+  }
+
+  // ── Part A-Nova: the Nexus Nova mode has its own preset and is independent of the Engineering engine mapping ──
+  {
+    const withNova = [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-deepseek', name: 'DeepSeek Only' }, { id: 'aih-muse', name: 'Muse Agent Plane' }, { id: 'aih-nova-worker', name: 'Nexus Nova' }]
+    const novaHost = (calls, bound = new Set()) => async (sessionId, enabled) => {
+      if (enabled === undefined) return { nova: bound.has(sessionId) }
+      calls.push({ sessionId, enabled }); if (enabled) bound.add(sessionId); else bound.delete(sessionId)
+      return { nova: enabled }
+    }
+    const presetsOf = (scope) => scope._selectCalls.map((c) => c.agentPreset)
+    {
+      // a Muse engine preference is active: choosing Nova must still end on the Nova preset, and nothing may move it back
+      const calls = []; const scope = makeModeScope({ installedPresets: withNova })
+      const controller = modePlugin.createModeController(scope, novaHost(calls))
+      await controller.load(); await settleAsyncWork()
+      await controller.select(modePlugin.NEXUS_NOVA_OPTION); await settleAsyncWork()
+      assert.deepEqual(calls, [{ sessionId: 's', enabled: true }]); assert.deepEqual(presetsOf(scope), ['aih-nova-worker'])
+      assert.deepEqual(scope._defaultPatches, [], 'Nova is never saved as the default mode'); assert.deepEqual(scope._modelSelectCalls, [], 'no model is selected for a Nova conversation')
+      const reactive = mutableEngineFacade(museSnapshot); controller.attachEngineState(reactive); await settleAsyncWork(); reactive.setSnapshot({ engine: 'dual', engineAgentPreset: null }); await settleAsyncWork()
+      assert.deepEqual(presetsOf(scope), ['aih-nova-worker'], 'an Engineering profile change never moves a Nova conversation')
+      await controller.select('aih-deepseek'); await settleAsyncWork()
+      assert.deepEqual(calls[1], { sessionId: 's', enabled: false }); assert.equal(scope._state.byId.s.agentPreset, 'aih-deepseek', 'leaving Nova on a blank session restores an Engineering plane')
+      controller.dispose()
+      pass('A19: choosing Nexus Nova binds the blank conversation and puts it on the Nova preset; Engineering engine changes never move it; leaving it unbinds first')
+    }
+    {
+      // a conversation already on the Nova preset, before the host has answered whether it is bound
+      const scope = makeModeScope({ installedPresets: withNova, session: { blank: true, agentPreset: 'aih-nova-worker' } })
+      const controller = modePlugin.createModeController(scope, () => new Promise(() => {}))
+      controller.attachEngineState(mutableEngineFacade(museSnapshot))
+      await controller.load(); await settleAsyncWork(); scope._newSession({ id: 's2', blank: true, agentPreset: 'aih-nova-worker' }); await settleAsyncWork()
+      assert.deepEqual(scope._selectCalls, [], 'the engine auto-apply never rewrites a Nova session')
+      controller.dispose()
+      pass('A20: a session on the Nova preset is never auto-switched to an Engineering plane, even before the host answers')
+    }
+    {
+      const calls = []; const bound = new Set(); const scope = makeModeScope({ installedPresets: withNova, failSelection: true })
+      const controller = modePlugin.createModeController(scope, novaHost(calls, bound))
+      await controller.load(); await settleAsyncWork()
+      await controller.select(modePlugin.NEXUS_NOVA_OPTION); await settleAsyncWork()
+      assert.deepEqual(calls, [{ sessionId: 's', enabled: true }, { sessionId: 's', enabled: false }]); assert.equal(bound.size, 0)
+      controller.dispose()
+      pass('A21: if the host refuses the Nova preset the binding is removed again: a conversation is never half Nova, half Engineering')
+    }
   }
 
   // ── Part B: the controller's engine bridge ─────────────────────────────

@@ -144,6 +144,7 @@ if (Test-Path -LiteralPath $homePatch) {
         if (-not $planeText.Contains("id: preset-$plane")) { $planesOk = $false }
     }
     Add-Check 'Nexus agent planes declared' $planesOk 'preset-aih-engineering, preset-aih-deepseek, preset-aih-muse'
+    Add-Check 'Nexus Nova preset declared' ($planeText.Contains('id: preset-aih-nova-worker')) 'preset-aih-nova-worker (independent of the Engineering planes)'
     $stockLocked = $true
     foreach ($stock in @('preset-standard', 'preset-ptc', 'preset-minimal', 'preset-cordis')) {
         if (-not [regex]::IsMatch($planeText, "(?m)^- id: $stock\r?\n  disabled: true")) { $stockLocked = $false }
@@ -154,6 +155,7 @@ else { Add-Check 'Nexus agent planes declared' $false 'home cordis patch missing
 foreach ($plane in @('aih-engineering', 'aih-deepseek', 'aih-muse')) {
     Add-Check "Plane closure $plane" (Test-Path -LiteralPath (Join-Path $layout.Data ".agent-presets/$plane/AihController.cjs")) 'controller module closure published'
 }
+Add-Check 'Plane closure aih-nova-worker' (Test-Path -LiteralPath (Join-Path $layout.Data '.agent-presets/aih-nova-worker/Nova-WorkerPlane.cjs')) 'Nova boundary plugin closure published'
 $headerPlugin = Join-Path $layout.Data 'OpenCode-SessionHeader.cjs'
 Add-Check 'OpenCode session header plugin' (Test-Path -LiteralPath $headerPlugin) 'x-opencode-session via llm-pi-ai/request-headers'
 

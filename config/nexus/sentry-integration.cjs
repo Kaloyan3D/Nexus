@@ -89,14 +89,21 @@ function createFoundationNovaFacade({ core, api, principal, workspace, checks = 
     return at && at.candidate ? { candidateId: at.candidate.candidateId, snapshotDigest: at.candidate.identity.snapshotDigest, manifestDigest: at.candidate.manifestDigest || null } : null
   }
   return Object.freeze({
-    async runRepairTask({ brief, budget, timeMs, key, onTask }) {
+    async runRepairTask({ brief, budget, timeMs, key, onTask, originTaskId }) {
       const s = await api.novaSubmit(principal, { idempotencyKey: key, workspace, prompt: brief.text, budget })
       if (!s.ok) return { status: classify(s), reason: 'submit:' + codeOf(s) + ':' + msgOf(s).slice(0, 100) }
       const taskId = s.data.taskId
       onTask({ taskId })
+      // A repair belongs to the execution it repairs: its models, efforts and caps are the ORIGINAL task's, recorded before it is routed.
+      let revision = s.data.revision
+      if (originTaskId && originTaskId !== taskId && typeof core.nova.inheritRolePins === 'function') {
+        const pinned = core.nova.inheritRolePins(taskId, originTaskId)
+        if (!pinned.ok) return { status: 'failed', reason: 'role-pin:' + String(pinned.code || (pinned.error && pinned.error.code) || 'refused'), taskId }
+        if (pinned.data && pinned.data.revision) revision = pinned.data.revision
+      }
       let timer
       const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timedOut: true }), timeMs) })
-      const run = await Promise.race([api.novaRun(principal, { taskId, expectedRevision: s.data.revision }), timeout]).finally(() => clearTimeout(timer))
+      const run = await Promise.race([api.novaRun(principal, { taskId, expectedRevision: revision }), timeout]).finally(() => clearTimeout(timer))
       if (run.timedOut) { const st = await statusOf(taskId); if (st) await api.novaCancel(principal, { taskId, expectedRevision: st.revision }).catch(() => {}); return { status: 'failed', reason: 'time-limit', taskId } }
       if (!run.ok) return { status: classify(run), reason: 'run:' + codeOf(run) + ':' + msgOf(run).slice(0, 100), taskId }
       const ver = await api.novaVerify(principal, { taskId, expectedRevision: run.data.revision, checks, ...(review ? { review } : {}) })

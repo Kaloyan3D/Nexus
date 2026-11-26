@@ -30,13 +30,14 @@ $planes = @(
     @{ Name = 'aih-engineering'; Profile = 'engineering' },
     @{ Name = 'aih-deepseek';    Profile = 'deepseek' },
     @{ Name = 'aih-muse';        Profile = 'muse' },
+    @{ Name = 'aih-nova-worker'; Profile = 'nova' },
     @{ Name = '.nexus-host';     Profile = 'host' }
 )
 
 # The source checkout is the only closure-manifest authority. Installed trees
 # consume the manifests that setup staged; a source tree re-prepares them.
 if (Test-Path -LiteralPath (Join-Path $InstallRoot '.git')) {
-    foreach ($closureProfile in @('', 'engineering', 'deepseek', 'host')) {
+    foreach ($closureProfile in @('', 'engineering', 'deepseek', 'nova', 'host')) {
         $arguments = @($closureTool, 'prepare', $InstallRoot, $InstallRoot)
         if ($closureProfile) { $arguments += $closureProfile }
         & $layout.Node @arguments | Out-Null

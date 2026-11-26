@@ -97,10 +97,12 @@ window.__ModuleLoader__.load({
       };
     }
 
-    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It is not a chat agent preset:
-    // choosing it never changes the session's preset. It binds the BLANK conversation to the Controller on the host (@nexus/nova-chat), after which every message
+    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It has its OWN agent preset,
+    // so no Engineering plane runs in a Nova conversation: choosing it binds the BLANK conversation to the Controller on the host (@nexus/nova-chat) and puts the
+    // conversation on that preset, after which every message
     // sent through the ordinary composer starts a Controller-owned lifecycle in that same conversation. The binding lives on the host; this is only its switch.
     const NEXUS_NOVA_OPTION = "__nexus-nova";
+    const NOVA_PRESET = "aih-nova-worker";   // never a saved default and never one of the Engineering modes
     const NOVA_CONVERSATION_ROUTE = "/nexus/nova-chat/conversation";
     async function novaConversationRequest(sessionId, enabled) {
       const response = enabled === undefined
@@ -130,7 +132,7 @@ window.__ModuleLoader__.load({
       const novaLookups = new Set();
 
       function shownMode(session) {
-        if (session !== void 0 && novaSessions.get(session.id) === true) return NEXUS_NOVA_OPTION;
+        if (session !== void 0 && (novaSessions.get(session.id) === true || presetOf(session) === NOVA_PRESET)) return NEXUS_NOVA_OPTION;
         return session === void 0 ? fallback : displayedPreset(session, fallback);
       }
 
@@ -224,7 +226,7 @@ window.__ModuleLoader__.load({
           // preferences resolve to the mode id itself (no behavior change),
           // and a non-blank session is never reconfigured here (the engine
           // applies from the next session; the profile seat says so).
-          if (!engineAutoApplyFailed && session !== void 0 && session.blank && current && SUPPORTED_MODES.has(current)) {
+          if (!engineAutoApplyFailed && session !== void 0 && session.blank && current && SUPPORTED_MODES.has(current) && presetOf(session) !== NOVA_PRESET) {
             const effectiveId = resolveEnginePreset(engineState, knownPresetIds, current);
             if (presetOf(session) !== effectiveId) {
               staged = current;
@@ -250,6 +252,15 @@ window.__ModuleLoader__.load({
           try {
             await novaRequest(session.id, true);
             novaSessions.set(session.id, true);
+            if (knownPresetIds.has(NOVA_PRESET) && presetOf(session) !== NOVA_PRESET) {
+              const result = await remote.agentPresets.select(session.id, NOVA_PRESET);
+              if (!result.ok) {
+                // all or nothing: a conversation never stays bound to Nova while an Engineering plane still runs in it
+                await novaRequest(session.id, false);
+                novaSessions.set(session.id, false);
+                throw new Error(result.error.message || "Failed to apply Nexus Nova.");
+              }
+            }
             staged = void 0;
             store.patch({ current: id, busy: false, error: null });
           } catch (error) {
@@ -282,7 +293,7 @@ window.__ModuleLoader__.load({
         applying = true;
         store.patch({ busy: true, error: null });
         try {
-          if (novaSessions.get(session.id) === true) {
+          if (novaSessions.get(session.id) === true || presetOf(session) === NOVA_PRESET) {
             // leaving Nova on a still-blank Session: the host removes the binding before the preset is applied
             await novaRequest(session.id, false);
             novaSessions.set(session.id, false);

@@ -50,14 +50,16 @@ function arriveAt(name) {
 const LIVE = process.env.NOVA_DEV_LIVE === '1'   // real provider: the scripted listener is NOT installed
 if (!LIVE) ctx.on('llm/stream', function scripted(options) {
   const sessionId = String(options.sessionId || 'none')
-  if (options.purpose) { llm.auxiliary += 1; return (async function* title() { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'Title' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Title' } }; yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  if (options.purpose) { llm.auxiliary += 1; (llm.auxiliaryRoutes = llm.auxiliaryRoutes || []).push({ sessionId, purpose: options.purpose, provider: options.provider, model: options.model, effort: options.reasoningEffort }); return (async function* title() { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'Title' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Title' } }; yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
   llm.conversation[sessionId] = (llm.conversation[sessionId] || 0) + 1
   const n = llm.conversation[sessionId]
   const messages = Array.isArray(options.messages) ? options.messages : []
-  ;(llm.observed[sessionId] = llm.observed[sessionId] || []).push({ n, provider: options.provider, model: options.model, effort: options.reasoningEffort, messages: messages.length, toolResults: messages.filter((m) => m && m.role === 'tool').length })
+  ;(llm.observed[sessionId] = llm.observed[sessionId] || []).push({ n, provider: options.provider, model: options.model, effort: options.reasoningEffort, maxTokens: options.maxTokens, tools: (options.tools || []).map((t) => t.name).sort(), system: JSON.stringify([options.system || null, messages.filter((m) => m && m.role === 'system').map((m) => m.content)]).slice(0, 4000), messages: messages.length, toolResults: messages.filter((m) => m && m.role === 'tool').length })
   const step = (llm.scripts[sessionId] || [])[n - 1] || { text: 'Scripted reply.', usage: { inputTokens: 5, outputTokens: 5 } }
   return (async function* reply() {
     if (step.barrier) await arriveAt(step.barrier)
+    // hold this reply until the test creates the file (used to change host state while a turn is in flight)
+    if (step.waitForFile) for (let i = 0; i < 1200 && !fs.existsSync(step.waitForFile); i += 1) await sleep(50)
     if (step.delayMs) await sleep(step.delayMs)
     if (step.fail) { yield { type: 'finish', reason: { kind: 'error', failure: { code: step.fail, message: step.fail + ' (scripted)' } } }; return }
     if (step.tool) {
@@ -74,7 +76,7 @@ if (!LIVE) ctx.on('llm/stream', function scripted(options) {
     if (step.usage !== null) yield { type: 'usage', usage: step.usage || { inputTokens: 5, outputTokens: 5 } }
     yield { type: 'finish', reason: { kind: 'stop' } }
   })()
-}, { prepend: true })
+})   // NOT prepended: this stands where the PROVIDER stands, inside every transport guard of the host (Routing-Integrity, the Nova checks)
 
 const core = ctx.get('nexusController')
 for (let i = 0; i < 600 && core && core.ownership.state === 'not-acquired'; i += 1) await sleep(10)
@@ -157,6 +159,8 @@ async function inspectSession(sessionId) {
     turnEnds: events.filter((e) => e.type === 'turn/end').map((e) => e.data && e.data.reason && e.data.reason.kind),
     toolCalls: events.filter((e) => e.type === 'assistant/message').flatMap((e) => ((e.data.message && e.data.message.content) || []).filter((b) => b.type === 'tool-call').map((b) => b.name)),
     toolResults: events.filter((e) => e.type === 'tool/result').length,
+    userInputs: events.filter((e) => e.type === 'user/message' && e.data && e.data.source && e.data.source.kind === 'user').length,
+    turnErrors: events.filter((e) => e.type === 'turn/end' && e.data && e.data.reason && e.data.reason.error).map((e) => String(e.data.reason.error.message || '').slice(0, 300)),
     toolResultBodies: events.filter((e) => e.type === 'tool/result').map((e) => JSON.stringify(e.data).slice(0, 1600)),
     usages: events.filter((e) => e.type === 'assistant/message').map((e) => e.data.usage || null),
     modelSelections: events.filter((e) => e.type === 'model/selection').map((e) => e.data && (e.data.provider + '/' + e.data.model)),
@@ -200,7 +204,7 @@ async function handle(msg) {
         config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy && typeof msg.reviewerPolicy === 'object' ? { reviewerPolicy: msg.reviewerPolicy } : {}) }
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
-      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model, reasoningEffort: msg.reasoningEffort || 'medium', maxOutputTokens: msg.workerMaxOutputTokens || 32768 }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
       emv2.simple = simple
       emv2.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       detach = simple.attach(ctx)
@@ -409,6 +413,10 @@ async function handle(msg) {
     case 'cancelSession': { ctx.get('sessionController').cancel({ sessionId: msg.sessionId }); return { cancelled: true } }
     case 'shellStatus': return { available: simple.shellAvailable() }
     case 'unbind': simple.unbindSession(msg.sessionId); return { ok: true }
+    case 'auxiliary': return { requests: (llm.auxiliaryRoutes || []).filter((r) => !msg.sessionId || r.sessionId === msg.sessionId) }
+    case 'conversationCalls': return { count: llm.conversation[msg.sessionId] || 0, observed: llm.observed[msg.sessionId] || [] }
+    // another party writes the session's model selection behind the Controller's back
+    case 'tamper': { ctx.get('agents').get(msg.sessionId).model.select(msg.selection); return { ok: true } }
     default: return { error: 'unknown op' }
   }
 }

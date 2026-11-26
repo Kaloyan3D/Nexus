@@ -17,7 +17,7 @@ try {
   fs.mkdirSync(path.join(area,'runtime/node/bin'),{recursive:true});
   fs.symlinkSync(process.execPath,path.join(area,'runtime/node/bin/node'));
   fs.symlinkSync(process.env.AIH_HOST_APP || '/home/kaloyan/.local/share/nexus/app',path.join(area,'app'),'dir');
-  for(const profile of ['muse','controller','engineering','deepseek']) {
+  for(const profile of ['muse','controller','engineering','deepseek','nova']) {
     const rows=prepare(source,area,{profile});
     check(rows.some(row=>row.name==='ContextDurableMutationPolicyV2.cjs') && rows.every(row=>!row.name.includes('ResearchRunner')),profile+' installed closure contains fixed guard and no research helper');
   }
