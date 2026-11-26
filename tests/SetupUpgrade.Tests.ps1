@@ -180,7 +180,7 @@ if ($modeInstallerCode.Contains('.Replace(') -or $modeInstallerCode.Contains('ds
 if ($modeInstaller -match '(?im)^\s*\$host\s*=') {
     throw 'FAIL: Install-NexusUi.ps1 shadows the read-only PowerShell $Host automatic variable.'
 }
-foreach ($uiPlugin in @('ui/nexus-mode-selector', 'ui/nexus-controller', 'ui/nexus-ui')) {
+foreach ($uiPlugin in @('ui/nexus-mode-selector', 'ui/nexus-controller', 'ui/nexus-ui', 'ui/nexus-nova-chat')) {
     if (-not $modeInstaller.Contains($uiPlugin)) { throw "FAIL: Install-NexusUi.ps1 no longer installs the Nexus-owned plugin from $uiPlugin." }
 }
 

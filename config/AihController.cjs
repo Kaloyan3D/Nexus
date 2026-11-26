@@ -3385,6 +3385,9 @@ function apply(ctx) {
         log({ event: 'session-held-step-refused', sessionId: session.id, reason: heldHistory.reason, gate: 'bridge' })
         return { kind: 'reject' }
       }
+      // A Nexus Nova conversation never runs this plane: the host claims its input for the Controller-owned lifecycle and rejects the step further down the chain.
+      // No engineering task, attempt, notice or workspace ledger is created for it.
+      if (typeof turnController.isNovaConversation === 'function' && turnController.isNovaConversation(session.id)) return next()
       // P2-A: Nexus-managed sessions (registered by the future shared task API)
       // are refused while managed admission is disabled; ordinary sessions pass.
       // P2-B2B: the same idempotent admission ticket as the host gate (either

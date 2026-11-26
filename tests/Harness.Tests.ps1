@@ -545,7 +545,7 @@ try {
     $sentinelHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureApp 'client.js')).Hash
 
     & (Join-Path $fixture 'scripts/Install-NexusUi.ps1') -InstallRoot $fixture -SourceRoot $fixture
-    foreach ($plugin in @('ui-brand', 'controller', 'mode-selector')) {
+    foreach ($plugin in @('ui-brand', 'controller', 'mode-selector', 'nova-chat')) {
         Assert-Aih (Test-Path -LiteralPath (Join-Path $fixture "data/profiles/node_modules/@nexus/$plugin/package.json")) "fixture: @nexus/$plugin installed into the profile module fallback"
     }
     Assert-Aih ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureApp 'client.js')).Hash -eq $sentinelHash) 'fixture: the installer never touches upstream bundles'

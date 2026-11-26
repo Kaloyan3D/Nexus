@@ -97,7 +97,21 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function createModeController(scope) {
+    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It is not a chat agent preset:
+    // choosing it never changes the session's preset. It binds the BLANK conversation to the Controller on the host (@nexus/nova-chat), after which every message
+    // sent through the ordinary composer starts a Controller-owned lifecycle in that same conversation. The binding lives on the host; this is only its switch.
+    const NEXUS_NOVA_OPTION = "__nexus-nova";
+    const NOVA_CONVERSATION_ROUTE = "/nexus/nova-chat/conversation";
+    async function novaConversationRequest(sessionId, enabled) {
+      const response = enabled === undefined
+        ? await fetch(NOVA_CONVERSATION_ROUTE + "?sessionId=" + encodeURIComponent(sessionId), { credentials: "same-origin" })
+        : await fetch(NOVA_CONVERSATION_ROUTE, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId, enabled }) });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body || !body.ok) throw new Error((body && (body.message || body.error)) || "Nexus Nova is unavailable (" + response.status + ").");
+      return body.data;
+    }
+
+    function createModeController(scope, novaRequest = novaConversationRequest) {
       // DSH 0.2.x: unary RPC and events both live on `ctx.remote` (`remote.<namespace>.<method>`).
       const remote = scope.remote;
       const store = createModeStore({ options: [], current: "", busy: false, error: null });
@@ -112,6 +126,23 @@ window.__ModuleLoader__.load({
       let stopEngineState = null;
       let knownPresetIds = new Set();
       let engineAutoApplyFailed = false;
+      const novaSessions = new Map();      // sessionId -> bound to Nexus Nova (as the host answered)
+      const novaLookups = new Set();
+
+      function shownMode(session) {
+        if (session !== void 0 && novaSessions.get(session.id) === true) return NEXUS_NOVA_OPTION;
+        return session === void 0 ? fallback : displayedPreset(session, fallback);
+      }
+
+      // the host is asked once per session; a host without the integration simply has no Nova conversations
+      function lookupNova(session) {
+        if (session === void 0 || novaSessions.has(session.id) || novaLookups.has(session.id)) return;
+        novaLookups.add(session.id);
+        Promise.resolve(novaRequest(session.id)).then((data) => {
+          novaSessions.set(session.id, Boolean(data && data.nova));
+          if (!disposed && staged === void 0) void applyStaged();
+        }).catch(() => {}).finally(() => novaLookups.delete(session.id));
+      }
 
       async function load() {
         try {
@@ -129,9 +160,10 @@ window.__ModuleLoader__.load({
         const defaultPreset = presets.find((preset) => SUPPORTED_MODES.has(preset.id) && preset.isDefault && preset.broken === void 0);
         fallback = defaultPreset ? defaultPreset.id : options[0] ? options[0].id : "";
         const session = currentSession(scope);
+        lookupNova(session);
         store.patch({
           options,
-          current: staged !== void 0 ? staged : session === void 0 ? fallback : displayedPreset(session, fallback),
+          current: staged !== void 0 ? staged : shownMode(session),
           error: options.length === 0 ? "Nexus modes are not installed." : null
         });
         } catch (error) {
@@ -182,7 +214,8 @@ window.__ModuleLoader__.load({
         const id = staged;
         if (id === void 0) {
           const session = currentSession(scope);
-          const current = session === void 0 ? fallback : displayedPreset(session, fallback);
+          lookupNova(session);
+          const current = shownMode(session);
           if (current && current !== store.getSnapshot().current) store.patch({ current });
           // Phase M3: engine-derived plane auto-application. The preferred
           // profile's engine decides the agent plane for every NEW (blank)
@@ -202,6 +235,31 @@ window.__ModuleLoader__.load({
         }
         const session = currentSession(scope);
         if (session === void 0) return;
+
+        if (id === NEXUS_NOVA_OPTION) {
+          // like a preset, Nova is applied only to a blank Session: the stage waits while an older conversation is on screen
+          if (!session.blank) {
+            if (novaSessions.get(session.id) === true) {
+              staged = void 0;
+              store.patch({ current: id, busy: false, error: null });
+            }
+            return;
+          }
+          applying = true;
+          store.patch({ busy: true, error: null });
+          try {
+            await novaRequest(session.id, true);
+            novaSessions.set(session.id, true);
+            staged = void 0;
+            store.patch({ current: id, busy: false, error: null });
+          } catch (error) {
+            staged = void 0;
+            if (!disposed) store.patch({ busy: false, current: shownMode(currentSession(scope)), error: error instanceof Error ? error.message : String(error) });
+          } finally {
+            applying = false;
+          }
+          return;
+        }
 
         // Permanent replacement for the old upstream monkey patch: choosing a
         // mode while an older running Session is still current keeps the stage
@@ -224,6 +282,11 @@ window.__ModuleLoader__.load({
         applying = true;
         store.patch({ busy: true, error: null });
         try {
+          if (novaSessions.get(session.id) === true) {
+            // leaving Nova on a still-blank Session: the host removes the binding before the preset is applied
+            await novaRequest(session.id, false);
+            novaSessions.set(session.id, false);
+          }
           if (presetOf(session) !== effectiveId) {
             const result = await remote.agentPresets.select(session.id, effectiveId);
             if (!result.ok) throw new Error(result.error.message || "Failed to apply the Nexus mode.");
@@ -240,7 +303,7 @@ window.__ModuleLoader__.load({
             const actual = currentSession(scope);
             store.patch({
               busy: false,
-              current: actual === void 0 ? fallback : displayedPreset(actual, fallback),
+              current: shownMode(actual),
               error: error instanceof Error ? error.message : String(error)
             });
           }
@@ -250,7 +313,7 @@ window.__ModuleLoader__.load({
       }
 
       async function select(id) {
-        if (!SUPPORTED_MODES.has(id) || store.getSnapshot().busy) return;
+        if (!(SUPPORTED_MODES.has(id) || id === NEXUS_NOVA_OPTION) || store.getSnapshot().busy) return;
         staged = id;
         store.patch({ current: id, error: null });
         await applyStaged();
@@ -294,10 +357,6 @@ window.__ModuleLoader__.load({
       };
     }
 
-    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It is not a chat agent preset, so
-    // choosing it never changes the session's preset: it opens the Nexus Nova execution page of this same host (same admission, same Task API). Whether the host has
-    // enabled Nova is read from the shared task route (`hello`); a host without it still opens the page, which then states precisely why nothing can be submitted.
-    const NEXUS_NOVA_OPTION = "__nexus-nova";
     function useNovaAvailability() {
       const [availability, setAvailability] = react.useState("unknown");
       react.useEffect(() => {
@@ -330,7 +389,6 @@ window.__ModuleLoader__.load({
             disabled: state.busy || state.options.length === 0,
             title: state.error || "Choose the Nexus mode for the next session",
             onChange: (event) => {
-              if (event.target.value === NEXUS_NOVA_OPTION) { event.target.value = state.current; window.location.assign("/nexus/nova#/"); return; }
               void select(event.target.value);
             },
             style: {
@@ -351,7 +409,7 @@ window.__ModuleLoader__.load({
               children: option.name
             }, option.id)), react_jsx_runtime.jsx("option", {
               value: NEXUS_NOVA_OPTION,
-              title: "Opens the Nexus Nova execution page: one mode; the Controller selects Simple, Complex or Parallel automatically and shows why.",
+              title: "Send your request in this conversation: the Controller selects Simple, Complex or Parallel automatically, shows why, and runs Sentry verification here.",
               children: novaAvailability === "disabled" ? "Nexus Nova (not enabled on this host)" : "Nexus Nova (automatic strategy)"
             }, NEXUS_NOVA_OPTION)]
           }),
@@ -504,6 +562,7 @@ window.__ModuleLoader__.load({
     exports.sameSelection = sameSelection;
     exports.resolveEnginePreset = resolveEnginePreset;
     exports.createModeController = createModeController;
+    exports.NEXUS_NOVA_OPTION = NEXUS_NOVA_OPTION;
     return module.exports;
   }
 });

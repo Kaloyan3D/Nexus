@@ -154,6 +154,8 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     },
     async prepare() {},
     async prompt(r) {
+      // declared BEFORE it is sent: the native chat guard drops every other input a worker session receives
+      if (core && typeof core.authorizeWorkerPrompt === 'function') core.authorizeWorkerPrompt(r.sessionId, r.requestId)
       const prior = turnEnds.get(r.sessionId); if (prior && prior.done) armTurn(r.sessionId)
       await service('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
     },

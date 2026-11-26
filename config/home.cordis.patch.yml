@@ -11,6 +11,8 @@
       name: '@nexus/controller'
     - id: nexus-mode-selector
       name: '@nexus/mode-selector'
+    - id: nexus-nova-chat
+      name: '@nexus/nova-chat'
     - id: subagent-codex
       name: '@deepseek-ai/dsh-subagent-codex'
       disabled: !!js process.env.AIH_ENABLE_CODEX_SUBAGENT !== '1'

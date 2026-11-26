@@ -507,6 +507,8 @@ function createControllerCore(options = {}) {
     if (novaService && ownership.state === 'held' && !previouslyHeld) novaService.ensure()
   }
 
+  const workerPrompts = new Set()
+  let conversationAdapter = null
   const service = {
     contractMajor: CONTROLLER_CONTRACT_MAJOR,
     build: CONTROLLER_BUILD,
@@ -577,6 +579,25 @@ function createControllerCore(options = {}) {
       lifecycleSlot.manager = manager
     },
     get lifecycle() { return lifecycleSlot.manager },
+    /** The trusted Nova composition declares every prompt its drivers are about to send into a worker session; a worker session runs nothing else. */
+    authorizeWorkerPrompt(sessionId, requestId) {
+      if (typeof sessionId !== 'string' || typeof requestId !== 'string' || !sessionId || !requestId) return
+      workerPrompts.add(sessionId + '\n' + requestId)
+    },
+    isWorkerPromptAuthorized(sessionId, requestId) { return workerPrompts.has(sessionId + '\n' + requestId) },
+    /**
+     * The native DSH conversation adapter (nova-conversation.cjs). The @nexus/nova-chat host plugin supplies the pinned DSH functions it needs and mounts its hooks;
+     * the adapter reads and starts lifecycles ONLY through this core's Task API.
+     */
+    createConversationAdapter({ dsh, getSession }) {
+      conversationAdapter = require('./nova-conversation.cjs').createNovaConversations({
+        core: service, principal: taskApiModule.localOwnerPrincipal('gui'), dsh, getSession,
+        isWorkerPromptAuthorized: (sessionId, requestId) => service.isWorkerPromptAuthorized(sessionId, requestId), log,
+      })
+      return conversationAdapter
+    },
+    /** True only while the adapter that claims (and rejects) the conversation's steps exists on this host. */
+    isNovaConversation(sessionId) { return Boolean(conversationAdapter && conversationAdapter.view(sessionId).nova) },
     get managedGates() { return { hook: gates.hook, policyInstalled: gates.policyInstalled, fetchGuardInstalled: gates.fetchGuardInstalled, brokerInstalled: gates.brokerInstalled, routeGuards: gates.routeGuards.size, workspaceGuardInstalled: gates.workspaceGuardInstalled, dshServicesReady: gates.dshServicesReady } },
   }
   // N04: the Nova Foundation exists only when the TRUSTED host enables it in code
