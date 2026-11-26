@@ -104,7 +104,11 @@ async function main() {
     bare.bindSession({ sessionId: 'bare-1', taskId: s.taskId, agentId: 'engineer-1', workspaceRoot: fs.realpathSync(b.d.workspace) })
     assert.equal(await bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm' }, () => 'sent'), 'sent')
     await assert.rejects(bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm', reasoningEffort: 'xhigh' }, () => 'sent'), /ROUTE_NOT_AUTHORIZED/)
-    assert.equal(await send({ ...exact, purpose: 'session-title', model: 'other' }), 'sent', 'DSH auxiliary calls are not task requests')
+    // DSH's auxiliary calls choose their own effort and cap, but only ever on the authorized provider and model
+    for (const purpose of ['session-title', 'compaction']) {
+      assert.equal(await send({ ...exact, purpose, reasoningEffort: 'minimal', maxTokens: 4096 }), 'sent', purpose + ' on the worker route')
+      for (const wrong of [{ provider: 'q' }, { model: 'other' }]) await assert.rejects(send({ ...exact, purpose, ...wrong }), /ROUTE_NOT_AUTHORIZED/, purpose + ' ' + JSON.stringify(wrong))
+    }
     assert.equal(await send({ ...exact, sessionId: 'someone-else', model: 'other' }), 'sent', 'other sessions are untouched')
     pass('the adapter is the only source of a bound session\'s target: recorded durably before the session, admission refuses another effort before provider contact, and the transport check refuses any other provider, model or effort')
   }

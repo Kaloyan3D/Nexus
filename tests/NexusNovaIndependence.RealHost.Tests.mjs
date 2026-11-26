@@ -103,7 +103,7 @@ async function ownerClient(ready) {
   }
 }
 
-const waitFor = async (fn, label, timeoutMs = 90000) => {
+const waitFor = async (fn, label, timeoutMs = 240000) => {
   const deadline = Date.now() + timeoutMs
   for (;;) { const value = await fn(); if (value) return value; if (Date.now() > deadline) throw new Error('timeout: ' + label); await new Promise((r) => setTimeout(r, 200)) }
 }
@@ -118,7 +118,7 @@ const BAD = 'exports.add = (a, b) => a - b\n'; const GOOD = 'exports.add = (a, b
 let host = startHost()
 let exitCode = 0
 let msgId = 0
-const ask = async (message) => { const id = ++msgId; host.send(JSON.stringify({ ...message, id })); const r = await host.next((m) => m.type === 'result' && m.id === id, 120000); return r.result }
+const ask = async (message) => { const id = ++msgId; host.send(JSON.stringify({ ...message, id })); const r = await host.next((m) => m.type === 'result' && m.id === id, 360000); return r.result }
 try {
   const ready = await host.next((m) => m.type === 'ready', 120000)
   assert.equal(ready.ownership, 'held')
@@ -150,7 +150,7 @@ try {
   for (const [p, preset] of PROBES) baseline.push(await engineeringProbe(p, preset))
   assert.ok(baseline.every((b) => b.ends.join() === 'completed'), JSON.stringify(baseline))
 
-  assert.equal((await ask({ op: 'configure', provider: WORKER.provider, model: WORKER.model, reasoningEffort: WORKER.reasoningEffort, workerMaxOutputTokens: WORKER.maxOutputTokens, real: true, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
+  assert.equal((await ask({ op: 'configure', provider: WORKER.provider, model: WORKER.model, reasoningEffort: WORKER.reasoningEffort, workerMaxOutputTokens: WORKER.maxOutputTokens, real: true, sessionTimeoutMs: 300000, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
 
   const runNova = async (key, steps) => {
     fs.writeFileSync(path.join(novaWorkspace, 'add.js'), BAD)
@@ -226,18 +226,46 @@ try {
   {
     await selectProfile(shipped[0])
     const alt = { provider: 'zai-direct', model: 'glm-5.3-flash', reasoningEffort: 'high', maxOutputTokens: 4000 }   // TEST routing: production nova-models.json does not make this model worker-eligible
-    assert.equal((await ask({ op: 'configure', ...{ provider: alt.provider, model: alt.model, reasoningEffort: alt.reasoningEffort, workerMaxOutputTokens: alt.maxOutputTokens }, real: true, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
+    assert.equal((await ask({ op: 'configure', ...{ provider: alt.provider, model: alt.model, reasoningEffort: alt.reasoningEffort, workerMaxOutputTokens: alt.maxOutputTokens }, real: true, sessionTimeoutMs: 300000, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
     const r = await runNova('modular')
     assert.ok(!r.run.error, JSON.stringify(r.run.error)); assert.deepEqual(r.seen.turnEnds, ['completed'], JSON.stringify(r.seen.turnErrors))
     assert.deepEqual([...new Set(r.seen.observed.map(shape))], [[alt.provider + '/' + alt.model, alt.reasoningEffort, alt.maxOutputTokens].join('|')])
     assert.deepEqual(r.seen.observed[0].tools, evidence.novaTools, 'same preset, same tools'); assert.equal(fs.readFileSync(path.join(novaWorkspace, 'add.js'), 'utf8'), GOOD)
     // the DSH contract: a model the provider route does not declare to DSH is refused by DSH itself, before any request
-    assert.equal((await ask({ op: 'configure', provider: 'opencode-go', model: 'fixture-undeclared-model', reasoningEffort: 'medium', real: true, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
+    assert.equal((await ask({ op: 'configure', provider: 'opencode-go', model: 'fixture-undeclared-model', reasoningEffort: 'medium', real: true, sessionTimeoutMs: 300000, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
     const u = await runNova('undeclared', [{ text: 'never' }])
     assert.equal(u.seen.llmCalls, 0, 'DSH sends nothing for an undeclared model'); assert.notDeepEqual(u.seen.turnEnds, ['completed'])
     evidence.undeclaredModel = { turnEnds: u.seen.turnEnds, errors: u.seen.turnErrors, run: u.run.error ? u.run.error.code : null }
     console.log('DIAG undeclared model: ' + JSON.stringify(evidence.undeclaredModel))
     pass('another tool-capable model (' + alt.provider + '/' + alt.model + ') runs the same Nova preset by role configuration alone; a model DSH does not have declared for the provider route is refused by DSH before any request')
+  }
+
+  // 6. DSH's own auxiliary requests inside a Nova worker: compaction really runs, and no auxiliary call may use another provider or model
+  {
+    assert.equal((await ask({ op: 'configure', provider: WORKER.provider, model: WORKER.model, reasoningEffort: WORKER.reasoningEffort, workerMaxOutputTokens: WORKER.maxOutputTokens, real: true, sessionTimeoutMs: 300000, dshWorkspaceId: novaWorkspaceId, inputBound: 4000, outputBound: 2000 })).ready, true)
+    fs.writeFileSync(path.join(novaWorkspace, 'add.js'), BAD)
+    // a worker session bound by the Controller's adapter; it stays bound after its turn, so DSH can compact it while the binding stands
+    const t = await ask({ op: 'newTask', key: 'compaction', workspace: novaWorkspace, prompt: 'Fix add.', budget: { engineerRequests: 6, engineerTokens: 120000 } }); assert.ok(t.taskId, JSON.stringify(t))
+    const sessionId = await mk('aih-nova-worker')
+    assert.equal((await ask({ op: 'bind', sessionId, taskId: t.taskId, workspace: novaWorkspace })).bound, true)
+    await ask({ op: 'script', sessionId, steps: [{ tool: { name: 'read', args: { file_path: path.join(novaWorkspace, 'add.js') } } }, { tool: { name: 'working_directory', args: {} } }, { text: 'Inspected add.js. '.repeat(200) }] })
+    await send(sessionId, 'Inspect add.js. ' + 'Keep the public behaviour of add unchanged. '.repeat(300)); const ran = await turnEnd(sessionId)
+    assert.deepEqual(ran.turnEnds, ['completed'], JSON.stringify(ran.turnErrors))
+    const compacted = await ask({ op: 'compact', sessionId })
+    await waitFor(async () => (await ask({ op: 'auxiliary', sessionId })).requests.some((x) => x.purpose === 'compaction'), 'DSH compaction sends its summary request: ' + JSON.stringify(compacted))
+    // while the worker is bound: an auxiliary call on any other provider or model is refused before the provider
+    const foreign = []
+    for (const [purpose, provider, model] of [['compaction', 'zai-direct', 'glm-5.3-flash'], ['session-title', 'flash-max-direct', 'deepseek-v4-flash'], ['compaction', WORKER.provider, 'fixture-other-model']]) foreign.push(await ask({ op: 'auxCall', sessionId, purpose, provider, model }))
+    const own = await ask({ op: 'auxCall', sessionId, purpose: 'session-title', provider: WORKER.provider, model: WORKER.model })
+    const mine = (await ask({ op: 'auxiliary', sessionId })).requests
+    const compaction = mine.filter((x) => x.purpose === 'compaction' && x.maxTokens !== 64)   // DSH's own, not the probes above (which asked for 64)
+    evidence.auxiliary = { requests: mine.map(({ sessionId: _, ...rest }) => rest), foreign, own, compactCommand: compacted }
+    console.log('DIAG auxiliary: ' + JSON.stringify(evidence.auxiliary))
+    assert.ok(compaction.length >= 1, 'DSH compaction really ran for the bound worker: ' + JSON.stringify(mine))
+    assert.ok(mine.every((x) => x.provider === WORKER.provider && x.model === WORKER.model), 'nothing but the worker route reached the provider position: ' + JSON.stringify(mine))
+    assert.ok(foreign.every((f) => f.sent === false && /ROUTE_NOT_AUTHORIZED/.test(f.error || '')), 'foreign auxiliary routes are refused: ' + JSON.stringify(foreign))
+    assert.equal(own.sent, true, JSON.stringify(own))
+    pass('DSH auxiliary requests in a bound Nova worker: its own compaction (' + compaction.map((c) => 'effort=' + c.effort + ' max=' + c.maxTokens).join('; ') + ') and titles use only the worker provider and model; an auxiliary call on another provider or model is refused before the provider')
   }
 
   // 5. ordinary Engineering sessions behave exactly as before all of this Nova activity

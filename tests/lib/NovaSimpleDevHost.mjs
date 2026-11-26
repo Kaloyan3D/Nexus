@@ -50,7 +50,7 @@ function arriveAt(name) {
 const LIVE = process.env.NOVA_DEV_LIVE === '1'   // real provider: the scripted listener is NOT installed
 if (!LIVE) ctx.on('llm/stream', function scripted(options) {
   const sessionId = String(options.sessionId || 'none')
-  if (options.purpose) { llm.auxiliary += 1; (llm.auxiliaryRoutes = llm.auxiliaryRoutes || []).push({ sessionId, purpose: options.purpose, provider: options.provider, model: options.model, effort: options.reasoningEffort }); return (async function* title() { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'Title' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Title' } }; yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  if (options.purpose) { llm.auxiliary += 1; (llm.auxiliaryRoutes = llm.auxiliaryRoutes || []).push({ sessionId, purpose: options.purpose, provider: options.provider, model: options.model, effort: options.reasoningEffort, maxTokens: options.maxTokens }); return (async function* title() { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'Title' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Title' } }; yield { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
   llm.conversation[sessionId] = (llm.conversation[sessionId] || 0) + 1
   const n = llm.conversation[sessionId]
   const messages = Array.isArray(options.messages) ? options.messages : []
@@ -59,7 +59,7 @@ if (!LIVE) ctx.on('llm/stream', function scripted(options) {
   return (async function* reply() {
     if (step.barrier) await arriveAt(step.barrier)
     // hold this reply until the test creates the file (used to change host state while a turn is in flight)
-    if (step.waitForFile) for (let i = 0; i < 1200 && !fs.existsSync(step.waitForFile); i += 1) await sleep(50)
+    if (step.waitForFile) for (let i = 0; i < 4800 && !fs.existsSync(step.waitForFile); i += 1) await sleep(50)
     if (step.delayMs) await sleep(step.delayMs)
     if (step.fail) { yield { type: 'finish', reason: { kind: 'error', failure: { code: step.fail, message: step.fail + ' (scripted)' } } }; return }
     if (step.tool) {
@@ -415,6 +415,23 @@ async function handle(msg) {
     case 'unbind': simple.unbindSession(msg.sessionId); return { ok: true }
     case 'auxiliary': return { requests: (llm.auxiliaryRoutes || []).filter((r) => !msg.sessionId || r.sessionId === msg.sessionId) }
     case 'conversationCalls': return { count: llm.conversation[msg.sessionId] || 0, observed: llm.observed[msg.sessionId] || [] }
+    // an auxiliary call issued for a session the way DSH's own plugins issue one (ctx.llm.stream with a purpose)
+    case 'auxCall': {
+      try {
+        const chunks = []
+        for await (const chunk of ctx.get('llm').stream({ provider: msg.provider, model: msg.model, sessionId: msg.sessionId, purpose: msg.purpose, messages: [], maxTokens: 64 })) chunks.push(chunk.type)
+        const failed = chunks.includes('finish') ? null : 'no-finish'
+        return { sent: !failed, chunks: chunks.length }
+      } catch (error) { return { sent: false, error: String(error && error.message || error).slice(0, 300) } }
+    }
+    // DSH's OWN compaction of one idle session through its built-in `/compact` command (the preset's compaction service, same summarizer and routing)
+    case 'compact': {
+      try {
+        const agent = ctx.get('agents').get(msg.sessionId)
+        const result = await ctx.get('commands').execute(agent, '/compact', [], new AbortController().signal)
+        return { ran: Boolean(result), result: result && result.result }
+      } catch (error) { return { ran: false, error: String(error && error.message || error).slice(0, 300) } }
+    }
     // another party writes the session's model selection behind the Controller's back
     case 'tamper': { ctx.get('agents').get(msg.sessionId).model.select(msg.selection); return { ok: true } }
     default: return { error: 'unknown op' }

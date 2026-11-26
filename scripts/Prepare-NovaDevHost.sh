@@ -8,7 +8,8 @@
 #
 # Then:  <dest-dir>/start.sh   (starts the host; Nova stays OFF)
 #        <dest-dir>/start.sh --nova [clean|defect|speculative|tools]   (writes a fresh expiring SCRIPTED activation for THIS data root and starts with it)
-#        <dest-dir>/start.sh --nova-provider   (PROVIDER mode, owner-authorized paid inference: the worker and the reviewer use the real OpenCode Go route. The key is read BY NAME
+#        <dest-dir>/start.sh --nova-provider   (PROVIDER mode, owner-authorized paid inference: the worker and the reviewer use the real OpenCode Go route. Only opencode.ai is
+#                                               reachable. The key is read BY NAME
 #                                               (OPENCODE_API_KEY) from NOVA_DEV_KEY_ENV_FILE, default ~/Projects/Nexus/.env, handed to the host process only, never printed or written)
 #        <dest-dir>/start.sh --nova-real [clean|force-complex|force-parallel]   (REAL mode: as provider, plus the real classifier and the real Sentry runtime in Lima via a running tests/live/NovaSentryLimaBroker.mjs;
 #                                           NOVA_DEV_BROKER_DESCRIPTOR=<its descriptor file>)
@@ -64,7 +65,9 @@ elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ]; then
   [ -n "\$KEY" ] || { echo "no OPENCODE_API_KEY in \$KEYFILE: nothing started" >&2; exit 1; }
   "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=\$MODE \$EXTRA --scenario=\${2:-clean} --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json" OPENCODE_API_KEY="\$KEY"
-  unset NODE_USE_ENV_PROXY HTTPS_PROXY HTTP_PROXY NO_PROXY KEY
+  # paid modes reach ONLY OpenCode: every other outbound request of the host (DSH's own DeepSeek model listing included) stays on the dead proxy
+  export NO_PROXY=127.0.0.1,localhost,opencode.ai
+  unset KEY
   echo "Nova development activation: \$MODE mode (expires in 24 h)"
 else echo "Nova stays OFF (no activation)"; fi
 cd "\$ROOT/data"

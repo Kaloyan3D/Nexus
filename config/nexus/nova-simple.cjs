@@ -158,7 +158,7 @@ function createNovaSimple(options) {
   const byTask = new Map()      // taskId -> Set<sessionId> (one for Simple/Complex; one per worker identity for Parallel)
   const open = new Map()        // `${sessionId}:${turn}:${step}` -> { permit, attempt }
   const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
-  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
+  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, auxiliaryRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
 
   const ready = () => { const r = foundation.ensure(); if (!r.ok) throw new NovaSimpleError('HOST_NOT_READY', 'the Nova Foundation is not ready: ' + (r.message || r.code)); return r.data }
   const taskView = (parts, taskId) => parts.store.getTask(INTERNAL, taskId)
@@ -326,6 +326,14 @@ function createNovaSimple(options) {
     throw new NovaSimpleError('ROUTE_NOT_AUTHORIZED', 'the outgoing request (' + request.provider + '/' + request.model + ', effort ' + String(effort) + ', output cap ' + String(request.maxTokens) + ') is not the target the Nova Controller authorized; nothing was sent', { providerContacted: false })
   }
 
+  function assertAuxiliaryRoute(target, request) {
+    if (request.provider === target.provider && request.model === target.model) return
+    metrics.auxiliaryRefused += 1
+    metrics.lastRefusal = { code: 'ROUTE_NOT_AUTHORIZED', message: 'an auxiliary request named another route', at: new Date().toISOString() }
+    log({ event: 'nova-auxiliary-route-refused', sessionId: request.sessionId, purpose: String(request.purpose).slice(0, 40), route: String(request.provider + '/' + request.model).slice(0, 120) })
+    throw new NovaSimpleError('ROUTE_NOT_AUTHORIZED', 'the auxiliary ' + String(request.purpose).slice(0, 40) + ' request (' + request.provider + '/' + request.model + ') does not use the provider and model the Nova Controller authorized for this session; nothing was sent', { providerContacted: false })
+  }
+
   /** N01: a shell command is an external effect. Durable intent BEFORE dispatch; it is never replayed. */
   function beginShell(binding, exec, args) {
     const parts = ready()
@@ -383,11 +391,14 @@ function createNovaSimple(options) {
     }, { prepend: true }))
     // The worker plane (a preset scope) asks for the authorized target of a session; only the adapter that bound it answers.
     disposers.push(ctx.on(TARGET_EVENT, (sessionId, next) => targetOf(sessionId) || next(), { global: true, prepend: true }))
-    // LAST CHECK, at the transport: what is about to leave for a provider must be the authorized target. DSH's own auxiliary calls (title,
-    // compaction) carry a purpose, run no task step and are not admitted requests; everything else of a bound session must match exactly.
+    // LAST CHECK, at the transport: what is about to leave for a provider must be the authorized target. A task request must match it exactly.
+    // DSH's own auxiliary calls of the session (session title, compaction: they carry a `purpose`) run no task step and are not admitted
+    // requests; DSH chooses their effort and output cap, but they may use ONLY the authorized provider and model, so neither a plugin's
+    // configured summarization/title route nor the host's default model can substitute another one.
     disposers.push(ctx.on('llm/stream', (request, next) => {
-      const target = request && !request.purpose && typeof request.sessionId === 'string' ? targetOf(request.sessionId) : null
-      if (target) assertTransportTarget(target, request)
+      const target = request && typeof request.sessionId === 'string' ? targetOf(request.sessionId) : null
+      if (target && request.purpose) assertAuxiliaryRoute(target, request)
+      else if (target) assertTransportTarget(target, request)
       return next()
     }, { global: true, prepend: true }))
     disposers.push(ctx.on('agent/request-error', async (payload, next) => {
