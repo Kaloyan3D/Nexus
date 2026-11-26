@@ -1,5 +1,7 @@
 # Nexus Nova: Independence from Engineering Mode v1 and v2
 
+> **Follow-up:** real Sentry, the auxiliary requests and the missing Think summaries (§9) are covered in [the final integration qualification](NEXUS-NOVA-INDEPENDENCE-QUALIFICATION.md). It also records that Nova review is not given the task.
+
 Branch `work/nova-independence`, from the Model Registry audit commit `4c3064bb` (finding F9). Local commits only: nothing pushed, merged or enabled for production. Pinned DSH `0.2.2-rc.1`. Nova stays a **development activation**.
 
 ## 1. Result
