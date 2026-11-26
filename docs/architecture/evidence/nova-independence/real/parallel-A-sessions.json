@@ -1,0 +1,46 @@
+{
+ "nova_ca47fd29a79102f2daa88aa3ab3507d4": {
+  "requestConfigs": [
+   "opencode-go/muse-spark-1.3-contributor effort=medium max=32768"
+  ],
+  "auxRoutes": [
+   "opencode-go/muse-spark-1.3-contributor"
+  ],
+  "reasoningBlocks": 3,
+  "reasoningWithText": 0,
+  "preset": null
+ },
+ "nova_82cd59ca7c2c956fae17b203fa892d3d": {
+  "requestConfigs": [
+   "opencode-go/muse-spark-1.3-contributor effort=medium max=32768"
+  ],
+  "auxRoutes": [
+   "opencode-go/muse-spark-1.3-contributor"
+  ],
+  "reasoningBlocks": 5,
+  "reasoningWithText": 0,
+  "preset": null
+ },
+ "nova_c305f0242b6b7ddf0818f9a2c77f2816": {
+  "requestConfigs": [
+   "opencode-go/muse-spark-1.3-contributor effort=medium max=32768"
+  ],
+  "auxRoutes": [
+   "opencode-go/muse-spark-1.3-contributor"
+  ],
+  "reasoningBlocks": 3,
+  "reasoningWithText": 0,
+  "preset": null
+ },
+ "nova_e4f36c5e6bf4b0002d0bee0280c2ef8b": {
+  "requestConfigs": [
+   "opencode-go/muse-spark-1.3-contributor effort=medium max=32768"
+  ],
+  "auxRoutes": [
+   "opencode-go/muse-spark-1.3-contributor"
+  ],
+  "reasoningBlocks": 4,
+  "reasoningWithText": 0,
+  "preset": null
+ }
+}
