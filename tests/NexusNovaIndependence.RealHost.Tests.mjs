@@ -258,6 +258,14 @@ try {
     for (const [purpose, provider, model] of [['compaction', 'zai-direct', 'glm-5.3-flash'], ['session-title', 'flash-max-direct', 'deepseek-v4-flash'], ['compaction', WORKER.provider, 'fixture-other-model']]) foreign.push(await ask({ op: 'auxCall', sessionId, purpose, provider, model }))
     const own = await ask({ op: 'auxCall', sessionId, purpose: 'session-title', provider: WORKER.provider, model: WORKER.model })
     const mine = (await ask({ op: 'auxiliary', sessionId })).requests
+    // the native Nova conversation has this preset but is never bound to a task: no auxiliary call of it may leave, not even on the worker route
+    const parentLike = await mk('aih-nova-worker')
+    const unbound = []
+    for (const [provider, model] of [[WORKER.provider, WORKER.model], ['zai-direct', 'glm-5.3-flash']]) unbound.push(await ask({ op: 'auxCall', sessionId: parentLike, purpose: 'compaction', provider, model }))
+    assert.ok(unbound.every((f) => f.sent === false && /nova-session-not-bound/.test(f.error || '')), 'auxiliary calls of an unbound Nova conversation are refused: ' + JSON.stringify(unbound))
+    assert.deepEqual((await ask({ op: 'auxiliary', sessionId: parentLike })).requests, [], 'nothing of the unbound conversation reached the provider position')
+    evidence.unboundAuxiliary = unbound
+    pass('auxiliary calls of an unbound session on the Nova preset (the shape of the native Nova conversation) are refused on any route before the provider')
     const compaction = mine.filter((x) => x.purpose === 'compaction' && x.maxTokens !== 64)   // DSH's own, not the probes above (which asked for 64)
     evidence.auxiliary = { requests: mine.map(({ sessionId: _, ...rest }) => rest), foreign, own, compactCommand: compacted }
     console.log('DIAG auxiliary: ' + JSON.stringify(evidence.auxiliary))
