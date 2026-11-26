@@ -226,7 +226,7 @@ window.__ModuleLoader__.load({
           // preferences resolve to the mode id itself (no behavior change),
           // and a non-blank session is never reconfigured here (the engine
           // applies from the next session; the profile seat says so).
-          if (!engineAutoApplyFailed && session !== void 0 && session.blank && current && SUPPORTED_MODES.has(current) && presetOf(session) !== NOVA_PRESET) {
+          if (!engineAutoApplyFailed && session !== void 0 && session.blank && current && SUPPORTED_MODES.has(current)) {
             const effectiveId = resolveEnginePreset(engineState, knownPresetIds, current);
             if (presetOf(session) !== effectiveId) {
               staged = current;
