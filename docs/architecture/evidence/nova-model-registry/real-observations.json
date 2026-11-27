@@ -1,0 +1,482 @@
+{
+ "schema": "nexus.nova-settings-qualification/real",
+ "mode": "real",
+ "scenario": "force-complex",
+ "featureId": "ft_473794142140aa9a48cbe97e",
+ "savedThroughSettings": {
+  "complex.orchestrator": "opencode-go/kimi-k3",
+  "shared.reviewer": "opencode-go/glm-5.3"
+ },
+ "lifecycleSnapshot": {
+  "schema": "nexus.nova-settings-snapshot/1",
+  "revision": 1,
+  "assignments": {
+   "simple": {
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    }
+   },
+   "complex": {
+    "orchestrator": {
+     "provider": "opencode-go",
+     "model": "kimi-k3"
+    },
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    }
+   },
+   "parallel": {
+    "orchestrator": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    },
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "secondaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    }
+   },
+   "shared": {
+    "classifier": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    },
+    "reviewer": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    }
+   }
+  },
+  "sentryAgents": [
+   "opencode"
+  ],
+  "digest": "8a93ee0554c76158ebdaaf1ae997f26743a8982df22deae5c3824e1f36e28182"
+ },
+ "sentryTimeline": [
+  {
+   "at": "2026-11-27T19:53:14.747Z",
+   "type": "plan_recorded",
+   "agents": [
+    "opencode"
+   ],
+   "profile": "full-fast"
+  },
+  {
+   "at": "2026-11-27T19:54:53.713Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T19:54:53.959Z",
+   "type": "evidence_ingested",
+   "findings": 1,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T19:54:53.989Z",
+   "type": "candidate_accepted"
+  },
+  {
+   "at": "2026-11-27T19:54:54.038Z",
+   "type": "repair_cycle_started",
+   "cycle": 1
+  },
+  {
+   "at": "2026-11-27T19:55:51.030Z",
+   "type": "plan_recorded",
+   "agents": [
+    "opencode"
+   ],
+   "profile": "full-fast"
+  },
+  {
+   "at": "2026-11-27T19:57:49.701Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T19:57:49.957Z",
+   "type": "evidence_ingested",
+   "findings": 2,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T19:57:49.997Z",
+   "type": "candidate_accepted"
+  },
+  {
+   "at": "2026-11-27T19:57:50.001Z",
+   "type": "repair_cycle_ended",
+   "outcome": "verified",
+   "reason": "candidate accepted into the feature baseline",
+   "cycle": 1
+  },
+  {
+   "at": "2026-11-27T19:57:51.197Z",
+   "type": "retest_planned",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all"
+  },
+  {
+   "at": "2026-11-27T19:58:22.308Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T19:58:22.810Z",
+   "type": "retest_concluded",
+   "findings": 0,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T19:58:22.872Z",
+   "type": "repair_cycle_started",
+   "cycle": 2
+  },
+  {
+   "at": "2026-11-27T19:58:58.836Z",
+   "type": "plan_recorded",
+   "agents": [
+    "opencode"
+   ],
+   "profile": "full-fast"
+  },
+  {
+   "at": "2026-11-27T20:00:08.944Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T20:00:09.194Z",
+   "type": "evidence_ingested",
+   "findings": 0,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T20:00:09.230Z",
+   "type": "candidate_accepted"
+  },
+  {
+   "at": "2026-11-27T20:00:09.236Z",
+   "type": "repair_cycle_ended",
+   "outcome": "verified",
+   "reason": "candidate accepted into the feature baseline",
+   "cycle": 2
+  },
+  {
+   "at": "2026-11-27T20:00:10.538Z",
+   "type": "retest_planned",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all"
+  },
+  {
+   "at": "2026-11-27T20:00:35.150Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T20:00:35.630Z",
+   "type": "retest_concluded",
+   "findings": 0,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T20:00:36.961Z",
+   "type": "retest_planned",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all"
+  },
+  {
+   "at": "2026-11-27T20:01:11.443Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T20:01:11.957Z",
+   "type": "retest_concluded",
+   "findings": 0,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T20:01:12.031Z",
+   "type": "feature_completed"
+  },
+  {
+   "at": "2026-11-27T20:01:12.095Z",
+   "type": "plan_recorded",
+   "agents": [
+    "opencode"
+   ],
+   "profile": "full-full"
+  },
+  {
+   "at": "2026-11-27T20:03:41.883Z",
+   "type": "run_observed"
+  },
+  {
+   "at": "2026-11-27T20:03:42.137Z",
+   "type": "evidence_ingested",
+   "findings": 1,
+   "outcome": "completed"
+  },
+  {
+   "at": "2026-11-27T20:03:42.183Z",
+   "type": "escalation_recorded",
+   "code": "cycle-limit",
+   "reason": "the repair cycle limit (2) is reached"
+  }
+ ],
+ "tasks": {
+  "nv_1e028ffe6718da2c1702d04213aac292": {
+   "settingsDigest": null,
+   "strategy": null,
+   "rolePins": null,
+   "rolePinsFrom": null,
+   "permits": {}
+  },
+  "nv_70cde3b18498130470105deba1d25a17": {
+   "settingsDigest": "8a93ee0554c76158ebdaaf1ae997f26743a8982df22deae5c3824e1f36e28182",
+   "strategy": "complex",
+   "rolePins": {
+    "classifier": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    },
+    "orchestrator": {
+     "provider": "opencode-go",
+     "model": "kimi-k3"
+    },
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "secondaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "reviewer": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    }
+   },
+   "rolePinsFrom": "nv_cd6db0ab65a6af1d66a947c06f1cf206",
+   "permits": {
+    "orchestrator kimi-k3": 2,
+    "engineer muse-spark-1.3-contributor": 9,
+    "reviewer glm-5.3": 1
+   }
+  },
+  "nv_b43ed288a0b65f7cddd2c344d684f766": {
+   "settingsDigest": "8a93ee0554c76158ebdaaf1ae997f26743a8982df22deae5c3824e1f36e28182",
+   "strategy": "complex",
+   "rolePins": {
+    "classifier": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    },
+    "orchestrator": {
+     "provider": "opencode-go",
+     "model": "kimi-k3"
+    },
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "secondaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "reviewer": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    }
+   },
+   "rolePinsFrom": "nv_cd6db0ab65a6af1d66a947c06f1cf206",
+   "permits": {
+    "orchestrator kimi-k3": 2,
+    "engineer muse-spark-1.3-contributor": 8,
+    "reviewer glm-5.3": 1
+   }
+  },
+  "nv_cd6db0ab65a6af1d66a947c06f1cf206": {
+   "settingsDigest": "8a93ee0554c76158ebdaaf1ae997f26743a8982df22deae5c3824e1f36e28182",
+   "strategy": "complex",
+   "rolePins": {
+    "classifier": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    },
+    "orchestrator": {
+     "provider": "opencode-go",
+     "model": "kimi-k3"
+    },
+    "primaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "secondaryWorker": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium",
+     "maxOutputTokens": 32768
+    },
+    "reviewer": {
+     "provider": "opencode-go",
+     "model": "glm-5.3"
+    }
+   },
+   "rolePinsFrom": null,
+   "permits": {
+    "orchestrator kimi-k3": 2,
+    "engineer muse-spark-1.3-contributor": 5,
+    "reviewer glm-5.3": 1
+   }
+  }
+ },
+ "sentryCalls": [
+  {
+   "method": "runStart",
+   "agents": [
+    "opencode"
+   ],
+   "who": null,
+   "refusedByGuard": false
+  },
+  {
+   "method": "runStart",
+   "agents": [
+    "opencode"
+   ],
+   "who": null,
+   "refusedByGuard": false
+  },
+  {
+   "method": "runRetest",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all",
+   "refusedByGuard": false
+  },
+  {
+   "method": "runStart",
+   "agents": [
+    "opencode"
+   ],
+   "who": null,
+   "refusedByGuard": false
+  },
+  {
+   "method": "runRetest",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all",
+   "refusedByGuard": false
+  },
+  {
+   "method": "runRetest",
+   "agents": [
+    "opencode"
+   ],
+   "who": "all",
+   "refusedByGuard": false
+  },
+  {
+   "method": "runStart",
+   "agents": [
+    "opencode"
+   ],
+   "who": null,
+   "refusedByGuard": false
+  }
+ ],
+ "sentryAgentModelsAsRecordedBySentry": [
+  "opencode-go/muse-spark-1.3-contributor"
+ ],
+ "wire": {
+  "note": "DSH host process only; Sentry agents call their provider inside the Lima guest",
+  "requests": [
+   {
+    "host": "opencode.ai",
+    "model": "glm-5.3",
+    "effort": "low",
+    "maxOutputTokens": 8192,
+    "tools": 0,
+    "status": 200,
+    "count": 3
+   },
+   {
+    "host": "opencode.ai",
+    "model": "kimi-k3",
+    "effort": "low",
+    "maxOutputTokens": 24576,
+    "tools": 0,
+    "status": 200,
+    "count": 6
+   },
+   {
+    "host": "opencode.ai",
+    "model": "muse-spark-1.3-contributor",
+    "effort": "medium",
+    "maxOutputTokens": 32768,
+    "tools": 25,
+    "status": 200,
+    "count": 22
+   },
+   {
+    "host": "opencode.ai",
+    "model": "muse-spark-1.3-contributor",
+    "effort": "minimal",
+    "maxOutputTokens": 4096,
+    "tools": 0,
+    "status": 200,
+    "count": 3
+   }
+  ],
+  "hosts": {
+   "api.deepseek.com": 2,
+   "opencode.ai": 34
+  },
+  "blocked": [
+   {
+    "host": "api.deepseek.com",
+    "path": "/models",
+    "result": "ECONNREFUSED"
+   },
+   {
+    "host": "api.deepseek.com",
+    "path": "/models",
+    "result": "ECONNREFUSED"
+   }
+  ]
+ },
+ "endState": {
+  "phase": "waiting-operator",
+  "reason": "the repair cycle limit (2) is reached",
+  "operatorDecisionsRecorded": 0
+ }
+}
