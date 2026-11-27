@@ -4,6 +4,8 @@
 
 ## 1. Result
 
+> **Update, same day:** by owner decision, model verification is now **optional in the development activation** (§11, `4c06c41e`). §11 replaces the Muse-only limit below, and the eligibility statements in §2, §4 and §9.
+
 **The product flow works on the development host.** Configure providers in DSH, open Settings, Model Registry, choose models for Simple, Complex and Parallel and the Sentry agents, then start a Nova task. The Controller calls exactly those routes, and every Sentry run uses exactly those agents.
 
 Two limits matter for a demo:
@@ -131,3 +133,65 @@ Product code: **+944 / −76** lines in 21 files. 76 of the added lines are the 
 - My test host and Sentry broker are stopped. The real run's gate stays pending in that throwaway host's data.
 - Review hosts on 3091, 3094 and 3098 and the review broker were not touched. The earlier pending gate on 3098 passed its expiry (11:34 UTC) during this work.
 - To try it: `scripts/Prepare-NovaDevHost.sh <dir>`, then start with `--nova-real` (needs the Sentry broker) or `--nova-provider` (Simple only, fake Sentry).
+
+## 11. Optional model verification in the development activation
+
+Owner decision: pre-verification is no longer needed to select a model. Commit `4c06c41e`. Evidence: [`evidence/nova-model-registry/optional-verification/`](evidence/nova-model-registry/optional-verification/).
+
+### Policy
+
+Only the development composition sets it (`MODEL_VERIFICATION = 'optional'`). `loadModelRoles`, N02 admission and the settings module **default to the old, required rule**, so production requirements are unchanged. `nova-models.json` is unchanged and its records now only label models.
+
+**No longer required:** a `nova-models.json` entry, `verified` status, a per-model role list, or recorded tool calling. The page marks such a choice **Unverified** and still lets you save it.
+
+**Still enforced:**
+- **Provider authorization.** A provider that `nova-models.json` records keeps its role, strategy and pool authorization. **My reading of "provider authorization" for a provider it does not record:** configuring it in DSH with a working key authorizes it. Without that, no newly configured provider could be selected.
+- The model must exist in DSH, from a connected provider, at save, at task start and at every N02 admission (the catalog is re-read before each lifecycle step).
+- Reasoning levels must be ones DSH declares. Output limits are DSH's and any recorded limit.
+- Settings snapshots, role pins, the worker request guard, auxiliary-route guard, N02 permits, budgets and the Sentry agent pins.
+
+**Defaults for an unverified model** are written into the task's snapshot when it starts: `medium` for workers and `low` for other roles where DSH offers them. A role that would ask for more output than DSH declares gets DSH's limit. A worker whose model has levels but no `medium` needs a level chosen; the page fills in the first one other than `off`. Verified routes behave as before.
+
+**No substitution, explicit failure.** A model that cannot do the job fails the task. Two gaps found by the test are fixed:
+- A failed worker turn said only "ended without completing its turn". It now names the route and quotes DSH's error, for example `400: acme-no-tools does not support tool calling`.
+- An admission refusal of an orchestrator or classifier did not say why. It now does. The case that exposed it: the orchestrator asked for 24,576 output tokens from a model DSH limits to 16,000. The limit is now applied to every role.
+
+### Correction: how a model is configured on a Nexus install
+
+**DSH's Models page cannot add or change providers here.** DSH rejects the write: `llm-pi-ai` is "overridden by a home patch". Providers and models are declared in `data/nexus-settings.yaml`, then the home patch is regenerated (`scripts/Build-NexusHomePatch.cjs`) and the host restarted. API keys can be stored through DSH's credential service. Earlier wording in this report that implied the Models page can configure providers was wrong. I did not change this.
+
+### Verification (intercepted, real pinned host)
+
+All 14 checks passed with the production `nova-models.json`. A new provider, `acme-direct`, that no Nova file names was added to DSH's settings.
+
+| Phase | Observed |
+| --- | --- |
+| Policy | Every DSH model selectable for every role; unknown model, unsupported level and bad Sentry sets still refused |
+| New model | Listed nothing without a key; selectable once DSH stored one, without a further restart. Simple ran worker, repair and review on it with its key; "Default" pinned as `medium` and 16,000. `nova-models.json` and Engineering profiles unchanged |
+| Complex | Orchestrator on the new model, worker on `zai-direct`, reviewer on `opencode-go` |
+| Parallel | Orchestrator, primary and secondary worker on new models; a model without levels was sent none |
+| Runtime failure | Provider refusing tools, and a model that never uses them: task failed with the reason; only the chosen model was asked; no review or Sentry run |
+| Model removed | Named on the page; start refused with no model request |
+
+Complex and Parallel were forced strategies. Sentry was the fake runtime. **No real model call was made for this change,** so no unverified model is shown to work for real; the first real use of one is its first test.
+
+### Tests
+
+On `4c06c41e`, with no credential and blocked egress:
+
+- Nexus suites: **74/74 passed**. One run was interrupted: the Mac entered maintenance sleep during `NexusNovaSentry.Qualification.Policy`, which then failed; rerun alone while awake, it passed in 1 s.
+- Real-host suites on a freshly built root: **17/17 passed**.
+- `NexusNovaSettings`: 15 groups, five of them new for this policy, including that the strict default still refuses the same models and routes.
+- 49 older Node suites and 15 PowerShell suites: unchanged from the base `1b78e132` (the Node set is 36 pass, 13 fail on both).
+- Mutants: **30/30** for the settings and policy guards (including "production becomes optional" in both the resolver and admission), plus **20/20** Node and **7/7** real-host earlier ones.
+
+This change: product code **+187 / −66**, tests +214 / −35.
+
+### Limitations
+
+1. "Unverified" says nothing about whether a model can do the role. A weak model can spend budget before failing.
+2. A model that never calls tools fails with "finished without changing the workspace", which does not name tool calling as the cause.
+3. An unverified provider has no recorded pricing or usage facts. Admission treats its price as unknown and charges what the provider reports, or the full reservation. A budget with a money limit would refuse it.
+4. Nothing records a successful unverified run as verification. No qualification system was built.
+5. Issue #41 is not addressed.
+
