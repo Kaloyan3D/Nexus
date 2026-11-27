@@ -149,6 +149,22 @@ async function main() {
   assert.equal(guard('runStatus', ['x']), null)
   pass('every Sentry start and retest must name exactly the agents pinned to its feature, all of them offered by the connected runtime')
 
+  // 10. Engineering's routing guard: a session-less Nova controller call passes; a real session carrying the prefix is checked like any other
+  const sessions = new Map()
+  let listener = null
+  const guardCtx = { on(name, fn) { if (name === 'llm/stream') listener = fn }, get: (name) => (name === 'sessions' ? sessions : undefined) }
+  Object.defineProperty(guardCtx, 'sessions', { get() { throw new Error('cannot get property "sessions" without inject') } })   // as in DSH's plugin scope
+  require('../config/Routing-Integrity.cjs').apply(guardCtx)
+  const controllerId = 'nova_ctl_' + 'a'.repeat(24)
+  assert.equal(listener({ sessionId: controllerId, provider: 'p', model: 'm' }, () => 'passed'), 'passed')
+  sessions.set(controllerId, { header: { agentPreset: 'aih-muse' } })
+  let reached = false
+  assert.throws(() => listener({ sessionId: controllerId, provider: 'p', model: 'm' }, () => { reached = true }))
+  assert.equal(reached, false, 'a real session with the prefix does not skip the guard')
+  assert.throws(() => listener({ sessionId: 'some-other-unknown-id', provider: 'p', model: 'm' }, () => { reached = true }), 'any other unknown id behaves as before')
+  assert.equal(reached, false)
+  pass('the Engineering routing guard lets only a session-less Nova controller call through')
+
   console.log('NexusNovaSettings: ' + passed + ' groups passed.')
 }
 
