@@ -13,6 +13,7 @@ const S = require('../config/nexus/nova-settings.cjs')
 const { discoverCatalog } = require('../config/nexus/model-catalog.cjs')
 const { createDshModelTransport } = require('../config/nexus/dsh-model-transport.cjs')
 const { pinnedAgentGuard } = require('../config/nexus/dev/nova-dev-composition.cjs')
+const KNOWN_AGENTS = require('../config/nexus/sentry-contract.cjs').AGENTS
 
 const DOC = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'nova-models.json'), 'utf8'))
 const MIXED = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'nova-models.mixed-providers.test.json'), 'utf8'))
@@ -42,7 +43,7 @@ async function main() {
   pass('discovery reads DSH\'s providers and models, reports unconnected and uncallable ones, and passes through no endpoint, header or key reference')
 
   // 2. defaults are the qualified configuration, per strategy and independent
-  const dir = tmp(); const settings = S.createNovaSettings({ file: path.join(dir, 'model-settings.json'), document: DOC })
+  const dir = tmp(); const settings = S.createNovaSettings({ file: path.join(dir, 'model-settings.json'), document: DOC, knownAgents: KNOWN_AGENTS })
   assert.equal(settings.current().revision, 0)
   assert.deepEqual(settings.current().assignments.parallel, { orchestrator: DOC.roleRouting.orchestrator, primaryWorker: DOC.roleRouting.primaryWorker, secondaryWorker: DOC.roleRouting.secondaryWorker })
   assert.deepEqual(settings.current().sentry.agents, ['opencode'])
@@ -109,7 +110,7 @@ async function main() {
   pass('a damaged settings file stops lifecycles and is reported until the user resets it')
 
   // 7. mixed providers resolve per strategy (TEST eligibility), with effort and cap carried into the route
-  const mixed = S.createNovaSettings({ file: path.join(tmp(), 'm.json'), document: MIXED })
+  const mixed = S.createNovaSettings({ file: path.join(tmp(), 'm.json'), document: MIXED, knownAgents: KNOWN_AGENTS })
   const m = draft(mixed); m.assignments.complex.orchestrator = { provider: 'zai-direct', model: 'glm-5.3', reasoningEffort: 'max', maxOutputTokens: 9000 }; m.assignments.parallel.secondaryWorker = { provider: 'zai-direct', model: 'glm-5.3-flash', reasoningEffort: 'high' }
   assert.equal(mixed.save(m, { catalog, agents: AGENTS() }).ok, true)
   const mr = mixed.registries(mixed.current().assignments)

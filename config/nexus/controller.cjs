@@ -596,7 +596,7 @@ function createControllerCore(options = {}) {
       })
       return conversationAdapter
     },
-    /** The Nova model and Sentry settings service of an activated host (Settings, Model Registry), or null. */
+    /** The Nova model-settings service of an activated host (Settings, Model Registry), or null. */
     novaSettings() { return options.novaSettings || null },
     /** True only while the adapter that claims (and rejects) the conversation's steps exists on this host. */
     isNovaConversation(sessionId) { return Boolean(conversationAdapter && conversationAdapter.view(sessionId).nova) },

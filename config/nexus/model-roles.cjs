@@ -148,7 +148,8 @@ function loadModelRoles(document, options = {}) {
    * Simple, Complex and Parallel compositions all hand the same object to the Foundation (`config.reviewerPolicy`); a model without the verified
    * options gets the unchanged request. The strict review schema and its fail-closed handling are not part of it and cannot be changed by it.
    */
-  const askedLevel = (value) => (typeof value === 'string' && value ? value : 'low')
+  /** The level asked for: a recognised level name (the route's own, or the caller's), else the standard `low`. It is sent only if the registry verified it. */
+  const askedLevel = (value) => (['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(value) ? value : 'low')
   const reviewerPolicy = (o = {}) => {
     // `o.route`: the policy of a PINNED reviewer route (an execution keeps the reviewer it was routed with); default: the configured one
     const target = o.route || routing.reviewer || {}

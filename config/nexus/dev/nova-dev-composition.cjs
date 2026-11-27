@@ -98,6 +98,8 @@ function readBrokerDescriptor(file) {
   const d = JSON.parse(fs.readFileSync(file, 'utf8'))
   if (!d || d.schema !== 'nexus.sentry-broker/1' || !Number.isInteger(d.pid)) throw new Error('real mode: unrecognized broker descriptor')
   try { process.kill(d.pid, 0) } catch { throw new Error('real mode: the Sentry broker process is not running') }
+  // the only provider the QA runtime may be set up with is unchanged; WHICH agents it set up is now its own (a non-empty set of known identities)
+  if (d.provider !== 'opencode-go') throw new Error('real mode: the broker is not the OpenCode Go configuration')
   if (!Array.isArray(d.agents) || !d.agents.length || d.agents.some((a) => !SentryContract.AGENTS.includes(a)) || new Set(d.agents).size !== d.agents.length) throw new Error('real mode: the broker does not name the Sentry agents it set up')
   for (const k of ['executable', 'importRoot']) if (typeof d[k] !== 'string' || !path.isAbsolute(d[k]) || !fs.existsSync(d[k])) throw new Error('real mode: broker descriptor path missing: ' + k)
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(String(d.instance)) || !d.cliEnv || typeof d.cliEnv.HOME !== 'string' || typeof d.cliEnv.TMPDIR !== 'string') throw new Error('real mode: broker descriptor is incomplete')
@@ -122,7 +124,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const intercepted = activation.summary.mode === 'intercepted'
   const realMode = liveMode || intercepted
   const providerMode = activation.summary.mode === 'provider' || realMode
-  if (providerMode && !intercepted && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')
+  if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')   // intercepted mode runs with a placeholder
   const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
   const forced = /^force-(complex|parallel)$/.exec(scenario)
   if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
@@ -151,7 +153,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     : scriptedTransport
 
   // THE Nova assignment configuration (Settings, Model Registry) and the two live sources it is checked against: DSH's catalog and Sentry's agent list.
-  const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc })
+  const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc, knownAgents: SentryContract.AGENTS })
   const catalog = () => discoverCatalog(service('llm'))
   let sentryCli = null
   let lifecycleManager = null

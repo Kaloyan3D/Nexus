@@ -231,7 +231,7 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
   {
     const controllerSource = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'controller.cjs'), 'utf8')
     assert.ok(!/enabled:\s*true/.test(controllerSource), 'controller.cjs never writes `enabled: true`: only an accepted activation can supply the Nova options')
-    assert.ok(/composition \? \{ nova: composition\.nova(, \.\.\.\(composition\.operatorPresence \? \{ operatorPresence: composition\.operatorPresence \} : \{\}\))? \}/.test(controllerSource))
+    assert.ok(/composition \? \{ nova: composition\.nova(, \.\.\.\(composition\.settings \? \{ novaSettings: composition\.settings \} : \{\}\))?(, \.\.\.\(composition\.operatorPresence \? \{ operatorPresence: composition\.operatorPresence \} : \{\}\))? \}/.test(controllerSource))
     assert.ok(/loadComposition\(activation\)/.test(controllerSource) && !/createRequire/.test(controllerSource.slice(controllerSource.indexOf('Nexus Nova stays OFF'), controllerSource.indexOf('Nexus Nova stays OFF') + 1200)), 'the host plugin loads the composition only through the activation module')
     assert.throws(() => activationModule.loadComposition({ active: false }), /no accepted development activation/, 'a refused activation loads nothing')
     // the development composition is not part of the shipped require graph: no module names it by a literal require
@@ -285,8 +285,9 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
       fs.rmSync(desc, { force: true }); assert.throws(composeWith, /descriptor is missing/)
       put(good, 0o644); assert.throws(composeWith, /owner-only regular file/)
       put({ ...good, pid: 2147480000 }); assert.throws(composeWith, /broker process is not running/)
-      put({ ...good, agents: ['opencode', 'glm'] }); assert.throws(composeWith, /single-agent OpenCode Go/)
-      put({ ...good, provider: 'other' }); assert.throws(composeWith, /single-agent OpenCode Go/)
+      for (const agents of [[], ['opencode', 'invented'], ['opencode', 'opencode'], 'opencode']) { put({ ...good, agents }); assert.throws(composeWith, /does not name the Sentry agents/, JSON.stringify(agents)) }
+      put({ ...good, provider: 'other' }); assert.throws(composeWith, /not the OpenCode Go configuration/)
+      put({ ...good, agents: ['opencode', 'glm'] }); assert.equal(typeof composeWith().afterCore, 'function', 'a broker that set up several known agents is accepted; each feature is held to its own pinned subset')
       put({ ...good, schema: 'x' }); assert.throws(composeWith, /unrecognized broker descriptor/)
       put({ ...good, executable: path.join(scratch, 'nope') }); assert.throws(composeWith, /path missing: executable/)
       fs.rmSync(desc, { force: true }); fs.writeFileSync(desc + '.t', JSON.stringify(good), { mode: 0o600 }); fs.symlinkSync(desc + '.t', desc); assert.throws(composeWith, /owner-only regular file/, 'a symlinked descriptor is refused'); fs.rmSync(desc, { force: true })
@@ -303,7 +304,8 @@ const logLines = (dataRoot) => { try { return fs.readFileSync(path.join(dataRoot
       delete process.env.OPENCODE_API_KEY; assert.throws(composeWith, /no OPENCODE_API_KEY/)
     } finally { if (saved === undefined) delete process.env.OPENCODE_API_KEY; else process.env.OPENCODE_API_KEY = saved }
     const comp = fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'dev', 'nova-dev-composition.cjs'), 'utf8')
-    assert.ok(/authorizedAgentGuard\(AUTHORIZED_QA_AGENTS\)/.test(comp) && /retestWho: 'all'/.test(comp) && /allowFakeEvidence: false, skipAgentReadiness: false/.test(comp), 'real mode: single-agent guard, explicit retest form, no fake evidence, agent readiness checked')
+    // the guard now holds each feature to ITS pinned agents (behaviour: NexusNovaSettings.Tests.cjs), within the agents the broker set up
+    assert.ok(/pinnedAgentGuard\(offered, pinnedForProject\)/.test(comp) && /cli: guarded\(sentryCli, \(\) => broker\.agents\)/.test(comp) && /retestWho: 'all'/.test(comp) && /allowFakeEvidence: false, skipAgentReadiness: false/.test(comp), 'real mode: pinned-agent guard, explicit retest form, no fake evidence, agent readiness checked')
     assert.ok(/retestWho: options\.retestWho/.test(fs.readFileSync(path.join(sourceRoot, 'config', 'nexus', 'sentry-integration.cjs'), 'utf8')), 'the shadow forwards retestWho to the verifier (without it a one-agent retest is refused by Sentry: PROVIDER_NOT_READY)')
     assert.ok(/!realMode && \/STRATEGY CLASSIFIER/.test(comp), 'only provider mode keeps the scripted classifier; real mode uses the real one')
     assert.match(ND.renderActivation(activationModule.describe(r)), /real Sentry runtime in a Lima VM/)

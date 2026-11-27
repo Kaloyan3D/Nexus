@@ -17,7 +17,6 @@ const path = require('node:path')
 const C = require('./contracts.cjs')
 const { loadModelRoles, WORKER_DEFAULTS } = require('./model-roles.cjs')
 const { findModel } = require('./model-catalog.cjs')
-const SENTRY_AGENTS = require('./sentry-contract.cjs').AGENTS
 
 const SCHEMA = 'nexus.nova-model-settings/1'
 const SNAPSHOT_SCHEMA = 'nexus.nova-settings-snapshot/1'
@@ -173,8 +172,11 @@ function choicesOf(document, registries, group, role, catalog) {
  * @param {object} options
  * @param {string} options.file where the user's assignments are stored (host data root)
  * @param {object} options.document nova-models.json: the eligibility and verification facts, and the qualified defaults
+ * @param {readonly string[]} options.knownAgents the QA agent identities the integration contract allows (the composition passes it: the
+ *   Foundation loads this module for the snapshot helpers and must not depend on the QA integration)
  */
-function createNovaSettings({ file, document }) {
+function createNovaSettings({ file, document, knownAgents }) {
+  if (!Array.isArray(knownAgents) || !knownAgents.length) throw new Error('the Nova settings need the allowed QA agent identities')
   const defaults = () => ({ schema: SCHEMA, revision: 0, updatedAt: null, assignments: defaultAssignments(document), sentry: { agents: [...DEFAULT_SENTRY_AGENTS] } })
 
   /** The stored configuration, or the qualified defaults when nothing was saved. A damaged file is an error, never silently replaced by defaults. */
@@ -204,7 +206,7 @@ function createNovaSettings({ file, document }) {
   /** `agents` is the connected Sentry runtime's own list ({ connected, agents:[{id,ready}] }). */
   function agentProblems(selected, agents) {
     if (!Array.isArray(selected) || selected.length === 0) return ['select at least one Sentry verification agent']
-    if (new Set(selected).size !== selected.length || selected.some((id) => !SENTRY_AGENTS.includes(id))) return ['the Sentry selection names an unknown or repeated agent']
+    if (new Set(selected).size !== selected.length || selected.some((id) => !knownAgents.includes(id))) return ['the Sentry selection names an unknown or repeated agent']
     if (!agents || agents.connected !== true) return ['the Sentry runtime is not connected, so agent readiness cannot be checked']
     return selected.map((id) => { const a = agents.agents.find((x) => x.id === id); return !a ? 'the Sentry runtime does not offer the agent `' + id + '`' : (a.ready !== true ? a.name + ' is not ready in Sentry' : null) }).filter(Boolean)
   }
