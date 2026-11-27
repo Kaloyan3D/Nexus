@@ -596,6 +596,8 @@ function createControllerCore(options = {}) {
       })
       return conversationAdapter
     },
+    /** The Nova model and Sentry settings service of an activated host (Settings, Model Registry), or null. */
+    novaSettings() { return options.novaSettings || null },
     /** True only while the adapter that claims (and rejects) the conversation's steps exists on this host. */
     isNovaConversation(sessionId) { return Boolean(conversationAdapter && conversationAdapter.view(sessionId).nova) },
     get managedGates() { return { hook: gates.hook, policyInstalled: gates.policyInstalled, fetchGuardInstalled: gates.fetchGuardInstalled, brokerInstalled: gates.brokerInstalled, routeGuards: gates.routeGuards.size, workspaceGuardInstalled: gates.workspaceGuardInstalled, dshServicesReady: gates.dshServicesReady } },
@@ -768,7 +770,7 @@ function apply(ctx) {
   if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
   const core = createControllerCore({
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
-    ...(composition ? { nova: composition.nova, ...(composition.operatorPresence ? { operatorPresence: composition.operatorPresence } : {}) } : {}),
+    ...(composition ? { nova: composition.nova, ...(composition.settings ? { novaSettings: composition.settings } : {}), ...(composition.operatorPresence ? { operatorPresence: composition.operatorPresence } : {}) } : {}),
     ...(activation.requested ? { novaActivation: novaActivationNote } : {}),
     sessionRecords: () => { try { return ctx.get('sessionPersistence') } catch { return undefined } },
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },

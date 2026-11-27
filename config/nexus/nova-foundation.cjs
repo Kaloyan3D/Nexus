@@ -43,6 +43,7 @@ const modelEligibility = require('./model-eligibility.cjs')
 const admissionModule = require('./admission.cjs')
 const verificationModule = require('./verification.cjs')
 const reviewModule = require('./review.cjs')
+const { snapshotOfTask, recordTaskSnapshot } = require('./nova-settings.cjs')
 const snapshots = require('./snapshot.cjs')
 const { createModelCallAdapter } = require('./model-call-adapter.cjs')
 const holdModule = require('./hold-resolution.cjs')
@@ -193,7 +194,8 @@ function createNovaFoundation(options) {
   }
   /** The reviewer request options of the PINNED reviewer: the configured policy when the pin is the configured route, else that of the pinned model. */
   function reviewerPolicyOf(target) {
-    if (!target || (agents.reviewer.provider === target.provider && agents.reviewer.model === target.model)) return config.reviewerPolicy || null
+    // a pin that fixes its own effort or cap (a settings choice) is asked for exactly; otherwise the unchanged policy of the route
+    if (!target || (!target.reasoningEffort && !target.maxOutputTokens && agents.reviewer.provider === target.provider && agents.reviewer.model === target.model)) return config.reviewerPolicy || null
     return typeof config.reviewerPolicyFor === 'function' ? config.reviewerPolicyFor(target) : null
   }
   /** Internal (trusted composition code, never a request): a follow-up task of the same execution keeps the role targets of its origin task. */
@@ -206,10 +208,20 @@ function createNovaFoundation(options) {
     // a decision from before role pins: its recorded routes are all it fixed (effort and cap come from the defaults of that route)
     const pins = decision.rolePins || Object.fromEntries(Object.entries((decision.routes && decision.routes.selected) || {}).filter(([, v]) => typeof v === 'string').map(([role, v]) => [role, { provider: v.slice(0, v.indexOf('/')), model: v.slice(v.indexOf('/') + 1) }]))
     if (router.decisionOf(target.view)) return fail('PIN_TOO_LATE', 'The task is already routed.')
+    // the follow-up also keeps the settings snapshot of its origin, so nothing about it is read from the settings as they are now
+    let originSettings = null
+    try { originSettings = snapshotOfTask(origin.view); if (originSettings) { recordTaskSnapshot(parts.store, target.view, originSettings); target.view = viewOf(taskId) } } catch (error) { return mapError(error) }
     const attempt = attemptOf(target.view)
     const payload = { schema: ROLE_PIN_SCHEMA, taskId, fromTaskId: originTaskId, pins }
     try { parts.store.recordObservation(INTERNAL, { taskId, attemptId: attempt.attemptId, kind: ROLE_PIN_KIND, opKey: 'ns-role-pin-' + attempt.attemptId, subjectDigest: sha256(C.canonicalize(payload)), payload }) } catch (error) { return mapError(error) }
     return ok({ taskId, inherited: true, revision: String(viewOf(taskId).revision) })
+  }
+  /** Internal (the lifecycle manager): pin the settings snapshot a lifecycle took at its start to one of its tasks, before it is routed. */
+  function pinSettings(taskId, snapshot) {
+    const target = locateTask(taskId); if (target.error) return target.error
+    if (router && router.decisionOf(target.view) && !snapshotOfTask(target.view)) return ok({ taskId, pinned: false, reason: 'already-routed' })
+    try { recordTaskSnapshot(parts.store, target.view, snapshot) } catch (error) { return mapError(error) }
+    return ok({ taskId, pinned: true, revision: String(viewOf(taskId).revision) })
   }
   const attemptOf = (view) => view.attempts.find((a) => a.attemptId === view.currentAttemptId) || null
   const revisionOk = (view, expected) => {
@@ -282,7 +294,7 @@ function createNovaFoundation(options) {
   const complexHost = (kind = config.executorKind) => ({ taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
 
   // ── adaptive routing: the facade the strategy router sees (it can read, record and carve scopes; it cannot run, verify or complete) ──
-  function availabilityOf() {
+  function availabilityOf(registries) {
     const out = {}
     for (const strategy of Object.keys(KIND_OF_STRATEGY)) {
       const kind = KIND_OF_STRATEGY[strategy]; const reasons = []
@@ -293,15 +305,15 @@ function createNovaFoundation(options) {
         if (gate) reasons.push(gate.reason)
         if (adaptiveCfg.requireConfinedShell === true && !(sc.simple && typeof sc.simple.shellAvailable === 'function' && sc.simple.shellAvailable())) reasons.push('confined-shell-unavailable-on-this-platform')
       }
-      reasons.push(...router.registryProblems(strategy))
+      reasons.push(...router.registryProblems(strategy, registries))
       out[strategy] = { available: reasons.length === 0, reasons }
     }
     return out
   }
   function parallelLimitsOf() { const p = adaptiveCfg && adaptiveCfg.strategies && adaptiveCfg.strategies.parallel; const d = p && p.driver; return d && Number.isInteger(d.maxConcurrent) ? { slots: d.maxConcurrent, nodes: d.maxNodes } : undefined }
-  function classifierAdmissibleOf() {
-    const r = router.classifierRoute(); if (!r || !parts) return false
-    return parts.models.check({ provider: r.provider, model: r.model, role: 'classifier', maxOutputTokens: router.classifierPolicy.maxOutputTokens, inputTokensUpperBound: 4700 }).ok === true
+  function classifierAdmissibleOf(route, policy) {
+    const r = route || router.classifierRoute(); if (!r || !parts) return false
+    return parts.models.check({ provider: r.provider, model: r.model, role: 'classifier', maxOutputTokens: (policy || router.classifierPolicy).maxOutputTokens, inputTokensUpperBound: 4700 }).ok === true
   }
   function routerHost(taskId) {
     return { ...complexHost(null), availability: availabilityOf, parallelLimits: parallelLimitsOf, classifierAdmissible: classifierAdmissibleOf, ensureScope: (opKey, parentBudgetId, ownerAgentId, lim) => {
@@ -804,7 +816,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, inheritRolePins, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

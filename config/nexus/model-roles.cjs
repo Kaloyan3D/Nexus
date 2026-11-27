@@ -93,15 +93,14 @@ function loadModelRoles(document, options = {}) {
     }
     if (live[route.provider] && !live[route.provider].has(route.model)) return role + ': ' + route.model + ' is not listed by the ' + route.provider + ' connection'
     if (role.endsWith('Worker') && !(m.capabilities || []).includes('tool-calling')) return role + ': ' + route.model + ' has no verified tool-calling capability'
-    if (isWorkerRole(role)) return workerOptionProblem(role, m, route)
-    return null
+    return optionProblem(role, m, route)
   }
-  /** A worker's reasoning effort and output cap must be ones the registry VERIFIED the model accepts: an unverified value is never sent. */
-  function workerOptionProblem(role, m, route) {
+  /** A role's reasoning effort and output cap must be ones the registry VERIFIED the model accepts: an unverified value is never sent. */
+  function optionProblem(role, m, route) {
     const levels = m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) ? m.reasoning.levels : []
     const asked = route.reasoningEffort
     if (asked !== undefined && asked !== null && !levels.includes(asked)) return role + ': ' + route.model + ' has no verified reasoning effort `' + asked + '`'
-    if ((asked === undefined || asked === null) && levels.length && !levels.includes(WORKER_DEFAULTS.reasoningEffort)) return role + ': ' + route.model + ' needs an explicit reasoningEffort (one of ' + levels.join(', ') + ')'
+    if (isWorkerRole(role) && (asked === undefined || asked === null) && levels.length && !levels.includes(WORKER_DEFAULTS.reasoningEffort)) return role + ': ' + route.model + ' needs an explicit reasoningEffort (one of ' + levels.join(', ') + ')'
     const cap = route.maxOutputTokens
     if (cap !== undefined && cap !== null && !(Number.isInteger(cap) && cap > 0 && !(m.limits && Number.isInteger(m.limits.maxOutputTokens) && cap > m.limits.maxOutputTokens))) return role + ': maxOutputTokens must be a positive integer within the verified model limit'
     return null
@@ -137,7 +136,8 @@ function loadModelRoles(document, options = {}) {
     const r = routing[role]
     const problem = routeProblem(role, r, options.strategy || null)
     if (problem) throw new NovaError('MODEL_ROUTE_INVALID', problem)
-    return Object.freeze({ role, provider: r.provider, model: r.model, ...(isWorkerRole(role) ? workerTarget(byKey.get(r.provider + '\n' + r.model), r) : {}) })
+    const explicit = { ...(r.reasoningEffort ? { reasoningEffort: r.reasoningEffort } : {}), ...(r.maxOutputTokens ? { maxOutputTokens: r.maxOutputTokens } : {}) }
+    return Object.freeze({ role, provider: r.provider, model: r.model, ...(isWorkerRole(role) ? workerTarget(byKey.get(r.provider + '\n' + r.model), r) : explicit) })
   }
 
   const verifiedModel = (r) => { const m = r && byKey.get(r.provider + '\n' + r.model); return m && m.availability && m.availability.status === 'verified' ? m : null }
@@ -148,11 +148,14 @@ function loadModelRoles(document, options = {}) {
    * Simple, Complex and Parallel compositions all hand the same object to the Foundation (`config.reviewerPolicy`); a model without the verified
    * options gets the unchanged request. The strict review schema and its fail-closed handling are not part of it and cannot be changed by it.
    */
+  const askedLevel = (value) => (typeof value === 'string' && value ? value : 'low')
   const reviewerPolicy = (o = {}) => {
     // `o.route`: the policy of a PINNED reviewer route (an execution keeps the reviewer it was routed with); default: the configured one
-    const m = o.route ? verifiedModel(o.route) : routedModel('reviewer'); const level = ['low', 'medium', 'high'].includes(o.reasoningEffort) ? o.reasoningEffort : 'low'
+    const target = o.route || routing.reviewer || {}
+    const m = o.route ? verifiedModel(o.route) : routedModel('reviewer'); const level = askedLevel(o.reasoningEffort || target.reasoningEffort)
+    const cap = o.maxOutputTokens || target.maxOutputTokens
     return Object.freeze({
-      maxOutputTokens: Number.isInteger(o.maxOutputTokens) && o.maxOutputTokens > 0 ? o.maxOutputTokens : REVIEWER_DEFAULTS.maxOutputTokens,
+      maxOutputTokens: Number.isInteger(cap) && cap > 0 ? cap : REVIEWER_DEFAULTS.maxOutputTokens,
       timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : REVIEWER_DEFAULTS.timeoutMs,
       responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
       reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),
@@ -165,9 +168,11 @@ function loadModelRoles(document, options = {}) {
    * output and a reasoning-effort level only where the registry VERIFIED the routed model accepts them. Same shape as `reviewerPolicy`.
    */
   const classifierPolicy = (o = {}) => {
-    const m = routedModel('classifier'); const level = ['low', 'medium', 'high'].includes(o.reasoningEffort) ? o.reasoningEffort : 'low'
+    const target = o.route || routing.classifier || {}
+    const m = o.route ? verifiedModel(o.route) : routedModel('classifier'); const level = askedLevel(o.reasoningEffort || target.reasoningEffort)
+    const cap = o.maxOutputTokens || target.maxOutputTokens
     return Object.freeze({
-      maxOutputTokens: Number.isInteger(o.maxOutputTokens) && o.maxOutputTokens > 0 ? o.maxOutputTokens : CLASSIFIER_DEFAULTS.maxOutputTokens,
+      maxOutputTokens: Number.isInteger(cap) && cap > 0 ? cap : CLASSIFIER_DEFAULTS.maxOutputTokens,
       timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : CLASSIFIER_DEFAULTS.timeoutMs,
       responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
       reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),

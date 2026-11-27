@@ -261,6 +261,180 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // ── Settings, Model Registry ────────────────────────────────────────
+    // The one Nova assignment configuration, edited in DSH's own Settings. The models are the ones DSH is configured with (read live by the
+    // host); the host validates every save. Nothing here starts a model request, and nothing is stored in the browser.
+    const SETTINGS_URL = "/nexus/nova-chat/settings";
+    const GROUPS = [
+      ["simple", "Simple", [["primaryWorker", "Worker model", null]]],
+      ["complex", "Complex", [["orchestrator", "Orchestrator model", "Plans the work and judges the worker's results."], ["primaryWorker", "Worker model", null]]],
+      ["parallel", "Parallel", [["orchestrator", "Orchestrator model", "Splits the work into steps and judges them."], ["primaryWorker", "Primary worker model", "Runs the heaviest steps and steps other steps depend on."], ["secondaryWorker", "Secondary worker model", "Runs the other, independent steps."]]]
+    ];
+    const SHARED = [["classifier", "Strategy classifier", "Helps pick the strategy when the rules cannot."], ["reviewer", "Independent reviewer", "Reviews every candidate."]];
+    const SHEET = {
+      page: { maxWidth: 720, display: "flex", flexDirection: "column", gap: 12, color: label },
+      title: { margin: 0, fontSize: 16, fontWeight: 500, lineHeight: "24px" },
+      intro: { margin: 0, fontSize: 14, lineHeight: "22px", color: faint },
+      card: { border: ".5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l2))", background: "var(--dsw-alias-settings-card-fill, transparent)", borderRadius: "var(--dsw-radius-xl, 12px)", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 12 },
+      cardTitle: { fontSize: 14, fontWeight: 500, lineHeight: "22px" },
+      field: { display: "flex", flexDirection: "column", gap: 6, minWidth: 0 },
+      fieldLabel: { color: muted, fontSize: 12, fontWeight: 500, lineHeight: "18px" },
+      input: { boxSizing: "border-box", border: ".5px solid var(--dsw-alias-border-l4, var(--dsw-alias-border-l2))", borderRadius: "var(--dsw-radius-md, 8px)", width: "100%", height: 32, font: "inherit", background: "var(--dsw-alias-bg-layer-1, transparent)", color: label, padding: "0 10px", fontSize: 14, minWidth: 0 },
+      hint: { color: faint, fontSize: 12, lineHeight: "18px" },
+      error: { color: "var(--dsw-alias-state-error-primary, #f85149)", fontSize: 12, lineHeight: "18px", overflowWrap: "anywhere" },
+      ok: { color: "var(--dsw-alias-state-success-primary, #3fb950)", fontSize: 12, lineHeight: "18px" },
+      two: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 10 },
+      agent: { display: "flex", alignItems: "flex-start", gap: 10 },
+      footer: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }
+    };
+    const keyOf = (provider, model) => provider + "\n" + model;
+    const bare = (name) => name.replace(/\s*\([^()]*\)\s*$/, "");
+    /** Short provider names (without a trailing description), kept full whenever two providers would otherwise read the same. */
+    const providerLabels = (models) => { const full = new Map(models.map((m) => [m.provider, m.providerName])); const out = {}; for (const [id, name] of full) out[id] = [...full].some(([other, n]) => other !== id && bare(n) === bare(name)) ? name : bare(name); return out; };
+    /** "Model — Provider": every model is shown with its provider; a provider suffix some model names carry is not repeated. */
+    const optionLabel = (m, providers) => bare(m.name) + " — " + providers[m.provider];
+    const splitKey = (key) => { const at = key.indexOf("\n"); return { provider: key.slice(0, at), model: key.slice(at + 1) }; };
+    const draftOf = (data) => ({ assignments: JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(data.slots).reduce((m, [slot, s]) => { const [group, role] = slot.split("."); if (!m.has(group)) m.set(group, {}); m.get(group)[role] = s.value; return m; }, new Map())))), sentryAgents: data.sentry.selected.slice() });
+    const stable = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
+
+    function primitives() { try { return require("@deepseek-ai/dsh-client-ui-primitives"); } catch (error) { return null; } }
+    function Action({ primary, disabled, onClick, children }) {
+      const ui = primitives();
+      if (ui && ui.Button) return jsx.jsx(ui.Button, { variant: primary ? "primary" : "outline", disabled, onClick, children });
+      return jsx.jsx("button", { type: "button", style: { ...STYLE.button, padding: "5px 14px", opacity: disabled ? 0.5 : 1 }, disabled, onClick, children });
+    }
+    function Check({ label: text, checked, disabled, onChange }) {
+      return h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: disabled ? faint : label, cursor: disabled ? "default" : "pointer" } },
+        h("input", { type: "checkbox", checked, disabled, onChange: (e) => onChange(e.target.checked) }), h("span", null, text));
+    }
+
+    function ModelSelect({ data, slot, value, onChange, title, hint }) {
+      const state = data.slots[slot];
+      const current = keyOf(value.provider, value.model);
+      const listed = data.models.some((m) => m.key === current);
+      const choice = state.choices[current];
+      const changed = stable(value) !== stable(state.value);
+      const problem = !listed ? (changed ? "DSH does not list this model" : state.problem || "DSH does not list this model") : (changed ? (choice && !choice.eligible ? choice.reason : null) : state.problem);
+      const providers = [...new Set(data.models.map((m) => m.provider))];
+      const names = providerLabels(data.models);
+      return h("div", { style: SHEET.field },
+        h("label", { style: SHEET.fieldLabel, htmlFor: "nova-" + slot }, title),
+        // a worker model without a verified `medium` level needs an explicit one: the first verified level is filled in, and said so below
+        h("select", { id: "nova-" + slot, "data-nova-slot": slot, style: SHEET.input, value: current, onChange: (e) => { const next = splitKey(e.target.value); const levels = (state.choices[e.target.value] || {}).reasoningLevels || []; if (/Worker$/.test(slot) && levels.length && !levels.includes("medium")) next.reasoningEffort = levels[0]; onChange(next); } },
+          listed ? null : h("option", { value: current }, value.model + " — " + value.provider + " (unavailable)"),
+          ...providers.map((id) => {
+            const models = data.models.filter((m) => m.provider === id);
+            return h("optgroup", { key: id, label: names[id] }, ...models.map((m) => {
+              const c = state.choices[m.key];
+              return h("option", { key: m.key, value: m.key, disabled: !(c && c.eligible) && m.key !== current }, optionLabel(m, names) + (c && c.eligible ? "" : " · " + (c ? c.reason : "not eligible")));
+            }));
+          })),
+        problem ? h("div", { style: SHEET.error, role: "alert" }, problem) : null,
+        changed && value.reasoningEffort && /Worker$/.test(slot) ? h("div", { style: SHEET.hint }, "Reasoning effort: " + value.reasoningEffort + " (see Advanced).") : null,
+        hint ? h("div", { style: SHEET.hint }, hint) : null);
+    }
+
+    /** Reasoning effort and output limit of one role: only levels verified for Nova AND offered by DSH for the selected model. */
+    function Tuning({ data, slot, value, onChange, title }) {
+      const state = data.slots[slot];
+      const choice = state.choices[keyOf(value.provider, value.model)];
+      const levels = (choice && choice.reasoningLevels) || [];
+      const model = data.models.find((m) => m.key === keyOf(value.provider, value.model));
+      const unchanged = value.provider === state.value.provider && value.model === state.value.model;
+      const standard = unchanged && !state.value.reasoningEffort ? state.effectiveEffort : null;
+      const patch = (field, next) => { const out = { ...value }; if (next === undefined) delete out[field]; else out[field] = next; onChange(out); };
+      return h("div", { style: SHEET.two },
+        h("div", { style: SHEET.field },
+          h("label", { style: SHEET.fieldLabel, htmlFor: "nova-effort-" + slot }, title + " · reasoning effort"),
+          h("select", { id: "nova-effort-" + slot, style: SHEET.input, disabled: !levels.length, value: value.reasoningEffort || "", onChange: (e) => patch("reasoningEffort", e.target.value || undefined) },
+            h("option", { value: "" }, !levels.length ? "Not configurable for this model" : "Default" + (standard ? " (" + standard + ")" : "")),
+            value.reasoningEffort && !levels.includes(value.reasoningEffort) ? h("option", { value: value.reasoningEffort }, value.reasoningEffort + " (unavailable)") : null,
+            ...levels.map((l) => h("option", { key: l, value: l }, l)))),
+        h("div", { style: SHEET.field },
+          h("label", { style: SHEET.fieldLabel, htmlFor: "nova-limit-" + slot }, title + " · output limit (tokens)"),
+          h("input", { id: "nova-limit-" + slot, type: "number", min: 256, step: 256, style: SHEET.input, value: value.maxOutputTokens || "", placeholder: "Default" + (unchanged && state.effectiveOutputLimit && !state.value.maxOutputTokens ? " (" + state.effectiveOutputLimit + ")" : "") + (model && model.outputLimit ? " · max " + model.outputLimit : ""),
+            onChange: (e) => { const n = Number(e.target.value); patch("maxOutputTokens", e.target.value === "" || !Number.isInteger(n) || n <= 0 ? undefined : n); } })));
+    }
+
+    function SentryCard({ data, selected, onChange }) {
+      const sentry = data.sentry;
+      const ready = sentry.agents.filter((a) => a.ready).map((a) => a.id);
+      const rows = sentry.agents.length ? sentry.agents : selected.map((id) => ({ id, name: id, ready: false, status: "unknown" }));
+      const unknown = selected.filter((id) => !rows.some((a) => a.id === id)).map((id) => ({ id, name: id, ready: false, status: "not offered by this runtime" }));
+      const allOn = ready.length > 0 && ready.every((id) => selected.includes(id)) && selected.every((id) => ready.includes(id));
+      return h("section", { style: SHEET.card, "data-nova-sentry": true },
+        h("div", { style: SHEET.cardTitle }, "Sentry verification"),
+        h("div", { style: SHEET.hint }, "Every verification run, retest and final QA of a task uses the agents selected when it started." + (data.sentryRuntime ? " Runtime: " + data.sentryRuntime + "." : "")),
+        sentry.connected ? null : h("div", { style: SHEET.error }, "Sentry is not connected: " + sentry.reason),
+        h(Check, { label: "Select all ready agents (" + ready.length + ")", checked: allOn, disabled: !ready.length, onChange: (on) => onChange(on ? ready : []) }),
+        ...[...rows, ...unknown].map((a) => h("div", { key: a.id, style: SHEET.agent },
+          h("div", { style: { flex: "1 1 auto", minWidth: 0 } },
+            h(Check, { label: a.name, checked: selected.includes(a.id), disabled: !a.ready && !selected.includes(a.id), onChange: (on) => onChange(on ? [...selected, a.id] : selected.filter((x) => x !== a.id)) }),
+            h("div", { style: { ...SHEET.hint, paddingLeft: 24 } }, compact([a.connection, a.harness ? "harness " + a.harness : null]).join(" · "))),
+          h("span", { style: a.ready ? SHEET.ok : SHEET.hint }, a.ready ? "Ready" : "Not ready · " + a.status))),
+        selected.length ? null : h("div", { style: SHEET.error, role: "alert" }, "Select at least one verification agent."),
+        // why the SAVED selection cannot run right now, as the host reports it
+        ...(stable(selected.slice().sort()) === stable(sentry.selected.slice().sort()) ? sentry.problems.map((p) => h("div", { key: p, style: SHEET.error, role: "alert" }, "New tasks will not start: " + p + ".")) : []));
+    }
+
+    function ModelRegistrySection() {
+      const [state, setState] = react.useState({ loading: true });
+      const [draft, setDraft] = react.useState(null);
+      const [busy, setBusy] = react.useState(false);
+      const [notice, setNotice] = react.useState(null);
+      const accept = (data) => { setState({ loading: false, active: true, data }); setDraft(draftOf(data)); };
+      const load = async () => {
+        try {
+          const response = await fetch(SETTINGS_URL, { credentials: "same-origin", cache: "no-store" });
+          const body = await response.json();
+          if (!body.ok) setState({ loading: false, error: body.message || body.error });
+          else if (!body.active) setState({ loading: false, active: false });
+          else accept(body.data);
+        } catch (error) { setState({ loading: false, error: "the settings could not be loaded" }); }
+      };
+      react.useEffect(() => { load(); }, []);
+      const send = async (payload, done) => {
+        setBusy(true); setNotice(null);
+        try {
+          const response = await fetch(SETTINGS_URL, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+          const body = await response.json();
+          if (body.ok) { accept(body.data); setNotice({ ok: true, text: done }); }
+          else setNotice({ ok: false, text: body.problems ? body.problems.map((p) => (p.slot ? p.slot + ": " : "") + p.message).join(" · ") : body.message || body.error });
+        } catch (error) { setNotice({ ok: false, text: "the request failed; reload to see what is saved" }); }
+        setBusy(false);
+      };
+      const shell = (...children) => h("div", { style: SHEET.page, "data-nova-model-registry": true }, h("h2", { style: SHEET.title }, "Model Registry"),
+        h("p", { style: SHEET.intro }, "The models Nexus Nova uses. Providers, models and API keys are configured in DSH (Settings, Models). Saved changes apply to new tasks only; a running task keeps the models it started with."), ...children);
+      if (state.loading) return shell(h("div", { style: SHEET.hint }, "Reading the DSH model catalog…"));
+      if (state.error) return shell(h("div", { style: SHEET.error, role: "alert" }, state.error), h("div", null, h(Action, { onClick: () => { setState({ loading: true }); load(); } }, "Retry")));
+      if (!state.active) return shell(h("div", { style: SHEET.hint }, "Nexus Nova is not active on this host, so there are no Nova settings to edit."));
+      const data = state.data;
+      const set = (group, role, value) => { setNotice(null); setDraft({ ...draft, assignments: { ...draft.assignments, [group]: { ...draft.assignments[group], [role]: value } } }); };
+      const dirty = stable(draft) !== stable(draftOf(data));
+      const select = (group, role, title, hint) => h(ModelSelect, { key: group + "." + role, data, slot: group + "." + role, value: draft.assignments[group][role], title, hint, onChange: (route) => set(group, role, route) });
+      const tuning = (group, role, title) => h(Tuning, { key: "t" + group + role, data, slot: group + "." + role, value: draft.assignments[group][role], title, onChange: (value) => set(group, role, value) });
+      const disconnected = data.catalog.providers.filter((p) => !p.connected);
+      const invalid = Object.values(data.slots).filter((s) => s.problem).length + data.sentry.problems.length;
+      return shell(
+        data.unreadable ? h("div", { style: SHEET.error, role: "alert" }, data.unreadable) : null,
+        data.catalog.ok ? null : h("div", { style: SHEET.error, role: "alert" }, data.catalog.reason),
+        invalid && !dirty ? h("div", { style: SHEET.error, role: "alert" }, "Nexus Nova will not start a new task until the problems marked below are fixed. Nothing is substituted.") : null,
+        ...GROUPS.map(([group, title, roles]) => h("section", { key: group, style: SHEET.card, "data-nova-group": group }, h("div", { style: SHEET.cardTitle }, title), ...roles.map(([role, name, hint]) => select(group, role, name, hint)))),
+        h(SentryCard, { data, selected: draft.sentryAgents, onChange: (agents) => { setNotice(null); setDraft({ ...draft, sentryAgents: agents }); } }),
+        h("details", { style: SHEET.card, "data-nova-advanced": true }, h("summary", { style: { ...SHEET.cardTitle, cursor: "pointer" } }, "Advanced"),
+          h("div", { style: { display: "flex", flexDirection: "column", gap: 12, marginTop: 12 } },
+            ...SHARED.flatMap(([role, name, hint]) => [select("shared", role, name, hint), tuning("shared", role, name)]),
+            ...GROUPS.flatMap(([group, title, roles]) => roles.map(([role, name]) => tuning(group, role, title + " " + name.replace(/ model$/, "").toLowerCase()))),
+            h("div", { style: SHEET.hint }, "Only models verified for Nexus Nova can be selected; other DSH models are listed with the reason."),
+            disconnected.length ? h("div", { style: SHEET.hint }, "DSH providers without a usable model: " + disconnected.map((p) => p.name).join(", ")) : null)),
+        h("div", { style: SHEET.footer },
+          h(Action, { primary: true, disabled: busy || !dirty || !draft.sentryAgents.length, onClick: () => send({ action: "save", expectedRevision: data.revision, assignments: draft.assignments, sentryAgents: draft.sentryAgents }, "Saved. New tasks use these settings.") }, busy ? "Working…" : "Save"),
+          dirty ? h(Action, { disabled: busy, onClick: () => { setNotice(null); setDraft(draftOf(data)); } }, "Discard changes") : null,
+          h(Action, { disabled: busy || (data.isDefault && !data.unreadable), onClick: () => send({ action: "reset" }, "Reset to the qualified defaults.") }, "Reset to defaults"),
+          h("span", { style: SHEET.hint }, dirty ? "Unsaved changes" : data.isDefault ? "Qualified defaults" : "Saved settings, revision " + data.revision)),
+        notice ? h("div", { style: notice.ok ? SHEET.ok : SHEET.error, role: "status" }, notice.text) : null);
+    }
+
     const inject = ["uiConversation", "uiWorkspace", "slots"];
     function apply(ctx) {
       let blocks = null;
@@ -271,6 +445,8 @@ window.__ModuleLoader__.load({
         if (blocks) blocks.set(sessionId, { reason: WORKER_BLOCK }); else pending.add(sessionId);
       };
       ctx.uiConversation.events.register(novaNodeDefinition);
+      // DSH's own Settings dialog gets one Nova page (the slot DSH's Models page uses)
+      ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "nexus-model-registry", order: 11, label: () => "Model Registry" }, ModelRegistrySection));
       ctx.slots.inject("conversation.chat.node", () => ctx.slots.register({
         name: "conversation.chat.node",
         key: NODE_KIND,

@@ -102,6 +102,9 @@ function createLifecycleManager(options) {
   // progress = a change of the authoritative STATUS (state, reasons, counts) or of a task's state; appending diagnostic records to the ledger is not progress
   const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened, Boolean(v.owner), Boolean(v.finalDone), Object.values(v.retests || {}).filter((t) => t.conclusion).length] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
 
+  /** The settings the lifecycle took at its start, pinned to a task before it is routed (idempotent; repeated after a restart). */
+  const pinSettings = (taskId, rec) => (rec.settings && typeof core.nova.pinSettings === 'function' ? core.nova.pinSettings(taskId, rec.settings) : { ok: true })
+
   /** The first task of the lifecycle, driven through the existing Task API and the Sentry verification of the adaptive policy. Returns { progress } or { stop }. */
   /** A verification that ended HELD (an uncertain Sentry effect) is a wait for the authenticated hold resolution, not a block. */
   const stopFor = (r) => ({ stop: /HELD/.test(String(r.code)) ? 'held' : 'blocked', code: r.code || 'FAILED', message: r.message })
@@ -109,6 +112,8 @@ function createLifecycleManager(options) {
     const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace: rec.workspace, prompt: rec.prompt, ...(rec.budget ? { budget: rec.budget } : {}) })
     if (!s.ok) return { stop: 'refused', code: s.error.code, message: s.error.message }
     const taskId = s.data.taskId; shadow.registerTask(fid, taskId)
+    const pinned = pinSettings(taskId, rec)
+    if (!pinned.ok) return { stop: 'blocked', code: pinned.error.code, message: pinned.error.message }
     const t = taskOf(taskId); if (!t) return { stop: 'blocked', code: 'UNKNOWN_TASK', message: 'the first task has no journal' }
     const rev = String(t.revision)
     switch (t.state) {
@@ -277,7 +282,15 @@ function createLifecycleManager(options) {
       if (!flights.has(fid)) void kick(fid)
       return ok({ featureId: fid, replayed: true, ...status(fid).data })
     }
-    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt, promptDigest, checks, ...(budget ? { budget } : {}), createdAt: now() }
+    // THE settings snapshot: taken once, before anything is routed. An assignment or Sentry agent that cannot run now refuses the start with its
+    // reason; nothing is substituted and no agent is dropped.
+    let settings = null
+    if (options.settings) {
+      let problems
+      try { settings = options.settings.snapshot(); problems = await options.settings.problems(settings) } catch (error) { problems = [clip(error && error.message, 200) || 'the model settings cannot be read'] }
+      if (problems.length) return fail('MODEL_SETTINGS_INVALID', 'Nexus Nova cannot start with the current settings (Settings, Model Registry): ' + problems.slice(0, 3).join('; ') + (problems.length > 3 ? ' (and ' + (problems.length - 3) + ' more)' : ''), { problems: problems.slice(0, 12) })
+    }
+    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt, promptDigest, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), createdAt: now() }
     let wrote; try { wrote = writeIntake(rec) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the lifecycle intake could not be written: ' + clip(error && error.message, 120)) }
     if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor })
     appendLog(fid, 'lifecycle_started', { keyHash: rec.keyHash, promptDigest, workspace: path.basename(workspace) })
@@ -286,6 +299,8 @@ function createLifecycleManager(options) {
     const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt, ...(budget ? { budget } : {}) })
     if (!s.ok) { note(fid, 'start', 'refused', s.error.code, s.error.message); return fail(s.error.code, s.error.message, { featureId: fid }) }
     shadow.registerTask(fid, s.data.taskId)
+    const pinned = pinSettings(s.data.taskId, rec)
+    if (!pinned.ok) { note(fid, 'start', 'refused', pinned.error.code, pinned.error.message); return fail(pinned.error.code, pinned.error.message, { featureId: fid }) }
     void kick(fid)
     return ok({ featureId: fid, taskId: s.data.taskId, replayed: false })
   }
@@ -400,6 +415,8 @@ function createLifecycleManager(options) {
   const api2 = {
     start, status, gate, findings, decide, resume, recoverAll, kick,
     featureIdFor, readLog, readIntake, gateOf, findingView,
+    /** The Sentry agents this feature was started with, or null for a feature without a settings snapshot. */
+    sentryAgentsOf: (fid) => { const rec = FEATURE_ID.test(String(fid)) ? readIntake(fid) : null; return rec && rec.settings ? [...rec.settings.sentryAgents] : null },
     /** Wait until no driver is active (tests, shutdown). */
     async idle() { while (flights.size) await Promise.allSettled([...flights.values()]) },
     close() { closed = true },

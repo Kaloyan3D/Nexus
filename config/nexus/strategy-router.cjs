@@ -68,6 +68,8 @@ const classificationOf = (view, attemptId) => { const found = evidenceOf(view, C
  * @param {Record<string,{ok:boolean,problems:readonly string[],route:Function}>} options.registries per-strategy registry validation (loadModelRoles(doc,{strategy}))
  * @param {{route:Function,supports?:Function,reasoningEffort?:Function,classifierPolicy?:Function}} options.roles registry used for the classifier role
  * @param {{call:Function}} [options.transport] provider transport for the classifier; absent = Stage B unavailable (no classifier is ever called)
+ * @param {(host:object, view:object) => ({registries:object, roles:object}|null)} [options.configFor] the configuration PINNED to this task (its settings
+ *   snapshot): classifier, per-strategy routes and pins come from it. null/absent: the composition's own registries.
  * @param {object} [options.policy] overrides of the policy defaults (unknown keys refused)
  * @param {'simple'|'complex'|'parallel'|null} [options.force] TRUSTED-COMPOSITION evaluation seam (never a request field): bypass the choice,
  *        keep every hard constraint, record `forced: true`. Used to run the baseline strategies through the identical harness.
@@ -80,34 +82,36 @@ function createStrategyRouter(options) {
   if (!registries || STRATEGIES.some((s) => !registries[s])) throw new Error('the router needs a validated registry per strategy')
   const force = options.force === undefined || options.force === null ? null : options.force
   if (force !== null && !STRATEGIES.includes(force)) throw new Error('invalid forced strategy')
-  const classifierPolicy = typeof roles.classifierPolicy === 'function' ? roles.classifierPolicy() : { maxOutputTokens: 4096, timeoutMs: 90000, responseFormat: null, reasoningEffort: null }
-  const client = options.transport ? classifierModule.createClassifierClient({ roles, transport: options.transport, policy: classifierPolicy }) : null
+  const policyOf = (r) => (typeof r.classifierPolicy === 'function' ? r.classifierPolicy() : { maxOutputTokens: 4096, timeoutMs: 90000, responseFormat: null, reasoningEffort: null })
+  const classifierPolicy = policyOf(roles)
+  const clientFor = (r, policy) => (options.transport ? classifierModule.createClassifierClient({ roles: r, transport: options.transport, policy }) : null)
+  const staticClient = clientFor(roles, classifierPolicy)
   const stats = { routes: 0, decisions: 0, stageA: 0, stageB: 0, classifierCalls: 0, fallbacks: 0, refusals: 0, replays: 0 }
 
-  const registryProblems = (strategy) => (registries[strategy].ok ? [] : registries[strategy].problems.map((p) => 'registry: ' + p))
-  function routesFor(strategy) {
+  const registryProblems = (strategy, reg = registries) => (reg[strategy].ok ? [] : reg[strategy].problems.map((p) => 'registry: ' + p))
+  function routesFor(strategy, reg = registries) {
     const out = {}
     for (const role of ({ simple: ['primaryWorker', 'reviewer'], complex: ['orchestrator', 'primaryWorker', 'reviewer'], parallel: ['orchestrator', 'primaryWorker', 'secondaryWorker', 'reviewer'] })[strategy]) {
-      try { const r = registries[strategy].route(role); out[role] = r.provider + '/' + r.model } catch (error) { out[role] = null }
+      try { const r = reg[strategy].route(role); out[role] = r.provider + '/' + r.model } catch (error) { out[role] = null }
     }
     return out
   }
   /** Every role's resolved target as configured NOW, validated by the chosen strategy's registry (the classifier's own registry as fallback). */
-  function configuredPins(strategy) {
+  function configuredPins(strategy, reg = registries, base = roles) {
     const out = {}
     for (const role of PIN_ROLES) {
       let found = null
-      for (const registry of [registries[strategy], roles]) { try { found = registry.route(role); break } catch { /* try the next source */ } }
+      for (const registry of [reg[strategy], base]) { try { found = registry.route(role); break } catch { /* try the next source */ } }
       if (found) out[role] = pinOf(found)
     }
     return out
   }
   /** Why inherited pins may no longer serve `strategy` (a model withdrawn or de-authorized since), or []. Never repaired by substituting another model. */
-  function pinProblems(strategy, pins) {
-    const registry = registries[strategy]
+  function pinProblems(strategy, pins, reg = registries) {
+    const registry = reg[strategy]
     return REQUIRED_ROLES[strategy].map((role) => (!pins[role] ? role + ': the inherited execution pinned no target for this role' : (typeof registry.routeProblem === 'function' ? registry.routeProblem(role, pins[role], strategy) : null))).filter(Boolean)
   }
-  function classifierRoute() { try { const r = roles.route('classifier'); return { provider: r.provider, model: r.model } } catch { return null } }
+  function classifierRoute(base = roles) { try { const r = base.route('classifier'); return { provider: r.provider, model: r.model } } catch { return null } }
 
   const rootBudgetOf = (view) => view.budgets.find((b) => b.parentBudgetId === null) || null
   const remainingOf = (host, view, root) => { const s = host.parts().admission.status(INTERNAL, view.taskId); const r = s.budgets[root.budgetId]; return { requests: r.remaining.requests, tokens: r.remaining.tokens } }
@@ -169,12 +173,20 @@ function createStrategyRouter(options) {
     const root = rootBudgetOf(view)
     if (!root) return fail('BUDGET_INVALID', 'The task has no parent budget.')
     const prompt = String(view.request && view.request.prompt || '')
+    // the configuration pinned to THIS task: read (and, where the composition records it now, written) before anything is decided
+    let pinned = null
+    try { pinned = typeof options.configFor === 'function' ? options.configFor(host, view) : null } catch (error) { return fail('MODEL_SETTINGS_INVALID', 'The model settings of this task cannot be used: ' + clip(error && error.message, 200)) }
+    if (pinned) view = host.viewOf(taskId)
+    const reg = pinned ? pinned.registries : registries
+    const base = pinned ? pinned.roles : roles
+    const policyNow = pinned ? policyOf(base) : classifierPolicy
+    const client = pinned ? clientFor(base, policyNow) : staticClient
 
     // ── 1. Stage A: grounded signals, profile, deterministic policy ──
     let signals
     try { signals = signalsModule.collectSignals({ root: view.workspace.root, prompt }) } catch (error) { return fail('WORKSPACE_INVALID', 'The workspace cannot be assessed: ' + clip(error && error.message, 120)) }
     const profileA = policyModule.profileFromSignals(signals)
-    const availability = host.availability()
+    const availability = host.availability(reg)
     const parallelLimits = host.parallelLimits()
     const remainingNow = remainingOf(host, view, root)
     const classifierScopeExists = view.budgets.some((b) => b.ownerAgentId === host.agents.classifier.agentId)
@@ -201,9 +213,9 @@ function createStrategyRouter(options) {
       // ── 2. Stage B ──
       const ledger = classifierOps(host, view).filter((o) => o.state !== 'cancelled')
       const prior = classificationOf(view, attempt.attemptId)
-      const route = classifierRoute()
+      const route = classifierRoute(base)
       const cheapest = STRATEGIES.filter((s) => availability[s] && availability[s].available).map((s) => policyModule.fitResources(s, afterClassifier, profileA, cfg)).filter((f) => f.ok)
-      const canBuy = client && route && cheapest.length > 0 && availability && (remainingNow.requests >= reserve.requests && remainingNow.tokens >= reserve.tokens) && host.classifierAdmissible()
+      const canBuy = client && route && cheapest.length > 0 && availability && (remainingNow.requests >= reserve.requests && remainingNow.tokens >= reserve.tokens) && host.classifierAdmissible(route, policyNow)
       if (prior && prior.outcome === 'valid') {
         classifier = { used: true, outcome: 'valid', reason: 'reused-recorded-classification', permitId: prior.permitId, model: prior.model, usage: prior.usage, classificationDigest: prior.classificationDigest, recommendedStrategy: prior.classification.recommendedStrategy, selfReportedConfidence: prior.classification.selfReportedConfidence, agreement: null }
         profile = policyModule.profileFromClassification(prior.classification, profileA, cfg); confirmed = true; stage = 'B'
@@ -212,7 +224,7 @@ function createStrategyRouter(options) {
         classifier = { used: true, outcome: prior ? prior.outcome : 'lost', reason: prior ? (prior.reason || 'previous-classification-unusable') : 'classification-result-not-recorded', permitId: prior ? prior.permitId : ledger[0].opId }
         fallbacks.push({ kind: 'classifier', reason: 'a classification was already attempted for this attempt and is not usable; no second call is made' }); stage = 'A-fallback'
       } else if (!canBuy) {
-        classifier = { used: false, outcome: 'unavailable', reason: !client ? 'no-classifier-transport' : !route ? 'classifier-route-invalid' : !cheapest.length ? 'no-available-strategy-fits-after-a-classification' : !host.classifierAdmissible() ? 'classifier-role-not-admissible' : 'budget-insufficient' }
+        classifier = { used: false, outcome: 'unavailable', reason: !client ? 'no-classifier-transport' : !route ? 'classifier-route-invalid' : !cheapest.length ? 'no-available-strategy-fits-after-a-classification' : !host.classifierAdmissible(route, policyNow) ? 'classifier-role-not-admissible' : 'budget-insufficient' }
         fallbacks.push({ kind: 'classifier', reason: 'a model-assisted assessment is needed and unavailable: ' + classifier.reason }); stage = 'A-fallback'
       } else {
         // reserve first: the classifier's scope is carved out of the parent BEFORE the call (idempotent opKey)
@@ -286,12 +298,13 @@ function createStrategyRouter(options) {
     const dview = host.viewOf(taskId)
     const inherited = inheritedPinsOf(dview)
     if (inherited) {
-      const problems = pinProblems(choice, inherited.pins)
+      const problems = pinProblems(choice, inherited.pins, reg)
       if (problems.length) return fail('PINNED_ROUTE_NOT_ELIGIBLE', 'This execution is pinned to the models of its original task, and the configuration no longer allows one of them. Nothing was substituted.', { fromTaskId: inherited.fromTaskId, problems: problems.slice(0, 5) })
     }
-    const rolePins = inherited ? inherited.pins : configuredPins(choice)
-    const selected = Object.fromEntries(Object.keys(routesFor(choice)).map((role) => [role, rolePins[role] ? rolePins[role].provider + '/' + rolePins[role].model : null]))
-    const routes = { classifier: classifierRoute() ? classifierRoute().provider + '/' + classifierRoute().model : null, selected, available: Object.fromEntries(STRATEGIES.map((s) => [s, { available: availability[s].available, reasons: availability[s].reasons.slice(0, 4).map((r) => clip(r, 160)) }])) }
+    const rolePins = inherited ? inherited.pins : configuredPins(choice, reg, base)
+    const selected = Object.fromEntries(Object.keys(routesFor(choice, reg)).map((role) => [role, rolePins[role] ? rolePins[role].provider + '/' + rolePins[role].model : null]))
+    const classifierNow = classifierRoute(base)
+    const routes = { classifier: classifierNow ? classifierNow.provider + '/' + classifierNow.model : null, selected, available: Object.fromEntries(STRATEGIES.map((s) => [s, { available: availability[s].available, reasons: availability[s].reasons.slice(0, 4).map((r) => clip(r, 160)) }])) }
     const decision = {
       schema: DECISION_SCHEMA, policyVersion: cfg.version, policyConfigDigest: normalized.digest, taskId, attemptId: attempt.attemptId, taskRevision: dview.revision, decidedAtRevision: dview.revision,
       requestDigest: sha256(prompt), strategy: choice, executorKind: EXECUTOR_KIND[choice], stage, ...(forcedBy ? { forced: true } : {}),
@@ -313,7 +326,7 @@ function createStrategyRouter(options) {
     return ok({ decision, replayed: false })
   }
 
-  return Object.freeze({ route, decisionOf, routingView, consistent, summarize, registryProblems, routesFor, classifierRoute, policyVersion: cfg.version, policyConfig: cfg, policyConfigDigest: normalized.digest, forced: force, hasClassifier: Boolean(client), classifierPolicy, stats: () => ({ ...stats, classifier: client ? client.stats.calls : 0 }), reserveFor: client ? client.reserveFor : null })
+  return Object.freeze({ route, decisionOf, routingView, consistent, summarize, registryProblems, routesFor, classifierRoute, policyVersion: cfg.version, policyConfig: cfg, policyConfigDigest: normalized.digest, forced: force, hasClassifier: Boolean(staticClient), classifierPolicy, stats: () => ({ ...stats, classifier: stats.classifierCalls }), reserveFor: staticClient ? staticClient.reserveFor : null })
 }
 
 module.exports = { createStrategyRouter, decisionOf, classificationOf, inheritedPinsOf, ROLE_PIN_KIND, ROLE_PIN_SCHEMA, DECISION_KIND, CLASSIFICATION_KIND, REFUSAL_KIND, DECISION_SCHEMA, EXECUTOR_KIND }

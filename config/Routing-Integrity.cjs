@@ -49,6 +49,18 @@ function expectedTargetFor(installRoot, binding) {
   assertRoutingIntegrity(binding, null, null)
 }
 
+/**
+ * A Nexus Nova Controller call (classifier, orchestrator, reviewer): its id carries the Controller's prefix AND no DSH session of that id
+ * exists, so it executes no Engineering session. A real session that carries the prefix is checked like any other.
+ */
+function isNovaControllerCall(ctx, sessionId) {
+  if (!/^nova_ctl_[0-9a-f]{24}$/.test(sessionId)) return false
+  try {
+    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
+    return Boolean(sessions && typeof sessions.get === 'function') && !sessions.get(sessionId)
+  } catch { return false }
+}
+
 /** Whether a live session is on the Nova preset. An unreadable session is not Nova: the Engineering assertions then apply as before. */
 function isNovaSession(ctx, sessionId) {
   try {
@@ -66,7 +78,7 @@ function apply(ctx) {
     // A Nexus Nova session is not an Engineering execution: its final route is asserted by the Nova adapter against the Nova Controller's
     // own target (nova-simple.cjs). Decided BEFORE the Engineering binding store is read, so Engineering state (even a damaged one) cannot
     // affect Nova.
-    if (isNovaSession(ctx, request.sessionId)) return next()
+    if (isNovaSession(ctx, request.sessionId) || isNovaControllerCall(ctx, request.sessionId)) return next()
     const installRoot = profiles.installRootOf()
     const binding = bindingFor(installRoot, request.sessionId)
     if (!binding) {

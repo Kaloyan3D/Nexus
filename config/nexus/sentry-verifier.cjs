@@ -48,6 +48,9 @@ function createSentryVerifier(options) {
   const policyNorm = Policy.normalizeConfig(options.policy)
   if (!policyNorm.ok) throw new Error('invalid verification policy: ' + policyNorm.problems.join('; '))
   const agents = options.agents || ['opencode']
+  // the agents PINNED to a feature when its lifecycle started; every verification, retest and the final QA of it use them. A feature without a
+  // pinned selection uses the composition's set.
+  const pinnedAgents = (featureId) => { const own = typeof options.agentsFor === 'function' ? options.agentsFor(featureId) : null; return Array.isArray(own) && own.length ? own : null }
   if (!Array.isArray(agents) || agents.length === 0 || agents.some((a) => !C.AGENTS.includes(a))) throw new Error('invalid agent set')
   const timing = { ...DEFAULT_TIMING, ...(options.timing || {}) }
   const triageNorm = Triage.normalizeConfig(options.triage)
@@ -158,7 +161,7 @@ function createSentryVerifier(options) {
     }
     const decision = Policy.selectProfile({ position: { kind: positionKind }, prompt: input.prompt || '', diff, scope: positionKind === 'feature-subsequent' ? scope : null }, { config: options.policy })
     const profile = decision.profile
-    const chosenAgents = input.agents || agents
+    const chosenAgents = input.agents || pinnedAgents(input.featureId) || agents
     if (chosenAgents.some((a) => !C.AGENTS.includes(a))) return fail('INVALID_AGENTS', 'agents must be allowlisted')
     const targeted = profile.mode === 'targeted'
     const body = {
@@ -682,7 +685,7 @@ function createSentryVerifier(options) {
       let material; try { material = materialOf(head) } catch (error) { return fail('CANDIDATE_UNREADABLE', 'the head candidate cannot be opened: ' + clip(error && error.message, 120)) }
       const decision = Policy.selectProfile({ position: { kind: 'feature-final', completionAuthoritative: true }, prompt: '', diff: { known: false, paths: [], deleted: 0 } }, { config: options.policy })
       const owner = v.owner
-      ledger.append(featureId, 'plan_recorded', { attemptKey: key, taskId: owner ? owner.taskId : null, attemptId: owner ? owner.attemptId : 'final-' + n, candidate: head, expectedHash: material.expectedHash, modeDigest: material.modeDigest, treeDigest: material.treeDigest, positionKind: 'feature-final', profile: 'full-full', policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: null, plan: { mode: 'full', depth: 'full', agents: finalAgents || agents, timeoutMs: timeoutMs || timing.runTimeoutMs, allowFakeEvidence, scope: null, risk: decision.risk, escalations: [], rationale: decision.rationale } })
+      ledger.append(featureId, 'plan_recorded', { attemptKey: key, taskId: owner ? owner.taskId : null, attemptId: owner ? owner.attemptId : 'final-' + n, candidate: head, expectedHash: material.expectedHash, modeDigest: material.modeDigest, treeDigest: material.treeDigest, positionKind: 'feature-final', profile: 'full-full', policyVersion: decision.policyVersion, policyDigest: decision.policyConfigDigest, baseline: null, plan: { mode: 'full', depth: 'full', agents: finalAgents || pinnedAgents(featureId) || agents, timeoutMs: timeoutMs || timing.runTimeoutMs, allowFakeEvidence, scope: null, risk: decision.risk, escalations: [], rationale: decision.rationale } })
       stats.plans += 1
     }
     return advance(featureId, key)

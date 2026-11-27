@@ -33,6 +33,10 @@ const { createLifecycleManager } = require('../nova-lifecycle.cjs')
 const sessionOrigin = require('../session-origin.cjs')
 const { createOperatorPresence, osDialogProvider } = require('../operator-presence.cjs')
 const { createNovaShell } = require('../nova-shell.cjs')
+const { createNovaSettings } = require('../nova-settings.cjs')
+const { discoverCatalog } = require('../model-catalog.cjs')
+const { createDshModelTransport } = require('../dsh-model-transport.cjs')
+const SentryContract = require('../sentry-contract.cjs')
 
 const GOOD = 'exports.add = (a, b) => a + b\n'
 const SEEDED = {
@@ -66,6 +70,24 @@ const SECURITY_CHECK = SECURITY_PACK.SECURITY_CHECK
 // the grant only while no revalidation ran. The value applies to NEW features only: a ledger freezes its limits when its first repair cycle starts.
 const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 10, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
 const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
+/**
+ * The guard in front of every mutating Sentry call of real and intercepted mode: a run or retest may name ONLY the agents pinned to the
+ * feature that owns the Sentry project, all of them for a start, and only agents the connected runtime was set up to offer.
+ */
+function pinnedAgentGuard(offered, pinnedForProject) {
+  const sameSet = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && [...a].sort().join() === [...b].sort().join()
+  return (method, args) => {
+    if (method !== 'runStart' && method !== 'runRetest') return null
+    const o = (args && args[0]) || {}
+    const pinned = pinnedForProject(o.projectId)
+    if (!pinned) return 'no pinned Sentry agent selection is known for project ' + String(o.projectId)
+    const outside = pinned.filter((a) => !offered().includes(a))
+    if (outside.length) return 'the pinned agent(s) ' + JSON.stringify(outside) + ' are not offered by the connected Sentry runtime'
+    if (method === 'runStart' && !sameSet(o.agents, pinned)) return 'a Sentry start must name exactly the pinned agents ' + JSON.stringify(pinned) + ', not ' + JSON.stringify(o.agents === undefined ? null : o.agents)
+    if (method === 'runRetest' && !(o.who === 'all' && sameSet(o.agents, pinned))) return 'a Sentry retest must use the explicit form (who all) naming exactly the pinned agents ' + JSON.stringify(pinned) + ', not who ' + JSON.stringify(o.who) + ' agents ' + JSON.stringify(o.agents === undefined ? null : o.agents)
+    return null
+  }
+}
 const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
 
 /** The descriptor a broker wrote: owner-only regular file, schema, a live broker process, the single authorized provider/agent, names and paths only (no credential). */
@@ -76,10 +98,10 @@ function readBrokerDescriptor(file) {
   const d = JSON.parse(fs.readFileSync(file, 'utf8'))
   if (!d || d.schema !== 'nexus.sentry-broker/1' || !Number.isInteger(d.pid)) throw new Error('real mode: unrecognized broker descriptor')
   try { process.kill(d.pid, 0) } catch { throw new Error('real mode: the Sentry broker process is not running') }
-  if (d.provider !== 'opencode-go' || !Array.isArray(d.agents) || d.agents.length !== 1 || d.agents[0] !== AUTHORIZED_QA_AGENTS[0]) throw new Error('real mode: the broker is not the single-agent OpenCode Go configuration')
+  if (!Array.isArray(d.agents) || !d.agents.length || d.agents.some((a) => !SentryContract.AGENTS.includes(a)) || new Set(d.agents).size !== d.agents.length) throw new Error('real mode: the broker does not name the Sentry agents it set up')
   for (const k of ['executable', 'importRoot']) if (typeof d[k] !== 'string' || !path.isAbsolute(d[k]) || !fs.existsSync(d[k])) throw new Error('real mode: broker descriptor path missing: ' + k)
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(String(d.instance)) || !d.cliEnv || typeof d.cliEnv.HOME !== 'string' || typeof d.cliEnv.TMPDIR !== 'string') throw new Error('real mode: broker descriptor is incomplete')
-  return Object.freeze({ executable: d.executable, importRoot: d.importRoot, instance: d.instance, cliEnv: Object.freeze({ HOME: d.cliEnv.HOME, TMPDIR: d.cliEnv.TMPDIR }), model: d.model, variant: d.variant, runtimeVersion: d.runtimeVersion })
+  return Object.freeze({ executable: d.executable, importRoot: d.importRoot, instance: d.instance, cliEnv: Object.freeze({ HOME: d.cliEnv.HOME, TMPDIR: d.cliEnv.TMPDIR }), agents: Object.freeze([...d.agents]), provider: String(d.provider || ''), model: d.model, variant: d.variant, runtimeVersion: d.runtimeVersion })
 }
 
 /**
@@ -94,10 +116,14 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // `real` mode goes further: the strategy router's classifier is the real role-routed model too, and the QA runtime is the REAL audited Sentry runtime in the Lima guest, reached
   // only through the real `sentry cli` launcher of a broker the operator started (tests/live/NovaSentryLimaBroker.mjs; the activation record names its descriptor). The Nexus
   // side keeps its single-agent guard: a start must name exactly the one authorized QA agent and a retest must use the explicit form.
-  const realMode = activation.summary.mode === 'real'
+  const liveMode = activation.summary.mode === 'real'
+  // `intercepted` (test only): the real mode composition with all three strategies and the DSH transport, but the deterministic fake `sentry`
+  // instead of the Lima runtime. It is meant for a host whose provider requests are answered by a test interceptor.
+  const intercepted = activation.summary.mode === 'intercepted'
+  const realMode = liveMode || intercepted
   const providerMode = activation.summary.mode === 'provider' || realMode
-  if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')
-  const broker = realMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
+  if (providerMode && !intercepted && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')
+  const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
   const forced = /^force-(complex|parallel)$/.exec(scenario)
   if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
   const forceStrategy = forced ? forced[1] : null
@@ -119,9 +145,42 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     return { ok: true, text: JSON.stringify({ candidateId: candidate[1], snapshotDigest: digest[1], verdict: bad ? 'fail' : 'pass', summary: 'development scripted review', findings: [] }), usage: USAGE, reportedModel: request.model }
   } }
 
+  // The classifier, orchestrator and reviewer calls go through DSH's own model service: whatever provider a route names, with DSH's endpoint and key.
   const transport = providerMode
-    ? (() => { const real = require(path.join(installRoot, 'tests', 'lib', 'ResponsesTransport.cjs')).createResponsesTransport({ baseURL: 'https://opencode.ai/zen/go/v1', getApiKey: () => process.env.OPENCODE_API_KEY, timeoutMs: 120000 }); return { call: (request, signal) => (!realMode && /STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
+    ? (() => { const real = createDshModelTransport({ llm: () => service('llm'), timeoutMs: 120000 }); return { call: (request, signal) => (!realMode && /STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
     : scriptedTransport
+
+  // THE Nova assignment configuration (Settings, Model Registry) and the two live sources it is checked against: DSH's catalog and Sentry's agent list.
+  const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc })
+  const catalog = () => discoverCatalog(service('llm'))
+  let sentryCli = null
+  let lifecycleManager = null
+  async function sentryAgents() {
+    if (!sentryCli) return { connected: false, reason: 'the Sentry runtime is not attached yet', agents: [] }
+    let r
+    try { r = await sentryCli.agentList() } catch (error) { return { connected: false, reason: 'the Sentry runtime did not answer: ' + String(error && error.message || error).slice(0, 120), agents: [] } }
+    if (!r || r.kind !== 'ok' || !r.data || !Array.isArray(r.data.agents)) return { connected: false, reason: 'the Sentry runtime did not return its agent list', agents: [] }
+    return {
+      connected: true, runtime: liveMode ? 'Sentry ' + String(broker.runtimeVersion || '') + ' (Lima)' : 'development test double (no QA agent runs)',
+      agents: r.data.agents.filter((a) => a && SentryContract.AGENTS.includes(a.id)).map((a) => {
+        const offered = !liveMode || broker.agents.includes(a.id)
+        return {
+          id: a.id, name: String(a.displayName || a.id).slice(0, 80), harness: String(a.harness || '').slice(0, 60),
+          connection: liveMode && offered && a.id === 'opencode' && broker.provider ? broker.provider + '/' + String(broker.model || '') : null,
+          status: !offered ? 'not set up on this host' : String(a.status || (a.configured ? 'configured' : 'unconfigured')).slice(0, 40),
+          ready: offered && a.configured === true && a.binaryAvailable !== false,
+        }
+      }),
+    }
+  }
+  const settingsService = Object.freeze({
+    async view() { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return { ...settings.view(c, a), sentryRuntime: a.runtime || null } },
+    async save(input) { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return settings.save(input, { catalog: c, agents: a }) },
+    reset() { return settings.reset() },
+    /** What a lifecycle start takes and checks (nova-lifecycle.cjs). */
+    snapshot: () => settings.snapshot(),
+    async problems(snapshot) { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return settings.snapshotProblems(snapshot, c, a) },
+  })
 
   // ── worker sessions: real DSH sessions whose model turns are scripted; only sessions THIS composition created are intercepted ──
   const owned = new Map()   // sessionId -> { workspaceRoot }
@@ -138,7 +197,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     async createSession(r) {
       // The durable execution-origin classification is written BEFORE the first turn, by the party that knows: this composition answers the session's model turns itself.
       // It is never relabelled; the session keeps its real transport identity (route, record) and the classification is added beside it.
-      sessionOrigin.writeOrigin(dataRoot, { sessionId: r.sessionId, origin: providerMode ? 'provider' : 'scripted-test-double', basis: providerMode ? 'development activation (provider mode): the worker turns run on the configured DSH provider route; this composition does not intercept them' : 'development activation: worker model answers are produced by the composition test double (llm/stream listener)', activationId: activation.summary.activationId, scenario })
+      sessionOrigin.writeOrigin(dataRoot, { sessionId: r.sessionId, origin: providerMode && !intercepted ? 'provider' : 'scripted-test-double', basis: intercepted ? 'development activation (intercepted mode): the worker turns run on the configured DSH route and a test interceptor answers the provider requests' : providerMode ? 'development activation (provider mode): the worker turns run on the configured DSH provider route; this composition does not intercept them' : 'development activation: worker model answers are produced by the composition test double (llm/stream listener)', activationId: activation.summary.activationId, scenario })
       armTurn(r.sessionId); owned.set(r.sessionId, { workspaceRoot: r.workspaceRoot })
       const registry = service('workspaceRegistry'); const controller = service('sessionController')
       if (!registry || !controller) throw new Error('DSH services unavailable')
@@ -211,7 +270,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
   const simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
-  const router = createStrategyRouter({ registries: regs, roles, transport, ...(forceStrategy ? { force: forceStrategy } : {}) })
+  const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view), ...(forceStrategy ? { force: forceStrategy } : {}) })
   const holdBridge = createSentryHoldBridge()
   const agents = { engineer: { ...worker }, reviewer: { ...reviewer }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
   // limits and orchestrator settings are those of the audited router live campaign (tests/live/NexusNovaRouter.Live.mjs)
@@ -230,35 +289,49 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
 
   return {
     nova,
+    settings: settingsService,
     ...(operatorPresence ? { operatorPresence } : {}),
     /** Called once the Foundation is ready (the host holds ownership): the Sentry shadow and THE lifecycle manager. Returns the manager; the host attaches it. */
     afterCore(controllerCore) {
       core = controllerCore
       const detach = simple.attach(ctx)
       let shadow; let fakeSentry = null
-      if (realMode) {
-        // the REAL Sentry runtime (Lima) through the real launcher; every start/retest is checked against the single authorized agent BEFORE it is sent, and every mutating CLI call
-        // and run-status change is appended to a durable evidence log (request summaries and response envelopes, no credential: the CLI never sees one)
+      // every Sentry step of a feature uses the agents pinned to it when its lifecycle started
+      const agentsFor = (featureId) => (lifecycleManager ? lifecycleManager.sentryAgentsOf(featureId) : null)
+      const pinnedForProject = (projectId) => {
+        for (const featureId of shadow.ledger.listFeatures()) if (shadow.ledger.view(featureId).projectId === projectId) return agentsFor(featureId) || [...AUTHORIZED_QA_AGENTS]
+        return null
+      }
+      // real and intercepted mode: every start/retest is checked against the feature's pinned agents BEFORE it is sent, and every mutating CLI call and
+      // run-status change is appended to a durable evidence log (request summaries and response envelopes, no credential: the CLI never sees one)
+      const guarded = (rawCli, offered) => {
         const S3E = require(path.join(installRoot, 'tests', 'lib', 'S3Evidence.cjs'))
-        const rawCli = createSentryCli({ executable: broker.executable, baseEnv: { PATH: process.env.PATH, LIMA_HOME: process.env.LIMA_HOME }, env: { HOME: broker.cliEnv.HOME, TMPDIR: broker.cliEnv.TMPDIR } })
         const cliLog = []; const logFile = path.join(dataRoot, 'nexus', 'nova', 'sentry-cli-evidence.jsonl'); fs.mkdirSync(path.dirname(logFile), { recursive: true })
         cliLog.push = function (...entries) { fs.appendFileSync(logFile, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 }); return Array.prototype.push.apply(this, entries) }
-        const cli = S3E.recordingCli(rawCli, cliLog, undefined, { guard: S3E.authorizedAgentGuard(AUTHORIZED_QA_AGENTS) })
-        shadow = createSentryShadow({ core, holdBridge, cli, importRoot: broker.importRoot, runtimeProbe: createLimaRuntimeProbe({ instance: broker.instance }), agents: [...AUTHORIZED_QA_AGENTS], retestWho: 'all', triage: REAL_REPAIR, allowFakeEvidence: false, skipAgentReadiness: false,
+        return S3E.recordingCli(rawCli, cliLog, undefined, { guard: pinnedAgentGuard(offered, pinnedForProject) })
+      }
+      if (liveMode) {
+        // the REAL Sentry runtime (Lima) through the real launcher
+        sentryCli = createSentryCli({ executable: broker.executable, baseEnv: { PATH: process.env.PATH, LIMA_HOME: process.env.LIMA_HOME }, env: { HOME: broker.cliEnv.HOME, TMPDIR: broker.cliEnv.TMPDIR } })
+        shadow = createSentryShadow({ core, holdBridge, cli: guarded(sentryCli, () => broker.agents), importRoot: broker.importRoot, runtimeProbe: createLimaRuntimeProbe({ instance: broker.instance }), agents: [...AUTHORIZED_QA_AGENTS], agentsFor, retestWho: 'all', triage: REAL_REPAIR, allowFakeEvidence: false, skipAgentReadiness: false,
           timing: { pollMs: 3000, monitorDeadlineMs: 1500000, settleMs: 3000, runTimeoutMs: 1200000, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4 } })
       } else {
         const Fake = require(path.join(installRoot, 'tests', 'lib', 'FakeSentryCli.cjs'))
         const sentryDir = path.join(dataRoot, 'nexus', 'nova', 'dev-sentry')
         const fake = Fake.install(sentryDir, { reuse: true })   // a restarted host talks to the SAME (fake) Sentry, so its projects and runs survive the restart
         fakeSentry = fake.executable
-        shadow = createSentryShadow({ core, holdBridge, cli: { executable: fake.executable, baseEnv: { PATH: process.env.PATH } }, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), allowFakeEvidence: true, timing: FAKE_TIMING })
+        sentryCli = createSentryCli({ executable: fake.executable, baseEnv: { PATH: process.env.PATH } })
+        shadow = createSentryShadow({ core, holdBridge, cli: intercepted ? guarded(sentryCli, () => SentryContract.AGENTS) : sentryCli, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), agentsFor, allowFakeEvidence: true, timing: FAKE_TIMING, ...(intercepted ? { retestWho: 'all', triage: REAL_REPAIR } : {}) })
       }
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
-      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), log })
+      // a lifecycle takes the settings snapshot at its start; where inference is real (or intercepted) the snapshot must be runnable as DSH and Sentry report it now.
+      // The scripted scenarios answer every model turn themselves, so no provider needs to be connected for them.
+      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), settings: { snapshot: settingsService.snapshot, problems: providerMode ? settingsService.problems : async () => [] }, log })
+      lifecycleManager = manager
       log({ event: 'nova-dev-composition-ready', scenario, mode: activation.summary.mode })
       return { manager, shadow, detach, fakeSentry }
     },
   }
 }
 
-module.exports = { compose, SEEDED, UNIT_CHECK, REAL_REPAIR, SECURITY_CHECK, SECURITY_PACK_DIGEST }
+module.exports = { compose, pinnedAgentGuard, SEEDED, UNIT_CHECK, REAL_REPAIR, SECURITY_CHECK, SECURITY_PACK_DIGEST }

@@ -195,5 +195,18 @@ llm-pi-ai:
             medium: medium
             high: high
             xhigh: xhigh
+        # Nexus Nova: the orchestrator and reviewer routes of the qualified Nova defaults, verified on this same Responses endpoint
+        # (nova-models.json). Declared here so DSH stays the one place a model is declared. Context and output limits come from DSH's own
+        # catalog; only the verified reasoning level is offered.
+        - id: glm-5.3
+          name: GLM-5.3
+          input: [text]
+          reasoningEfforts:
+            low: low
+        - id: kimi-k3
+          name: Kimi K3
+          input: [text]
+          reasoningEfforts:
+            low: low
 ui-theme:
   preference: dark

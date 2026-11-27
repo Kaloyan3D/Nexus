@@ -29,7 +29,8 @@ const LIMITS = Object.freeze({
 })
 const EXIT = Object.freeze({ success: 0, internal: 1, invalidArgument: 2, notFound: 3, conflict: 4, findings: 5, executionFailed: 6, partial: 7, cancelled: 8 })
 const TERMINAL_RUN = Object.freeze(['completed', 'partial', 'failed', 'cancelled'])
-const AGENTS = Object.freeze(['opencode', 'deepseek', 'glm', 'chatgpt'])
+/** Sentry's runnable agent identities (stack_<id>_main). `claude` exists in newer Sentry builds; which ones a connected runtime offers is what its `agent list` says. */
+const AGENTS = Object.freeze(['opencode', 'deepseek', 'glm', 'chatgpt', 'claude'])
 const stackIdOf = (agent) => 'stack_' + agent + '_main'
 const MODES = Object.freeze(['full', 'targeted'])
 const DEPTHS = Object.freeze(['fast', 'full'])

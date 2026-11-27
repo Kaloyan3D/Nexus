@@ -51,21 +51,24 @@ function createOrchestratorClient(options) {
     if (!budget) return { ok: false, code: 'BUDGET_INVALID', message: 'The task has no orchestrator budget scope.' }
     let configured = null; try { configured = roles.route('orchestrator') } catch (error) { if (typeof host.taskTarget !== 'function' || !host.taskTarget(view, 'orchestrator', null)) throw error }
     const route = typeof host.taskTarget === 'function' ? host.taskTarget(view, 'orchestrator', configured) : configured
+    // a pinned output limit (a settings choice) bounds every orchestrator decision of this task
+    const bounded = Number.isInteger(route.maxOutputTokens) ? Math.min(cap, route.maxOutputTokens) : cap
     if (!adapter) adapter = createModelCallAdapter({ admission: parts.admission, transport })
     const ordinal = parts.admission.status(INTERNAL, view.taskId).operations.filter((o) => o.agentId === host.agents.orchestrator.agentId).length
     const decision = parts.admission.admit(INTERNAL, {
       taskId: view.taskId, attemptId: attempt.attemptId, expectedRevision: view.revision,
       idempotencyKey: 'oc-' + sha256(view.taskId + ':' + attempt.attemptId + ':' + kind + ':' + ordinal).slice(0, 40),
       principalId: view.principalId, agent: { agentId: host.agents.orchestrator.agentId, role: 'orchestrator' }, budgetId: budget.budgetId, operation: 'model-call',
-      provider: route.provider, model: route.model, workspaceId: view.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(input) / 2) + 64, maxOutputTokens: cap },
+      provider: route.provider, model: route.model, workspaceId: view.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(input) / 2) + 64, maxOutputTokens: bounded },
     })
     if (decision.decision !== 'admitted') return { ok: false, code: 'ORCHESTRATOR_REFUSED', message: 'Admission refused the orchestrator call before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
     stats.orchestratorCalls += 1
     // Structured output (json_object) only for a model the registry has VERIFIED for it: it removes the stray-bracket / extra-brace failures
     // seen from plain-text replies. The strict schema parse still decides; a model without the capability gets plain text + the same parse.
     const structured = typeof roles.supports === 'function' && roles.supports('orchestrator', 'json-object', route)
-    const withEffort = effort !== null && typeof roles.reasoningEffort === 'function' && roles.reasoningEffort('orchestrator', effort, route)
-    const run = await adapter.run(decision.permit, { taskId: view.taskId, agentId: host.agents.orchestrator.agentId }, { input, sessionId: view.taskId + ':orchestrator', maxOutputTokens: cap, ...(structured ? { responseFormat: 'json_object' } : {}), ...(withEffort ? { reasoningEffort: effort } : {}) })
+    const level = route.reasoningEffort || effort   // the pinned level (a settings choice), else the strategy's default
+    const withEffort = level !== null && typeof roles.reasoningEffort === 'function' && roles.reasoningEffort('orchestrator', level, route)
+    const run = await adapter.run(decision.permit, { taskId: view.taskId, agentId: host.agents.orchestrator.agentId }, { input, sessionId: view.taskId + ':orchestrator', maxOutputTokens: bounded, ...(structured ? { responseFormat: 'json_object' } : {}), ...(withEffort ? { reasoningEffort: level } : {}) })
     if (!run.ok) return run.code === 'outcome-uncertain'
       ? { ok: false, code: 'OUTCOME_UNCERTAIN', message: 'The orchestrator call outcome is uncertain; the task is held and nothing is retried.', details: { stage: run.stage, providerContacted: run.providerContacted } }
       : { ok: false, code: 'ORCHESTRATOR_UNAVAILABLE', message: 'The orchestrator call did not complete.', details: { stage: run.stage, code: run.code, providerContacted: run.providerContacted } }

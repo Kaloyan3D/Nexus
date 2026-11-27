@@ -2705,13 +2705,9 @@ function ConnectionsPanel() {
 
 function EngineeringEditor({ sessionId }) {
 	const editor = useEngineeringEditor(sessionId);
-	// R3: the Registry panel is independent of the legacy editor state, so it
-	// renders in every branch below. The legacy editor keeps its exact
-	// previous states (unavailable / loading / fields) as the second section:
-	// it stays the authoritative runtime control until R6.
-	const legacyPreferred = editor.state && editor.state.preferredProfile
-		? String(editor.state.preferredProfile.displayName || editor.state.preferredProfile.id || "none")
-		: "none";
+	// The old Registry panels (RegistryPanel, ModelsProvidersPanel, ConnectionsPanel) are no longer mounted: it never became authoritative for web
+	// inference, and Nexus Nova's models are configured in DSH Settings, Model Registry. Their code and host routes remain for existing consumers.
+	// The Engineering profile editor below is unchanged and stays the authoritative Engineering control.
 	let legacyBody;
 	if (editor.failed) {
 		legacyBody = react_jsx_runtime.jsx("div", { className: "nx-eng-notice nx-eng-notice-err", children: "Engineering configuration is unavailable right now." });
@@ -2727,9 +2723,6 @@ function EngineeringEditor({ sessionId }) {
 	}
 	return react_jsx_runtime.jsxs(react.Fragment, {
 		children: [
-			react_jsx_runtime.jsx(RegistryPanel, { sessionId, legacyRuntimeName: legacyPreferred }),
-		react_jsx_runtime.jsx(ModelsProvidersPanel, {}), 
-		react_jsx_runtime.jsx(ConnectionsPanel, {}),
 			react_jsx_runtime.jsx(Section, {
 				label: "Engineering Profile",
 				children: legacyBody,

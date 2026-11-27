@@ -13,6 +13,8 @@
 #                                               (OPENCODE_API_KEY) from NOVA_DEV_KEY_ENV_FILE, default ~/Projects/Nexus/.env, handed to the host process only, never printed or written)
 #        <dest-dir>/start.sh --nova-real [clean|force-complex|force-parallel]   (REAL mode: as provider, plus the real classifier and the real Sentry runtime in Lima via a running tests/live/NovaSentryLimaBroker.mjs;
 #                                           NOVA_DEV_BROKER_DESCRIPTOR=<its descriptor file>)
+#        <dest-dir>/start.sh --nova-intercept [clean|force-complex|force-parallel]   (TEST mode, no provider is reached: real strategy wiring and the DSH transport, the fake Sentry
+#                                           runtime, placeholder keys, and the preload script NOVA_INTERCEPT_SCRIPT answering every provider request)
 #        <dest-dir>/stop.sh    (stops only the host recorded in its own pid file)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
@@ -35,6 +37,10 @@ cp "$SRC/setup.sh" "$SRC/README.md" "$ROOT/" 2>/dev/null || true
 # data: only the donor's static configuration; never sessions, logs, state, credentials or any Nexus execution record
 mkdir -p "$ROOT/data/routing"
 for f in nexus-settings.yaml; do [ -e "$DONOR/data/$f" ] && cp "$DONOR/data/$f" "$ROOT/data/$f"; done
+# the installer's own managed-route sync, so the DSH provider routes are the ones THIS checkout ships (user-owned routes stay as they are)
+if [ -e "$ROOT/data/nexus-settings.yaml" ]; then
+  "$DONOR/runtime/pwsh/pwsh" -NoLogo -NoProfile -Command "\$ErrorActionPreference='Stop'; . '$ROOT/scripts/SettingsMigration.ps1'; \$r = Sync-AihManagedSettings -TemplatePath '$ROOT/config/settings.yaml' -SettingsPath '$ROOT/data/nexus-settings.yaml' -ModelRegistryPath '$ROOT/config/model-registry.json'; 'managed DSH routes: upgraded=' + (\$r.UpgradedRoutes -join ',') + ' added=' + (\$r.AddedRoutes -join ',') + ' kept-user=' + (\$r.SkippedUserRoutes -join ',')"
+fi
 # the two plugin files Complete-Install.ps1 copies next to the data root
 cp "$SRC/config/Routing-Integrity.cjs" "$SRC/config/OpenCode-SessionHeader.cjs" "$ROOT/data/"
 for d in completion evaluation intelligence; do [ -d "$DONOR/data/$d" ] && cp -R "$DONOR/data/$d" "$ROOT/data/$d"; done
@@ -57,6 +63,13 @@ if [ -f "\$T/pid" ] && kill -0 "\$(cat "\$T/pid")" 2>/dev/null; then echo "alrea
 if [ "\${1:-}" = "--nova" ]; then
   "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --scenario="\${2:-defect}" --out="\$T/nova-dev-activation.json" >/dev/null
   export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json"; echo "Nova development activation: scenario \${2:-defect} (expires in 24 h)"
+elif [ "\${1:-}" = "--nova-intercept" ]; then
+  : "\${NOVA_INTERCEPT_SCRIPT:?--nova-intercept needs NOVA_INTERCEPT_SCRIPT (the test preload that answers provider requests)}"
+  "$NODE" "\$ROOT/scripts/Nova-DevActivation.cjs" write "\$ROOT" "\$ROOT/data" --mode=intercepted --scenario=\${2:-clean} --out="\$T/nova-dev-activation.json" >/dev/null
+  export NEXUS_NOVA_DEV_ACTIVATION="\$T/nova-dev-activation.json"
+  export OPENCODE_API_KEY="nx-intercept-placeholder-opencode" ZAI_API_KEY="nx-intercept-placeholder-zai"
+  export NODE_OPTIONS="--require \$NOVA_INTERCEPT_SCRIPT"
+  echo "Nova development activation: intercepted mode (no provider is reached; expires in 24 h)"
 elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ]; then
   MODE=provider; EXTRA=""
   if [ "\${1:-}" = "--nova-real" ]; then MODE=real; EXTRA="--broker=\${NOVA_DEV_BROKER_DESCRIPTOR:?--nova-real needs NOVA_DEV_BROKER_DESCRIPTOR (the descriptor tests/live/NovaSentryLimaBroker.mjs wrote)}"; export LIMA_HOME="\${LIMA_HOME:-\$REAL_HOME/.lima}"; fi

@@ -168,7 +168,7 @@ function createSentryShadow(options) {
   ledger.open()
   const cli = options.cli && typeof options.cli.capabilities === 'function' ? options.cli : Cli.createSentryCli(options.cli)
   const journal = createTaskJournalFacade({ parts })
-  const verifier = Verifier.createSentryVerifier({ cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, triage: options.triage, agents: options.agents, allowFakeEvidence: options.allowFakeEvidence, skipAgentReadiness: options.skipAgentReadiness, retestWho: options.retestWho, resourceGuard: options.resourceGuard, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
+  const verifier = Verifier.createSentryVerifier({ cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, triage: options.triage, agents: options.agents, agentsFor: options.agentsFor, allowFakeEvidence: options.allowFakeEvidence, skipAgentReadiness: options.skipAgentReadiness, retestWho: options.retestWho, resourceGuard: options.resourceGuard, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
   if (options.holdBridge) options.holdBridge.bind(verifier)
 
   const featureOf = (taskId) => { for (const id of ledger.listFeatures()) if (ledger.view(id).tasks.some((t) => t.taskId === taskId)) return id; return null }

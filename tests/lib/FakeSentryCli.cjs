@@ -159,7 +159,8 @@ function main(argv) {
     const data = { cliContractVersion: s.cliContractVersion, features: { ...s.features }, agentStacks: [], runResultExport: s.topLevel.runResultExport !== false, asyncRunStart: s.topLevel.asyncRunStart !== false, ipcProtocolVersion: s.ipcProtocolVersion, ...(s.productVersion ? { productVersion: s.productVersion } : {}), productionCommands: { runSimulation: false, realRunExecution: true, runResult: true, runExport: true } }
     return ok('capabilities', data)
   }
-  if (cmd === 'agent' && sub === 'list') return ok('agent.list', { agents: ['opencode', 'deepseek', 'glm', 'chatgpt'].map((id) => ({ id, displayName: id, harness: id, available: true, configured: !s.faults.agentsUnconfigured, binaryAvailable: true, runtimeVerified: false, status: 'configured', modelEnvironmentVariable: 'X' })) })
+  // `s.agentIds` / `s.agentNames` set which agents this runtime offers; `faults.unconfiguredAgents` makes some of them unready
+  if (cmd === 'agent' && sub === 'list') return ok('agent.list', { agents: (s.agentIds || ['opencode', 'deepseek', 'glm', 'chatgpt']).map((id) => { const configured = !s.faults.agentsUnconfigured && !(s.faults.unconfiguredAgents || []).includes(id); return { id, displayName: (s.agentNames || {})[id] || id, harness: id, available: configured, configured, binaryAvailable: true, runtimeVerified: false, status: configured ? 'configured' : 'unconfigured', modelEnvironmentVariable: 'X' } }) })
   if (cmd === 'project' && sub === 'list') return ok('project.list', { projects: Object.values(s.projects).map(projectView) })
 
   if (cmd === 'project' && sub === 'add') {
