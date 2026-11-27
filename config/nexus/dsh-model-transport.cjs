@@ -74,4 +74,4 @@ function createDshModelTransport(options) {
   }
 }
 
-module.exports = { createDshModelTransport, NOT_SENT }
+module.exports = { createDshModelTransport, scrub, NOT_SENT }

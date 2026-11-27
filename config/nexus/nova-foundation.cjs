@@ -151,7 +151,8 @@ function createNovaFoundation(options) {
     try {
       const store = taskStoreModule.createTaskStore({ dataRoot, fence, log, faultPoint: config.storeFaultPoint })
       store.open()
-      const models = modelEligibility.createModelPolicy({ catalog: config.models || [] })
+      // `modelPolicy` is set by a DEVELOPMENT composition only (optional verification); without it the production rule applies
+      const models = modelEligibility.createModelPolicy({ catalog: config.models || [], ...(config.modelPolicy || {}) })
       const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] }, orchestrator: { operations: ['model-call'], tools: [] }, classifier: { operations: ['model-call'], tools: [] } } } })
       const snapshotsDir = path.join(store.root, 'snapshots')
       const scratchRoot = path.join(store.root, 'scratch'); fs.mkdirSync(scratchRoot, { recursive: true, mode: 0o700 })
@@ -526,7 +527,7 @@ function createNovaFoundation(options) {
     view = viewOf(input.taskId)
     const permits = view.effects.filter((x) => x.kind === 'model-permit').length
     if (outcome === 'uncertain') return fail('OUTCOME_UNCERTAIN', 'The session outcome is unconfirmed; the task is held and nothing is retried.', { turnEnd: end.reason, cancel: entry.cancelOutcome, sessionId })
-    if (outcome === 'failed') return fail('SESSION_FAILED', 'The agent session ended without completing its turn (' + end.reason + ').', { turnEnd: end.reason, cancel: entry.cancelOutcome, modelRequests: permits, sessionId })
+    if (outcome === 'failed') return fail('SESSION_FAILED', 'The agent session ended without completing its turn (' + end.reason + ')' + (workerRoute ? ' on ' + workerRoute.provider + '/' + workerRoute.model : '') + (end.error ? ': ' + String(end.error).slice(0, 200) : '') + '.', { turnEnd: end.reason, cancel: entry.cancelOutcome, modelRequests: permits, sessionId })
     return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, sessionId, modelRequests: permits, turnEnd: end.reason })
   }
 

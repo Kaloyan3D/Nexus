@@ -287,7 +287,7 @@ function createLifecycleManager(options) {
     let settings = null
     if (options.settings) {
       let problems
-      try { settings = options.settings.snapshot(); problems = await options.settings.problems(settings) } catch (error) { problems = [clip(error && error.message, 200) || 'the model settings cannot be read'] }
+      try { settings = await options.settings.snapshot(); problems = await options.settings.problems(settings) } catch (error) { problems = [clip(error && error.message, 200) || 'the model settings cannot be read'] }
       if (problems.length) return fail('MODEL_SETTINGS_INVALID', 'Nexus Nova cannot start with the current settings (Settings, Model Registry): ' + problems.slice(0, 3).join('; ') + (problems.length > 3 ? ' (and ' + (problems.length - 3) + ' more)' : ''), { problems: problems.slice(0, 12) })
     }
     const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt, promptDigest, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), createdAt: now() }

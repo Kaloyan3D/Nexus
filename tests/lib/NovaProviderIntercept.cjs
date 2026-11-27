@@ -6,6 +6,7 @@
  * body) is the real one. Nothing is ever forwarded. What each request asked for is appended to NOVA_INTERCEPT_LOG: host, path, model,
  * reasoning effort, output limit, the Nova role it served and which PLACEHOLDER key arrived. Never a key, never prompt text.
  *
+ * Two model ids stand for incapable workers: `acme-no-tools` (HTTP 400 for a request with tools) and `acme-chat-only` (never calls a tool).
  * The scripted worker writes add.js (or the file of its parallel step). A task prompt containing [[defect]] makes the first implementation
  * leave one deterministic defect the fake Sentry reports; the repair removes it. While the file NOVA_INTERCEPT_HOLD exists, worker replies wait.
  */
@@ -14,7 +15,7 @@ const fs = require('node:fs')
 
 const LOG = process.env.NOVA_INTERCEPT_LOG
 const HOLD = process.env.NOVA_INTERCEPT_HOLD
-const KEY_LABELS = { 'nx-intercept-placeholder-opencode': 'opencode placeholder', 'nx-intercept-placeholder-zai': 'zai placeholder' }
+const KEY_LABELS = { 'nx-intercept-placeholder-opencode': 'opencode placeholder', 'nx-intercept-placeholder-zai': 'zai placeholder', 'nx-intercept-placeholder-acme': 'acme placeholder' }
 const GOOD = 'exports.add = (a, b) => a + b\n'
 const DEFECT = 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref\n'
 
@@ -104,6 +105,9 @@ globalThis.fetch = async function intercepted(input, init) {
     reasoningEffort: [body.reasoning && body.reasoning.effort, body.reasoning_effort, body.thinking && 'thinking:' + body.thinking.type].filter(Boolean).join(', ') || null,
     maxOutputTokens: body.max_output_tokens || body.max_completion_tokens || body.max_tokens || null, tools: hasTools ? body.tools.length : 0, key,
   })
+  // two stand-ins for models that cannot do a worker's job: one whose provider refuses tools, one that only ever talks
+  if (hasTools && body.model === 'acme-no-tools') return new Response('{"error":{"message":"acme-no-tools does not support tool calling","type":"invalid_request_error"}}', { status: 400, headers: { 'content-type': 'application/json' } })
+  if (hasTools && body.model === 'acme-chat-only') return completionsReply(body.model, { text: 'I can only describe the change; I do not use tools.' })
   while (HOLD && reply.role.startsWith('worker') && fs.existsSync(HOLD)) await new Promise((done) => setTimeout(done, 200))
   return responses ? responsesReply(body.model, reply) : completionsReply(body.model, reply)
 }

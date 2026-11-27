@@ -45,8 +45,15 @@ const isWorkerRole = (role) => role === 'primaryWorker' || role === 'secondaryWo
  * @param {string} [options.strategy] validate the routing required by this strategy
  * @param {Iterable<string>} [options.providerModels] model ids the provider connection itself lists (provider: opencode-go only)
  * @param {Record<string, Iterable<string>>} [options.providerModelLists] per-provider live lists, for several providers
+ * @param {'required'|'optional'} [options.verification] `required` (the default, and the production rule) as described above. `optional` is the
+ *   DEVELOPMENT activation's policy: selection needs no registry record, `verified` status, role allowlist or recorded tool calling. What stays:
+ *   a provider this registry RECORDS keeps its role, strategy and pool authorization (an unrecorded provider is authorized by being configured
+ *   in DSH), recorded output limits, and live lists. Existence, reasoning levels and DSH limits are then checked against DSH by the caller
+ *   (nova-settings.cjs), and only an effort the route NAMES is requested from a model with no verified level.
  */
 function loadModelRoles(document, options = {}) {
+  const optional = options.verification === 'optional'
+  if (options.verification !== undefined && !['required', 'optional'].includes(options.verification)) throw new NovaError('MODEL_ROUTE_INVALID', 'unknown verification policy')
   const problems = []
   const bad = (message) => { problems.push(message) }
   if (!document || document.schema !== SCHEMA) bad('registry schema is not ' + SCHEMA)
@@ -81,6 +88,7 @@ function loadModelRoles(document, options = {}) {
   /** Why a route may not serve `role` under `strategy`, or null. */
   function routeProblem(role, route, strategy) {
     if (!route || typeof route.provider !== 'string' || typeof route.model !== 'string') return role + ': no route configured'
+    if (optional) return unverifiedProblem(role, route, strategy)
     const m = byKey.get(route.provider + '\n' + route.model)
     if (!m) return role + ': ' + route.provider + '/' + route.model + ' is not registered'
     if (m.availability.status !== 'verified') return role + ': ' + route.model + ' is ' + m.availability.status + ', not verified available'
@@ -95,6 +103,28 @@ function loadModelRoles(document, options = {}) {
     if (role.endsWith('Worker') && !(m.capabilities || []).includes('tool-calling')) return role + ': ' + route.model + ' has no verified tool-calling capability'
     return optionProblem(role, m, route)
   }
+  /** The `optional` policy (development activation only): no verification prerequisite; recorded authorization and limits still hold. */
+  function unverifiedProblem(role, route, strategy) {
+    if (!route.provider || !route.model) return role + ': no route configured'
+    const p = Object.prototype.hasOwnProperty.call(providers, route.provider) ? providers[route.provider] : null
+    if (p) {
+      if (!(p.authorizedRoles || []).includes(role)) return role + ': provider ' + route.provider + ' is not authorized for this role'
+      if (strategy) {
+        if (!(p.authorizedStrategies || []).includes(strategy)) return role + ': provider ' + route.provider + ' is not authorized for strategy ' + strategy
+        if (!(active[strategy] || []).includes(route.provider)) return role + ': provider ' + route.provider + ' is not in the active provider pool of strategy ' + strategy
+      }
+    }
+    if (live[route.provider] && !live[route.provider].has(route.model)) return role + ': ' + route.model + ' is not listed by the ' + route.provider + ' connection'
+    const asked = route.reasoningEffort
+    if (asked !== undefined && asked !== null && !(typeof asked === 'string' && asked)) return role + ': invalid reasoning effort'
+    const m = byKey.get(route.provider + '\n' + route.model)
+    const cap = route.maxOutputTokens
+    if (cap !== undefined && cap !== null && !(Number.isInteger(cap) && cap > 0 && !(m && m.limits && Number.isInteger(m.limits.maxOutputTokens) && cap > m.limits.maxOutputTokens))) return role + ': maxOutputTokens must be a positive integer within the model limit'
+    return null
+  }
+  /** May this level be asked of this route: verified for the model, or (optional policy only) the level the route itself names. */
+  const levelAllowed = (m, level, route) => Boolean((m && m.availability && m.availability.status === 'verified' && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level)) || (optional && route && route.reasoningEffort === level))
+
   /** A role's reasoning effort and output cap must be ones the registry VERIFIED the model accepts: an unverified value is never sent. */
   function optionProblem(role, m, route) {
     const levels = m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) ? m.reasoning.levels : []
@@ -107,10 +137,11 @@ function loadModelRoles(document, options = {}) {
   }
   /** The complete, resolved request target of a worker route that passed `routeProblem`: what the Controller authorizes and the worker sends. */
   function workerTarget(m, route) {
-    const configurable = Boolean(m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.length)
-    const limit = m.limits && Number.isInteger(m.limits.maxOutputTokens) ? m.limits.maxOutputTokens : null
+    const configurable = Boolean(m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.length)
+    const limit = m && m.limits && Number.isInteger(m.limits.maxOutputTokens) ? m.limits.maxOutputTokens : null
     const cap = route.maxOutputTokens || (limit === null ? WORKER_DEFAULTS.maxOutputTokens : Math.min(WORKER_DEFAULTS.maxOutputTokens, limit))
-    return { reasoningEffort: configurable ? (route.reasoningEffort || WORKER_DEFAULTS.reasoningEffort) : null, maxOutputTokens: cap }
+    // a named level reaches here only after `routeProblem` allowed it
+    return { reasoningEffort: route.reasoningEffort || (configurable ? WORKER_DEFAULTS.reasoningEffort : null), maxOutputTokens: cap }
   }
   if (options.strategy) {
     if (!STRATEGIES.includes(options.strategy)) bad('unknown strategy ' + options.strategy)
@@ -153,13 +184,13 @@ function loadModelRoles(document, options = {}) {
   const reviewerPolicy = (o = {}) => {
     // `o.route`: the policy of a PINNED reviewer route (an execution keeps the reviewer it was routed with); default: the configured one
     const target = o.route || routing.reviewer || {}
-    const m = o.route ? verifiedModel(o.route) : routedModel('reviewer'); const level = askedLevel(o.reasoningEffort || target.reasoningEffort)
+    const m = o.route ? verifiedModel(o.route) : routedModel('reviewer'); const named = o.reasoningEffort || target.reasoningEffort; const level = optional && named ? named : askedLevel(named)
     const cap = o.maxOutputTokens || target.maxOutputTokens
     return Object.freeze({
       maxOutputTokens: Number.isInteger(cap) && cap > 0 ? cap : REVIEWER_DEFAULTS.maxOutputTokens,
       timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : REVIEWER_DEFAULTS.timeoutMs,
       responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
-      reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),
+      reasoningEffort: o.reasoningEffort === null ? null : (levelAllowed(m, level, target) ? level : null),
       fitInputToBudget: true,
     })
   }
@@ -170,13 +201,13 @@ function loadModelRoles(document, options = {}) {
    */
   const classifierPolicy = (o = {}) => {
     const target = o.route || routing.classifier || {}
-    const m = o.route ? verifiedModel(o.route) : routedModel('classifier'); const level = askedLevel(o.reasoningEffort || target.reasoningEffort)
+    const m = o.route ? verifiedModel(o.route) : routedModel('classifier'); const named = o.reasoningEffort || target.reasoningEffort; const level = optional && named ? named : askedLevel(named)
     const cap = o.maxOutputTokens || target.maxOutputTokens
     return Object.freeze({
       maxOutputTokens: Number.isInteger(cap) && cap > 0 ? cap : CLASSIFIER_DEFAULTS.maxOutputTokens,
       timeoutMs: Number.isInteger(o.timeoutMs) && o.timeoutMs >= 1000 && o.timeoutMs <= 600000 ? o.timeoutMs : CLASSIFIER_DEFAULTS.timeoutMs,
       responseFormat: m && (m.capabilities || []).includes('json-object') ? 'json_object' : null,
-      reasoningEffort: o.reasoningEffort === null ? null : (m && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level) ? level : null),
+      reasoningEffort: o.reasoningEffort === null ? null : (levelAllowed(m, level, target) ? level : null),
     })
   }
 
@@ -187,7 +218,7 @@ function loadModelRoles(document, options = {}) {
     /** Does the model currently routed for `role` have a verified capability (e.g. `json-object` structured output)? Never throws. */
     supports: (role, capability, route) => { const r = route || routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && (m.capabilities || []).includes(capability)) },
     /** May a reasoning-effort level be requested from the model currently routed for `role`? Only where the registry VERIFIED the model accepts it (reasoning.configurable + the level). Never throws. */
-    reasoningEffort: (role, level, route) => { const r = route || routing[role]; const m = r && byKey.get(r.provider + '\n' + r.model); return Boolean(m && m.availability && m.availability.status === 'verified' && m.reasoning && m.reasoning.configurable === true && Array.isArray(m.reasoning.levels) && m.reasoning.levels.includes(level)) },
+    reasoningEffort: (role, level, route) => { const r = route || routing[role]; return Boolean(r) && levelAllowed(byKey.get(r.provider + '\n' + r.model), level, r) },
     reviewerPolicy,
     classifierPolicy,
     /** The restriction handed to N02 so a strategy's calls can only reach its active provider pool. */
@@ -198,4 +229,4 @@ function loadModelRoles(document, options = {}) {
   })
 }
 
-module.exports = { loadModelRoles, CLASSIFIER_DEFAULTS, WORKER_DEFAULTS, ROLES, STRATEGIES, REQUIRED_ROLES, ADMISSION_ROLE }
+module.exports = { loadModelRoles, CLASSIFIER_DEFAULTS, REVIEWER_DEFAULTS, WORKER_DEFAULTS, ROLES, STRATEGIES, REQUIRED_ROLES, ADMISSION_ROLE }

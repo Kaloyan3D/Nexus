@@ -319,17 +319,19 @@ window.__ModuleLoader__.load({
       const names = providerLabels(data.models);
       return h("div", { style: SHEET.field },
         h("label", { style: SHEET.fieldLabel, htmlFor: "nova-" + slot }, title),
-        // a worker model without a verified `medium` level needs an explicit one: the first verified level is filled in, and said so below
-        h("select", { id: "nova-" + slot, "data-nova-slot": slot, style: SHEET.input, value: current, onChange: (e) => { const next = splitKey(e.target.value); const levels = (state.choices[e.target.value] || {}).reasoningLevels || []; if (/Worker$/.test(slot) && levels.length && !levels.includes("medium")) next.reasoningEffort = levels[0]; onChange(next); } },
+        // a worker model without a `medium` level needs an explicit one: its first reasoning level (not `off`) is filled in, and said so below
+        h("select", { id: "nova-" + slot, "data-nova-slot": slot, style: SHEET.input, value: current, onChange: (e) => { const next = splitKey(e.target.value); const levels = (state.choices[e.target.value] || {}).reasoningLevels || []; if (/Worker$/.test(slot) && levels.length && !levels.includes("medium")) next.reasoningEffort = levels.find((l) => l !== "off") || levels[0]; onChange(next); } },
           listed ? null : h("option", { value: current }, value.model + " — " + value.provider + " (unavailable)"),
           ...providers.map((id) => {
             const models = data.models.filter((m) => m.provider === id);
             return h("optgroup", { key: id, label: names[id] }, ...models.map((m) => {
               const c = state.choices[m.key];
-              return h("option", { key: m.key, value: m.key, disabled: !(c && c.eligible) && m.key !== current }, optionLabel(m, names) + (c && c.eligible ? "" : " · " + (c ? c.reason : "not eligible")));
+              return h("option", { key: m.key, value: m.key, disabled: !(c && c.eligible) && m.key !== current }, optionLabel(m, names) + (c && c.eligible ? (c.verified ? "" : " · Unverified") : " · " + (c ? c.reason : "not eligible")));
             }));
           })),
         problem ? h("div", { style: SHEET.error, role: "alert" }, problem) : null,
+        // a label, never a barrier: Nova has no record that this model works in this role
+        data.verification === "optional" && choice && choice.eligible && !choice.verified ? h("div", { style: SHEET.hint, "data-nova-unverified": true }, "Unverified: Nova has not tested this model in this role. If it cannot do the job, the task fails and says why.") : null,
         changed && value.reasoningEffort && /Worker$/.test(slot) ? h("div", { style: SHEET.hint }, "Reasoning effort: " + value.reasoningEffort + " (see Advanced).") : null,
         hint ? h("div", { style: SHEET.hint }, hint) : null);
     }
@@ -425,7 +427,7 @@ window.__ModuleLoader__.load({
           h("div", { style: { display: "flex", flexDirection: "column", gap: 12, marginTop: 12 } },
             ...SHARED.flatMap(([role, name, hint]) => [select("shared", role, name, hint), tuning("shared", role, name)]),
             ...GROUPS.flatMap(([group, title, roles]) => roles.map(([role, name]) => tuning(group, role, title + " " + name.replace(/ model$/, "").toLowerCase()))),
-            h("div", { style: SHEET.hint }, "Only models verified for Nexus Nova can be selected; other DSH models are listed with the reason."),
+            h("div", { style: SHEET.hint }, data.verification === "optional" ? "Development mode: any model DSH lists can be selected for any role. Reasoning levels and limits are the ones DSH declares." : "Only models verified for Nexus Nova can be selected; other DSH models are listed with the reason."),
             disconnected.length ? h("div", { style: SHEET.hint }, "DSH providers without a usable model: " + disconnected.map((p) => p.name).join(", ")) : null)),
         h("div", { style: SHEET.footer },
           h(Action, { primary: true, disabled: busy || !dirty || !draft.sentryAgents.length, onClick: () => send({ action: "save", expectedRevision: data.revision, assignments: draft.assignments, sentryAgents: draft.sentryAgents }, "Saved. New tasks use these settings.") }, busy ? "Working…" : "Save"),

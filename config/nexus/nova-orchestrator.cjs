@@ -61,7 +61,7 @@ function createOrchestratorClient(options) {
       principalId: view.principalId, agent: { agentId: host.agents.orchestrator.agentId, role: 'orchestrator' }, budgetId: budget.budgetId, operation: 'model-call',
       provider: route.provider, model: route.model, workspaceId: view.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(input) / 2) + 64, maxOutputTokens: bounded },
     })
-    if (decision.decision !== 'admitted') return { ok: false, code: 'ORCHESTRATOR_REFUSED', message: 'Admission refused the orchestrator call before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
+    if (decision.decision !== 'admitted') return { ok: false, code: 'ORCHESTRATOR_REFUSED', message: 'Admission refused the orchestrator call (' + route.provider + '/' + route.model + ': ' + decision.decision + ', ' + decision.reason + ') before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
     stats.orchestratorCalls += 1
     // Structured output (json_object) only for a model the registry has VERIFIED for it: it removes the stray-bracket / extra-brace failures
     // seen from plain-text replies. The strict schema parse still decides; a model without the capability gets plain text + the same parse.

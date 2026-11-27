@@ -57,6 +57,11 @@ function normalizeEntry(raw) {
  * @param {object[]} options.catalog entries (see normalizeEntry)
  * @param {{allowProviders?:string[], denyProviders?:string[]}} [options.restrictions] user-approved provider restrictions
  * @param {(provider:string, model:string)=>({ok:boolean, code?:string})} [options.routeCheck] host binding to the registry's route verification
+ * @param {'required'|'optional'} [options.verification] `required` is the default and the production rule. `optional` (the DEVELOPMENT
+ *   activation only) drops the per-model role allowlist and recorded-capability prerequisites, and admits a route outside the catalog when
+ *   `declared` says it exists now. Provider restrictions, revocation, availability, limits, budgets and permits are unchanged.
+ * @param {(provider:string, model:string)=>(object|null)} [options.declared] `optional` only: the live facts of a declared route
+ *   ({contextTokens, maxOutputTokens, usageReporting, billing}), or null when it does not exist
  */
 function createModelPolicy(options) {
   const entries = new Map()
@@ -69,13 +74,22 @@ function createModelPolicy(options) {
   }
   setRestrictions(options.restrictions)
   const routeCheck = typeof options.routeCheck === 'function' ? options.routeCheck : null
+  const optional = options.verification === 'optional'
+  const declared = optional && typeof options.declared === 'function' ? options.declared : null
+  /** An unrecorded route that exists now. Nothing about it is claimed: no capability, no price. */
+  function declaredEntry(provider, model) {
+    let facts = null
+    try { facts = declared ? declared(provider, model) : null } catch { facts = null }
+    if (!facts) return null
+    try { return normalizeEntry({ provider, model, capabilities: [], roles: null, limits: { contextTokens: facts.contextTokens, maxOutputTokens: facts.maxOutputTokens }, usageReporting: facts.usageReporting || 'partial', billing: facts.billing || 'unknown' }) } catch { return null }
+  }
 
   /**
    * @returns {{ok:true, entry:object} | {ok:false, decision:'model-unavailable'|'capability-denied', reason:string}}
    */
   function check(request) {
     const deny = (decision, reason, details) => ({ ok: false, decision, reason, ...(details ? { details } : {}) })
-    const entry = entries.get(request.provider + '\n' + request.model)
+    const entry = entries.get(request.provider + '\n' + request.model) || declaredEntry(request.provider, request.model)
     if (!entry) return deny('model-unavailable', 'model-unknown')
     if (restrictions.denyProviders.includes(entry.provider) || (restrictions.allowProviders && !restrictions.allowProviders.includes(entry.provider))) return deny('model-unavailable', 'provider-restricted')
     if (revoked.has(entry.provider + '\n' + entry.model)) return deny('model-unavailable', 'eligibility-revoked')
@@ -85,10 +99,10 @@ function createModelPolicy(options) {
       try { verdict = routeCheck(entry.provider, entry.model) } catch { verdict = { ok: false, code: 'route-check-failed' } }
       if (!verdict || verdict.ok !== true) return deny('model-unavailable', (verdict && verdict.code) || 'route-not-verified')
     }
-    if (entry.roles && !entry.roles.includes(request.role)) return deny('capability-denied', 'role-not-permitted-for-model')
+    if (!optional && entry.roles && !entry.roles.includes(request.role)) return deny('capability-denied', 'role-not-permitted-for-model')
     for (const capability of request.requiredCapabilities || []) {
       if (!CAPABILITIES.includes(capability)) return deny('capability-denied', 'capability-unknown:' + capability)
-      if (!entry.capabilities.includes(capability)) return deny('capability-denied', 'capability-missing:' + capability)
+      if (!optional && !entry.capabilities.includes(capability)) return deny('capability-denied', 'capability-missing:' + capability)
     }
     const maxOutput = request.maxOutputTokens
     if (entry.limits.maxOutputTokens !== null && isCount(maxOutput) && maxOutput > entry.limits.maxOutputTokens) return deny('capability-denied', 'output-exceeds-model-limit')

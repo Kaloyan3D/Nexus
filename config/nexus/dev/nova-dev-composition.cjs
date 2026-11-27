@@ -33,9 +33,9 @@ const { createLifecycleManager } = require('../nova-lifecycle.cjs')
 const sessionOrigin = require('../session-origin.cjs')
 const { createOperatorPresence, osDialogProvider } = require('../operator-presence.cjs')
 const { createNovaShell } = require('../nova-shell.cjs')
-const { createNovaSettings } = require('../nova-settings.cjs')
-const { discoverCatalog } = require('../model-catalog.cjs')
-const { createDshModelTransport } = require('../dsh-model-transport.cjs')
+const { createNovaSettings, ORCHESTRATOR_OUTPUT_CAP } = require('../nova-settings.cjs')
+const { discoverCatalog, findModel } = require('../model-catalog.cjs')
+const { createDshModelTransport, scrub } = require('../dsh-model-transport.cjs')
 const SentryContract = require('../sentry-contract.cjs')
 
 const GOOD = 'exports.add = (a, b) => a + b\n'
@@ -90,6 +90,13 @@ function pinnedAgentGuard(offered, pinnedForProject) {
 }
 const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
 
+/** Why DSH says a turn failed (the provider's or adapter's own words), bounded and with anything key-shaped removed; null when it says nothing. */
+function turnFailure(reason) {
+  const f = reason && (reason.failure || reason.error)
+  const said = typeof f === 'string' ? f : f && (f.message || f.code)
+  return said ? scrub((f && f.status ? 'HTTP ' + f.status + ': ' : '') + said) : null
+}
+
 /** The descriptor a broker wrote: owner-only regular file, schema, a live broker process, the single authorized provider/agent, names and paths only (no credential). */
 function readBrokerDescriptor(file) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) throw new Error('real mode: no broker descriptor')
@@ -110,6 +117,13 @@ function readBrokerDescriptor(file) {
  * @param {{ ctx: object, installRoot: string, dataRoot: string, activation: object, log?: Function }} args
  * @returns {{ nova: object, afterCore: (core: object) => object }}
  */
+/**
+ * OWNER DECISION for this DEVELOPMENT activation only: model pre-verification is not a prerequisite for selecting a model. Every model DSH
+ * lists may serve any role. Provider authorization, existence, DSH reasoning levels and limits, pins, request guards and budgets still apply,
+ * and a model that cannot do its job fails the task. Production code defaults to `required`; set this back to `required` to restore it here.
+ */
+const MODEL_VERIFICATION = 'optional'
+
 function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const scenario = activation.summary.scenario
   // `provider` mode (owner-authorized paid inference): the WORKER runs on its real DSH route and the independent reviewer on the real provider; the strategy classifier stays the
@@ -130,7 +144,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
   const forceStrategy = forced ? forced[1] : null
   const doc = JSON.parse(fs.readFileSync(path.join(nexusDir, 'nova-models.json'), 'utf8'))
-  const regs = { simple: loadModelRoles(doc, { strategy: 'simple' }), complex: loadModelRoles(doc, { strategy: 'complex' }), parallel: loadModelRoles(doc, { strategy: 'parallel' }) }
+  const regs = Object.fromEntries(['simple', 'complex', 'parallel'].map((strategy) => [strategy, loadModelRoles(doc, { strategy, verification: MODEL_VERIFICATION })]))
   if (!regs.simple.ok) throw new Error('the development composition needs a valid model role registry: ' + regs.simple.problems.join('; '))
   const roles = regs.parallel.ok ? regs.parallel : regs.simple
   const worker = roles.route('primaryWorker'); const reviewer = roles.route('reviewer')
@@ -153,8 +167,17 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     : scriptedTransport
 
   // THE Nova assignment configuration (Settings, Model Registry) and the two live sources it is checked against: DSH's catalog and Sentry's agent list.
-  const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc, knownAgents: SentryContract.AGENTS })
-  const catalog = () => discoverCatalog(service('llm'))
+  const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc, knownAgents: SentryContract.AGENTS, verification: MODEL_VERIFICATION })
+  // the last catalog DSH reported; refreshed by every settings read, lifecycle start and lifecycle step
+  let lastCatalog = null
+  const catalog = async () => { const c = await discoverCatalog(service('llm')); if (c.ok) lastCatalog = c; return c }
+  /** The live facts admission needs about a route with no verification record: it exists only if DSH lists it. */
+  const declaredRoute = (provider, model) => {
+    const found = findModel(lastCatalog, provider, model).model
+    if (!found) return null
+    const recorded = doc.providers[provider] || {}
+    return { contextTokens: found.contextWindow, maxOutputTokens: found.outputLimit, usageReporting: recorded.usageReporting || 'partial', billing: recorded.billing || 'unknown' }
+  }
   let sentryCli = null
   let lifecycleManager = null
   async function sentryAgents() {
@@ -180,7 +203,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     async save(input) { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return settings.save(input, { catalog: c, agents: a }) },
     reset() { return settings.reset() },
     /** What a lifecycle start takes and checks (nova-lifecycle.cjs). */
-    snapshot: () => settings.snapshot(),
+    snapshot: async () => settings.snapshot(await catalog()),
     async problems(snapshot) { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return settings.snapshotProblems(snapshot, c, a) },
   })
 
@@ -220,7 +243,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
       const prior = turnEnds.get(r.sessionId); if (prior && prior.done) armTurn(r.sessionId)
       await service('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
     },
-    async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t ? t.promise : timeout, timeout]) } },
+    async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); const reason = await Promise.race([t ? t.promise : timeout, timeout]); return reason === 'error' && t && t.detail ? { reason, error: t.detail } : { reason } },
     async cancelTurn(sessionId) { service('sessionController').cancel({ sessionId }) },
     async inspectSession(sessionId) {
       const events = await eventsOf(sessionId).catch(() => null)
@@ -262,7 +285,12 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     return stream([{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text: 'Done (development scripted worker).' }, { type: 'block-end', index: 0, block: { type: 'text', text: 'Done (development scripted worker).' } }, usage, { type: 'finish', reason: { kind: 'stop' } }])
   }
   if (!providerMode) ctx.on('llm/stream', modelListener, { prepend: true })   // provider mode: no interception, the session keeps its real route
-  ctx.on('session/event', (session, event) => { if (event && event.type === 'turn/end' && owned.has(session.id) && turnEnds.has(session.id)) turnEnds.get(session.id).resolve(classifyTurnEnd(event.data && event.data.reason && event.data.reason.kind)) })
+  ctx.on('session/event', (session, event) => {
+    if (!event || event.type !== 'turn/end' || !owned.has(session.id) || !turnEnds.has(session.id)) return
+    const turn = turnEnds.get(session.id); const reason = (event.data && event.data.reason) || {}
+    turn.detail = turnFailure(reason)
+    turn.resolve(classifyTurnEnd(reason.kind))
+  })
 
   // ── the Nova composition: router + the Simple strategy over the ports above ──
   // the OS-confined shell (macOS Seatbelt; fails closed elsewhere): bash is available to the worker only where it can be confined, exactly as on the live hosts
@@ -272,14 +300,15 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
   const simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
-  const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view), ...(forceStrategy ? { force: forceStrategy } : {}) })
+  const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}) })
   const holdBridge = createSentryHoldBridge()
   const agents = { engineer: { ...worker }, reviewer: { ...reviewer }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
   // limits and orchestrator settings are those of the audited router live campaign (tests/live/NexusNovaRouter.Live.mjs)
-  const complexDriver = realMode ? createNovaComplex({ roles: regs.complex, transport, maxRounds: 2, callOutputTokens: 24576, orchestratorReasoningEffort: 'low' }) : null
-  const parallelDriver = realMode ? createNovaParallel({ roles: regs.parallel, transport, maxConcurrent: 3, maxNodes: 6, callOutputTokens: 24576, orchestratorReasoningEffort: 'low' }) : null
+  const complexDriver = realMode ? createNovaComplex({ roles: regs.complex, transport, maxRounds: 2, callOutputTokens: ORCHESTRATOR_OUTPUT_CAP, orchestratorReasoningEffort: 'low' }) : null
+  const parallelDriver = realMode ? createNovaParallel({ roles: regs.parallel, transport, maxConcurrent: 3, maxNodes: 6, callOutputTokens: ORCHESTRATOR_OUTPUT_CAP, orchestratorReasoningEffort: 'low' }) : null
   const strategies = { simple: { simple, attest, ports }, ...(realMode ? { complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } } : {}) }
   const nova = {
+    modelPolicy: { verification: MODEL_VERIFICATION, declared: declaredRoute },
     enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, executorKind: 'nova-adaptive',
     adaptive: { router, strategies, defaultBudget: realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
     sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), sentryHold: holdBridge,
@@ -328,7 +357,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
       // a lifecycle takes the settings snapshot at its start; where inference is real (or intercepted) the snapshot must be runnable as DSH and Sentry report it now.
       // The scripted scenarios answer every model turn themselves, so no provider needs to be connected for them.
-      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), settings: { snapshot: settingsService.snapshot, problems: providerMode ? settingsService.problems : async () => [] }, log })
+      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), settings: { snapshot: settingsService.snapshot, problems: providerMode ? settingsService.problems : async () => [] }, beforeStep: async () => { await catalog() }, log })
       lifecycleManager = manager
       log({ event: 'nova-dev-composition-ready', scenario, mode: activation.summary.mode })
       return { manager, shadow, detach, fakeSentry }

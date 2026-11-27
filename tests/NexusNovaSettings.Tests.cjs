@@ -12,6 +12,8 @@ const path = require('node:path')
 const S = require('../config/nexus/nova-settings.cjs')
 const { discoverCatalog } = require('../config/nexus/model-catalog.cjs')
 const { createDshModelTransport } = require('../config/nexus/dsh-model-transport.cjs')
+const { loadModelRoles } = require('../config/nexus/model-roles.cjs')
+const { createModelPolicy } = require('../config/nexus/model-eligibility.cjs')
 const { pinnedAgentGuard } = require('../config/nexus/dev/nova-dev-composition.cjs')
 const KNOWN_AGENTS = require('../config/nexus/sentry-contract.cjs').AGENTS
 
@@ -164,6 +166,86 @@ async function main() {
   assert.throws(() => listener({ sessionId: 'some-other-unknown-id', provider: 'p', model: 'm' }, () => { reached = true }), 'any other unknown id behaves as before')
   assert.equal(reached, false)
   pass('the Engineering routing guard lets only a session-less Nova controller call through')
+
+  // ── the DEVELOPMENT policy: verification optional ──────────────────────────────────────────────────────────────────
+  // a provider and models no Nova file has ever heard of, newly configured in DSH
+  const ACME = { 'acme-coder': { levels: ['low', 'high'], cap: null }, 'acme-mid': { levels: ['low', 'medium'], cap: 16000 }, 'acme-plain': { levels: [], cap: null } }
+  const base = fakeLlm()
+  const acmeLlm = { listProviders: () => [...base.listProviders(), { id: 'acme-direct', name: 'Acme' }], listModels: async (p) => (p === 'acme-direct' ? Object.keys(ACME).map((id) => ({ provider: p, id, name: id })) : base.listModels(p)),
+    resolveModelInfo: async (p, m) => (p === 'acme-direct' ? { name: m, context: { contextWindow: 64000 }, ...(ACME[m].cap ? { defaultMaxTokens: ACME[m].cap } : {}), ...(ACME[m].levels.length ? { reasoning: { efforts: ACME[m].levels.map((id) => ({ id, name: id })) } } : {}) } : base.resolveModelInfo(p, m)) }
+  const live = await discoverCatalog(acmeLlm)
+  const strict = S.createNovaSettings({ file: path.join(tmp(), 's.json'), document: DOC, knownAgents: KNOWN_AGENTS })
+  const open_ = S.createNovaSettings({ file: path.join(tmp(), 'o.json'), document: DOC, knownAgents: KNOWN_AGENTS, verification: 'optional' })
+  const acme = (model, extra) => ({ provider: 'acme-direct', model, ...extra })
+  const strictChoice = strict.view(live, AGENTS()).slots['shared.reviewer'].choices['acme-direct\nacme-coder']
+  assert.deepEqual([strictChoice.eligible, strictChoice.reason], [false, 'configured in DSH, not verified for Nova'])
+  const openView = open_.view(live, AGENTS())
+  assert.equal(openView.verification, 'optional'); assert.equal(strict.view(live, AGENTS()).verification, 'required')
+  for (const [slot, state] of Object.entries(openView.slots)) for (const [key, choice] of Object.entries(state.choices)) assert.equal(choice.eligible, true, slot + ' ' + key + ': ' + choice.reason)
+  assert.equal(openView.slots['simple.primaryWorker'].choices['opencode-go\nmuse-spark-1.3-contributor'].verified, true)
+  assert.equal(openView.slots['simple.primaryWorker'].choices['opencode-go\nglm-5.3'].verified, false, 'a worker without recorded tool calling is only labelled')
+  assert.equal(openView.slots['shared.reviewer'].choices['acme-direct\nacme-plain'].verified, false)
+  assert.deepEqual(openView.slots['shared.reviewer'].choices['acme-direct\nacme-coder'].reasoningLevels, ['low', 'high'], 'the levels are DSH\'s')
+  pass('optional verification: every model DSH lists is selectable for every role, labelled unverified where Nova has no record; the strict default refuses the same models')
+
+  const everyRole = (d) => { d.assignments = { shared: { classifier: acme('acme-plain'), reviewer: acme('acme-coder', { reasoningEffort: 'high' }) }, simple: { primaryWorker: acme('acme-mid') }, complex: { orchestrator: acme('acme-coder'), primaryWorker: acme('acme-coder', { reasoningEffort: 'high' }) }, parallel: { orchestrator: acme('acme-mid'), primaryWorker: { provider: 'opencode-go', model: 'glm-5.3', reasoningEffort: 'low' }, secondaryWorker: acme('acme-plain') } } }
+  const blocked = (edit, pattern) => { const d = draft(open_); everyRole(d); edit(d); const r = open_.save(d, { catalog: live, agents: AGENTS() }); assert.equal(r.ok, false, String(pattern)); assert.match(JSON.stringify(r.problems), pattern) }
+  blocked((d) => { d.assignments.simple.primaryWorker = acme('no-such-model') }, /does not declare the model/)
+  blocked((d) => { d.assignments.simple.primaryWorker = { provider: 'no-such-provider', model: 'x' } }, /no configured provider/)
+  blocked((d) => { d.assignments.simple.primaryWorker = { provider: 'no-key', model: 'x' } }, /not connected/)
+  blocked((d) => { d.assignments.complex.primaryWorker = acme('acme-coder') }, /choose a reasoning level for this worker: DSH offers low, high/)
+  blocked((d) => { d.assignments.shared.reviewer = acme('acme-coder', { reasoningEffort: 'max' }) }, /DSH offers no `max`/)
+  blocked((d) => { d.assignments.shared.classifier = acme('acme-plain', { reasoningEffort: 'low' }) }, /DSH offers no `low`/)
+  blocked((d) => { d.assignments.simple.primaryWorker = acme('acme-mid', { maxOutputTokens: 20000 }) }, /above the 16000/)
+  blocked((d) => { d.assignments.simple.primaryWorker = { provider: 'opencode-go', model: 'muse-spark-1.3-contributor', maxOutputTokens: 200000 } }, /output limit|maxOutputTokens/)
+  const ok = draft(open_); everyRole(ok); assert.equal(open_.save(ok, { catalog: live, agents: AGENTS() }).ok, true)
+  pass('what stays enforced: the model and a connected provider must exist in DSH, reasoning levels and output limits must be DSH\'s, recorded limits hold')
+
+  // recorded provider authorization is unchanged by the policy
+  for (const [edit, pattern] of [[(d) => { d.providers['opencode-go'].authorizedRoles = d.providers['opencode-go'].authorizedRoles.filter((r) => r !== 'reviewer'); for (const m of d.models) m.roles = m.roles.filter((r) => r !== 'reviewer') }, /not authorized for this role/], [(d) => { d.providers['opencode-go'].authorizedStrategies = ['simple', 'complex'] }, /not authorized for strategy parallel/], [(d) => { d.activeProviders.complex = [] }, /not in the active provider pool of strategy complex/]]) {
+    const doc = JSON.parse(JSON.stringify(DOC)); edit(doc)
+    assert.match(S.validateAssignments(doc, S.defaultAssignments(DOC), live, 'optional').map((p) => p.message).join(' '), pattern)
+  }
+  pass('a provider Nova records keeps its role, strategy and pool authorization')
+
+  // a task pins explicit values: what DSH offers for unverified routes, and exactly the old behaviour for verified ones
+  const snapNew = open_.snapshot(live)
+  assert.deepEqual(snapNew.assignments.simple.primaryWorker, acme('acme-mid', { reasoningEffort: 'medium', maxOutputTokens: 16000 }))
+  assert.deepEqual(snapNew.assignments.complex.orchestrator, acme('acme-coder', { reasoningEffort: 'low' }))
+  // a role that asks for more output than DSH declares gets DSH's limit (orchestrator 24,576 > 16,000); one that asks for less is untouched
+  assert.deepEqual(snapNew.assignments.parallel.orchestrator, acme('acme-mid', { reasoningEffort: 'low', maxOutputTokens: 16000 }))
+  assert.deepEqual(S.resolveDefaults(DOC, { ...snapNew.assignments, shared: { classifier: acme('acme-mid'), reviewer: acme('acme-mid') } }, live).shared, { classifier: acme('acme-mid', { reasoningEffort: 'low' }), reviewer: acme('acme-mid', { reasoningEffort: 'low' }) })
+  assert.deepEqual(snapNew.assignments.shared.classifier, acme('acme-plain'), 'no level exists, so none is invented')
+  const fresh = S.createNovaSettings({ file: path.join(tmp(), 'f.json'), document: DOC, knownAgents: KNOWN_AGENTS, verification: 'optional' })
+  assert.deepEqual(fresh.snapshot(live).assignments, strict.snapshot().assignments, 'the qualified defaults are pinned exactly as before')
+  assert.deepEqual(open_.snapshotProblems(snapNew, live, AGENTS()), [])
+  const pinnedRegs = open_.registries(snapNew.assignments)
+  assert.deepEqual(pinnedRegs.simple.route('primaryWorker'), { role: 'primaryWorker', provider: 'acme-direct', model: 'acme-mid', reasoningEffort: 'medium', maxOutputTokens: 16000 })
+  assert.deepEqual(pinnedRegs.parallel.route('secondaryWorker'), { role: 'secondaryWorker', provider: 'acme-direct', model: 'acme-plain', reasoningEffort: null, maxOutputTokens: 32768 })
+  assert.equal(pinnedRegs.simple.reviewerPolicy().reasoningEffort, 'high'); assert.equal(pinnedRegs.simple.classifierPolicy().reasoningEffort, null)
+  const orch = pinnedRegs.complex.route('orchestrator')
+  assert.equal(pinnedRegs.complex.reasoningEffort('orchestrator', 'low', orch), true); assert.equal(pinnedRegs.complex.reasoningEffort('orchestrator', 'high', orch), false, 'only the level the route names is requested from an unverified model')
+  assert.equal(pinnedRegs.simple.supports('reviewer', 'json-object', pinnedRegs.simple.route('reviewer')), false, 'no capability is claimed for an unverified model')
+  assert.equal(loadModelRoles({ ...DOC, roleRouting: { ...snapNew.assignments.shared, ...snapNew.assignments.simple } }, { strategy: 'simple' }).ok, false, 'without the option the production rule refuses it')
+  assert.throws(() => loadModelRoles(DOC, { verification: 'off' }), /unknown verification policy/)
+  assert.equal(JSON.stringify(DOC).includes('acme'), false, 'nova-models.json was not touched')
+  pass('a newly configured model resolves to explicit pinned targets without any nova-models.json record; the default resolver still refuses it')
+
+  // N02 admission under the same policy
+  const catalogEntries = loadModelRoles(DOC).catalog()
+  const declared = (p, m) => (p === 'acme-direct' && ACME[m] ? { contextTokens: 64000, maxOutputTokens: ACME[m].cap, usageReporting: 'partial', billing: 'unknown' } : null)
+  const ask = (policy, o) => { const r = policy.check({ provider: 'acme-direct', model: 'acme-mid', role: 'engineer', requiredCapabilities: ['tool-calling'], maxOutputTokens: 8000, inputTokensUpperBound: 1000, ...o }); return r.ok ? 'ok' : r.reason }
+  const production = createModelPolicy({ catalog: catalogEntries, declared })
+  assert.equal(ask(production), 'model-unknown', 'the default policy ignores declared routes')
+  assert.equal(ask(production, { provider: 'opencode-go', model: 'glm-5.3' }), 'role-not-permitted-for-model')
+  const dev = createModelPolicy({ catalog: catalogEntries, verification: 'optional', declared })
+  assert.equal(ask(dev), 'ok'); assert.equal(ask(dev, { provider: 'opencode-go', model: 'glm-5.3' }), 'ok')
+  assert.equal(ask(dev, { model: 'no-such-model' }), 'model-unknown'); assert.equal(ask(dev, { maxOutputTokens: 17000 }), 'output-exceeds-model-limit'); assert.equal(ask(dev, { inputTokensUpperBound: 60000 }), 'context-exceeds-model-limit')
+  assert.equal(ask(dev, { requiredCapabilities: ['made-up'] }), 'capability-unknown:made-up')
+  dev.setRestrictions({ denyProviders: ['acme-direct'] }); assert.equal(ask(dev), 'provider-restricted'); dev.setRestrictions({})
+  dev.revoke('acme-direct', 'acme-mid'); assert.equal(ask(dev), 'eligibility-revoked')
+  assert.equal(dev.check({ provider: 'acme-direct', model: 'acme-mid', role: 'engineer' }).ok, false)
+  pass('admission: only DSH-declared unrecorded routes are admitted in development; existence, limits, restrictions and revocation still apply; the default policy is unchanged')
 
   console.log('NexusNovaSettings: ' + passed + ' groups passed.')
 }

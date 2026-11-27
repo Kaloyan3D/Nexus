@@ -152,7 +152,7 @@ function createClassifierClient(options) {
       principalId: view.principalId, agent: { agentId: host.agents.classifier.agentId, role: 'classifier' }, budgetId: budget.budgetId, operation: 'model-call',
       provider: route.provider, model: route.model, workspaceId: view.workspace.id, expected: { inputTokensUpperBound: Math.ceil(Buffer.byteLength(input) / 2) + 64, maxOutputTokens: policy.maxOutputTokens },
     })
-    if (decision.decision !== 'admitted') return { ok: false, code: 'CLASSIFIER_REFUSED', message: 'Admission refused the classifier call before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
+    if (decision.decision !== 'admitted') return { ok: false, code: 'CLASSIFIER_REFUSED', message: 'Admission refused the classifier call (' + route.provider + '/' + route.model + ': ' + decision.decision + ', ' + decision.reason + ') before any provider contact.', details: { decision: decision.decision, reason: decision.reason, providerContacted: false } }
     stats.calls += 1
     const run = await adapter.run(decision.permit, { taskId: view.taskId, agentId: host.agents.classifier.agentId }, { input, sessionId: view.taskId + ':classifier', maxOutputTokens: policy.maxOutputTokens, ...(policy.responseFormat ? { responseFormat: policy.responseFormat } : {}), ...(policy.reasoningEffort ? { reasoningEffort: policy.reasoningEffort } : {}), ...(policy.timeoutMs ? { timeoutMs: policy.timeoutMs } : {}) })
     const usage = run.settled && run.settled.disposition ? { disposition: run.settled.disposition } : undefined
