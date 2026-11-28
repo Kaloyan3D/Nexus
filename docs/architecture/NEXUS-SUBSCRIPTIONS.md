@@ -79,10 +79,28 @@ Credentials stay in DSH's credential file (readable by your user only). No setti
 - Real app on an isolated host ([screenshots and request log](evidence/nexus-subscriptions/)), with a fake paid `OPENAI_API_KEY` in its environment: connect from Settings → 3 account models → choose GPT-6 Sol as Simple worker and reviewer → Nova task accepted → restart keeps sign-in and routes → Disconnect → Model Registry names the routes invalid → next task refused. Five model requests, all with the simulated grant, none with an output limit, top-level tools or system-role item. **The paid key was never sent**; nothing was sent after Disconnect. Sentry was simulated.
 - Not shown in the real app: an already running task at the moment of Disconnect. The unit test shows its pinned route is kept and its next request refused.
 
+### Regressions (2026-11-28, on `a1413948` and `3c6d86a4`)
+
+| Suites | Result |
+| --- | --- |
+| Nexus (74 and the new one) | **75/75** |
+| Real-host, on a root built from this branch | **17/17** |
+| 70 related older suites | 52 pass. On `faded7a4`: 51; the difference is `RegistryR62Shadow`, below. The other 18 fail on both. |
+| PowerShell | 28 of 46, the same on both |
+
+Three Registry suites (`R6.3.1`, `R6.5`, `R7.0`) require committed protected trees; they failed before the commit and pass after it. `RegistryR62Shadow` failed on `faded7a4` only from a long checkout path: a check I wrote in `ec12b6fc` read a clipped error. `3c6d86a4` fixes the test; it passes from both paths.
+
 ## 7. Connecting your account
 
 1. Read the eligibility point in §2.
 2. Open the login host (it can sign in and list models; **it blocks every model request**).
+
+   ```bash
+   open "$(grep -o 'http://127.0.0.1:3093/?token=[A-Za-z0-9_-]*' ~/Nexus-Nova-DevHost-chatgpt/dsh.out.log | tail -1)"
+   ```
+
+   Only two requests can leave it: the token endpoint on `auth.openai.com` and `GET api.openai.com/v1/models` ([the allowlist](evidence/nexus-subscriptions/login-host-allowlist.cjs), checked offline on 11 requests). Outbound attempts are logged by method, host and path in `~/Nexus-Nova-DevHost-chatgpt/network.jsonl`. Your own browser opens OpenAI's pages as usual. Stop it with `~/Nexus-Nova-DevHost-chatgpt/stop.sh`.
+
 3. Settings → Subscriptions → **Continue with ChatGPT** → **Open the ChatGPT sign-in page**.
 4. Sign in on `auth.openai.com`. Check that the app is named **Nexus**, and allow plan usage.
 5. The browser returns to `127.0.0.1:1455`. If that page does not load, paste its address into Nexus. Port 1455 must be free; an unfinished Codex CLI sign-in uses it too.
