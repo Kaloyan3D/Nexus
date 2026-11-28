@@ -52,7 +52,8 @@ function Get-AihSavedControlRoomPreset {
     $match = [regex]::Match($text, '(?m)^agent-presets:\s*\r?\n(?:^[ \t]+[^\r\n]*\r?\n)*?^[ \t]+default:\s*([^#\r\n]+)')
     if (-not $match.Success) { return $Fallback }
     $value = $match.Groups[1].Value.Trim().Trim('''', '"')
-    if ([string]::IsNullOrWhiteSpace($value)) { return $Fallback }
+    # 'aih-deepseek' is a removed preset an existing install may still have saved.
+    if ([string]::IsNullOrWhiteSpace($value) -or $value -eq 'aih-deepseek') { return $Fallback }
     return $value
 }
 

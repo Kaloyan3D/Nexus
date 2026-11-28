@@ -32,7 +32,6 @@ const PROFILES = Object.freeze({
   muse: { entries: ENTRIES, assets: REGISTRY_RUNTIME_ASSETS, manifest: MANIFEST },
   controller: { entries: Object.freeze(['AihController.cjs']), assets: REGISTRY_MODE_ASSETS, manifest: '.controller-preset-closure.json' },
   engineering: { entries: Object.freeze(['AihController.cjs', 'Engineering-Isolation.cjs']), assets: REGISTRY_RUNTIME_ASSETS, manifest: '.engineering-preset-closure.json' },
-  deepseek: { entries: Object.freeze(['AihController.cjs', 'DeepSeek-Isolation.cjs']), assets: REGISTRY_RUNTIME_ASSETS, manifest: '.deepseek-preset-closure.json' },
   // Nexus Nova: its single boundary plugin. The shared request boundary reaches the Registry modules, so the mode assets are pinned too.
   nova: { entries: Object.freeze(['Nova-WorkerPlane.cjs']), assets: REGISTRY_MODE_ASSETS, manifest: '.nova-worker-closure.json' },
   // P1: the trusted host Nexus Controller row (one per host, not per plane).

@@ -14,7 +14,6 @@ try {
   if (!trackedSource) fs.cpSync(path.join(source, 'config'), path.join(install, 'config'), { recursive: true })
   for (const [name, profile, isolation] of [
     ['aih-engineering', 'engineering', 'Engineering-Isolation.cjs'],
-    ['aih-deepseek', 'deepseek', 'DeepSeek-Isolation.cjs'],
   ]) {
     const expected = trackedSource
       ? prepare(source, install, { profile }).map(row => row.name)

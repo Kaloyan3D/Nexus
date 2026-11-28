@@ -1797,6 +1797,7 @@ async function main() {
       schemaVersion: 1, generatedAtUtc: new Date().toISOString(), state: 'idle',
       binding: null,
       execution: null,
+      composer: { mode: 'legacy' },
       preference: { provider: 'flash-max-direct', modelId: 'deepseek-v4-flash', reasoning: 'max', label: 'DeepSeek V4 Flash' },
     }
     const unboundHtml = renderToStaticMarkup(react.createElement(ExecutorChip, { session: { sessionId: 'session-0001', agentPreset: 'aih-deepseek' } }))
@@ -1809,6 +1810,7 @@ async function main() {
     const selectedSame = renderToStaticMarkup(react.createElement(ExecutorChip, { session: { sessionId: 'session-0001', agentPreset: 'aih-deepseek', modelSelection: { lastUsed: { provider: 'flash-max-direct', model: 'deepseek-v4-flash' }, pending: null } } }))
     assert.match(selectedSame, /data-nexus-preferred/, 'PREFERRED stays when it names the session\'s actual selection')
     assert.ok(!renderToStaticMarkup(react.createElement(ExecutorChip, { session: { sessionId: 'session-0001', agentPreset: 'aih-deepseek', modelSelection: { lastUsed: null, pending: { provider: 'deepseek-pro-direct', model: 'deepseek-v4-pro' } } } })).includes('>DeepSeek V4 Flash<'), 'the stale label text never renders')
+    delete sandbox.window.__NX_TEST_SNAPSHOT__.composer
     // An unbound session with NO preset anywhere is an unknown boot state:
     // fail closed toward engineering/loading (Profile UI trigger mounted).
     const unknownUnboundHtml = renderToStaticMarkup(react.createElement(ExecutorChip, { session: { sessionId: 'session-0001' } }))
@@ -1840,15 +1842,13 @@ async function main() {
     const heroClosedHtml = renderToStaticMarkup(react.createElement(ExecutorChip, { session: null }))
     assert.ok(!heroClosedHtml.includes('data-nexus-executor'), 'hero without pill data renders no executor pill')
     assert.ok(heroClosedHtml.includes('nx-eng-trigger'), 'hero without mode state still fails closed toward the Engineering posture')
-    // Hero + selected legacy mode: BOTH the Nexus selector and the pill
-    // disappear — the pre-M2.1 upstream-selector posture is restored purely by
-    // the mode selection, with no session and no snapshot.
+    // The removed DeepSeek Only id is no mode: as a hero selection it fails closed toward Engineering.
     moduleExports.attachNexusModeState({
       getSnapshot: () => ({ current: 'aih-deepseek' }),
       subscribe: () => () => {},
     })
-    const heroLegacyPillHtml = renderToStaticMarkup(react.createElement(ExecutorChip, { session: null }))
-    assert.equal(heroLegacyPillHtml, '', 'hero legacy mode renders no Nexus pill and no Profile selector')
+    const heroRetiredHtml = renderToStaticMarkup(react.createElement(ExecutorChip, { session: null }))
+    assert.ok(heroRetiredHtml.includes('nx-eng-trigger'), 'a removed mode id never switches the hero away from the Engineering posture')
     moduleExports.attachNexusModeState(null)
     // Hero + selected Engineering mode (no session, no snapshot): the Nexus
     // Profile selector IS the composer posture.
@@ -3126,11 +3126,11 @@ async function main() {
     assert.equal(snapC.composer.mode, 'legacy', 'bound DeepSeek-Only session keeps the legacy composer')
     assert.equal(snapC.composer.preset, 'aih-deepseek')
 
-    // 34d. settings default aih-deepseek (unbound) → legacy
+    // 34d. an earlier install's saved default of the removed mode (unbound) is read as Normal Engineering
     const snapD = await status.buildControllerSnapshot(snapshotOptions(
       settingsA.replace('default: aih-engineering', 'default: aih-deepseek'),
     ))
-    assert.equal(snapD.composer.mode, 'legacy', 'aih-deepseek default keeps the shipped selector')
+    assert.equal(snapD.composer.mode, 'engineering', 'a saved removed default is Normal Engineering')
 
     // 34e. custom preferred profile → primaryEngineer GLM-5.3 · high
     const customDoc = {
@@ -3227,7 +3227,7 @@ async function main() {
     // toward engineering for unknown boot states, so an explicit legacy
     // preset is what a legacy session now asserts.)
     sandbox.window.__NX_TEST_SNAPSHOT__ = {
-      schemaVersion: 1, generatedAtUtc: new Date().toISOString(), state: 'working',
+      schemaVersion: 1, generatedAtUtc: new Date().toISOString(), state: 'working', composer: { mode: 'legacy' },
       preference: { provider: 'flash-max-direct', modelId: 'deepseek-v4-flash', reasoning: 'max', label: 'DeepSeek V4 Flash MAX' },
       execution: { class: 'deepseek_normal', provider: 'flash-high-direct', model: 'DeepSeek V4 Flash', reasoning: 'high' },
     }
@@ -3385,8 +3385,7 @@ async function main() {
     assert.equal(modeOf({ agentPreset: 'aih-engineering' }, null).source, 'session-preset')
     assert.equal(modeOf({ agentPreset: 'aih-muse' }, null).mode, 'engineering', 'aih-muse session remains Profile-owned before the first snapshot')
     assert.equal(modeOf({ projectionValues: { agentPreset: 'aih-muse' } }, null).mode, 'engineering', 'restored aih-muse projection remains Profile-owned')
-    assert.equal(modeOf({ agentPreset: 'aih-deepseek' }, null).mode, 'legacy', 'aih-deepseek session boots legacy before any snapshot')
-    assert.equal(modeOf({ agentPreset: 'aih-deepseek' }, null).source, 'session-preset')
+    assert.equal(modeOf({ agentPreset: 'aih-deepseek' }, null).source, 'boot-fail-closed', 'the removed preset is no client-side mode')
 
     // projectionValues fallback when agentPreset is absent.
     assert.equal(modeOf({ projectionValues: { agentPreset: 'aih-engineering' } }, null).mode, 'engineering', 'projectionValues.agentPreset is a boot source too')
@@ -3406,9 +3405,9 @@ async function main() {
     // A. pre-session + selected aih-engineering -> engineering.
     assert.equal(modeOf(null, undefined, 'aih-engineering').mode, 'engineering', 'pre-session + selected aih-engineering -> engineering')
     assert.equal(modeOf(null, undefined, 'aih-engineering').source, 'mode-selection')
-    // B. pre-session + selected aih-deepseek -> legacy.
-    assert.equal(modeOf(null, undefined, 'aih-deepseek').mode, 'legacy', 'pre-session + selected aih-deepseek -> legacy')
-    assert.equal(modeOf(null, undefined, 'aih-deepseek').source, 'mode-selection')
+    // B. the removed preset id is no pre-session mode: it fails closed.
+    assert.equal(modeOf(null, undefined, 'aih-deepseek').mode, 'engineering', 'pre-session + removed id fails closed toward engineering')
+    assert.equal(modeOf(null, undefined, 'aih-deepseek').source, 'boot-fail-closed')
     // No mode state at all (service absent) still fails CLOSED toward
     // engineering/loading — the hero is never legacy by default.
     assert.equal(modeOf(null, undefined).mode, 'engineering', 'pre-session without mode state fails closed toward engineering/loading (TASK-0038)')
@@ -3416,7 +3415,6 @@ async function main() {
     // A session-less snapshot is NOT authoritative on the hero: it describes
     // the persisted default, which a staged hero selection outranks.
     assert.equal(modeOf(null, { composer: { mode: 'legacy' } }, 'aih-engineering').mode, 'engineering', 'staged hero Engineering outranks the session-less snapshot default')
-    assert.equal(modeOf(null, { composer: { mode: 'engineering' } }, 'aih-deepseek').mode, 'legacy', 'staged hero Legacy outranks the session-less snapshot default')
     // F. controller endpoint unavailable during an Engineering restart -> the
     // Profile UI stays in the Engineering/loading posture (session AND hero).
     assert.equal(modeOf({ agentPreset: 'aih-engineering' }, { error: 'endpoint unavailable' }, 'aih-engineering').mode, 'engineering', 'endpoint-unavailable restart keeps the Profile UI (fail closed)')
@@ -3425,7 +3423,7 @@ async function main() {
     const routingPolicyPath = path.join(ROOT, 'config', 'routing-policy.json')
     assert.equal(status.composerModeOf('aih-engineering', routingPolicyPath), 'engineering', 'Dual Normal Engineering is Profile-owned server-side')
     assert.equal(status.composerModeOf('aih-muse', routingPolicyPath), 'engineering', 'Muse Normal Engineering is Profile-owned server-side after binding/response/reload')
-    assert.equal(status.composerModeOf('aih-deepseek', routingPolicyPath), 'legacy', 'DeepSeek Only keeps upstream model ownership')
+    assert.equal(status.composerModeOf('aih-deepseek', routingPolicyPath), 'legacy', 'a saved session of the removed preset is never Profile-owned')
 
     assert.ok(source.includes("composerModeOfSession(session, snapshot, nexusPreset, sessionId)"), 'ExecutorChip derives its mode through the shared mode-ownership heuristic')
     assert.ok(source.includes("react.useSyncExternalStore(subscribeNexusMode, currentNexusModePreset, currentNexusModePreset)"), 'ExecutorChip subscribes to the shared nexus mode state')
@@ -3466,17 +3464,16 @@ async function main() {
         patch(next) { snapshotValue = { current: next }; for (const fn of [...listeners]) fn() },
       }
     }
-    const heroModeStore = makeModeStore('aih-deepseek')
+    const heroModeStore = makeModeStore('aih-nova-worker')
     moduleExports.attachNexusModeState(heroModeStore)
-    assert.equal(moduleExports.currentNexusModePreset(), 'aih-deepseek', 'bridge exposes the shared mode state preset id')
+    assert.equal(moduleExports.currentNexusModePreset(), 'aih-nova-worker', 'bridge exposes the shared mode state preset id')
     let bridgeNotified = 0
     const unsubscribeBridge = moduleExports.subscribeNexusMode(() => { bridgeNotified += 1 })
     heroModeStore.patch('aih-engineering')
     assert.equal(bridgeNotified, 1, 'a hero mode change re-announces through the bridge synchronously (no polling, no refresh)')
     assert.equal(moduleExports.currentNexusModePreset(), 'aih-engineering', 'hero mode change updates the pre-session mode source of truth immediately')
     // Hero render: Engineering shows the Nexus Profile selector and no legacy
-    // preference chip; Legacy flips BOTH surfaces back (trigger gone, upstream
-    // preference pill back) — K/L without any session or snapshot.
+    // preference chip; Nova flips it back (trigger gone), without any session or snapshot.
     sandbox.window.__NX_TEST_SNAPSHOT__ = {
       schemaVersion: 1, generatedAtUtc: new Date().toISOString(), state: 'working',
       preference: { provider: 'flash-max-direct', modelId: 'deepseek-v4-flash', reasoning: 'max', label: 'DeepSeek V4 Flash MAX' },
@@ -3486,11 +3483,9 @@ async function main() {
     const heroEngHtml = renderToStaticMarkup(react.createElement(TestComposer, { session: null }))
     assert.match(heroEngHtml, /nx-eng-trigger/, 'hero Engineering renders the Nexus Profile selector (profile selector before the first session)')
     assert.ok(!heroEngHtml.includes('DeepSeek V4 Flash MAX'), 'hero Engineering never shows the legacy agent-default-model preference')
-    heroModeStore.patch('aih-deepseek')
-    const heroLegacyHtml = renderToStaticMarkup(react.createElement(TestComposer, { session: null }))
-    assert.ok(!heroLegacyHtml.includes('nx-eng-trigger'), 'hero Legacy renders no Nexus Profile selector (selector flips back)')
-    assert.match(heroLegacyHtml, /data-nexus-preferred/, 'hero Legacy restores the upstream model-selector posture (legacy preference pill)')
-    assert.match(heroLegacyHtml, /DeepSeek V4 Flash MAX/, 'hero Legacy keeps the agent-default-model label')
+    heroModeStore.patch('aih-nova-worker')
+    const heroNovaHtml = renderToStaticMarkup(react.createElement(TestComposer, { session: null }))
+    assert.ok(!heroNovaHtml.includes('nx-eng-trigger'), 'hero Nova renders no Engineering Profile selector (selector flips back)')
     unsubscribeBridge()
     moduleExports.attachNexusModeState(null)
     assert.equal(moduleExports.currentNexusModePreset(), '', 'bridge detaches cleanly')

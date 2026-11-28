@@ -28,7 +28,6 @@ $closureTool = Join-Path $layout.Scripts 'MusePresetDependencyClosure.cjs'
 $token = [guid]::NewGuid().ToString('N')
 $planes = @(
     @{ Name = 'aih-engineering'; Profile = 'engineering' },
-    @{ Name = 'aih-deepseek';    Profile = 'deepseek' },
     @{ Name = 'aih-muse';        Profile = 'muse' },
     @{ Name = 'aih-nova-worker'; Profile = 'nova' },
     @{ Name = '.nexus-host';     Profile = 'host' }
@@ -37,7 +36,7 @@ $planes = @(
 # The source checkout is the only closure-manifest authority. Installed trees
 # consume the manifests that setup staged; a source tree re-prepares them.
 if (Test-Path -LiteralPath (Join-Path $InstallRoot '.git')) {
-    foreach ($closureProfile in @('', 'engineering', 'deepseek', 'nova', 'host')) {
+    foreach ($closureProfile in @('', 'engineering', 'nova', 'host')) {
         $arguments = @($closureTool, 'prepare', $InstallRoot, $InstallRoot)
         if ($closureProfile) { $arguments += $closureProfile }
         & $layout.Node @arguments | Out-Null
@@ -70,6 +69,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The composed DSH profile failed verification: a Nexus plane did not mount, a stock preset is selectable, or the host Nexus Controller is not ready.' }
     foreach ($plane in $backedUp) { Remove-Item -LiteralPath $plane.Backup -Recurse -Force -ErrorAction SilentlyContinue }
     $backedUp = @()
+    # The removed DeepSeek Only plane of an earlier install: dropped only after the new composition verified.
+    $retired = Join-Path $parent 'aih-deepseek'
+    if (Test-Path -LiteralPath $retired) { Remove-Item -LiteralPath $retired -Recurse -Force }
 }
 catch {
     foreach ($plane in $published) { if (Test-Path -LiteralPath $plane.Target) { Remove-Item -LiteralPath $plane.Target -Recurse -Force } }

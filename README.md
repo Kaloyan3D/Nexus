@@ -138,10 +138,6 @@ Bulgarian quick start: **[docs/quick-start-bg.md](docs/quick-start-bg.md)**.
 
 DeepSeek V4 Flash is the root engineer. The controller may permit independent Codex review when deterministic policy requires it.
 
-### DeepSeek Only
-
-DeepSeek V4 Flash remains the root engineer, while OpenAI/Codex inference is disabled and the policy fails closed instead of silently substituting another model.
-
 ## Execution classes
 
 | Class | Purpose | Writable |

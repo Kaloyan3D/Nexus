@@ -65,6 +65,11 @@ function makeFixture(o) {
   for (const name of CONFIG_NAMES) {
     fs.copyFileSync(path.join(repoRoot, 'config', name), path.join(root, 'config', name))
   }
+  // no shipped preset is locked any more; the rule stays, so this fixture COPY of the policy declares one
+  const lockedPolicyFile = path.join(root, 'config', 'routing-policy.json')
+  const lockedPolicy = JSON.parse(fs.readFileSync(lockedPolicyFile, 'utf8'))
+  lockedPolicy.presets['fixture-locked'] = { ...lockedPolicy.presets['aih-engineering'], profile: 'deepseek-codex', profileOverrideAllowed: false }
+  fs.writeFileSync(lockedPolicyFile, JSON.stringify(lockedPolicy, null, 2))
   if (typeof opts.registryMutate === 'function') {
     const p = path.join(root, 'config', 'model-registry.json')
     const doc = JSON.parse(fs.readFileSync(p, 'utf8'))
@@ -255,7 +260,7 @@ try {
       assert.equal(nexus.resolveActiveNexusProfile(root, 'aih-engineering').id, 'glm-codex')
     })
     withEnv({ DSH_AIH_PROFILE: 'glm-codex' }, () => {
-      assert.equal(nexus.resolveActiveNexusProfile(root, 'aih-deepseek').id, 'deepseek-codex')
+      assert.equal(nexus.resolveActiveNexusProfile(root, 'fixture-locked').id, 'deepseek-codex')
     })
     withEnv({ DSH_AIH_PROFILE: 'invalid-profile' }, () => {
       assert.equal(nexus.resolveActiveNexusProfile(root, 'aih-engineering'), null)

@@ -190,19 +190,21 @@ async function main() {
   {
     const install = path.join(scratch, 'patch'); fs.mkdirSync(path.join(install, 'config'), { recursive: true }); fs.mkdirSync(path.join(install, 'data'))
     fs.symlinkSync(path.join(runtimeRoot, 'app'), path.join(install, 'app'))
-    for (const f of ['home.cordis.patch.yml', 'settings.yaml', 'delegation-block.yml', 'preset.yml', 'preset-deepseek.yml', 'preset-muse.yml', 'preset-nova.yml']) fs.copyFileSync(path.join(ROOT, 'config', f), path.join(install, 'config', f))
+    for (const f of ['home.cordis.patch.yml', 'settings.yaml', 'delegation-block.yml', 'preset.yml', 'preset-muse.yml', 'preset-nova.yml']) fs.copyFileSync(path.join(ROOT, 'config', f), path.join(install, 'config', f))
     const builder = require('../scripts/Build-NexusHomePatch.cjs')
     const output = builder.build(install, { check: true }).output
     const block = (text, id) => { const from = text.indexOf('    - id: preset-' + id + '\n'); assert.ok(from >= 0, id); const rest = text.slice(from + 10); const next = /\n    - id: preset-|\n# ---- END NEXUS GENERATED/.exec(rest); return text.slice(from, from + 10 + (next ? next.index : rest.length)) }
     const nova = block(output, NOVA_WORKER_PRESET)
     assert.match(nova, /Nova-WorkerPlane\.cjs/)
     for (const forbidden of [/AihController/, /Engineering-Isolation/, /DeepSeek-Isolation/, /Muse-/, /aih-muse/, /dsh-tool-subagent/, /dsh-tool-workflow/, /deepseek_/, /muse_update_reasoning_state/, /AIH_PERSONA_MUSE|AIH_PERSONA_DEEPSEEK/]) assert.doesNotMatch(nova, forbidden, String(forbidden))
-    assert.deepEqual([...builder.DEFAULT_PLANES].sort(), ['aih-deepseek', 'aih-engineering', 'aih-muse'], 'Nova is never the saved default of new sessions')
+    assert.deepEqual([...builder.DEFAULT_PLANES].sort(), ['aih-engineering', 'aih-muse'], 'Nova is never the saved default of new sessions')
     // the three Engineering planes generate exactly as before this change
     const before = path.join(scratch, 'Build-NexusHomePatch.before.cjs')
     fs.writeFileSync(before, execFileSync('git', ['-C', ROOT, 'show', '4c3064bb:scripts/Build-NexusHomePatch.cjs'], { encoding: 'utf8' }))
+    // that older builder also declared the since-removed DeepSeek Only plane, so it gets that plane's metadata file back
+    fs.writeFileSync(path.join(install, 'config', 'preset-deepseek.yml'), execFileSync('git', ['-C', ROOT, 'show', '4c3064bb:config/preset-deepseek.yml'], { encoding: 'utf8' }))
     const previous = require(before).build(install, { check: true }).output
-    for (const id of ['aih-engineering', 'aih-deepseek', 'aih-muse']) assert.equal(block(output, id).trimEnd(), block(previous, id).trimEnd(), id + ' is unchanged')
+    for (const id of ['aih-engineering', 'aih-muse']) assert.equal(block(output, id).trimEnd(), block(previous, id).trimEnd(), id + ' is unchanged')
 
     const closure = require('../scripts/MusePresetDependencyClosure.cjs').closure(ROOT, { profile: 'nova', requireTracked: false })
     assert.deepEqual(closure.filter((f) => /AihController|-Isolation|Muse-Reasoning|ContextComp|^Routing|delegation|nexus\//.test(f)), [], 'no Engineering controller, isolation, governor or context module: ' + closure.join(', '))

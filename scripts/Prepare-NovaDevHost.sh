@@ -47,7 +47,7 @@ cp "$SRC/config/Routing-Integrity.cjs" "$SRC/config/OpenCode-SessionHeader.cjs" 
 for d in completion evaluation intelligence; do [ -d "$DONOR/data/$d" ] && cp -R "$DONOR/data/$d" "$ROOT/data/$d"; done
 export HOME="$DEST/home" TMPDIR="$DEST/tmp" AIH_INSTALL_ROOT="$ROOT" DSH_HOME="$ROOT/data" AIH_HOST_APP="$ROOT/app"
 export PATH="$DONOR/runtime/node/bin:$DONOR/runtime/pwsh:$PATH" DEEPSEEK_API_KEY="nx-dev-placeholder-not-a-real-key"
-for profile in "" engineering deepseek nova host; do "$NODE" "$SRC/scripts/MusePresetDependencyClosure.cjs" prepare "$SRC" "$ROOT" $profile >/dev/null; done
+for profile in "" engineering nova host; do "$NODE" "$SRC/scripts/MusePresetDependencyClosure.cjs" prepare "$SRC" "$ROOT" $profile >/dev/null; done
 "$PWSH" -NoLogo -NoProfile -File "$ROOT/scripts/Install-NexusUi.ps1" -InstallRoot "$ROOT" -SourceRoot "$ROOT"
 "$PWSH" -NoLogo -NoProfile -File "$ROOT/scripts/Install-NexusPresets.ps1" -InstallRoot "$ROOT"
 

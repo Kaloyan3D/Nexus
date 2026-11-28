@@ -64,7 +64,7 @@ try {
 
     $patchPath = Join-Path $disposable 'data/cordis.patch.yml'
     $patch = Get-Content -Raw -Encoding UTF8 -LiteralPath $patchPath
-    foreach ($plane in @('aih-engineering', 'aih-deepseek', 'aih-muse')) {
+    foreach ($plane in @('aih-engineering', 'aih-muse')) {
         if (-not (Test-Path -LiteralPath (Join-Path $disposable "data/.agent-presets/$plane/AihController.cjs"))) { throw "FAIL: closure for $plane is missing the controller." }
         if (-not $patch.Contains("id: preset-$plane")) { throw "FAIL: home patch does not declare $plane." }
     }

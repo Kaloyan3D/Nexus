@@ -8,19 +8,14 @@ window.__ModuleLoader__.load({
     let react = require("react");
 
     // Internal bootstrap ONLY (Phase M2.1): the MODE KEYS are the agent-preset
-    // ids a session carries for its whole life ("aih-engineering" /
-    // "aih-deepseek") and are the stable contract the controller's composer
+    // ids a session carries for its whole life ("aih-engineering")
+    // and are the stable contract the controller's composer
     // boot heuristic classifies on. The model values below are the LEGACY DSH
     // agent-default-model bindings applied at session creation; in engineering
     // mode the Engineering Profile selector supersedes them, so treat this
     // table as UI bootstrap plumbing, not as a model-preference surface.
     const MODE_SELECTIONS = Object.freeze({
       "aih-engineering": Object.freeze({
-        provider: "flash-max-direct",
-        model: "deepseek-v4-flash",
-        reasoningEffort: "max"
-      }),
-      "aih-deepseek": Object.freeze({
         provider: "flash-max-direct",
         model: "deepseek-v4-flash",
         reasoningEffort: "max"
@@ -532,7 +527,7 @@ window.__ModuleLoader__.load({
         const controller = createModeController(scope);
         // Phase M2.1 (TASK-0038): publish this picker's authoritative client
         // state as the shared `nexusModeState` cordis service. `current` is
-        // the STABLE agent-preset id ("aih-engineering" / "aih-deepseek") —
+        // the STABLE agent-preset id ("aih-engineering") —
         // never a display label and never a model id — so the controller's
         // composer seat classifies the pre-session (hero) posture from the
         // exact state this picker renders, including a mode change staged

@@ -82,21 +82,41 @@ async function main() {
 
     const before = bytes()
     assert.equal((await call('GET')).code, 405)
-    for (const bad of [{ preset: 'aih-muse' }, { preset: '../../etc/passwd' }, { preset: '' }, { path: '/tmp/x' }, 'not json']) {
+    for (const bad of [{ preset: 'aih-muse' }, { preset: 'aih-deepseek' }, { preset: '../../etc/passwd' }, { preset: '' }, { path: '/tmp/x' }, 'not json']) {
       const r = await call('POST', bad)
       assert.equal(r.code, 400, 'rejects ' + JSON.stringify(bad))
     }
     assert.deepEqual(bytes(), before)
     pass('wrong method, unsupported presets, paths and malformed bodies are refused byte-stably')
 
-    const ok = await call('POST', { preset: 'aih-deepseek' })
-    assert.equal(ok.code, 200)
-    assert.deepEqual(ok.body, { ok: true, preset: 'aih-deepseek' })
+    // An earlier install may still have the removed DeepSeek Only mode saved as its default.
+    const saveRetired = () => fs.writeFileSync(settingsFile, fs.readFileSync(settingsFile, 'utf8').replace(/^(agent-presets:\s*\n\s+default:\s*)\S+/m, '$1aih-deepseek'))
+    saveRetired()
     assert.equal(defaultOf(bytes()[0]), 'aih-deepseek')
-    assert.equal(patchDefault(bytes()[1]), 'aih-deepseek')
+    const rebuilt = spawnSync(nodeBin, [path.join(root, 'scripts', 'Build-NexusHomePatch.cjs'), root], { encoding: 'utf8' })
+    assert.equal(rebuilt.status, 0, (rebuilt.stderr || '').slice(-300))
+    assert.equal(patchDefault(bytes()[1]), 'aih-engineering')
+    assert.doesNotMatch(bytes()[1], /preset-aih-deepseek/)
+    // upgrading such an install: the installer's whole publish-and-verify step succeeds and drops the removed plane's installed files
+    fs.mkdirSync(path.join(data, '.agent-presets', 'aih-deepseek'), { recursive: true })
+    const upgrade = spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-File', path.join(root, 'scripts', 'Install-NexusPresets.ps1'), '-InstallRoot', root], { encoding: 'utf8' })
+    assert.equal(upgrade.status, 0, 'upgrade over a saved removed mode: ' + (upgrade.stderr || upgrade.stdout || '').slice(-400))
+    const quoted = (file) => "'" + file.replace(/'/g, "''") + "'"
+    const saved = spawnSync(pwsh, ['-NoLogo', '-NoProfile', '-Command', '. ' + quoted(path.join(root, 'scripts', 'ControlRoom.ps1')) + '; Get-AihSavedControlRoomPreset -SettingsPath ' + quoted(settingsFile) + ' -Fallback aih-engineering'], { encoding: 'utf8' })
+    assert.equal(saved.status, 0, (saved.stderr || '').slice(-300))
+    assert.equal(saved.stdout.trim(), 'aih-engineering')
+    assert.equal(fs.existsSync(path.join(data, '.agent-presets', 'aih-deepseek')), false)
+    pass('a saved removed mode is read as Normal Engineering by the launcher and the home patch, which declares no such preset')
+
+    const ok = await call('POST', { preset: 'aih-engineering' })
+    assert.equal(ok.code, 200)
+    assert.deepEqual(ok.body, { ok: true, preset: 'aih-engineering' })
+    assert.equal(defaultOf(bytes()[0]), 'aih-engineering')
+    assert.equal(patchDefault(bytes()[1]), 'aih-engineering')
     pass('a supported preset is saved to nexus-settings.yaml and the verified home patch')
 
     // Rollback: break the composition verifier; the save must fail and both files stay as they were.
+    saveRetired()
     const verifier = path.join(root, 'scripts', 'Verify-NexusComposition.mjs')
     const goodVerifier = fs.readFileSync(verifier)
     fs.writeFileSync(verifier, 'process.exit(3)\n')

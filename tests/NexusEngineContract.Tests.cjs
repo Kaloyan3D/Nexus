@@ -66,7 +66,7 @@ function makeModeScope(options) {
     remote: {
       $on() { return () => {} },
       agentPresets: {
-        async list() { return { ok: true, value: { presets: opts.installedPresets || [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-deepseek', name: 'DeepSeek Only' }, { id: 'aih-muse', name: 'Muse Agent Plane' }] } } },
+        async list() { return { ok: true, value: { presets: opts.installedPresets || [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-muse', name: 'Muse Agent Plane' }] } } },
         async select(sessionId, preset) {
           if (failSelection) return { ok: false, error: { message: 'refused', details: {} } }
           selectCalls.push({ sessionId, agentPreset: preset })
@@ -147,13 +147,13 @@ async function main() {
   assert.equal(typeof resolveEnginePreset, 'function')
 
   const museSnapshot = { engine: 'muse', engineAgentPreset: 'aih-muse', preferredProfileId: 'muse-spark-1.3-contributor', preferredRoute: { provider: 'meta-model-api', model: 'muse-spark-1.3-contributor' } }
-  const known = new Set(['aih-engineering', 'aih-deepseek', 'aih-muse'])
+  const known = new Set(['aih-engineering', 'aih-muse'])
   const facade = engineFacade(museSnapshot)
 
   assert.equal(resolveEnginePreset(facade, known, 'aih-engineering'), 'aih-muse')
   pass('A1: muse preferred maps the Normal Engineering mode onto aih-muse')
-  assert.equal(resolveEnginePreset(facade, known, 'aih-deepseek'), 'aih-deepseek')
-  pass('A2: the DeepSeek Only mode never maps (it is its own agent plane)')
+  assert.equal(resolveEnginePreset(facade, known, 'aih-nova-worker'), 'aih-nova-worker')
+  pass('A2: only the Normal Engineering mode maps onto an engine plane')
   assert.equal(resolveEnginePreset(null, known, 'aih-engineering'), 'aih-engineering')
   pass('A3: an absent engine service maps to the unmodified mode id (pre-M3 behavior)')
   assert.equal(resolveEnginePreset(engineFacade(null), known, 'aih-engineering'), 'aih-engineering')
@@ -164,7 +164,7 @@ async function main() {
   pass('A5a: a Muse preference without a resolved route cannot select the Muse preset')
   assert.equal(resolveEnginePreset(engineFacade({ engine: 'muse', engineAgentPreset: 'Muse Plane!' }), known, 'aih-engineering'), 'aih-engineering')
   pass('A6: a malformed agent preset id maps to the unmodified mode id (fail closed)')
-  assert.equal(resolveEnginePreset(engineFacade(museSnapshot), new Set(['aih-engineering', 'aih-deepseek']), 'aih-engineering'), 'aih-engineering')
+  assert.equal(resolveEnginePreset(engineFacade(museSnapshot), new Set(['aih-engineering']), 'aih-engineering'), 'aih-engineering')
   pass('A7: a host without the aih-muse preset maps to the unmodified mode id')
 
   {
@@ -217,7 +217,7 @@ async function main() {
   }
 
   {
-    const scope = makeModeScope({ installedPresets: [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-deepseek', name: 'DeepSeek Only' }] })
+    const scope = makeModeScope({ installedPresets: [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }] })
     scope.nexusEngineState = facade
     modePlugin.apply(scope)
     const controls = seatControls(scope)
@@ -281,7 +281,7 @@ async function main() {
 
   // ── Part A-Nova: the Nexus Nova mode has its own preset and is independent of the Engineering engine mapping ──
   {
-    const withNova = [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-deepseek', name: 'DeepSeek Only' }, { id: 'aih-muse', name: 'Muse Agent Plane' }, { id: 'aih-nova-worker', name: 'Nexus Nova' }]
+    const withNova = [{ id: 'aih-engineering', name: 'Normal Engineering', isDefault: true }, { id: 'aih-muse', name: 'Muse Agent Plane' }, { id: 'aih-nova-worker', name: 'Nexus Nova' }]
     const novaHost = (calls, bound = new Set()) => async (sessionId, enabled) => {
       if (enabled === undefined) return { nova: bound.has(sessionId) }
       calls.push({ sessionId, enabled }); if (enabled) bound.add(sessionId); else bound.delete(sessionId)
@@ -298,8 +298,8 @@ async function main() {
       assert.deepEqual(scope._defaultPatches, [], 'Nova is never saved as the default mode'); assert.deepEqual(scope._modelSelectCalls, [], 'no model is selected for a Nova conversation')
       const reactive = mutableEngineFacade(museSnapshot); controller.attachEngineState(reactive); await settleAsyncWork(); reactive.setSnapshot({ engine: 'dual', engineAgentPreset: null }); await settleAsyncWork()
       assert.deepEqual(presetsOf(scope), ['aih-nova-worker'], 'an Engineering profile change never moves a Nova conversation')
-      await controller.select('aih-deepseek'); await settleAsyncWork()
-      assert.deepEqual(calls[1], { sessionId: 's', enabled: false }); assert.equal(scope._state.byId.s.agentPreset, 'aih-deepseek', 'leaving Nova on a blank session restores an Engineering plane')
+      await controller.select('aih-engineering'); await settleAsyncWork()
+      assert.deepEqual(calls[1], { sessionId: 's', enabled: false }); assert.equal(scope._state.byId.s.agentPreset, 'aih-engineering', 'leaving Nova on a blank session restores an Engineering plane')
       controller.dispose()
       pass('A19: choosing Nexus Nova binds the blank conversation and puts it on the Nova preset; Engineering engine changes never move it; leaving it unbinds first')
     }

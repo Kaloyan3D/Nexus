@@ -18,7 +18,6 @@ $layout = Get-AihLayout $InstallRoot
 $versions = Get-AihVersions $InstallRoot
 $routingPolicy = Get-AihRoutingPolicy $layout.RoutingPolicy
 $resolvedPreset = Resolve-AihPreset $routingPolicy $Preset
-$deepSeekOnly = $resolvedPreset.Id -eq 'aih-deepseek'
 $results = [System.Collections.Generic.List[object]]::new()
 
 function Add-Check([string]$Name, [bool]$Pass, [string]$Detail) {
@@ -34,7 +33,6 @@ Add-Check 'settings' (Test-Path -LiteralPath $layout.Settings) $layout.Settings
 $doctorHomePatch = Join-Path $layout.Data 'cordis.patch.yml'
 $doctorHomePatchText = if (Test-Path -LiteralPath $doctorHomePatch) { Get-Content -Raw -Encoding UTF8 -LiteralPath $doctorHomePatch } else { '' }
 Add-Check 'Normal preset' $doctorHomePatchText.Contains('id: preset-aih-engineering') 'aih-engineering / Normal Engineering'
-Add-Check 'DeepSeek-only preset' $doctorHomePatchText.Contains('id: preset-aih-deepseek') 'aih-deepseek / DeepSeek Only'
 Add-Check 'active preset' $true "$($resolvedPreset.Id) / $($resolvedPreset.Config.displayName)"
 $routingPolicyValid = $false
 $routingPolicyDetail = ''
@@ -91,7 +89,7 @@ if (-not (Test-AihIsWindows)) {
     Add-Check 'ripgrep (optional context engine)' ($null -ne $rg) $(if ($null -ne $rg) { 'present; reference search enabled' } else { 'not installed; reference search degrades (install ripgrep with your package manager)' })
 }
 
-if (-not $Offline -and -not $deepSeekOnly -and (Test-Path -LiteralPath (Get-AihCodexAuthFile))) {
+if (-not $Offline -and (Test-Path -LiteralPath (Get-AihCodexAuthFile))) {
     $oauthReady = Test-AihEndpoint -Uri "$($versions.OAuthBaseUrl)/models" -TimeoutSec 3
     Add-Check 'OAuth endpoint' $oauthReady $versions.OAuthBaseUrl
     if ($oauthReady) {
@@ -140,10 +138,10 @@ Add-Check 'Nexus settings not importable by DSH' (-not (Test-Path -LiteralPath $
 if (Test-Path -LiteralPath $homePatch) {
     $planeText = Get-Content -Raw -Encoding UTF8 -LiteralPath $homePatch
     $planesOk = $true
-    foreach ($plane in @('aih-engineering', 'aih-deepseek', 'aih-muse')) {
+    foreach ($plane in @('aih-engineering', 'aih-muse')) {
         if (-not $planeText.Contains("id: preset-$plane")) { $planesOk = $false }
     }
-    Add-Check 'Nexus agent planes declared' $planesOk 'preset-aih-engineering, preset-aih-deepseek, preset-aih-muse'
+    Add-Check 'Nexus agent planes declared' $planesOk 'preset-aih-engineering, preset-aih-muse'
     Add-Check 'Nexus Nova preset declared' ($planeText.Contains('id: preset-aih-nova-worker')) 'preset-aih-nova-worker (independent of the Engineering planes)'
     $stockLocked = $true
     foreach ($stock in @('preset-standard', 'preset-ptc', 'preset-minimal', 'preset-cordis')) {
@@ -152,7 +150,7 @@ if (Test-Path -LiteralPath $homePatch) {
     Add-Check 'Stock agent presets disabled' $stockLocked 'only Nexus controller planes are selectable'
 }
 else { Add-Check 'Nexus agent planes declared' $false 'home cordis patch missing' }
-foreach ($plane in @('aih-engineering', 'aih-deepseek', 'aih-muse')) {
+foreach ($plane in @('aih-engineering', 'aih-muse')) {
     Add-Check "Plane closure $plane" (Test-Path -LiteralPath (Join-Path $layout.Data ".agent-presets/$plane/AihController.cjs")) 'controller module closure published'
 }
 Add-Check 'Plane closure aih-nova-worker' (Test-Path -LiteralPath (Join-Path $layout.Data '.agent-presets/aih-nova-worker/Nova-WorkerPlane.cjs')) 'Nova boundary plugin closure published'

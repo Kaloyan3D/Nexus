@@ -105,6 +105,11 @@ function main() {
     pass('engine/source mismatches are rejected')
 
     const fixture = makeFixture(repoRoot)
+    // no shipped preset is locked any more; the rule stays, so this fixture COPY of the policy declares one
+    const lockedPolicyFile = path.join(fixture, 'config', 'routing-policy.json')
+    const lockedPolicy = JSON.parse(fs.readFileSync(lockedPolicyFile, 'utf8'))
+    lockedPolicy.presets['fixture-locked'] = { ...lockedPolicy.presets['aih-engineering'], profile: 'deepseek-codex', profileOverrideAllowed: false }
+    fs.writeFileSync(lockedPolicyFile, JSON.stringify(lockedPolicy, null, 2))
     writeJson(path.join(fixture, 'data', 'custom-engineering-profile.json'), {
       schemaVersion: 1,
       profileId: 'custom',
@@ -142,10 +147,10 @@ function main() {
     assert.equal(active.runnable, true)
     pass('DSH_AIH_PROFILE can resolve Muse metadata without silently falling back to Dual')
 
-    active = nexusProfiles.resolveActiveNexusProfile(fixture, 'aih-deepseek')
+    active = nexusProfiles.resolveActiveNexusProfile(fixture, 'fixture-locked')
     assert.equal(active.id, 'deepseek-codex')
     assert.equal(active.engine, 'dual')
-    pass('profileOverrideAllowed=false keeps the DeepSeek-only preset locked')
+    pass('profileOverrideAllowed=false keeps a locked preset locked')
 
     process.env.DSH_AIH_PROFILE = 'unknown-profile'
     active = nexusProfiles.resolveActiveNexusProfile(fixture, 'aih-engineering')

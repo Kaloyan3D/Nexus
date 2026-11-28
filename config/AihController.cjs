@@ -10,8 +10,7 @@
  * no routing decision, and no way for an explicit user review request to
  * reach the independent review service.
  *
- * This plugin is mounted in the aih-engineering and aih-deepseek agent
- * presets (see Setup.ps1). It:
+ * This plugin is mounted in the Engineering agent presets (see Setup.ps1). It:
  *
  *  - binds every GUI session to a TaskController task and records the routing
  *    decision (execution class) as real controller state;
@@ -2678,9 +2677,9 @@ function apply(ctx) {
     }
     // Resolve the selected profile before creating a task. A late Web profile
     // fetch must never let a Muse preference enter the Dual agent plane (or
-    // vice versa). DeepSeek-only is intentionally locked to its preset route.
+    // vice versa).
     const preparation = authoritative && authoritative.preparation
-    if (!preparation && preset !== 'aih-deepseek') {
+    if (!preparation) {
       const profileState = await invokePowerShell('EngineeringProfile.ps1', ['-Action', 'get', '-InstallRoot', installRoot])
       const preferred = profileState && profileState.preferredProfile
       const profileEngine = profileState && profileState.preferredEngine
@@ -2792,7 +2791,7 @@ function apply(ctx) {
     if (!request || typeof request !== 'object' || Array.isArray(request) ||
         Object.keys(request).some((key) => !allowed.includes(key)) ||
         allowed.some((key) => typeof request[key] !== 'string' || !request[key].trim()) ||
-        !['aih-engineering', 'aih-deepseek', 'aih-muse'].includes(request.preset) ||
+        !['aih-engineering', 'aih-muse'].includes(request.preset) ||
         !path.isAbsolute(request.cwd)) fail('session-prepare-invalid', 'Expected sessionId, absolute cwd, supported preset and profileId only.')
     request = Object.freeze({ ...request })
     const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions

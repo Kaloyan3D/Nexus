@@ -27,7 +27,7 @@ const descriptor = Object.freeze({
   label: 'EMv1 Dual (legacy compatibility)',
   engines: ['dual'],
   roles: ['engineer_normal', 'engineer_deep', 'reviewer'],
-  planes: ['aih-engineering', 'aih-deepseek'],
+  planes: ['aih-engineering'],
   mandatory: true,
   capabilities: { independentReview: true, delegation: true, workers: true, fallback: false },
 })

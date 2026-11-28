@@ -47,7 +47,7 @@ process.env.DEEPSEEK_API_KEY ??= 'probe-not-a-credential'
 const appRequire = createRequire(join(root, 'app', 'package.json'))
 const load = (name) => import(pathToFileURL(appRequire.resolve(name)).href)
 
-const NEXUS_PLANES = ['aih-engineering', 'aih-deepseek', 'aih-muse']
+const NEXUS_PLANES = ['aih-engineering', 'aih-muse']
 // Nexus Nova's preset must mount too. It has NO Engineering controller bridge (that is the point), so no plane attachment is expected of it.
 const NOVA_PLANE = 'aih-nova-worker'
 const STOCK = ['standard', 'ptc', 'minimal', 'cordis']
@@ -73,7 +73,10 @@ try {
   // The composition's default must be exactly the default the Nexus settings declare (the operator's
   // saved choice, one of the Nexus planes), not a hard-coded plane.
   const settingsFile = [join(root, 'data', 'nexus-settings.yaml'), join(root, 'config', 'settings.yaml')].find((file) => existsSync(file))
-  const declared = settingsFile ? (appRequire('js-yaml').load(readFileSync(settingsFile, 'utf8')) || {})['agent-presets']?.default : undefined
+  const saved = settingsFile ? (appRequire('js-yaml').load(readFileSync(settingsFile, 'utf8')) || {})['agent-presets']?.default : undefined
+  // a saved default that names a removed preset is composed as its replacement (the builder's rule)
+  const { RETIRED_DEFAULTS } = createRequire(import.meta.url)('./Build-NexusHomePatch.cjs')
+  const declared = saved !== undefined && Object.hasOwn(RETIRED_DEFAULTS, saved) ? RETIRED_DEFAULTS[saved] : saved
   evidence.expectedDefaultPreset = declared ?? null
   // P1 host Controller readiness (actual service lookup, not package presence).
   const controller = typeof booted.ctx.get === 'function' ? booted.ctx.get('nexusController') : undefined

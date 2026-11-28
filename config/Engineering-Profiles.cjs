@@ -163,8 +163,7 @@ function settingsEngineeringProfile(installRoot) {
  * Resolve the ACTIVE engineering profile.
  * Priority: DSH_AIH_PROFILE env -> AIH_ACTIVE_PROFILE env -> settings.yaml
  * `engineering-profile:` -> preset profile binding -> policy defaultProfile.
- * A preset with profileOverrideAllowed:false (DeepSeek-only) is locked to its
- * own binding. Returns { id, displayName, config } or null when the profile
+ * A preset with profileOverrideAllowed:false is locked to its own binding. Returns { id, displayName, config } or null when the profile
  * layer is unavailable (callers fail closed).
  */
 function resolveActiveProfile(installRoot, presetId) {

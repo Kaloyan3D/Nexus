@@ -765,7 +765,7 @@ function parseAgentPresetsDefault(settingsText) {
     }
     if (indent === 0 && line !== '') break
     const match = /^\s+default:\s*(['"]?)([^\s#'"]+)\1\s*$/.exec(line)
-    if (match) return match[2]
+    if (match) return match[2] === 'aih-deepseek' ? 'aih-engineering' : match[2]   // a removed preset is read as its replacement
   }
   return null
 }
@@ -786,8 +786,8 @@ function composerPresetOf(binding, settingsText) {
  * Composer ownership is a user-facing Mode contract, not a runtime model-
  * override permission. Both internal planes selected by Normal Engineering
  * (`aih-engineering` and `aih-muse`) remain Profile-owned for the complete
- * session lifecycle. DeepSeek Only alone keeps the upstream model selector.
- * Unknown/corrupt policy state fails safe to legacy.
+ * session lifecycle. Any other preset, and unknown or corrupt policy state,
+ * fails safe to legacy (the upstream model selector).
  */
 function composerModeOf(activePreset, policyPath, readFile) {
   if (!policyPath || typeof activePreset !== 'string' || activePreset === '') return 'legacy'

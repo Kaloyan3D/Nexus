@@ -2,8 +2,8 @@
 
 /**
  * Controller-RequestBoundary.cjs — the one composition pattern the preset
- * isolation plugins (Muse-Isolation.cjs, Engineering-Isolation.cjs,
- * DeepSeek-Isolation.cjs) use to apply a controller-produced provider/model/
+ * isolation plugins (Muse-Isolation.cjs, Engineering-Isolation.cjs)
+ * use to apply a controller-produced provider/model/
  * effort route to a DSH agent (DSH 0.2.x model-selection lifecycle).
  *
  * WHY THE 0.1.x PATTERN IS GONE

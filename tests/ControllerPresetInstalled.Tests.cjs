@@ -7,7 +7,7 @@ const { validate } = require('../scripts/MusePresetDependencyClosure.cjs')
 
 const install = path.resolve(process.argv[2] || path.join(__dirname, '..'))
 const composition = path.join(install, 'scripts/Verify-NexusComposition.mjs')
-for (const [name, profile] of [['aih-engineering', 'engineering'], ['aih-deepseek', 'deepseek']]) {
+for (const [name, profile] of [['aih-engineering', 'engineering']]) {
   const preset = path.join(install, 'data/.agent-presets', name)
   const rows = validate(install, preset, { profile })
   assert(rows.some(row => row.name === 'ContextCompilerShadowHostV2.cjs'))

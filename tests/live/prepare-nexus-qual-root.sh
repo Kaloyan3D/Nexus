@@ -25,7 +25,7 @@ H="$DEST.home"; T="$DEST.tmp"; mkdir -p "$H" "$T"; [ -f "$TEMPLATE_HOME/.gitconf
   unset CODEX_HOME DEEPSEEK_API_KEY OPENCODE_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_AUTH_TOKEN
   cd "$DEST"
   rm -rf .git && git init -q && git add scripts tests ui config skills docs && git commit -q -m qualification-root-source
-  for prof in "" engineering deepseek nova host; do node scripts/MusePresetDependencyClosure.cjs prepare "$DEST" "$DEST" $prof > "$T/prepare-$prof.log" 2>&1 || { echo "closure prepare failed ($prof): see $T/prepare-$prof.log" >&2; exit 3; }; done
+  for prof in "" engineering nova host; do node scripts/MusePresetDependencyClosure.cjs prepare "$DEST" "$DEST" $prof > "$T/prepare-$prof.log" 2>&1 || { echo "closure prepare failed ($prof): see $T/prepare-$prof.log" >&2; exit 3; }; done
   "$DEST/runtime/pwsh/pwsh" -NoLogo -NoProfile -File scripts/Install-NexusPresets.ps1 -InstallRoot "$DEST" > "$T/install.log" 2>&1 || { echo "preset install failed: see $T/install.log" >&2; exit 3; }
 )
 echo "prepared: $DEST (no credential inside; set NEXUS_QUAL_NEXUS_ROOT=$DEST)"

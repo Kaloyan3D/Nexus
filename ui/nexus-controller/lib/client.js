@@ -2981,7 +2981,7 @@ function ControllerToggle({ sessionId }) {
  * The contract is a real shared client-state service, not DOM scraping:
  * @nexus/mode-selector publishes its mode store as the `nexusModeState`
  * cordis service; `current` carries the STABLE agent-preset id
- * ("aih-engineering" / "aih-deepseek") — never a display label and never a
+ * ("aih-engineering") — never a display label and never a
  * model id. This bridge is the controller's late-binding consumer: the
  * composition boots the controller row before the mode-selector row, so the
  * service arrives through ctx.inject(["nexusModeState"], ...) after apply;
@@ -3154,7 +3154,7 @@ function composerPreferredEngineer(snapshot, editor) {
 
 // DSH 0.2 keeps the model choice PER SESSION (`modelSelection`: pending ?? lastUsed),
 // while the controller snapshot's `preference` still reads the global agent-default-model.
-// In a legacy (DeepSeek-only) session the two can disagree after the operator picks a
+// In a legacy-composer session the two can disagree after the operator picks a
 // model; a stale PREFERRED label would contradict the chooser, so it is only shown while
 // it names the session's actual selection (the chooser itself is the authoritative display).
 function sessionModelSelectionOf(session) {
@@ -3320,7 +3320,6 @@ function EngineeringSelector({ editor }) {
 const NEXUS_COMPOSER_PRESET_MODES = Object.freeze({
 	"aih-engineering": "engineering",
 	"aih-muse": "engineering",
-	"aih-deepseek": "legacy",
 	// Nexus Nova (its preset, and the mode selector's staged Nova choice): the Engineering Profile and controller do not apply.
 	"aih-nova-worker": "nova",
 	"__nexus-nova": "nova",
@@ -3354,7 +3353,7 @@ function classifyNexusPreset(preset) {
  *      ConversationSnapshot carries agentPreset / projectionValues.agentPreset,
  *      and a composer-less snapshot still names the preset on its binding)
  *      classifies the boot: aih-engineering/aih-muse -> engineering,
- *      aih-deepseek -> legacy;
+ *      any other preset is not a mode;
  *   3. PRE-SESSION (hero, including a session object without a preset yet) —
  *      the mode selector's authoritative client state (nexusPreset: the
  *      staged selection or the persisted default) classifies the posture;
@@ -3497,7 +3496,7 @@ function ComposerPreference({ sessionId, useSession, useSessions, legacy, direct
 // ModelSelect by priority (slot shadowing is ascending: the LOWEST priority renders) (supported election, no DOM mutation, no bundle patch).
 // Engineering sessions get the Engineering profile selector (the Controller owns
 // routing, so an upstream model picker would advertise a choice the Controller
-// overrides). Legacy (DeepSeek-only) sessions keep a real model chooser over the
+// overrides). Legacy-composer sessions keep a real model chooser over the
 // SAME per-session ModelDirectory upstream uses, so choosing a model still works.
 function LegacyModelChooser({ directory, load, select, locked, available }) {
     const state = react.useSyncExternalStore(directory.subscribe, directory.getSnapshot, directory.getSnapshot);
@@ -3519,7 +3518,7 @@ function LegacyModelChooser({ directory, load, select, locked, available }) {
         className: "nx-eng-trigger",
         value: current,
         disabled: !!locked || busy || options.length <= 1 && current !== "" && state.groups.length === 0,
-        title: state.error ? String(state.error) : "Model for this DeepSeek-only session",
+        title: state.error ? String(state.error) : "Model for this session",
         onChange: (event) => {
             const picked = options.find((option) => option.key === event.target.value);
             if (picked) select({ provider: picked.provider, model: picked.model });

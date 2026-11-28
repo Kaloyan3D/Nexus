@@ -166,7 +166,7 @@ for _name in setup.sh setup.ps1 README.md SECURITY.md .gitignore .gitattributes 
   if [ -f "$AIH_SOURCE_ROOT/$_name" ]; then cp -f "$AIH_SOURCE_ROOT/$_name" "$AIH_INSTALL_ROOT/$_name"; fi
 done
 
-AIH_CONFIG_FILES='versions.json settings.yaml home.cordis.patch.yml delegation-block.yml preset.yml preset-deepseek.yml preset-muse.yml preset-nova.yml Nova-WorkerPlane.cjs DeepSeek-Isolation.cjs Engineering-Isolation.cjs Muse-Isolation.cjs Muse-ReasoningGovernor.cjs Muse-ReasoningRuntime.cjs Muse-ReasoningSignals.cjs Muse-ReasoningActivity.cjs Controller-RequestBoundary.cjs Preset-ShellEnvironment.cjs Dsh-SessionEvents.cjs OpenCode-SessionHeader.cjs Routing-Integrity.cjs AihController.cjs ContextCompaction.cjs deepseek-agent.cordis.yml routing-policy.json engineering-profiles.json model-registry.json nexus-profiles.json muse-profiles.json Engineering-Profiles.cjs Nexus-Profiles.cjs'
+AIH_CONFIG_FILES='versions.json settings.yaml home.cordis.patch.yml delegation-block.yml preset.yml preset-muse.yml preset-nova.yml Nova-WorkerPlane.cjs Engineering-Isolation.cjs Muse-Isolation.cjs Muse-ReasoningGovernor.cjs Muse-ReasoningRuntime.cjs Muse-ReasoningSignals.cjs Muse-ReasoningActivity.cjs Controller-RequestBoundary.cjs Preset-ShellEnvironment.cjs Dsh-SessionEvents.cjs OpenCode-SessionHeader.cjs Routing-Integrity.cjs AihController.cjs ContextCompaction.cjs routing-policy.json engineering-profiles.json model-registry.json nexus-profiles.json muse-profiles.json Engineering-Profiles.cjs Nexus-Profiles.cjs'
 for _name in $AIH_CONFIG_FILES; do
   if [ -f "$AIH_SOURCE_ROOT/config/$_name" ]; then cp -f "$AIH_SOURCE_ROOT/config/$_name" "$AIH_INSTALL_ROOT/config/$_name"; fi
 done
@@ -283,7 +283,6 @@ fi
 # private-path permissions) - the SAME code the Windows installer runs.
 "$AIH_NODE_DIR/bin/node" "$AIH_INSTALL_ROOT/scripts/MusePresetDependencyClosure.cjs" prepare "$AIH_SOURCE_ROOT" "$AIH_INSTALL_ROOT" >/dev/null
 "$AIH_NODE_DIR/bin/node" "$AIH_INSTALL_ROOT/scripts/MusePresetDependencyClosure.cjs" prepare "$AIH_SOURCE_ROOT" "$AIH_INSTALL_ROOT" engineering >/dev/null
-"$AIH_NODE_DIR/bin/node" "$AIH_INSTALL_ROOT/scripts/MusePresetDependencyClosure.cjs" prepare "$AIH_SOURCE_ROOT" "$AIH_INSTALL_ROOT" deepseek >/dev/null
 "$AIH_NODE_DIR/bin/node" "$AIH_INSTALL_ROOT/scripts/MusePresetDependencyClosure.cjs" prepare "$AIH_SOURCE_ROOT" "$AIH_INSTALL_ROOT" nova >/dev/null
 "$AIH_NODE_DIR/bin/node" "$AIH_INSTALL_ROOT/scripts/MusePresetDependencyClosure.cjs" prepare "$AIH_SOURCE_ROOT" "$AIH_INSTALL_ROOT" host >/dev/null
 if [ "$AIH_RESET_MANAGED_SETTINGS" -eq 1 ]; then
@@ -348,4 +347,3 @@ fi
 echo ''
 echo "Setup complete. Nexus is installed at $AIH_INSTALL_ROOT."
 echo 'Open a new terminal, enter any project directory, and run: aih'
-echo 'DeepSeek-only mode: aih -Preset deepseek'

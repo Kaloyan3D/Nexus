@@ -27,7 +27,7 @@
 //     Nexus controller planes may be selected, so no session can run outside the
 //     deterministic controller
 //   - agent-default-model and llm-pi-ai provider routes (from nexus-settings)
-//   - three Engineering presets (aih-engineering, aih-deepseek, aih-muse) and the independent Nexus Nova preset (aih-nova-worker)
+//   - two Engineering presets (aih-engineering, aih-muse) and the independent Nexus Nova preset (aih-nova-worker)
 //   - one trusted host row, nexus-controller-host (P1): the `nexusController`
 //     service (strategy dispatch, single legacy CLI runner, transition lanes,
 //     session-event claims, readiness). The per-plane aih-controller rows are
@@ -48,14 +48,6 @@ const PLANES = Object.freeze({
     delegation: 'nexus',
     codexSubagent: true,
     tail: [['aih-engineering-isolation', 'aih-engineering/Engineering-Isolation.cjs'], ['aih-controller', 'aih-engineering/AihController.cjs']],
-  },
-  'aih-deepseek': {
-    metadata: 'preset-deepseek.yml',
-    personaEnv: 'AIH_PERSONA_DEEPSEEK',
-    persona: 'You are the DeepSeek implementation agent. Complete the supplied bounded task using repository-local instructions and relevant context. Use targeted verification and return structured evidence. The deterministic controller owns routing, retries, budgets, escalation, completion, and automatic Visual Review. Never discover or invoke Visual Review through the skill catalog. Codex is unavailable in this preset.',
-    delegation: 'nexus',
-    codexSubagent: false,
-    tail: [['aih-deepseek-isolation', 'aih-deepseek/DeepSeek-Isolation.cjs'], ['aih-controller', 'aih-deepseek/AihController.cjs']],
   },
   'aih-muse': {
     metadata: 'preset-muse.yml',
@@ -79,6 +71,8 @@ const PLANES = Object.freeze({
 })
 // Only an Engineering plane can be the saved default of a new session: Nova is entered per conversation through the mode selector.
 const DEFAULT_PLANES = Object.freeze(Object.keys(PLANES).filter((id) => PLANES[id].engineering !== false))
+// A removed preset an existing install may still have saved as the default of new sessions: it is read as its replacement.
+const RETIRED_DEFAULTS = Object.freeze({ 'aih-deepseek': 'aih-engineering' })
 const STOCK_PRESET_ROWS = Object.freeze(['preset-standard', 'preset-ptc', 'preset-minimal', 'preset-cordis'])
 // P1 host Controller: one allowlisted host row, closure published by
 // Install-NexusPresets.ps1 (MusePresetDependencyClosure profile `host`).
@@ -198,7 +192,8 @@ function build(installRoot, options = {}) {
     ? path.join(root, 'data', 'nexus-settings.yaml')
     : path.join(configDir, 'settings.yaml')
   const settings = yaml.load(fs.readFileSync(settingsPath, 'utf8')) || {}
-  const defaultPreset = settings['agent-presets'] && settings['agent-presets'].default
+  const savedPreset = settings['agent-presets'] && settings['agent-presets'].default
+  const defaultPreset = Object.hasOwn(RETIRED_DEFAULTS, savedPreset) ? RETIRED_DEFAULTS[savedPreset] : savedPreset
   if (!DEFAULT_PLANES.includes(defaultPreset)) fail('default-preset', `agent-presets.default must be one of ${DEFAULT_PLANES.join(', ')} (got ${defaultPreset})`)
   const defaultModel = settings['agent-default-model']
   if (!defaultModel || !defaultModel.provider || !defaultModel.model) fail('default-model', 'agent-default-model needs provider and model')
@@ -238,7 +233,7 @@ function build(installRoot, options = {}) {
   return { output, planes: Object.keys(PLANES), defaultPreset, settingsPath }
 }
 
-module.exports = { build, standardPluginItems, PLANES, DEFAULT_PLANES, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
+module.exports = { build, standardPluginItems, PLANES, DEFAULT_PLANES, RETIRED_DEFAULTS, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
 
 if (require.main === module) {
   try {

@@ -658,7 +658,7 @@ function apply(ctx) {
      * atomic writer (scripts/NexusModeDefault.ps1). The body carries only a whitelisted preset
      * id - never a path - and the route is admission-gated like every /nexus/* route.
      */
-    const MODE_DEFAULT_PRESETS = new Set(['aih-engineering', 'aih-deepseek'])
+    const MODE_DEFAULT_PRESETS = new Set(['aih-engineering'])
     const modeDefaultHandler = async (req, res) => {
       const respond = (statusCode, body) => {
         res.writeHead(statusCode, {

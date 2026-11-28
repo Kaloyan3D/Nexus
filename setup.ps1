@@ -66,7 +66,7 @@ else {
     . (Join-Path $InstallRoot 'scripts/Common.ps1')
     $hasDeepSeekCredential = -not [string]::IsNullOrWhiteSpace((Get-AihDeepSeekKey -InstallRoot $InstallRoot))
     if ($hasDeepSeekCredential) {
-        & (Join-Path $InstallRoot 'scripts/Doctor.ps1') -InstallRoot $InstallRoot -Preset $(if ($SkipOpenAiLogin) { 'deepseek' } else { 'normal' }) -Offline
+        & (Join-Path $InstallRoot 'scripts/Doctor.ps1') -InstallRoot $InstallRoot -Preset normal -Offline
     }
     else {
         Write-Host 'DeepSeek is not configured yet; running credential-free deterministic tests instead.'
@@ -77,4 +77,3 @@ else {
 Write-Host ''
 Write-Host 'Setup complete. Nexus is installed in this repository by default.'
 Write-Host 'Open a new terminal, enter any project directory, and run: aih'
-Write-Host 'DeepSeek-only mode: aih -Preset deepseek'

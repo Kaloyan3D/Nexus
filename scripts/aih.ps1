@@ -120,7 +120,7 @@ if ($null -ne $runningState -and $null -ne $runningState.Pid) {
             $runningState.Preset = $Preset
             $runningState.DefaultMode = $Preset
             $runningState.UpdatedAtUtc = [DateTime]::UtcNow.ToString('o')
-            $runningState.ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable; DeepSeekOnly = $true }
+            $runningState.ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable }
             $runningState | Add-Member -NotePropertyName ReadyAtUtc -NotePropertyValue ([DateTime]::UtcNow.ToString('o')) -Force
             $runningState | Add-Member -NotePropertyName ReadinessEvidence -NotePropertyValue ([ordered]@{ TcpReachable = $true; HttpReady = $true; HttpStatus = 200; StdoutMarker = $true }) -Force
             Write-AihState -Path $layout.State -State $runningState
@@ -159,9 +159,6 @@ if ($EnableCodexSubagent) { Write-Warning '-EnableCodexSubagent is deprecated; C
 $env:AIH_PERSONA = @"
 You are the DeepSeek implementation agent for the workspace captured by the current session. The immutable session cwd is the only execution-root authority; never infer a repository from the Nexus server process cwd or prompt text. Complete the supplied bounded task. Use repository-local instructions and relevant context. Respect scope, use targeted verification, and return structured evidence. The deterministic controller owns task state, routing, retries, budgets, escalation, completion, and automatic Visual Review. Never discover or invoke Visual Review through the skill catalog. If blocked, return one scoped escalation with a stable failure signature.
 "@
-$env:AIH_PERSONA_DEEPSEEK = @"
-You are the DeepSeek implementation agent for the workspace captured by the current session. The immutable session cwd is the only execution-root authority; never infer a repository from the Nexus server process cwd or prompt text. Complete the supplied bounded task. Use repository-local instructions and relevant context. Respect scope, use targeted verification, and return structured evidence. The deterministic controller owns task state, routing, retries, budgets, escalation, completion, and automatic Visual Review. Never discover or invoke Visual Review through the skill catalog. Codex is unavailable in this preset. If blocked, return one scoped escalation with a stable failure signature.
-"@
 # Phase M3 (TASK-0040): the Muse Agent Plane persona. Minimal Muse-native
 # engineering identity — NOT the DeepSeek implementation agent, no routing
 # policy or completion authority, no subagents/reviewers.
@@ -199,7 +196,7 @@ if (-not $resumingStartup) {
         RuntimeRoot = $layout.Data
         Preset = $Preset
         DefaultMode = $Preset
-        ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable; DeepSeekOnly = $true }
+        ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable }
         Url = $webUrl
         StartedAtUtc = [DateTime]::UtcNow.ToString('o')
         UpdatedAtUtc = [DateTime]::UtcNow.ToString('o')

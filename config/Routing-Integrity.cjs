@@ -84,6 +84,7 @@ function apply(ctx) {
     if (!binding) {
       const session = ctx.sessions && typeof ctx.sessions.get === 'function' ? ctx.sessions.get(request.sessionId) : null
       const preset = session && session.header && session.header.agentPreset
+      // 'aih-deepseek' (removed) stays guarded: an unbound saved session of it is refused, never passed through.
       if (preset === 'aih-muse' || preset === 'aih-engineering' || preset === 'aih-deepseek') {
         assertRoutingIntegrity({ engine: preset, taskId: 'unbound' }, null, request)
       }

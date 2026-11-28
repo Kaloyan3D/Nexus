@@ -14,7 +14,16 @@ async function main() {
   // The default for NEW sessions is saved through the Nexus-owned route (DSH 0.2 pins the preset
   // registry from the home patch, so its settings namespace refuses writes).
   const fetchCalls = []
-  const fetchStub = async (url, init) => { fetchCalls.push({ url, method: init && init.method, body: JSON.parse((init && init.body) || '{}') }); return { ok: true, status: 200 } }
+  const novaBound = new Set()
+  const fetchStub = async (url, init) => {
+    const body = JSON.parse((init && init.body) || '{}')
+    if (String(url).startsWith('/nexus/nova-chat/conversation')) {
+      if (init && init.method === 'POST') { if (body.enabled) novaBound.add(body.sessionId); else novaBound.delete(body.sessionId) }
+      return { ok: true, status: 200, json: async () => ({ ok: true, data: { nova: novaBound.has(body.sessionId) } }) }
+    }
+    fetchCalls.push({ url, method: init && init.method, body }); return { ok: true, status: 200 }
+  }
+  const NOVA = '__nexus-nova'
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../ui/nexus-mode-selector/lib/client.js'),'utf8'),{fetch:fetchStub,window:{__ModuleLoader__:{load(def){plugin=def.factory(()=>({}))}}}})
   let current = {current:'s',byId:{s:{id:'s',blank:true,projectionValues:{agentPreset:'aih-engineering'}}}}
   const subscribers = new Set(), calls = [], registered = [], settingsWrites = []
@@ -24,7 +33,7 @@ async function main() {
     for (const fn of [...subscribers]) fn()
   }
   const agentPresets = {
-    async list(...args){ assert.equal(args.length, 0); if (failLoad) throw new Error('offline'); return {ok:true,value:{presets:[{id:'aih-engineering',name:'Normal Engineering',isDefault:true},{id:'aih-deepseek',name:'DeepSeek Only'}]}} },
+    async list(...args){ assert.equal(args.length, 0); if (failLoad) throw new Error('offline'); return {ok:true,value:{presets:[{id:'aih-engineering',name:'Normal Engineering',isDefault:true},{id:'aih-nova-worker',name:'Nexus Nova'}]}} },
     async select(sessionId, preset){ assert.equal(typeof sessionId,'string'); assert.equal(typeof preset,'string'); calls.push({sessionId, agentPreset: preset}); if (rejectSelection) return {ok:false,error:{message:'refused',details:{}}}; project(sessionId, preset); return {ok:true,value:preset} },
   }
   const settings = {
@@ -46,32 +55,39 @@ async function main() {
   const controls=seat.spec.inject()
   await controls.load()
   assert.equal(scope.nexusModeState.getSnapshot().current,'aih-engineering')
-  const switching=controls.select('aih-deepseek')
-  assert.equal(scope.nexusModeState.getSnapshot().current,'aih-deepseek','visible picker and bridge change before any RPC completes')
+  const settled=()=>new Promise(resolve=>setTimeout(resolve,20))
+  await settled()
+  const switching=controls.select(NOVA)
+  assert.equal(scope.nexusModeState.getSnapshot().current,NOVA,'visible picker and bridge change before any RPC completes')
   await switching
-  assert.equal(current.byId.s.projectionValues.agentPreset,'aih-deepseek','host-confirmed preset reaches the session summary through the projection')
-  assert.equal(scope.nexusModeState.getSnapshot().current,'aih-deepseek')
-  assert.equal(settingsWrites.length, 0, 'the refused DSH preset-registry settings namespace is no longer written')
-  assert.ok(fetchCalls.length >= 1 && fetchCalls[fetchCalls.length-1].url === '/nexus/mode-default.json' && fetchCalls[fetchCalls.length-1].method === 'POST' && fetchCalls[fetchCalls.length-1].body.preset === 'aih-deepseek', 'the chosen mode is persisted through the Nexus default-mode route')
+  assert.equal(current.byId.s.projectionValues.agentPreset,'aih-nova-worker','host-confirmed preset reaches the session summary through the projection')
+  assert.equal(scope.nexusModeState.getSnapshot().current,NOVA)
+  assert.equal(fetchCalls.length,0,'Nova is never persisted as the default mode')
   await controls.select('aih-engineering')
   assert.equal(current.byId.s.projectionValues.agentPreset,'aih-engineering')
+  assert.equal(settingsWrites.length, 0, 'the refused DSH preset-registry settings namespace is no longer written')
+  assert.ok(fetchCalls.length >= 1 && fetchCalls[fetchCalls.length-1].url === '/nexus/mode-default.json' && fetchCalls[fetchCalls.length-1].method === 'POST' && fetchCalls[fetchCalls.length-1].body.preset === 'aih-engineering', 'the chosen mode is persisted through the Nexus default-mode route')
   // A host refusal (DSH 0.2.2-rc.1 rejects re-binding a session's preset scope a second time) must leave the
   // picker showing the session's REAL preset with the error, and must not retry on later session updates.
   rejectSelection=true
   const beforeRefusal=calls.length
-  await controls.select('aih-deepseek')
+  await controls.select(NOVA)
   assert.equal(calls.length,beforeRefusal+1,'exactly one refused attempt')
   assert.equal(scope.nexusModeState.getSnapshot().current,'aih-engineering','the picker reverts to the preset the session really carries')
   assert.ok(scope.nexusModeState.getSnapshot().error,'the refusal is visible')
+  assert.equal(novaBound.has('s'),false,'a refused switch leaves no Nova binding behind')
   project('s','aih-engineering')
-  await new Promise(resolve=>setTimeout(resolve,20))
+  await settled()
   assert.equal(calls.length,beforeRefusal+1,'a refused stage is not retried on every session update')
   rejectSelection=false
   current={current:undefined,byId:{}}
   const before=calls.length
-  await controls.select('aih-deepseek')
+  await controls.select(NOVA)
   assert.equal(calls.length,before,'no RPC selection before a session exists')
-  assert.equal(scope.nexusModeState.getSnapshot().current,'aih-deepseek')
+  assert.equal(scope.nexusModeState.getSnapshot().current,NOVA)
+  await controls.select('aih-deepseek')
+  assert.equal(scope.nexusModeState.getSnapshot().current,NOVA,'the removed DeepSeek Only mode cannot be selected')
+  assert.ok(!scope.nexusModeState.getSnapshot().options.some(o=>o.id==='aih-deepseek'))
   failLoad=true
   await controls.load()
   assert.match(scope.nexusModeState.getSnapshot().error,/offline/,'transport rejection is shown rather than an unhandled promise')

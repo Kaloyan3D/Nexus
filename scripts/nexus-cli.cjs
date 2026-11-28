@@ -163,7 +163,7 @@ function render(io, json, envelope, human) {
 }
 
 const MODE_PRESET = Object.freeze({ 'engineering-v1': 'aih-engineering', 'engineering-v2': 'aih-muse' })
-const PRESET_IDS = Object.freeze(['aih-engineering', 'aih-deepseek', 'aih-muse'])
+const PRESET_IDS = Object.freeze(['aih-engineering', 'aih-muse'])
 
 /**
  * `nexus host start` — start (or reuse) THIS installation's Nexus host through
