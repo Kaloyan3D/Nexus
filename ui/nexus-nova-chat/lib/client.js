@@ -258,6 +258,24 @@ window.__ModuleLoader__.load({
 
     const VIEWS = { strategy: StrategyView, execution: ExecutionView, scan: ScanView, repair: RepairView, retest: RetestView, gate: GateView, result: ResultView };
 
+    // ── the way back from a worker session ──────────────────────────────
+    // Docked above a worker session's read-only composer. The host says which conversation opened the worker; without that answer nothing is drawn.
+    function BackToNova({ sessionId, openSession }) {
+      const [parent, setParent] = react.useState(null);
+      react.useEffect(() => {
+        if (!WORKER_SESSION.test(String(sessionId))) return undefined;
+        let live = true;
+        fetch("/nexus/nova-chat/conversation?sessionId=" + encodeURIComponent(sessionId), { credentials: "same-origin" })
+          .then((response) => response.json())
+          .then((body) => { if (live && body && body.ok && body.data && body.data.parentSessionId) setParent({ of: sessionId, id: body.data.parentSessionId }); })
+          .catch(() => {});
+        return () => { live = false; };
+      }, [sessionId]);
+      if (!parent || parent.of !== sessionId) return null;
+      return h("div", { style: { display: "flex", justifyContent: "center", padding: "0 0 8px" } },
+        h("button", { type: "button", "data-nexus-nova-back": parent.id, style: { ...STYLE.button, fontSize: 13, padding: "5px 14px", background: "var(--dsw-alias-bg-layer-3)" }, onClick: () => openSession(parent.id) }, "\u2190 Back to Nova chat"));
+    }
+
     function createNovaNode(blockWorker) {
       return function NovaNode({ node, openSession }) {
         const data = node && node.data;
@@ -462,6 +480,12 @@ window.__ModuleLoader__.load({
         key: NODE_KIND,
         inject: () => ({ openSession: (sessionId) => { blockWorker(sessionId); ctx.uiWorkspace.openSession(sessionId); } })
       }, createNovaNode(blockWorker)));
+      ctx.slots.inject("conversation.input.dock", () => ctx.slots.register({
+        name: "conversation.input.dock",
+        id: "nexus-nova-back",
+        order: 30,
+        inject: (sessionId) => ({ sessionId, openSession: (id) => ctx.uiWorkspace.openSession(id) })
+      }, BackToNova));
       ctx.inject(["conversation", "sessions"], (scope) => {
         blocks = scope.conversation.blocks;
         for (const sessionId of pending) blockWorker(sessionId);

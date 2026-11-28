@@ -124,6 +124,27 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     return { ok: true, data: view(sessionId) }
   }
 
+  // ── the way back from a worker session ──────────────────────────────────
+  const parents = new Map()          // worker session id -> the conversation whose lifecycle opened it (it never changes, so only found answers are cached)
+
+  /** The Nova conversation a worker session belongs to, read from the Controller's own journals (every `worker-started` record names its session), or null. */
+  async function parentOf(workerId) {
+    if (!WORKER_SESSION.test(String(workerId))) return null
+    if (parents.has(workerId)) return parents.get(workerId)
+    for (const sessionId of listBindings()) {
+      const record = read(sessionId)
+      if (!record || !record.nova || record.damaged) continue
+      for (const run of record.runs.filter((r) => r.featureId)) {
+        let timeline
+        try { timeline = await core.tasks.novaTimeline(principal, { featureId: run.featureId }) } catch (error) { log({ event: 'nova-conversation-parent-lookup-failed', sessionId, featureId: run.featureId, error: clip(error && error.message, 200) }); continue }
+        if (!timeline.ok) continue
+        for (const event of timeline.data.events || []) if (event.kind === 'worker-started' && event.detail && event.detail.sessionId) parents.set(event.detail.sessionId, sessionId)
+        if (parents.has(workerId)) return parents.get(workerId)
+      }
+    }
+    return null
+  }
+
   // ── claim ──────────────────────────────────────────────────────────────
   const hasSystemHead = (session) => (eventsOf(session) || []).some((e) => e.type === 'system/message')
   const logged = (session, message) => (eventsOf(session) || []).some((e) => e.type === 'user/message' && e.data && e.data.id === message.id)
@@ -328,7 +349,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
   }
   function stop() { if (timer) clearInterval(timer); timer = null }
 
-  return Object.freeze({ view, setMode, preStep, onSessionEvent, sync, syncAll, start, stop, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ view, setMode, parentOf, preStep, onSessionEvent, sync, syncAll, start, stop, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaConversations, SCHEMA, SYSTEM_HEAD, WORKER_SESSION }

@@ -60,7 +60,9 @@ function apply(ctx) {
           if (req.method === 'GET') {
             const sessionId = new URL(req.url, 'http://nexus.invalid').searchParams.get('sessionId') || ''
             if (!SESSION_ID.test(sessionId)) return send(res, 400, { ok: false, error: 'sessionId' })
-            return send(res, 200, { ok: true, data: created.view(sessionId) })
+            // a worker session also learns which conversation to go back to
+            const parentSessionId = WORKER_SESSION.test(sessionId) ? await created.parentOf(sessionId) : null
+            return send(res, 200, { ok: true, data: { ...created.view(sessionId), ...(parentSessionId ? { parentSessionId } : {}) } })
           }
           if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method' })
           if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { ok: false, error: 'content-type' })

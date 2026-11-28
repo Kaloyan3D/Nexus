@@ -373,6 +373,48 @@ async function main() {
     pass('no-change run: the one worker\'s closing text is shown as bounded plain text, with no reasoning, tool call or earlier message; the outcome is unchanged and a restart keeps it')
   }
 
+  // ── 13. the way back from a worker session ──
+  {
+    const { c, sessions, open, adapter } = await boot()
+    const run = async (id, prompt) => { const conv = open(id); assert.equal(adapter.setMode(id, true).ok, true); await submit(adapter, conv, [userMessage(prompt, 'rpc-' + id)]); await settle(adapter, c, conv); return conv }
+    const workersOf = (s) => latest(s).filter((n) => n.type === 'execution').flatMap((n) => n.body.sessions.map((x) => x.sessionId))
+    const first = await run('conv-back-1', PROMPT)
+    c.mode.first = c.mode.fix   // the second run finds the fix already there and changes nothing: one worker
+    const second = await run('conv-back-2', 'hi')
+    const mine = workersOf(first); const theirs = workersOf(second)
+    assert.ok(mine.length >= 2, 'the first run has an initial and a repair worker'); assert.ok(theirs.length === 1 && !mine.includes(theirs[0]))
+    // as after a host restart: a new adapter, no conversation loaded, nothing remembered, an accepted run already settled
+    sessions.clear()
+    const fresh = adapterFor(c.core, sessions)
+    assert.equal(await fresh.parentOf(theirs[0]), second.id)
+    for (const worker of mine) assert.equal(await fresh.parentOf(worker), first.id, 'every worker of a run leads back to its conversation')
+    assert.equal(await fresh.parentOf('nova_' + 'f'.repeat(32)), null, 'an unknown worker has no way back')
+    for (const other of [first.id, '../../etc', '', null]) assert.equal(await fresh.parentOf(other), null, 'only a worker session is ever looked up: ' + other)
+    const host = read('ui/nexus-nova-chat/lib/index.js')
+    assert.match(host, /WORKER_SESSION\.test\(sessionId\) \? await created\.parentOf\(sessionId\) : null/)
+    await c.core.dispose()
+
+    // the client: docked above the composer, and drawn only when the host named the parent of the worker on screen
+    let factory = null; let cell = null; const effects = []; const fetched = []; const opened = []; const registered = []
+    const worker = 'nova_' + 'a'.repeat(32)
+    const fetchStub = async (url) => { fetched.push(url); return { json: async () => ({ ok: true, data: url.endsWith(worker) ? { parentSessionId: 'conv-parent' } : {} }) } }
+    vm.runInNewContext(read('ui/nexus-nova-chat/lib/client.js'), { window: { __ModuleLoader__: { load: (m) => { factory = m.factory } } }, fetch: fetchStub, encodeURIComponent })
+    const react = { useState: (initial) => [cell === null ? initial : cell, (v) => { cell = v }], useEffect: (fn) => effects.push(fn), useRef() {}, isValidElement: () => false, cloneElement: (x) => x }
+    const mod = factory((name) => (name === 'react' ? react : { jsx: (type, props) => ({ type, props }) }))
+    mod.apply({ uiConversation: { events: { register() {} } }, uiWorkspace: { openSession: (id) => opened.push(id) }, slots: { inject: (_name, fn) => fn(), register: (spec, component) => registered.push({ spec, component }) }, inject() {} })
+    const dock = registered.find((r) => r.spec.id === 'nexus-nova-back'); assert.ok(dock); assert.equal(dock.spec.name, 'conversation.input.dock')
+    const flush = async () => { for (const fn of effects.splice(0)) fn(); await new Promise((r) => setImmediate(r)); await new Promise((r) => setImmediate(r)) }
+    const props = dock.spec.inject(worker)
+    assert.equal(dock.component(props), null, 'nothing before the host answers'); await flush()
+    const button = dock.component(props).props.children
+    assert.equal(button.type, 'button'); assert.match(button.props.children, /Back to Nova chat/); button.props.onClick(); assert.deepEqual(opened, ['conv-parent'])
+    effects.length = 0
+    assert.equal(dock.component(dock.spec.inject('conv-ordinary')), null, 'an ordinary conversation gets no button, even while an answer for a worker is held')
+    const asked = fetched.length; await flush(); assert.equal(fetched.length, asked, 'and the host is not asked for it')
+    assert.equal(dock.component(dock.spec.inject('nova_' + 'b'.repeat(32))), null, 'another worker never inherits the previous parent')
+    pass('way back: every worker of a run resolves to its own conversation, also after a restart; the button is docked only on a worker the host resolved and opens that conversation')
+  }
+
   console.log('NexusNovaNativeChat: ' + passed + ' assertion groups passed.')
 }
 
