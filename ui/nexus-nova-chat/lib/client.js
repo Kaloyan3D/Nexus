@@ -8,7 +8,8 @@ window.__ModuleLoader__.load({
     const react = require("react");
 
     // The records are written by the Controller's conversation adapter (config/nexus/nova-conversation.cjs). This plugin only draws them inside the native Chat
-    // and links to the native worker sessions: it renders no agent message, reasoning or tool call, and decides nothing.
+    // and links to the native worker sessions: it renders no reasoning or tool call, and decides nothing. The one agent
+    // message it shows is the closing text of a worker that changed nothing (as plain text).
     const NODE_SCHEMA = "nexus.nova.chat-node/1";
     const NODE_EVENT = "plugin:nexus-nova/node";
     const NODE_KIND = "nexus-nova";
@@ -52,6 +53,7 @@ window.__ModuleLoader__.load({
       title: { fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" },
       status: (tone) => ({ marginLeft: "auto", paddingLeft: 8, fontSize: 12, whiteSpace: "nowrap", color: TONE[tone] || faint }),
       line: { color: muted, fontSize: 12.5, marginTop: 4, overflowWrap: "anywhere" },
+      reply: { color: label, fontSize: 13, marginTop: 6, padding: "8px 10px", borderRadius: 8, background: "var(--dsw-alias-bg-layer-3)", whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 360, overflowY: "auto" },
       row: { display: "flex", alignItems: "baseline", gap: 8, marginTop: 4, minWidth: 0 },
       grow: { flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" },
       small: { fontSize: 11.5, color: faint, whiteSpace: "nowrap" },
@@ -245,6 +247,12 @@ window.__ModuleLoader__.load({
           unresolved ? h(FindingRows, { findings: body.unresolved }) : null);
       }
       if (body.state === "refused") return h(Card, { type: "result", tone: "bad", title: "Controller refused the result", status: "refused" }, h(Line, null, body.reason));
+      if (body.code === "NO_WORKSPACE_CHANGE" && body.workerReply) {
+        return h(Card, { type: "result", tone: "warn", title: "No files changed", status: "nothing to verify", details: compact([compact([body.code, body.message]).join(": ")]) },
+          h(Line, null, "The worker replied:"),
+          h("div", { style: STYLE.reply, "data-nexus-nova-reply": true }, body.workerReply),
+          h(Line, null, "Nothing was verified or accepted. Each message starts a new task, and the next worker will not see this reply, so send your full request."));
+      }
       return h(Card, { type: "result", tone: "bad", title: "Nexus Nova stopped", status: words(body.state) }, h(Line, null, compact([body.code, body.message]).join(": ")));
     }
 

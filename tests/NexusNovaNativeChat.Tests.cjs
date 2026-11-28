@@ -326,6 +326,53 @@ async function main() {
     pass('real recorded Parallel and Complex runs: all worker sessions linked, plan dependencies, two repair iterations, evidence-only revalidation, operator decision with host confirmation and acceptance, compactly')
   }
 
+  // ── 12. a worker that changes nothing: its closing text is shown, and only that ──
+  {
+    const { c, sessions, open, adapter } = await boot()
+    c.mode.first = 'exports.add = (a, b) => a - b\n'   // what the workspace already holds: the run leaves it unchanged
+    const conv = open('conv-nochange'); assert.equal(adapter.setMode(conv.id, true).ok, true)
+    await submit(adapter, conv, [userMessage('hi')]); await settle(adapter, c, conv)
+    const resultOf = (s) => latest(s).find((n) => n.type === 'result')
+    const plain = resultOf(conv)
+    assert.equal(plain.body.state, 'failed'); assert.equal(plain.body.code, 'NO_WORKSPACE_CHANGE')
+    assert.ok(!('workerReply' in plain.body), 'without a loaded worker session the result is the plain failure')
+    const execution = latest(conv).find((n) => n.type === 'execution'); assert.equal(execution.body.sessions.length, 1)
+    const workerId = execution.body.sessions[0].sessionId
+    const worker = open(workerId)
+    const say = (target, content) => target.append('assistant/message', { turn: 1, step: 1, message: { role: 'assistant', content } })
+    say(worker, [{ type: 'text', text: 'EARLIER-NARRATION' }, { type: 'tool-call', id: 't1', name: 'bash', arguments: '{"command":"TOOL-ARGUMENT"}' }])
+    say(worker, [{ type: 'reasoning', text: 'PRIVATE-REASONING' }, { type: 'text', text: 'Hi! <b>What</b> would you like me to change?' }])
+    await adapter.sync(conv.id)
+    const shown = resultOf(conv)
+    assert.equal(shown.body.workerReply, 'Hi! <b>What</b> would you like me to change?'); assert.equal(shown.rev, plain.rev + 1)
+    assert.equal(shown.body.state, 'failed'); assert.equal(shown.body.code, 'NO_WORKSPACE_CHANGE', 'the recorded outcome is unchanged')
+    for (const hidden of ['EARLIER-NARRATION', 'TOOL-ARGUMENT', 'PRIVATE-REASONING']) assert.ok(!JSON.stringify(records(conv)).includes(hidden), 'never copied: ' + hidden)
+    const total = conv.events.length
+    await adapter.sync(conv.id); assert.equal(conv.events.length, total, 'an unchanged reply appends nothing')
+
+    // after a restart the worker session is not loaded: the reply the conversation shows stays
+    sessions.delete(workerId)
+    const restored = conversation(conv.id, c.workspace, JSON.parse(JSON.stringify(conv.events))); sessions.set(conv.id, restored)
+    const after = adapterFor(c.core, sessions)
+    await after.syncAll(); await after.syncAll()
+    assert.equal(restored.events.length, total); assert.equal(resultOf(restored).body.workerReply, shown.body.workerReply)
+
+    // a long reply is bounded; a closing message without text shows no reply, and no earlier message stands in for it
+    sessions.set(workerId, worker)
+    say(worker, [{ type: 'text', text: 'x'.repeat(9000) }]); await after.sync(conv.id)
+    assert.equal(resultOf(restored).body.workerReply.length, 4000); assert.ok(resultOf(restored).body.workerReply.endsWith('…'))
+    const silent = open('conv-silent'); assert.equal(after.setMode(silent.id, true).ok, true)
+    await submit(after, silent, [userMessage('hello')]); await settle(after, c, silent)
+    const silentWorker = open(latest(silent).find((n) => n.type === 'execution').body.sessions[0].sessionId)
+    say(silentWorker, [{ type: 'text', text: 'EARLIER-ONLY' }]); say(silentWorker, [{ type: 'reasoning', text: 'PRIVATE-REASONING' }])
+    await after.sync(silent.id)
+    assert.equal(resultOf(silent).body.code, 'NO_WORKSPACE_CHANGE'); assert.ok(!('workerReply' in resultOf(silent).body))
+    const client = read('ui/nexus-nova-chat/lib/client.js')
+    assert.match(client, /body\.code === "NO_WORKSPACE_CHANGE" && body\.workerReply/); assert.match(client, /Nothing was verified or accepted/)
+    await c.core.dispose()
+    pass('no-change run: the one worker\'s closing text is shown as bounded plain text, with no reasoning, tool call or earlier message; the outcome is unchanged and a restart keeps it')
+  }
+
   console.log('NexusNovaNativeChat: ' + passed + ' assertion groups passed.')
 }
 

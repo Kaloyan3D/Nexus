@@ -9,6 +9,8 @@
  *  3. worker    a Nova worker session accepts only the prompts the Controller's own drivers issued; anything else typed or sent into it is dropped before a model call;
  *  4. mirror    the Controller's read models (novaTimeline, novaLifecycleStatus, novaGate) are projected (nova-chat-projection.cjs) into ignorable plugin records in the
  *               conversation log. The ledger and journals stay the only truth; the records are a view of them and are re-derived (never duplicated) after a restart.
+ *               One thing comes from a worker session: when a task ends because its only worker changed nothing, the result carries that worker's closing text (a
+ *               greeting, a question, "nothing to change"), which would otherwise be invisible behind a bare failure. It changes no outcome.
  *
  * DSH format v4 requires the first surface record of a log to be the system head. A conversation whose steps are all rejected would never get one, and a log with a user
  * message before the head is held by Nexus (session-health) and refused by DSH. The claim therefore writes a minimal Nova system head first, when the log has none.
@@ -26,6 +28,8 @@ const WORKER_SESSION = /^nova_[0-9a-f]{32}$/
 const SYSTEM_HEAD = 'This conversation runs in Nexus Nova mode. Requests sent here are executed by the Nexus Nova Controller in separate worker sessions; no agent answers in this conversation.'
 /** Phases after which a new submission may start another lifecycle in the same conversation. Everything else still owns the workspace. */
 const FINISHED = Object.freeze(['accepted', 'rejected', 'failed', 'refused-start'])
+const NO_CHANGE = 'NO_WORKSPACE_CHANGE'
+const MAX_REPLY = 4000
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex')
 const canonical = (value) => {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']'
@@ -36,6 +40,18 @@ const clip = (value, max = 300) => String(value === undefined || value === null 
 const textOf = (message) => (Array.isArray(message && message.content) ? message.content.filter((b) => b && b.type === 'text').map((b) => String(b.text || '')).join('\n') : '')
 const isUserInput = (message) => Boolean(message && message.source && message.source.kind === 'user')
 const requestKeyOf = (message) => String((message.source && message.source.rpcId) || message.id || '')
+
+/** The text of the LAST assistant message of a session, bounded: no reasoning, no tool call, nothing from an earlier message. */
+function closingTextOf(session) {
+  const events = session ? sessionEvents(session) : null
+  if (!Array.isArray(events)) return null
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    if (!events[i] || events[i].type !== 'assistant/message') continue
+    const text = textOf(events[i].data && events[i].data.message).trim()
+    return !text ? null : text.length > MAX_REPLY ? text.slice(0, MAX_REPLY - 1) + '…' : text
+  }
+  return null
+}
 
 /**
  * @param {object} options
@@ -245,6 +261,20 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     return { nodes: projectChatNodes({ featureId: run.featureId, timeline: timeline.data, status: status && status.ok ? status.data : null, gate }), phase: status && status.ok ? status.data.phase : null, live: Boolean(status && status.ok) }
   }
 
+  /**
+   * Adds `workerReply` to a no-change result of an execution with exactly one worker session (with several, no single message is the answer). After a restart the
+   * worker session may not be loaded: what the conversation already shows is then kept, never replaced by a result without it.
+   */
+  function addWorkerReply(nodes, shown) {
+    const result = nodes.find((n) => n.type === 'result' && n.body.code === NO_CHANGE)
+    if (!result) return
+    const execution = nodes.filter((n) => n.type === 'execution' && n.body.sessions.length).pop()
+    if (!execution || execution.body.sessions.length !== 1) return
+    const workerId = String(execution.body.sessions[0].sessionId)
+    const reply = (WORKER_SESSION.test(workerId) ? closingTextOf(getSession(workerId)) : null) || (shown && shown.body.code === NO_CHANGE ? shown.body.workerReply : null)
+    if (reply) result.body.workerReply = reply
+  }
+
   async function syncOnce(sessionId) {
     const record = read(sessionId)
     if (!record || !record.nova || record.damaged) return
@@ -257,6 +287,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
       try { projected = await nodesFor(run) } catch (error) { metrics.syncErrors += 1; log({ event: 'nova-conversation-sync-failed', sessionId, featureId: run.featureId || null, error: clip(error && error.message, 200) }); continue }
       if (openTurns.has(sessionId) || getSession(sessionId) !== session) return
       const mirror = mirrorOf(session)
+      addWorkerReply(projected.nodes, mirror.nodes.get(run.requestKey + '/result'))
       let blank = true
       for (const node of projected.nodes) if (put(session, mirror, run, node)) blank = false
       if (projected.live) {

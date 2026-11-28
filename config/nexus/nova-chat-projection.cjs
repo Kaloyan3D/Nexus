@@ -2,8 +2,8 @@
 
 /**
  * Pure projection of the Controller's own read models (novaTimeline, novaLifecycleStatus, novaGate) into the small set of lifecycle nodes the native DSH conversation
- * shows. It decides nothing: every field is copied from a Controller record, clipped and bounded. Worker reasoning, tool calls and messages are NEVER copied; a node only
- * links to the worker's own DSH session, which DSH renders natively.
+ * shows. It decides nothing: every field is copied from a Controller record, clipped and bounded. This projection NEVER copies worker reasoning, tool calls or messages; a
+ * node only links to the worker's own DSH session, which DSH renders natively. (The adapter adds one thing: the closing text of a worker that changed nothing.)
  *
  * One node per timeline stage (execution, Sentry QA, repair handoff, retest) plus `strategy`, the operator `gate`(s) and the final `result`. Keys are stable, so the mirror
  * appends a node once and afterwards only when its content changed.
