@@ -1,0 +1,28 @@
+diff --git a/src/greet.js b/src/greet.js
+index a345805..0439860 100644
+--- a/src/greet.js
++++ b/src/greet.js
+@@ -1,2 +1,3 @@
+ 'use strict'
+ exports.greet = (name) => 'Hello, ' + name
++exports.shout = (name) => exports.greet(name).toUpperCase() + '!'
+diff --git a/src/index.js b/src/index.js
+index 6cd4836..505629c 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -1,3 +1,3 @@
+ 'use strict'
+-const { greet } = require('./greet')
+-module.exports = { greet }
++const { greet, shout } = require('./greet')
++module.exports = { greet, shout }
+diff --git a/test/smoke.test.js b/test/smoke.test.js
+index 3d178ed..9a70cce 100644
+--- a/test/smoke.test.js
++++ b/test/smoke.test.js
+@@ -2,4 +2,5 @@
+ const assert = require('node:assert')
+ const api = require('../src')
+ assert.strictEqual(api.greet('Ada'), 'Hello, Ada')
++assert.strictEqual(api.shout('Ada'), 'HELLO, ADA!')
+ console.log('smoke ok')

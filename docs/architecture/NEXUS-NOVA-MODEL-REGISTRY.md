@@ -173,7 +173,7 @@ All 14 checks passed with the production `nova-models.json`. A new provider, `ac
 | Runtime failure | Provider refusing tools, and a model that never uses them: task failed with the reason; only the chosen model was asked; no review or Sentry run |
 | Model removed | Named on the page; start refused with no model request |
 
-Complex and Parallel were forced strategies. Sentry was the fake runtime. **No real model call was made for this change,** so no unverified model is shown to work for real; the first real use of one is its first test.
+Complex and Parallel were forced strategies. Sentry was the fake runtime. **No real model call was made for this change,** so no unverified model is shown to work for real; the first real use of one is its first test. (§12 reports the first one.)
 
 ### Tests
 
@@ -194,4 +194,65 @@ This change: product code **+187 / −66**, tests +214 / −35.
 3. An unverified provider has no recorded pricing or usage facts. Admission treats its price as unknown and charges what the provider reports, or the full reservation. A budget with a money limit would refuse it.
 4. Nothing records a successful unverified run as verification. No qualification system was built.
 5. Issue #41 is not addressed.
+
+## 12. One real run with an unverified worker: GLM-5.3
+
+2026-11-28, one execution, no retry. OpenCode Go only. Host prepared from `61e7009b` in a new `simulated-sentry` development mode: real model calls, Nova chooses the strategy, and Sentry is the fake runtime. Evidence: [`evidence/nova-model-registry/unverified-worker-qualification/`](evidence/nova-model-registry/unverified-worker-qualification/).
+
+The owner approved the §11 reading of provider authorization for development mode.
+
+### Setup
+
+- **Saved through Model Registry:** all four worker slots `opencode-go/glm-5.3` at `low`, labelled Unverified. Orchestrators and classifier GLM-5.3, reviewer `kimi-k3`. Every role limited to 4,096 output tokens. So no strategy could have used Muse.
+- **Repository:** `src/greet.js`, `src/index.js`, `test/smoke.test.js` and `package.json`.
+- **Task**, typed in native Nova chat: add `shout(name)`, export it, add one assertion, run the test. The prompt also asked to read the three files in one step, edit together, run the test once and answer in one sentence, to keep tokens low.
+
+### Outcome: passed
+
+| Item | Result |
+| --- | --- |
+| Strategy | **Simple**, chosen automatically by a deterministic rule; no classifier call |
+| Tool calls | **7, none failed:** 3 `read`, 3 `edit`, 1 `bash` (`node test/smoke.test.js`, printed `smoke ok`) |
+| Files | The three requested edits and nothing else (`workspace.diff`). I reran the test: exit 0; `shout('Ada')` returns `HELLO, ADA!` |
+| Controller checks | Candidate integrity, unit, security and independent review passed |
+| Sentry (simulated) | Two runs, 0 findings. This says nothing about quality |
+| End state | Accepted, no repair, no operator decision |
+| Time | **13.2 s** from task start to acceptance |
+
+### Provider and model at the inference boundary
+
+A recorder at the host's network boundary saw **six model requests, all to `opencode.ai`**, all HTTP 200. **Muse appears in none of them, or in the worker's session log.**
+
+| # | Purpose | Model requested and reported | Input (cached) | Output (reasoning) | Total |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Worker: read | `glm-5.3` | 6,705 (0) | 41 (0) | 6,746 |
+| 2 | Session title | `glm-5.3` | 220 (64) | 9 (0) | 229 |
+| 3 | Worker: edit | `glm-5.3` | 7,009 (6,656) | 201 (0) | 7,210 |
+| 4 | Worker: test | `glm-5.3` | 7,314 (7,104) | 24 (0) | 7,338 |
+| 5 | Worker: reply | `glm-5.3` | 7,346 (7,232) | 64 (0) | 7,410 |
+| 6 | Review | `kimi-k3` | 456 (0) | 153 (25) | 609 |
+| | **Total** | | **29,050 (21,056)** | **492 (25)** | **29,542** |
+
+All six asked for `low` effort and at most 4,096 output tokens. The journal's permits and the session's own record name the same routes. The only other outbound attempt was DSH's DeepSeek model listing at host start; egress blocked it.
+
+**Subscription usage as reported by the provider:** every reply says `billing_source: go` and `cost: 0`. Its `list_cost` fields add up to 0.021182 and its `allowance` fields to 0.019908; the replies state no unit. No rate-limit or quota header came back, so remaining allowance is not observable here.
+
+`nova-models.json` is unchanged (same hash on the host and in the repository), no Engineering profile was created, and nothing marks GLM-5.3 verified.
+
+### The 30,000-token cap was not enforced by Nova
+
+Nova cannot enforce it: the router refuses a lifecycle budget below 240,000 tokens for Simple. Nova gave the task its default 150 requests and 3,000,000 tokens (worker 36 and 550,000; reviewer 1 and 40,000).
+
+I enforced the cap with a client-side stop in the recorder (`budget-tap.cjs`): it refuses to send a request when reported usage plus the estimated input would pass 30,000. It refused nothing. A self-test against a fake provider showed that it does refuse. It cannot cap the output of the last request. **The run finished with 458 tokens to spare**, so one more worker step would have been refused.
+
+### Limitations
+
+1. One tiny task, once. It shows that GLM-5.3 can act as a Simple worker through this path. It is not verification, and the model stays Unverified.
+2. The prompt told the worker how to batch its steps. This says nothing about its behaviour or token use on an open-ended task.
+3. Only Simple ran. The Complex and Parallel worker slots, GLM-5.3 as orchestrator or classifier, and any repair were not exercised.
+4. The reviewer received 1,249 characters: the candidate files, not the request or a diff (issue #41, unchanged). Its pass does not show that the request was met; the diff and my rerun do.
+5. Each worker permit records 8,192 output tokens, while the request on the wire was limited to 4,096. Admission uses the composition's per-request default when the request carries no lower value at that point (`nova-simple.cjs`). The reservation errs high; the permit does not show the limit actually sent.
+6. The journal calls the Simple executor `emv2-muse`. That is the executor's internal name, not the model.
+7. The reported model is what OpenCode Go returns. What runs behind the gateway cannot be checked from here.
+8. Sentry was simulated.
 
