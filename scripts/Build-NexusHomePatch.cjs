@@ -41,9 +41,11 @@ const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
 
 const NOVA_OMITTED_ROWS = Object.freeze(['tool-jobs', 'tool-schedule', 'tool-skill', 'tool-goal', 'tool-ask-user', 'tool-web', 'present', 'tool-plugin-manager', 'tool-plugin-market'])
+// Without the tool-jobs row no job controller serves a worker, so DSH's bash tool must say so: foreground only, and a timeout kills the
+// command (left on, it advertises background jobs that cannot start).
 // DSH's compaction asks for as many output tokens as its threshold headroom (65,536) unless told otherwise. Nova admits that request like any
 // other, so it must fit a worker's own output budget and the model's limit; the headroom, and so the compaction threshold, is unchanged.
-const NOVA_ROW_CONFIG = Object.freeze({ 'compaction-basic': Object.freeze({ maxTokens: 8192 }) })
+const NOVA_ROW_CONFIG = Object.freeze({ 'tool-bash': Object.freeze({ enableRunInBackground: false }), 'compaction-basic': Object.freeze({ maxTokens: 8192 }) })
 
 const PLANES = Object.freeze({
   'aih-engineering': {

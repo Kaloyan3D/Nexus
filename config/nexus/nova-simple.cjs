@@ -427,10 +427,11 @@ function createNovaSimple(options) {
     metrics.shellCommands += 1
   }
   /**
-   * The command's result is known. DSH's bash tool PROMOTES a foreground command that outlives its timeout to a
-   * background job instead of killing it; a Nova worker has no job tools, so the Controller ends such a job itself
-   * (the existing job registry's `kill`, then `wait`) and records a FAILED operation only when the job is confirmed
-   * settled. Anything unconfirmed (kill not observed, abort/cancel, unknown termination) settles UNCERTAIN (held).
+   * The command's result is known. In the Nova preset DSH's bash tool is foreground-only: its executor kills a command that
+   * outlives its timeout and returns after the process ended, which its structured result says (never its output text);
+   * that operation FAILED. Where a job controller serves the session, DSH instead PROMOTES such a command to a background
+   * job: the Controller ends it itself (the job registry's `kill`, then `wait`) and records FAILED only when the job is
+   * confirmed settled. Anything unconfirmed (kill not observed, abort/cancel, unknown termination) is UNCERTAIN (held).
    */
   async function settleShell(exec, result, ctx, sessionId) {
     const op = shellOps.get(sessionId + ':' + String(exec.callId))
@@ -451,6 +452,8 @@ function createNovaSimple(options) {
       } catch { confirmed = false }
       detail = { ...detail, timedOut: true, terminatedByController: confirmed }
       if (confirmed) outcome = 'failed'; else { outcome = 'uncertain'; reason = 'command-outlived-timeout-termination-unconfirmed' }
+    } else if (result && result.value && result.value.kind === 'foreground' && result.value.timedOut === true) {
+      outcome = 'failed'; detail = { ...detail, timedOut: true, terminatedBy: 'shell-executor' }
     } else if (result && result.isError && /aborted|cancel|stopped|killed|signal/i.test(text)) { outcome = 'uncertain'; reason = 'shell-command-termination-unconfirmed' }
     parts.store.settleEffect(INTERNAL, { taskId: op.taskId, attemptId: op.attemptId, opId: op.opId, opKey: 'ns-shell-out-' + op.opId, outcome, ...(reason ? { reason } : {}), result: detail })
     if (outcome === 'uncertain') metrics.shellUncertain += 1; else metrics.shellSettled += 1

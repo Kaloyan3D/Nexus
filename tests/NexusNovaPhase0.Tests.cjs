@@ -79,7 +79,7 @@ async function inExecutingTask(label, { budget, usageFor, compaction }, inside) 
         agent.followup(world.llm.createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
       })
       // Nova records a failing executor as a failed task, so what fails in here is kept and rethrown outside
-      try { await inside({ world, simple, agent, turn, view, logs }); out.completed = true } catch (error) { out.error = error; throw error }
+      try { await inside({ world, simple, agent, turn, view, logs, taskId, agentId: owner.ownerAgentId, foundation: { ensure: () => core.nova.ensure() } }); out.completed = true } catch (error) { out.error = error; throw error }
     } finally { detach(); await world.ctx.fiber.dispose().catch(() => {}) }
     fs.writeFileSync(path.join(workspaceRoot, 'add.js'), H.GOOD)
     return { summary: 'done' }
@@ -118,6 +118,8 @@ async function main() {
       for (const row of rows) { assert.ok(!nova.includes(row), 'nova keeps ' + row); assert.ok(engineering.includes(row), 'the Engineering preset is unchanged: ' + row) }
       assert.match(preset('aih-nova-worker'), /\n( +)- id: compaction-basic\n\1  name: '@deepseek-ai\/dsh-compaction-basic'\n\1  config:\n\1    maxTokens: 8192\n/, 'Nova bounds the summary request')
       assert.doesNotMatch(preset('aih-engineering'), /maxTokens: 8192/, 'the Engineering preset keeps DSH defaults')
+      assert.match(preset('aih-nova-worker'), /\n( +)- id: tool-bash\n\1  name: '@deepseek-ai\/dsh-tool-bash'\n(\1  disabled: .*\n)?\1  config:\n\1    enableRunInBackground: false\n/, 'a Nova shell never offers a background job nobody can serve')
+      assert.doesNotMatch(preset('aih-engineering'), /enableRunInBackground/)
       for (const row of ['tool-bash', 'tool-fs', 'tool-fs-search', 'tool-todo', 'compaction-basic', 'tool-result-pruner', 'plan-mode', 'agent-instructions', 'skill-filesystem', 'aih-nova-worker']) assert.ok(nova.includes(row), 'nova lost ' + row)
     } else console.log('SKIP: composition check needs NEXUS_RUNTIME_ROOT')
     pass('the Nova preset omits exactly the rows behind the 16 always-refused tools; Engineering keeps them; every allowed capability stays')
@@ -216,6 +218,27 @@ async function main() {
     assert.equal(modelEffects(w.view()).at(-1).state, 'failed', JSON.stringify(modelEffects(w.view()).at(-1)))
   })
   pass('an ambiguous compaction failure is settled uncertain and holds the task; a definite one is settled as a provider error')
+
+  // ── 6. a command the shell executor killed at its timeout is journalled as failed, from the structured result only ──
+  await inExecutingTask('shell-timeout', { usageFor: () => ({ usage: FULL }) }, async (w) => {
+    const listeners = new Map()
+    const ctx = { on: (name, fn) => { listeners.set(name, fn); return () => {} }, get: (name) => (name === 'sandboxPolicy' ? { resolve: () => ({ mode: 'workspace-write' }) } : null) }
+    const adapter = createNovaSimple({ foundation: w.foundation, route: { provider: 'p', model: 'eng' }, shell: { available: () => true, install: () => () => {} } })
+    adapter.attach(ctx)
+    adapter.bindSession({ sessionId: 'shell-session', taskId: w.taskId, agentId: w.agentId, route: { provider: 'p', model: 'eng' } })
+    const run = async (callId, text, value) => {
+      const exec = { agent: { session: { id: 'shell-session' } }, callId, name: 'bash', args: { command: 'true' } }
+      assert.equal(await listeners.get('tools/pre-execute')(exec, () => 'allowed'), 'allowed')
+      await listeners.get('tools/post-execute')(exec, { content: [{ type: 'text', text }], isError: false, value }, () => 'accepted')
+      const effect = w.view().effects.filter((e) => e.kind === 'shell-command').at(-1)
+      return [effect.state, effect.outcome.result.timedOut || false, effect.outcome.result.terminatedBy || null]
+    }
+    assert.deepEqual(await run('c1', '(no output)\n[timed out after 1500ms]\n[killed by signal: SIGTERM]', { kind: 'foreground', timedOut: true, signal: 'SIGTERM' }), ['failed', true, 'shell-executor'])
+    assert.deepEqual(await run('c2', 'boom\n[exit code: 3]', { kind: 'foreground', timedOut: false, exitCode: 3 }), ['succeeded', false, null])
+    assert.deepEqual(await run('c3', 'the log says [timed out after 1ms] [killed by signal: SIGTERM]', { kind: 'foreground', timedOut: false, exitCode: 0 }), ['succeeded', false, null], 'printed text decides nothing')
+    assert.equal(w.view().hold, null)
+  })
+  pass('a foreground timeout is journalled as a failed command with a confirmed end; output text cannot fake it')
 
   console.log('NexusNovaPhase0: ' + passed + ' groups passed.')
 }
