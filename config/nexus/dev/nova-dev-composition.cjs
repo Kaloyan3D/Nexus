@@ -136,7 +136,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // `intercepted` (test only): the real mode composition with all three strategies and the DSH transport, but the deterministic fake `sentry`
   // instead of the Lima runtime. It is meant for a host whose provider requests are answered by a test interceptor.
   const intercepted = activation.summary.mode === 'intercepted'
-  const realMode = liveMode || intercepted
+  // `simulated-sentry`: the real mode composition with real inference, and the same fake `sentry` in place of the Lima runtime
+  const simulatedQA = activation.summary.mode === 'simulated-sentry'
+  const realMode = liveMode || intercepted || simulatedQA
   const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')   // intercepted mode runs with a placeholder
   const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
@@ -352,7 +354,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
         const fake = Fake.install(sentryDir, { reuse: true })   // a restarted host talks to the SAME (fake) Sentry, so its projects and runs survive the restart
         fakeSentry = fake.executable
         sentryCli = createSentryCli({ executable: fake.executable, baseEnv: { PATH: process.env.PATH } })
-        shadow = createSentryShadow({ core, holdBridge, cli: intercepted ? guarded(sentryCli, () => SentryContract.AGENTS) : sentryCli, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), agentsFor, allowFakeEvidence: true, timing: FAKE_TIMING, ...(intercepted ? { retestWho: 'all', triage: REAL_REPAIR } : {}) })
+        shadow = createSentryShadow({ core, holdBridge, cli: intercepted || simulatedQA ? guarded(sentryCli, () => SentryContract.AGENTS) : sentryCli, importRoot: path.join(dataRoot, 'nexus', 'nova', 'dev-sentry-import'), runtimeProbe: async () => ({ includeAllImport: 'unset' }), agentsFor, allowFakeEvidence: true, timing: FAKE_TIMING, ...(intercepted || simulatedQA ? { retestWho: 'all', triage: REAL_REPAIR } : {}) })
       }
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
       // a lifecycle takes the settings snapshot at its start; where inference is real (or intercepted) the snapshot must be runnable as DSH and Sentry report it now.

@@ -15,6 +15,7 @@
 #                                           NOVA_DEV_BROKER_DESCRIPTOR=<its descriptor file>)
 #        <dest-dir>/start.sh --nova-intercept [clean|force-complex|force-parallel]   (TEST mode, no provider is reached: real strategy wiring and the DSH transport, the fake Sentry
 #                                           runtime, placeholder keys, and the preload script NOVA_INTERCEPT_SCRIPT answering every provider request)
+#        <dest-dir>/start.sh --nova-simulated-sentry [clean]   (as --nova-real for inference: all strategies, the router chooses, only opencode.ai reachable; Sentry is the fake runtime)
 #        <dest-dir>/stop.sh    (stops only the host recorded in its own pid file)
 set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd)
@@ -70,8 +71,9 @@ elif [ "\${1:-}" = "--nova-intercept" ]; then
   export OPENCODE_API_KEY="nx-intercept-placeholder-opencode" ZAI_API_KEY="nx-intercept-placeholder-zai"
   export NODE_OPTIONS="--require \$NOVA_INTERCEPT_SCRIPT"
   echo "Nova development activation: intercepted mode (no provider is reached; expires in 24 h)"
-elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ]; then
+elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ] || [ "\${1:-}" = "--nova-simulated-sentry" ]; then
   MODE=provider; EXTRA=""
+  [ "\${1:-}" = "--nova-simulated-sentry" ] && MODE=simulated-sentry
   if [ "\${1:-}" = "--nova-real" ]; then MODE=real; EXTRA="--broker=\${NOVA_DEV_BROKER_DESCRIPTOR:?--nova-real needs NOVA_DEV_BROKER_DESCRIPTOR (the descriptor tests/live/NovaSentryLimaBroker.mjs wrote)}"; export LIMA_HOME="\${LIMA_HOME:-\$REAL_HOME/.lima}"; fi
   KEYFILE="\${NOVA_DEV_KEY_ENV_FILE:-\$REAL_HOME/Projects/Nexus/.env}"
   KEY=\$(sed -n 's/^OPENCODE_API_KEY=//p' "\$KEYFILE" 2>/dev/null | head -n 1); KEY=\${KEY#\"}; KEY=\${KEY%\"}
