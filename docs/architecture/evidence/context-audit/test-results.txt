@@ -1,0 +1,36 @@
+Context test suites (tests/Context*.Tests.cjs): 100
+pass against the shipped (production) code: 69
+pass ONLY in the research laboratory (switch forced on in a private copy): 17
+    ContextActiveApplyV2.Tests.cjs
+    ContextActiveApplyV2XProc.Tests.cjs
+    ContextCheckpointV2.Tests.cjs
+    ContextCheckpointabilityV2.Tests.cjs
+    ContextCompactionV2FoundationHardening.Tests.cjs
+    ContextCompilerActiveDeepseekV4.Tests.cjs
+    ContextCompilerActiveHostV2.Tests.cjs
+    ContextCompilerActiveMuseRoutesV2.Tests.cjs
+    ContextCompleteTaskV2.Tests.cjs
+    ContextCompleteTaskV2XProc.Tests.cjs
+    ContextGenerationRuntimeV2.Tests.cjs
+    ContextGenerationRuntimeV2XProc.Tests.cjs
+    ContextMemoryProducerV2.Tests.cjs
+    ContextRecoveryV2.Tests.cjs
+    ContextRecoveryV2XProc.Tests.cjs
+    ContextSnapshotV2.Tests.cjs
+    ContextTrustV2.Tests.cjs
+fail in both modes or cannot run: 14
+    ContextActiveApplyV2LiveHost.Tests.cjs               written for DSH 0.1.1-rc.2
+    ContextCheckpointabilityV2LiveHost.Tests.cjs         crashes on the pinned DSH (API shape)
+    ContextCompactionV2DshGenerationProof.Tests.cjs      written for DSH 0.1.1-rc.2
+    ContextCompactionV2Operation.Tests.cjs               crashes on the pinned DSH (API shape)
+    ContextCompilerActiveOpencodeHostV2.Tests.cjs        needs a DSH 0.1.1 package that 0.2.2 does not ship
+    ContextCompilerShadowHostV2.Tests.cjs                see log
+    ContextCompleteTaskV2LiveHost.Tests.cjs              crashes on the pinned DSH (API shape)
+    ContextEvidenceRehydrationV2LiveHost.Tests.cjs       written for DSH 0.1.1-rc.2
+    ContextGenerationRuntimeV2LiveHost.Tests.cjs         written for DSH 0.1.1-rc.2
+    ContextLeaseFencing.Tests.cjs                        needs native Linux
+    ContextPressureRetentionV2LiveHost.Tests.cjs         written for DSH 0.1.1-rc.2
+    ContextRecoveryV2LiveHost.Tests.cjs                  written for DSH 0.1.1-rc.2
+    ContextSafePointV2LiveHost.Tests.cjs                 written for DSH 0.1.1-rc.2
+    ContextShadowV2LiveHost.Tests.cjs                    written for DSH 0.1.1-rc.2
+research suites also passing without the laboratory: 1
