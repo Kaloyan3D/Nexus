@@ -1,0 +1,8 @@
+{
+  "workspaces": 41,
+  "workspacesWithSeveralRealSessions": 9,
+  "laterSessionsThatRead": 16,
+  "laterSessionsRepeatingEarlierContent": 16,
+  "shareOfLaterReadLinesAlreadySeenByAnEarlierSessionPercent": 43.7,
+  "laterReadLines": 2001
+}

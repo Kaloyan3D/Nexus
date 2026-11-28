@@ -1,0 +1,18 @@
+YES  a tool result can be shrunk before any request carries it  — errors: none
+YES  every earlier request stays a byte-identical prefix of the next one
+YES  the full original is still in the session log under its own sequence number
+YES  roles and tool-call pairing are unchanged
+YES  a tool can read the original from the running session (tool execution sees the session)
+YES  recovery only appends: the cached prefix is untouched
+YES  two non-adjacent results can be demoted at one boundary
+YES  rewriting sent history changes the request from the earliest rewritten message on  — first changed message index 3 of 8
+YES  after a restart the surface is identical and the original is still recoverable
+YES  after DSH native compaction the original is still readable from the log
+YES  a changing task checkpoint can be appended as runtime context without touching earlier messages  — user:runtime-context, user:runtime-context
+YES  the superseded checkpoint stays in context (it is not removed)
+YES  the after-tool hook can shrink a result before it is recorded
+YES  ... but then the session log does NOT keep the original, so recovery needs a separate store  — original absent from the log
+YES  a replaced tool result cannot be re-bound to another call  — tool/result surface replacement may change only content
+YES  the system prompt cannot be overwritten by history compaction  — surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node
+
+16 of 16 answered yes
