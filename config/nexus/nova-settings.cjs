@@ -151,6 +151,7 @@ function dshProblem(document, role, route, catalog, verification) {
   if (!provider.connected) return provider.name + ' is not connected: ' + provider.reason
   if (!model) return provider.name + ' does not declare the model `' + route.model + '` in DSH'
   if (model.callProblem) return 'DSH cannot call ' + model.name + ': ' + model.callProblem
+  if (isWorker(role) && model.toolProblem) return model.name + ': ' + model.toolProblem
   if (verification === 'optional') {
     // DSH is the authority on which levels exist. A worker must send an exact level when the model has levels.
     if (route.reasoningEffort && !model.reasoningLevels.includes(route.reasoningEffort)) return 'DSH offers no `' + route.reasoningEffort + '` reasoning level for ' + model.name

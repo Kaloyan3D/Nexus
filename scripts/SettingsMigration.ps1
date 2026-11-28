@@ -459,7 +459,8 @@ function Sync-AihManagedSettings {
             }
         }
         if (-not $isKnownPriorState) {
-            if (-not (Test-AihManagedRouteStructurallyValid -Route $existing)) {
+            # the ChatGPT plan route declares neither an apiKeyEnv nor a baseURL; any other `openai` route is the user's own
+            if ($managedId -ne 'openai' -and -not (Test-AihManagedRouteStructurallyValid -Route $existing)) {
                 throw ("Managed provider route '" + $managedId + "' in " + $SettingsPath + " is structurally invalid " +
                        "(apiKeyEnv: '" + $existing.ApiKeyEnv + "', baseURL: '" + $existing.BaseURL + "'). " +
                        "Refusing to migrate over it: fix or remove the route and re-run the update. " +

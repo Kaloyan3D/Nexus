@@ -172,7 +172,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const settings = createNovaSettings({ file: path.join(dataRoot, 'nexus', 'nova', 'model-settings.json'), document: doc, knownAgents: SentryContract.AGENTS, verification: MODEL_VERIFICATION })
   // the last catalog DSH reported; refreshed by every settings read, lifecycle start and lifecycle step
   let lastCatalog = null
-  const catalog = async () => { const c = await discoverCatalog(service('llm')); if (c.ok) lastCatalog = c; return c }
+  const catalog = async () => { const c = await discoverCatalog(service('llm'), { providerState: core && typeof core.providerState === 'function' ? (id) => core.providerState(id) : null }); if (c.ok) lastCatalog = c; return c }
   /** The live facts admission needs about a route with no verification record: it exists only if DSH lists it. */
   const declaredRoute = (provider, model) => {
     const found = findModel(lastCatalog, provider, model).model

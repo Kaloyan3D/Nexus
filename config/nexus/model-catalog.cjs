@@ -4,6 +4,7 @@
  * nexus/model-catalog — the models DSH is configured with, read from DSH's own running services. Nothing is duplicated or stored:
  * `llm.listProviders()`, `llm.listModels(provider)` and `llm.resolveModelInfo(provider, model)`. No inference request is made and no
  * credential is read; DSH lists no model for a provider whose key it cannot resolve, which is what `connected: false` reports.
+ * A provider whose sign-in Nexus manages (`options.providerState`) is listed only while signed in: DSH lists its models even without one.
  */
 
 const LIMIT_MS = 5000
@@ -34,11 +35,15 @@ async function discoverCatalog(llm, options = {}) {
   const providers = await Promise.all(llm.listProviders().map(async (p) => {
     const entry = { id: text(p.id, 80), name: text(p.name || p.id), connected: false, reason: null, models: [] }
     try {
-      const listed = await within(llm.listModels(p.id), limit, 'listing models')
+      const managed = options.providerState ? await within(options.providerState(entry.id), limit, 'reading the sign-in state') : null
+      if (managed && !managed.connected) { entry.reason = text(managed.reason, 240); return entry }
+      let listed = await within(llm.listModels(p.id), limit, 'listing models')
+      if (managed && Array.isArray(managed.onlyModels)) listed = listed.filter((m) => managed.onlyModels.includes(m.id))
       for (const model of listed) {
         let info = null
         try { info = await within(llm.resolveModelInfo(p.id, model.id), limit, 'reading a model') } catch { info = null }
         const view = modelView(entry.id, model, info)
+        if (managed && Array.isArray(managed.toolless) && managed.toolless.includes(view.model)) view.toolProblem = 'the ChatGPT sign-in route cannot send tools for this model'
         // a model without reasoning levels can still be refused: DSH applies the provider route's default effort to it. DSH's own call
         // resolution says so, locally, without a request
         if (!view.reasoningLevels.length && typeof llm.resolveCallConfig === 'function') {

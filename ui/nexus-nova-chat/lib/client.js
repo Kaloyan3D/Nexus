@@ -463,6 +463,63 @@ window.__ModuleLoader__.load({
         notice ? h("div", { style: notice.ok ? SHEET.ok : SHEET.error, role: "status" }, notice.text) : null);
     }
 
+    // ── Settings: Subscriptions ─────────────────────────────────────────
+    // The connect and disconnect switch of the ChatGPT plan route. The host runs the sign-in and holds the grant; this page shows its state and the
+    // one link to OpenAI's own sign-in page. DSH has no screen for this.
+    const SUBSCRIPTIONS_URL = "/nexus/subscriptions";
+    const SIGN_IN_PAGE = "https://auth.openai.com/";
+    const SUBSCRIPTION_STATE = { connected: ["ok", "Connected"], disconnected: ["idle", "Not connected"], connecting: ["run", "Waiting for you to sign in"], "reauth-required": ["warn", "Sign in again"], "own-api-key-route": ["idle", "Uses your API key"], unsupported: ["idle", "Not available"] };
+    function SubscriptionCard({ name, state, children }) {
+      const [tone, text] = SUBSCRIPTION_STATE[state] || ["idle", words(state)];
+      return h("div", { style: SHEET.card, "data-nexus-subscription": name },
+        h("div", { style: STYLE.head }, h("span", { style: STYLE.dot(tone), "aria-hidden": true }), h("span", { style: SHEET.cardTitle }, name), h("span", { style: STYLE.status(tone) }, text)),
+        children);
+    }
+    function SubscriptionsSection() {
+      const [data, setData] = react.useState(null);
+      const [problem, setProblem] = react.useState(null);
+      const [busy, setBusy] = react.useState(false);
+      const [redirect, setRedirect] = react.useState("");
+      const load = () => fetch(SUBSCRIPTIONS_URL, { credentials: "same-origin" }).then((r) => r.json()).then((body) => { if (body && body.ok) { setData(body.data); } else setProblem("Subscriptions are not available on this host."); }).catch(() => setProblem("The host did not answer."));
+      const connecting = Boolean(data && data.chatgpt.state === "connecting");
+      react.useEffect(() => { load(); if (!connecting) return undefined; const timer = setInterval(load, 2000); return () => clearInterval(timer); }, [connecting]);
+      const send = async (action, extra) => {
+        setBusy(true); setProblem(null);
+        try {
+          const body = await (await fetch(SUBSCRIPTIONS_URL, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...(extra || {}) }) })).json();
+          if (body.data) setData(body.data);
+          if (!body.ok) setProblem(body.message || words(body.error || "refused"));
+        } catch (error) { setProblem("The request failed; reload to see the current state."); }
+        setBusy(false);
+      };
+      if (!data) return h("div", { style: SHEET.page }, h("h2", { style: SHEET.title }, "Subscriptions"), h("p", { style: SHEET.intro }, problem || "Loading…"));
+      const chat = data.chatgpt;
+      const signInUrl = chat.signIn && typeof chat.signIn.url === "string" && chat.signIn.url.startsWith(SIGN_IN_PAGE) ? chat.signIn.url : null;
+      return h("div", { style: SHEET.page, "data-nexus-subscriptions": true },
+        h("h2", { style: SHEET.title }, "Subscriptions"),
+        h("p", { style: SHEET.intro }, "Connect a subscription, then choose its models under Model Registry."),
+        h(SubscriptionCard, { name: "ChatGPT", state: chat.state },
+          h("div", { style: SHEET.hint }, "Uses your ChatGPT plan through OpenAI's Sign in with ChatGPT. This route never uses or bills an API key."),
+          chat.reason ? h("div", { style: SHEET.error }, chat.reason) : null,
+          chat.error ? h("div", { style: SHEET.error, role: "alert" }, "Sign-in failed: " + chat.error) : null,
+          chat.state === "connected" ? h("div", { style: SHEET.hint }, chat.accountModels ? "Model Registry offers the " + chat.accountModels.count + " models OpenAI lists for your account." : "Your account's model list has not been read, so Model Registry offers every ChatGPT model DSH knows. A model your plan lacks fails when used.") : null,
+          connecting ? h("div", { style: SHEET.field },
+            signInUrl ? h("a", { href: signInUrl, target: "_blank", rel: "noreferrer", "data-nexus-sign-in-link": true, style: { color: TONE.run, fontSize: 14 } }, "Open the ChatGPT sign-in page") : h("div", { style: SHEET.hint }, "Preparing the sign-in page…"),
+            h("label", { style: SHEET.fieldLabel, htmlFor: "nexus-sign-in-address" }, "If the page after signing in does not load, paste its full address here"),
+            h("input", { id: "nexus-sign-in-address", style: SHEET.input, value: redirect, autoComplete: "off", onChange: (e) => setRedirect(e.target.value) })) : null,
+          h("div", { style: SHEET.footer },
+            chat.state === "disconnected" || chat.state === "reauth-required" ? h(Action, { primary: true, disabled: busy, onClick: () => send("connect") }, "Continue with ChatGPT") : null,
+            connecting ? h(Action, { disabled: busy || !redirect, onClick: () => { send("redirect", { url: redirect }); setRedirect(""); } }, "Submit address") : null,
+            connecting ? h(Action, { disabled: busy, onClick: () => send("cancel") }, "Cancel") : null,
+            chat.state === "connected" ? h(Action, { disabled: busy, onClick: () => send("refresh-models") }, "Refresh models") : null,
+            chat.state === "connected" || chat.state === "reauth-required" ? h(Action, { disabled: busy, onClick: () => send("disconnect") }, "Disconnect") : null),
+          problem ? h("div", { style: SHEET.error, role: "alert" }, problem) : null,
+          h("div", { style: SHEET.hint }, "Output limits set in Model Registry are not sent to ChatGPT, which does not accept them. See your usage in ChatGPT under Settings, Usage. Disconnect removes the sign-in from this computer; remove Nexus from your account in ChatGPT's settings.")),
+        h(SubscriptionCard, { name: "Claude", state: data.claude.state },
+          h("div", { style: SHEET.hint }, data.claude.reason),
+          h("a", { href: data.claude.link, target: "_blank", rel: "noreferrer", style: { color: muted, fontSize: 12 } }, "Anthropic's rule")));
+    }
+
     const inject = ["uiConversation", "uiWorkspace", "slots"];
     function apply(ctx) {
       let blocks = null;
@@ -475,6 +532,7 @@ window.__ModuleLoader__.load({
       ctx.uiConversation.events.register(novaNodeDefinition);
       // DSH's own Settings dialog gets one Nova page (the slot DSH's Models page uses)
       ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "nexus-model-registry", order: 11, label: () => "Model Registry" }, ModelRegistrySection));
+      ctx.slots.inject("settings.section", () => ctx.slots.register({ name: "settings.section", id: "nexus-subscriptions", order: 12, label: () => "Subscriptions" }, SubscriptionsSection));
       ctx.slots.inject("conversation.chat.node", () => ctx.slots.register({
         name: "conversation.chat.node",
         key: NODE_KIND,

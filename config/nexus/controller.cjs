@@ -509,6 +509,7 @@ function createControllerCore(options = {}) {
 
   const workerPrompts = new Set()
   let conversationAdapter = null
+  let subscriptions = null
   const service = {
     contractMajor: CONTROLLER_CONTRACT_MAJOR,
     build: CONTROLLER_BUILD,
@@ -595,6 +596,16 @@ function createControllerCore(options = {}) {
         isWorkerPromptAuthorized: (sessionId, requestId) => service.isWorkerPromptAuthorized(sessionId, requestId), log,
       })
       return conversationAdapter
+    },
+    /** The ChatGPT plan route (chatgpt-subscription.cjs). The @nexus/nova-chat host plugin supplies DSH's credential record and the pinned pi-ai functions. */
+    createSubscriptions(ports) {
+      subscriptions = require('./chatgpt-subscription.cjs').createChatGptSubscription({ stateDir: path.join(service.dataRoot, 'nexus', 'subscriptions'), log, ...ports })
+      return subscriptions
+    },
+    /** What Model Registry may offer for a provider whose sign-in Nexus manages, or null. Without the service that provider is not connected. */
+    async providerState(providerId) {
+      if (subscriptions) return subscriptions.providerState(providerId)
+      return providerId === require('./chatgpt-subscription.cjs').PROVIDER ? { connected: false, reason: 'the ChatGPT subscription service is not running on this host' } : null
     },
     /** The Nova model-settings service of an activated host (Settings, Model Registry), or null. */
     novaSettings() { return options.novaSettings || null },
