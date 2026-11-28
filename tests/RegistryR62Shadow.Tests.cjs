@@ -98,7 +98,11 @@ await check('R6.2 revoked connection fails closed with the exact auth code', asy
 });
 await check('R6.2 the removed aih-deepseek preset is refused by routing, never mapped to another one', async () => {
   const ws = tmpDir('r62-ws-deepseek-');
-  await assert.rejects(runRouteDryRun(['-Description', 'Fix null handling in workspace resolver', '-Workspace', ws, '-InstallRoot', repoRoot, '-Preset', 'aih-deepseek', '-DryRun'], 'deepseek'), /Unknown preset/);
+  // read PowerShell's whole answer: the shared helper clips it, and a long checkout path pushes the reason past the clip
+  const run = require('node:child_process').spawnSync('pwsh', ['-NoProfile', '-NoLogo', '-File', path.join(repoRoot, 'scripts', 'Route.ps1'), '-Description', 'Fix null handling in workspace resolver', '-Workspace', ws, '-InstallRoot', repoRoot, '-Preset', 'aih-deepseek', '-DryRun'], { cwd: repoRoot, env: cleanEnv(), encoding: 'utf8', timeout: 120000 });
+  assert.ifError(run.error); assert.notEqual(run.status, 0);
+  const said = (run.stdout + run.stderr).replace(/\x1b\[[0-9;]*m/g, '').replace(/\r?\n(?:\s*\|)?/g, ' ').replace(/\s+/g, ' ');
+  assert.match(said, /Unknown preset 'aih-deepseek'/);
 });
 await check('R6.2 real muse boundary decision reaches shadow parity in isolation', async () => {
   const root = tmpDir('r62-root-muse-');
