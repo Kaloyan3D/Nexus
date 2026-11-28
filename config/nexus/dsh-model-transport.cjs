@@ -10,6 +10,7 @@
  */
 
 const crypto = require('node:crypto')
+const { usageFromDsh } = require('./budget.cjs')
 
 /** DSH failure codes raised before anything leaves the process. */
 const NOT_SENT = new Set(['NO_ADAPTER', 'MISSING_CREDENTIAL', 'UNSUPPORTED_OPTION', 'UNSUPPORTED_REASONING_EFFORT', 'INVALID_MODEL_INFO', 'UNKNOWN_MODEL', 'INVALID_CONFIG', 'INVALID_REQUEST'])
@@ -19,9 +20,11 @@ const scrub = (value) => String(value === undefined || value === null ? '' : val
  * @param {object} options
  * @param {() => object} options.llm DSH's `llm` service
  * @param {number} [options.timeoutMs]
+ * @param {(entry: object) => void} [options.log] receives one usage record per request that reached the provider
  */
 function createDshModelTransport(options) {
   const defaultTimeout = options.timeoutMs || 120000
+  const log = options.log || (() => {})
   const stats = { requests: 0, failures: 0 }
   return {
     stats: () => ({ ...stats }),
@@ -32,6 +35,8 @@ function createDshModelTransport(options) {
       const aborted = signal ? AbortSignal.any([signal, timeout]) : timeout
       stats.requests += 1
       let text = ''; let usage = null; let finish = null
+      // one record per request that reached the stream, however it ended; token classes the provider did not report are null
+      const record = (ended) => { const t = usageFromDsh(usage); log({ event: 'nova-request-usage', kind: 'controller', provider: request.provider, model: request.model, finish: ended, usage: t ? { ...t.tokens.detail, output: t.tokens.output } : null }) }
       try {
         const stream = llm.stream({
           provider: request.provider, model: request.model,
@@ -49,24 +54,26 @@ function createDshModelTransport(options) {
         }
       } catch (error) {
         stats.failures += 1
+        if (!(error && NOT_SENT.has(error.code))) record('threw')
         if (error && NOT_SENT.has(error.code)) throw Object.assign(new Error(scrub(error.message)), { notSent: true, code: error.code })
         throw new Error(scrub(error && error.message))
       }
-      if (!finish) { stats.failures += 1; throw new Error('the DSH stream ended without a result') }
+      if (!finish) { stats.failures += 1; record('none'); throw new Error('the DSH stream ended without a result') }
       if (finish.kind === 'error' || finish.kind === 'aborted') {
         stats.failures += 1
         const failure = finish.failure || {}
         if (NOT_SENT.has(failure.code)) throw Object.assign(new Error(scrub(failure.message || failure.code)), { notSent: true, code: failure.code })
+        record(finish.kind)
         // a provider's HTTP error status is a definite answer; anything else may or may not have been processed, so it stays uncertain
         const status = Number(failure.status)
         if (finish.kind === 'error' && Number.isInteger(status) && status >= 400) return { ok: false, status, error: scrub(failure.code || failure.message || 'HTTP ' + status) }
         throw new Error(scrub(failure.message || finish.kind))
       }
-      const counted = usage && Number.isSafeInteger(usage.inputTokens) && Number.isSafeInteger(usage.outputTokens)
-      const input = counted ? usage.inputTokens + (usage.cacheReadTokens || 0) + (usage.cacheWriteTokens || 0) : 0
+      const reported = usageFromDsh(usage)
+      record(finish.kind)
       return {
         ok: true, text,
-        ...(counted ? { usage: { tokens: { input, output: usage.outputTokens, source: 'provider' }, cost: { source: 'unknown' } } } : {}),
+        ...(reported ? { usage: reported } : {}),
         finish: { status: finish.kind, reason: finish.kind === 'max-tokens' ? 'max_output_tokens' : null, truncated: finish.kind === 'max-tokens' },
         diagnostics: { status: finish.kind, textChars: text.length, reasoningTokens: usage && Number.isSafeInteger(usage.reasoningTokens) ? usage.reasoningTokens : null },
       }

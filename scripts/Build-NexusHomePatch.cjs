@@ -40,6 +40,11 @@ const path = require('node:path')
 const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
 
+const NOVA_OMITTED_ROWS = Object.freeze(['tool-jobs', 'tool-schedule', 'tool-skill', 'tool-goal', 'tool-ask-user', 'tool-web', 'present', 'tool-plugin-manager', 'tool-plugin-market'])
+// DSH's compaction asks for as many output tokens as its threshold headroom (65,536) unless told otherwise. Nova admits that request like any
+// other, so it must fit a worker's own output budget and the model's limit; the headroom, and so the compaction threshold, is unchanged.
+const NOVA_ROW_CONFIG = Object.freeze({ 'compaction-basic': Object.freeze({ maxTokens: 8192 }) })
+
 const PLANES = Object.freeze({
   'aih-engineering': {
     metadata: 'preset.yml',
@@ -66,6 +71,10 @@ const PLANES = Object.freeze({
     delegation: 'none',
     codexSubagent: false,
     engineering: false,
+    // Standard rows whose only effect on a worker would be tools Nova's gate always refuses (nova-simple.cjs toolVerdict): every request
+    // would pay for their schemas. The services they use (jobs, skills, goals) are provided elsewhere and stay.
+    omit: NOVA_OMITTED_ROWS,
+    rowConfig: NOVA_ROW_CONFIG,
     tail: [['aih-nova-worker', 'aih-nova-worker/Nova-WorkerPlane.cjs']],
   },
 })
@@ -156,13 +165,34 @@ function delegationItem(plane, configDir) {
   return joined
 }
 
+/**
+ * Give one row (top-level or inside a group) a `config:` the standard preset leaves unset. A row that is gone, or that DSH starts to
+ * configure itself, stops the composing: either way the setting needs a new look.
+ */
+function addRowConfig(lines, presetId, id, settings) {
+  const at = lines.findIndex((line) => line.trim() === '- id: ' + id)
+  if (at < 0) fail('configured-row-missing', presetId + ': ' + id)
+  const pad = ' '.repeat(lines[at].indexOf('-') + 2)
+  let end = at + 1
+  while (end < lines.length && lines[end].startsWith(pad)) {
+    if (lines[end].startsWith(pad + 'config:')) fail('configured-row-shape', presetId + ': ' + id + ' already has a config')
+    end += 1
+  }
+  lines.splice(end, 0, pad + 'config:', ...Object.entries(settings).map(([key, value]) => pad + '  ' + key + ': ' + value))
+}
+
 function presetRow(presetId, plane, items, metadata, closureRoot, configDir) {
   const out = []
+  const omitted = new Set(plane.omit || [])
+  // a row to leave out must exist: if DSH renames or regroups one, composing stops rather than silently offering its tools again
+  for (const id of omitted) if (!items.some((item) => item.id === id)) fail('omitted-row-missing', presetId + ': ' + id)
   for (const item of items) {
+    if (omitted.has(item.id)) continue
     if (item.id === 'persona') out.push(...personaItem(plane))
     else if (item.id === 'delegation') { if (plane.delegation === 'nexus') out.push(...delegationItem(plane, configDir)) }
     else out.push(...dedent(item, 10))
   }
+  for (const [id, settings] of Object.entries(plane.rowConfig || {})) addRowConfig(out, presetId, id, settings)
   // Relative plugin names do not start inside an in-memory preset tree (DSH 0.2.x
   // registry mounts have no file base and report "never started"), so closure
   // modules are addressed by absolute file URL.
@@ -233,7 +263,7 @@ function build(installRoot, options = {}) {
   return { output, planes: Object.keys(PLANES), defaultPreset, settingsPath }
 }
 
-module.exports = { build, standardPluginItems, PLANES, DEFAULT_PLANES, RETIRED_DEFAULTS, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
+module.exports = { build, standardPluginItems, NOVA_OMITTED_ROWS, NOVA_ROW_CONFIG, PLANES, DEFAULT_PLANES, RETIRED_DEFAULTS, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
 
 if (require.main === module) {
   try {

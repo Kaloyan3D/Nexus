@@ -36,6 +36,7 @@
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
+const B = require('./budget.cjs')
 const C = require('./contracts.cjs')
 
 const INTERNAL = { kind: 'internal' }
@@ -156,9 +157,10 @@ function createNovaSimple(options) {
   const shellOps = new Map()    // `${sessionId}:${callId}` -> { opId, taskId, attemptId, sessionId }
   const bindings = new Map()    // sessionId -> binding
   const byTask = new Map()      // taskId -> Set<sessionId> (one for Simple/Complex; one per worker identity for Parallel)
-  const open = new Map()        // `${sessionId}:${turn}:${step}` -> { permit, attempt }
+  const open = new Map()        // `${sessionId}:${turn}:${step}` or `${sessionId}:compaction:<id>` -> { permit, attempt }
+  const measuredPrompt = new Map()  // sessionId -> provider-measured input + output of its last answered step (sizes a compaction's reservation)
   const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
-  const metrics = { requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, auxiliaryRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
+  const metrics = { compactionsAdmitted: 0, requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, auxiliaryRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
 
   const ready = () => { const r = foundation.ensure(); if (!r.ok) throw new NovaSimpleError('HOST_NOT_READY', 'the Nova Foundation is not ready: ' + (r.message || r.code)); return r.data }
   const taskView = (parts, taskId) => parts.store.getTask(INTERNAL, taskId)
@@ -215,7 +217,7 @@ function createNovaSimple(options) {
   function unbindSession(sessionId) {
     const b = bindings.get(sessionId)
     if (!b) return
-    bindings.delete(sessionId)
+    bindings.delete(sessionId); measuredPrompt.delete(sessionId)
     const set = byTask.get(b.taskId); if (set) { set.delete(sessionId); if (set.size === 0) byTask.delete(b.taskId) }
     for (const key of [...open.keys()]) if (key.startsWith(sessionId + ':')) open.delete(key)
   }
@@ -226,6 +228,34 @@ function createNovaSimple(options) {
 
   const keyOf = (sessionId, turn, step) => sessionId + ':' + turn + ':' + step
 
+  const refuseRequest = (code, message, details) => { metrics.requestsRefused += 1; metrics.lastRefusal = { code, message: String(message).slice(0, 200), at: new Date().toISOString() }; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
+
+  /** The task must still be the one that bound the session, and executing, and the request must use the admitted provider and model. */
+  function requestableView(parts, binding, request) {
+    const view = taskView(parts, binding.taskId)
+    if (view.health !== 'ok') refuseRequest('TASK_UNHEALTHY', 'the task journal is ' + view.health)
+    if (view.currentAttemptId !== binding.attemptId) refuseRequest('STALE_ATTEMPT', 'the session belongs to a closed attempt')
+    if (view.state !== 'executing') refuseRequest('TASK_NOT_EXECUTING', 'the task is ' + view.state)
+    if (view.hold) refuseRequest('TASK_HELD', 'the task is held: ' + view.hold.reason)
+    if (request.provider !== binding.provider || request.model !== binding.model) refuseRequest('ROUTE_NOT_AUTHORIZED', 'the request route is not the route admitted for this agent', { route: request.provider + '/' + request.model })
+    return view
+  }
+
+  /** N02 admission and start of one model call. Throws (request never sent) unless both succeed. */
+  function admitCall(parts, binding, view, call) {
+    const decision = parts.admission.admit(INTERNAL, {
+      taskId: binding.taskId, attemptId: binding.attemptId, expectedRevision: view.revision,
+      idempotencyKey: call.idempotencyKey, logicalOp: call.logicalOp, attempt: call.attempt,
+      principalId: binding.principalId, agent: { agentId: binding.agentId, role: 'engineer' }, budgetId: binding.budgetId, operation: 'model-call',
+      provider: binding.provider, model: binding.model, workspaceId: binding.workspaceId, expected: call.expected,
+    })
+    if (decision.decision !== 'admitted') refuseRequest('ADMISSION_REFUSED', 'N02 refused the model request: ' + decision.decision + ':' + decision.reason, { decision: decision.decision, reason: decision.reason })
+    const started = parts.admission.begin(INTERNAL, decision.permit, { taskId: binding.taskId, agentId: binding.agentId })
+    if (!started.ok) { parts.admission.cancel(INTERNAL, decision.permit, 'begin-refused:' + started.code); refuseRequest('PERMIT_START_REFUSED', 'the permit could not be started: ' + started.code) }
+    return decision.permit
+  }
+  const digest = (text, chars) => crypto.createHash('sha256').update(text).digest('hex').slice(0, chars)
+
   /**
    * One model request, one N02 admission. Called with the FINAL route of the
    * request (after the Nova worker plane applied the authorized route and
@@ -235,31 +265,77 @@ function createNovaSimple(options) {
     const binding = bindings.get(request.sessionId)
     if (!binding) return null
     const parts = ready()
-    const view = taskView(parts, binding.taskId)
-    const refuse = (code, message, details) => { metrics.requestsRefused += 1; metrics.lastRefusal = { code, message: String(message).slice(0, 200), at: new Date().toISOString() }; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
-    if (view.health !== 'ok') refuse('TASK_UNHEALTHY', 'the task journal is ' + view.health)
-    if (view.currentAttemptId !== binding.attemptId) refuse('STALE_ATTEMPT', 'the session belongs to a closed attempt')
-    if (view.state !== 'executing') refuse('TASK_NOT_EXECUTING', 'the task is ' + view.state)
-    if (view.hold) refuse('TASK_HELD', 'the task is held: ' + view.hold.reason)
-    if (request.provider !== binding.provider || request.model !== binding.model) refuse('ROUTE_NOT_AUTHORIZED', 'the request route is not the route admitted for this agent', { route: request.provider + '/' + request.model })
-    if (binding.reasoningEffort && request.reasoningEffort !== binding.reasoningEffort) refuse('ROUTE_NOT_AUTHORIZED', 'the request reasoning effort is not the effort authorized for this agent', { reasoningEffort: String(request.reasoningEffort || 'provider-default') })
+    const view = requestableView(parts, binding, request)
+    if (binding.reasoningEffort && request.reasoningEffort !== binding.reasoningEffort) refuseRequest('ROUTE_NOT_AUTHORIZED', 'the request reasoning effort is not the effort authorized for this agent', { reasoningEffort: String(request.reasoningEffort || 'provider-default') })
     const key = keyOf(request.sessionId, request.turn, request.step)
-    if (open.has(key)) refuse('REQUEST_ALREADY_OPEN', 'a request for this step is still unsettled')
+    if (open.has(key)) refuseRequest('REQUEST_ALREADY_OPEN', 'a request for this step is still unsettled')
     const attemptNo = attempts.get(key) || 0
-    const decision = parts.admission.admit(INTERNAL, {
-      taskId: binding.taskId, attemptId: binding.attemptId, expectedRevision: view.revision,
-      idempotencyKey: 'ns-' + crypto.createHash('sha256').update(binding.sessionId + ':' + request.turn + ':' + request.step + ':' + attemptNo).digest('hex').slice(0, 40),
-      logicalOp: 'ns-step-' + crypto.createHash('sha256').update(binding.sessionId + ':' + request.turn + ':' + request.step).digest('hex').slice(0, 24), attempt: attemptNo,
-      principalId: binding.principalId, agent: { agentId: binding.agentId, role: 'engineer' }, budgetId: binding.budgetId, operation: 'model-call',
-      provider: binding.provider, model: binding.model, workspaceId: binding.workspaceId,
+    const permit = admitCall(parts, binding, view, {
+      idempotencyKey: 'ns-' + digest(binding.sessionId + ':' + request.turn + ':' + request.step + ':' + attemptNo, 40),
+      logicalOp: 'ns-step-' + digest(binding.sessionId + ':' + request.turn + ':' + request.step, 24), attempt: attemptNo,
       expected: { inputTokensUpperBound: inputBound, maxOutputTokens: Math.min(outputBound, request.maxOutputTokens || outputBound) },
     })
-    if (decision.decision !== 'admitted') refuse('ADMISSION_REFUSED', 'N02 refused the model request: ' + decision.decision + ':' + decision.reason, { decision: decision.decision, reason: decision.reason })
-    const started = parts.admission.begin(INTERNAL, decision.permit, { taskId: binding.taskId, agentId: binding.agentId })
-    if (!started.ok) { parts.admission.cancel(INTERNAL, decision.permit, 'begin-refused:' + started.code); refuse('PERMIT_START_REFUSED', 'the permit could not be started: ' + started.code) }
-    attempts.set(key, attemptNo + 1); open.set(key, { permit: decision.permit, attempt: attemptNo })
+    attempts.set(key, attemptNo + 1); open.set(key, { permit, attempt: attemptNo })
     metrics.requestsAdmitted += 1
-    return { permitId: decision.permit.permitId, attempt: attemptNo }
+    return { permitId: permit.permitId, attempt: attemptNo }
+  }
+
+  /**
+   * DSH's compaction summary is a model call of its own: it is admitted and settled like a step, against the same budget. Its prompt is the
+   * conversation it summarizes, so the reservation is sized from what the provider measured for the session's last step, or from the
+   * request's own size where that is larger. DSH chooses its effort and output cap; the route must still be the admitted one.
+   */
+  function admitCompaction(request) {
+    const binding = bindings.get(request.sessionId)
+    if (!binding) refuseRequest('SESSION_NOT_BOUND', 'a compaction request of a session Nova does not hold')
+    const parts = ready()
+    const view = requestableView(parts, binding, request)
+    const estimate = Math.ceil(Buffer.byteLength(JSON.stringify([request.system || '', request.messages || [], request.tools || []])) / 4)
+    const id = crypto.randomUUID()
+    const permit = admitCall(parts, binding, view, {
+      idempotencyKey: 'nc-' + digest(binding.sessionId + ':' + id, 40), logicalOp: 'ns-compact-' + digest(binding.sessionId + ':' + id, 24), attempt: 0,
+      expected: { inputTokensUpperBound: Math.max(estimate, measuredPrompt.get(request.sessionId) || 0) + 2048, maxOutputTokens: request.maxTokens || binding.maxOutputTokens || outputBound },
+    })
+    const key = request.sessionId + ':compaction:' + id
+    open.set(key, { permit, attempt: 0 })
+    metrics.compactionsAdmitted += 1
+    return { key, permit }
+  }
+
+  /** One line per model request of a worker session: the provider's own token classes (null: not reported), never zeros for unknown. */
+  function recordUsage(binding, entry) {
+    const t = entry.reported ? entry.reported.tokens : null
+    log({ event: 'nova-request-usage', kind: entry.kind, taskId: binding.taskId, agentId: binding.agentId, session: binding.sessionId.slice(-8), turn: entry.turn === undefined ? null : entry.turn, step: entry.step === undefined ? null : entry.step,
+      provider: binding.provider, model: entry.model || binding.model, finish: entry.finish, budgeted: entry.budgeted, usage: t ? { ...t.detail, output: t.output } : null })
+  }
+
+  /**
+   * A compaction or other auxiliary request as it streams: the compaction is admitted before anything is sent and settled by how the stream
+   * ends; an end that does not say whether the provider processed it settles uncertain (held), as for a step.
+   */
+  function metered(binding, request, next) {
+    const compaction = request.purpose === 'compaction'
+    return (async function* auxiliary() {
+      const admitted = compaction ? admitCompaction(request) : null
+      let usage = null; let finish = null; let sent = false
+      try {
+        for await (const chunk of await next()) {
+          sent = true
+          if (chunk && chunk.type === 'usage') usage = chunk.usage
+          if (chunk && chunk.type === 'finish') finish = chunk.reason
+          yield chunk
+        }
+      } finally {
+        const reported = B.usageFromDsh(usage)
+        const kind = finish ? finish.kind : 'none'
+        if (admitted && open.delete(admitted.key)) {
+          const parts = ready()
+          const code = String(finish && finish.failure && finish.failure.code || '').toUpperCase()
+          if (kind === 'stop' || kind === 'max-tokens') { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'completed', usage: reported }); metrics.settled += 1 } else if (kind === 'error' && DEFINITE_FAILURES.has(code)) { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'provider-error', error: code }); metrics.settled += 1 } else { parts.admission.settleUncertain(INTERNAL, admitted.permit, 'compaction-ended-without-result:' + (code || kind)); metrics.uncertain += 1 }
+        }
+        if (sent || admitted) recordUsage(binding, { kind: compaction ? 'compaction' : 'auxiliary:' + String(request.purpose).slice(0, 40), reported, finish: kind, budgeted: compaction })
+      }
+    })()
   }
 
   /** The assistant message of a step carries the provider's usage. */
@@ -267,13 +343,16 @@ function createNovaSimple(options) {
     const entry = open.get(keyOf(event.sessionId, event.turn, event.step))
     if (!entry) return { ok: false, code: 'no-open-request' }
     const parts = ready()
-    const usage = event.usage && Number.isSafeInteger(event.usage.inputTokens) && Number.isSafeInteger(event.usage.outputTokens)
-      ? { tokens: { input: event.usage.inputTokens, output: event.usage.outputTokens, source: 'provider' }, cost: { source: 'unknown' } } : undefined
+    // every input class the provider processed: DSH's inputTokens alone leaves cache reads and writes out
+    const usage = B.usageFromDsh(event.usage)
+    if (usage) measuredPrompt.set(event.sessionId, usage.tokens.input + usage.tokens.output)
     const settled = event.interrupted && !usage
       ? parts.admission.settleUncertain(INTERNAL, entry.permit, 'interrupted-without-usage')
       : parts.admission.settle(INTERNAL, entry.permit, { outcome: 'completed', usage, reportedModel: event.model })
     open.delete(keyOf(event.sessionId, event.turn, event.step))
     if (event.interrupted && !usage) metrics.uncertain += 1; else metrics.settled += 1
+    const binding = bindings.get(event.sessionId)
+    if (binding) recordUsage(binding, { kind: 'step', turn: event.turn, step: event.step, model: event.model, reported: usage, finish: event.interrupted ? 'interrupted' : 'message', budgeted: true })
     return settled
   }
 
@@ -291,6 +370,8 @@ function createNovaSimple(options) {
     // sanitized diagnostic (no long opaque tokens, bounded): never the request, never headers
     metrics.lastFailure = { code, message: String(event.failure && event.failure.message || '').replace(/sk-[A-Za-z0-9]{12,}|[A-Za-z0-9]{40,}/g, '<redacted>').slice(0, 200), at: new Date().toISOString() }
     open.delete(key)
+    const failed = bindings.get(event.sessionId)
+    if (failed) recordUsage(failed, { kind: 'step', turn: event.turn, step: event.step, reported: undefined, finish: 'error:' + code.slice(0, 40), budgeted: true })
     if (DEFINITE_FAILURES.has(code)) {
       parts.admission.settle(INTERNAL, entry.permit, { outcome: 'provider-error', error: code })
       metrics.settled += 1
@@ -392,13 +473,14 @@ function createNovaSimple(options) {
     // The worker plane (a preset scope) asks for the authorized target of a session; only the adapter that bound it answers.
     disposers.push(ctx.on(TARGET_EVENT, (sessionId, next) => targetOf(sessionId) || next(), { global: true, prepend: true }))
     // LAST CHECK, at the transport: what is about to leave for a provider must be the authorized target. A task request must match it exactly.
-    // DSH's own auxiliary calls of the session (session title, compaction: they carry a `purpose`) run no task step and are not admitted
-    // requests; DSH chooses their effort and output cap, but they may use ONLY the authorized provider and model, so neither a plugin's
-    // configured summarization/title route nor the host's default model can substitute another one.
+    // DSH's own auxiliary calls of the session (session title, compaction: they carry a `purpose`) run no task step. DSH chooses their effort
+    // and output cap, but they may use ONLY the authorized provider and model, so neither a plugin's configured summarization/title route nor
+    // the host's default model can substitute another one. A compaction is admitted and budgeted; every auxiliary request is recorded.
     disposers.push(ctx.on('llm/stream', (request, next) => {
-      const target = request && typeof request.sessionId === 'string' ? targetOf(request.sessionId) : null
-      if (target && request.purpose) assertAuxiliaryRoute(target, request)
-      else if (target) assertTransportTarget(target, request)
+      const sessionId = request && typeof request.sessionId === 'string' ? request.sessionId : null
+      const target = sessionId ? targetOf(sessionId) : null
+      if (target && request.purpose) { assertAuxiliaryRoute(target, request); return metered(bindings.get(sessionId), request, next) }
+      if (target) assertTransportTarget(target, request)
       return next()
     }, { global: true, prepend: true }))
     disposers.push(ctx.on('agent/request-error', async (payload, next) => {

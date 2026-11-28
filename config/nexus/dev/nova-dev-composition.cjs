@@ -165,7 +165,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
 
   // The classifier, orchestrator and reviewer calls go through DSH's own model service: whatever provider a route names, with DSH's endpoint and key.
   const transport = providerMode
-    ? (() => { const real = createDshModelTransport({ llm: () => service('llm'), timeoutMs: 120000 }); return { call: (request, signal) => (!realMode && /STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
+    ? (() => { const real = createDshModelTransport({ llm: () => service('llm'), timeoutMs: 120000, log }); return { call: (request, signal) => (!realMode && /STRATEGY CLASSIFIER/.test(String(request.input)) ? scriptedTransport.call(request) : real.call(request, signal)) } })()
     : scriptedTransport
 
   // THE Nova assignment configuration (Settings, Model Registry) and the two live sources it is checked against: DSH's catalog and Sentry's agent list.
@@ -300,7 +300,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // Real mode composes ALL THREE strategies behind the one router (the existing drivers, unchanged). Parallel workers run in isolated directories OUTSIDE the Controller's data root,
   // under the adapter's trusted isolated root; each directory is registered as its own DSH workspace when its session is created.
   const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
-  const simple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
+  const simple = createNovaSimple({ log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
   const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}) })
   const holdBridge = createSentryHoldBridge()

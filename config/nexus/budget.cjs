@@ -66,6 +66,26 @@ function checkCarveOut(parentLimits, siblingLimits, childLimits) {
   }
 }
 
+/**
+ * A usage record of DSH's model service as a Nova usage report. DSH's `inputTokens` is the UNCACHED input; cache reads and writes are
+ * separate, and all three were processed (and are billed or counted against an allowance) by the provider. `input` is their sum; `detail`
+ * keeps each class, with null where the provider reported none. Undefined when the input or output count is missing.
+ */
+function usageFromDsh(usage) {
+  if (!usage || !isCount(usage.inputTokens) || !isCount(usage.outputTokens)) return undefined
+  const optional = (v) => (isCount(v) ? v : null)
+  const detail = { uncachedInput: usage.inputTokens, cacheRead: optional(usage.cacheReadTokens), cacheWrite: optional(usage.cacheWriteTokens), reasoning: optional(usage.reasoningTokens) }
+  return { tokens: { input: detail.uncachedInput + (detail.cacheRead || 0) + (detail.cacheWrite || 0), output: usage.outputTokens, source: 'provider', detail }, cost: { source: 'unknown' } }
+}
+
+/** The classes of a provider token report: each a count or null, and together the reported input; otherwise they are not kept. */
+function checkedDetail(detail, input, issues) {
+  const keys = ['uncachedInput', 'cacheRead', 'cacheWrite', 'reasoning']
+  const ok = detail && typeof detail === 'object' && keys.every((k) => detail[k] === null || isCount(detail[k])) && isCount(detail.uncachedInput) && detail.uncachedInput + (detail.cacheRead || 0) + (detail.cacheWrite || 0) === input
+  if (!ok) { issues.push('tokens-detail-inconsistent'); return null }
+  return Object.fromEntries(keys.map((k) => [k, detail[k]]))
+}
+
 /** Normalize a provider usage report; anything inconsistent degrades to unknown with an issue code. */
 function normalizeUsage(usage, bounds = {}) {
   const issues = []
@@ -79,7 +99,11 @@ function normalizeUsage(usage, bounds = {}) {
       if (![input, output].every(isCount) || (total !== null && !isCount(total))) issues.push('tokens-invalid')
       else if (total !== null && total !== input + output) issues.push('tokens-inconsistent-total')
       else if (bounds.maxTotalTokens !== undefined && input + output > bounds.maxTotalTokens) issues.push('tokens-exceed-model-limits')
-      else Object.assign(result.tokens, { input, output, total: input + output, source: 'provider' })
+      else {
+        Object.assign(result.tokens, { input, output, total: input + output, source: 'provider' })
+        const detail = t.detail === undefined ? null : checkedDetail(t.detail, input, issues)
+        if (detail) result.tokens.detail = detail
+      }
     } else if (t.source === 'estimate') {
       if ([t.input, t.output].every(isCount)) Object.assign(result.tokens, { input: t.input, output: t.output, total: t.input + t.output, source: 'estimate' })
       else issues.push('tokens-invalid')
@@ -214,5 +238,5 @@ function chain(state, budgetId) {
 
 module.exports = {
   DIMENSIONS, CARVED, SHARED, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
-  validateLimits, checkCarveOut, normalizeUsage, chargeOf, project, chain, isCount,
+  validateLimits, checkCarveOut, normalizeUsage, usageFromDsh, chargeOf, project, chain, isCount,
 }

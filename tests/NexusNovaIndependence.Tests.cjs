@@ -105,10 +105,17 @@ async function main() {
     assert.equal(await bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm' }, () => 'sent'), 'sent')
     await assert.rejects(bareCtx.waterfall('llm/stream', { sessionId: 'bare-1', provider: 'p', model: 'm', reasoningEffort: 'xhigh' }, () => 'sent'), /ROUTE_NOT_AUTHORIZED/)
     // DSH's auxiliary calls choose their own effort and cap, but only ever on the authorized provider and model
+    // an auxiliary reply is metered as it streams, so the transport stand-in is a stream here
+    let dispatched = 0
+    const auxiliary = async (request) => { const chunks = []; for await (const chunk of await ctx.waterfall('llm/stream', request, () => { dispatched += 1; return (async function* () { yield 'sent' })() })) chunks.push(chunk); return chunks }
     for (const purpose of ['session-title', 'compaction']) {
-      assert.equal(await send({ ...exact, purpose, reasoningEffort: 'minimal', maxTokens: 4096 }), 'sent', purpose + ' on the worker route')
-      for (const wrong of [{ provider: 'q' }, { model: 'other' }]) await assert.rejects(send({ ...exact, purpose, ...wrong }), /ROUTE_NOT_AUTHORIZED/, purpose + ' ' + JSON.stringify(wrong))
+      for (const wrong of [{ provider: 'q' }, { model: 'other' }]) await assert.rejects(auxiliary({ ...exact, purpose, ...wrong }), /ROUTE_NOT_AUTHORIZED/, purpose + ' ' + JSON.stringify(wrong))
     }
+    assert.equal(dispatched, 0)
+    assert.deepEqual(await auxiliary({ ...exact, purpose: 'session-title', reasoningEffort: 'minimal', maxTokens: 4096 }), ['sent'], 'a title on the worker route')
+    // a compaction is an admitted model call: the right route is not enough, and N02 has no eligible model 'm' here, so nothing is sent
+    await assert.rejects(auxiliary({ ...exact, purpose: 'compaction', reasoningEffort: 'minimal', maxTokens: 4096 }), (e) => e.code === 'ADMISSION_REFUSED' && /model-unknown/.test(e.message))
+    assert.equal(dispatched, 1)
     assert.equal(await send({ ...exact, sessionId: 'someone-else', model: 'other' }), 'sent', 'other sessions are untouched')
     pass('the adapter is the only source of a bound session\'s target: recorded durably before the session, admission refuses another effort before provider contact, and the transport check refuses any other provider, model or effort')
   }

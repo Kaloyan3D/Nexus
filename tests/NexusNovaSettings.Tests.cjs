@@ -127,7 +127,7 @@ async function main() {
   const streamOf = (chunks, thrown) => ({ stream: (o) => { sent.push(o); return (async function* () { if (thrown) throw thrown; for (const c of chunks) yield c })() } })
   const call = (llm, extra) => createDshModelTransport({ llm: () => llm }).call({ provider: 'p', model: 'm', input: 'hello', maxOutputTokens: 77, sessionId: 'plan-1', ...extra })
   const good = await call(streamOf([{ type: 'text-delta', text: '{"a":' }, { type: 'text-delta', text: '1}' }, { type: 'usage', usage: { inputTokens: 3, cacheReadTokens: 2, outputTokens: 4 } }, { type: 'finish', reason: { kind: 'stop' } }]), { reasoningEffort: 'low' })
-  assert.equal(good.text, '{"a":1}'); assert.deepEqual(good.usage.tokens, { input: 5, output: 4, source: 'provider' })
+  assert.equal(good.text, '{"a":1}'); assert.deepEqual(good.usage.tokens, { input: 5, output: 4, source: 'provider', detail: { uncachedInput: 3, cacheRead: 2, cacheWrite: null, reasoning: null } })
   assert.deepEqual([sent[0].provider, sent[0].model, sent[0].reasoningEffort, sent[0].maxTokens, sent[0].messages.length], ['p', 'm', 'low', 77, 1])
   assert.match(sent[0].sessionId, /^nova_ctl_[0-9a-f]{24}$/); assert.equal(sent[0].tools, undefined)
   await assert.rejects(call(streamOf([], Object.assign(new Error('no key'), { code: 'MISSING_CREDENTIAL' }))), (e) => e.notSent === true)
