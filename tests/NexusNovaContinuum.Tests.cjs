@@ -213,6 +213,10 @@ async function main() {
     assert.ok(kept2.text.includes('- The public API must not move.')); assert.equal(kept2.parts.objective, false); assert.equal(kept2.parts.guidance, false)
     assert.equal(R.afterCompaction({ index: P.createIndex(), view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null }), null, 'nothing to say, nothing added')
     assert.equal(build({ protect: false, withCheckpoint: false }), null)
+    // execution memory that has not moved is not repeated
+    const noted = P.createIndex(); noted.todo = [{ content: 'x', status: 'pending' }]
+    const once = R.afterCompaction({ index: noted, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null })
+    assert.match(once.text, /## Already done/); assert.equal(R.afterCompaction({ index: noted, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 2, previousCheckpoint: once.checkpoint }), null)
     pass('only the constraint sentences that left context come back, verbatim and bounded; untrusted evidence never becomes one; superseded guidance stays out')
   }
 
