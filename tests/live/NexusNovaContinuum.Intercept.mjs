@@ -48,7 +48,7 @@ const observation = {
   providerRequests: requests.length, refusedRequests: requests.filter((r) => r.refused).length, byRole: requests.reduce((t, r) => ({ ...t, [r.role]: (t[r.role] || 0) + 1 }), {}),
   workerSessions: [...new Set(workers.map((r) => r.key))], workerRequests: workers.length, workerRequestsAfterACompaction: after.length,
   recallOfferedInEveryWorkerRequest: workers.every((r) => r.recallOffered), recallOfferedInAny: workers.some((r) => r.recallOffered),
-  constraintVerbatimAfterCompaction: after.filter((r) => r.constraintVerbatim).length, maxControllerRecordsInOneRequest: Math.max(0, ...workers.map((r) => r.controllerRecords)),
+  constraintVerbatimAfterCompaction: after.filter((r) => r.constraintVerbatim).length, continuationStatedAfterCompaction: after.filter((r) => r.continuationStated).length, filesListedAsReadAfterCompaction: after.filter((r) => r.filesListedAsRead).length, recordClaimsPriorityAnywhere: workers.some((r) => r.recordClaimsPriority), largestRecordChars: Math.max(0, ...workers.map((r) => r.recordChars || 0)), briefRecalledExactly: workers.some((r) => r.briefRecalled), maxControllerRecordsInOneRequest: Math.max(0, ...workers.map((r) => r.controllerRecords)),
   recalledPages: [...new Set(workers.map((r) => r.recalledPage).filter(Boolean))], exactRecallOnWire: workers.some((r) => r.recallExact), editDeniedOnWire: workers.some((r) => r.editDenied),
   recoveredEvidenceOnWire: workers.some((r) => r.evidenceMessages > 0), guidanceArrived: workers.some((r) => r.guidanceArrived), toolProtocolIntactInEveryRequest: workers.every((r) => r.toolProtocolIntact),
   largestWorkerRequestChars: Math.max(0, ...workers.map((r) => r.bodyChars)),

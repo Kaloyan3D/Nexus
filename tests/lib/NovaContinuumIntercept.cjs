@@ -5,7 +5,8 @@
  * every provider request is answered here, in the wire format it was sent in (OpenAI Responses or Chat Completions), from the SERIALIZED
  * request DSH's own adapter produced.
  * Nothing is forwarded. NOVA_INTERCEPT_LOG gets one line of FLAGS per request (never prompt text). The scripted worker reads large files until
- * DSH compacts, runs a failing check, recalls what the Controller record names, tries an edit from memory, reads, and edits again.
+ * DSH compacts, runs a failing check, finds a lost output with recall and recalls it and its brief, tries an edit from memory,
+ * reads, and edits again.
  */
 
 const fs = require('node:fs')
@@ -89,7 +90,8 @@ function decide(body) {
   const recordText = controllerRecord.map((m) => textOf(m.content)).join('\n')
   const flags = {
     key, step: state.step, messages: messages.length, bodyChars: JSON.stringify(body).length, recallOffered: tools.includes('recall'), controllerRecords: controllerRecord.length,
-    constraintVerbatim: user.includes(OBJECTIVE_LINE), summaryPresent: /The worker was looking at files\./.test(all), prunedMarker: /tool result middle pruned/.test(all),
+    constraintVerbatim: user.includes(OBJECTIVE_LINE), continuationStated: /You are CONTINUING work that is already under way/.test(recordText), filesListedAsRead: /\nAlready read, file (unchanged|CHANGED)[^\n]*|\nRead earlier, file CHANGED[^\n]*/.test(recordText),
+    recordClaimsPriority: /what follows is correct|Where it differs/.test(recordText), recordChars: recordText.length, briefRecalled: outputs.some((o) => /^\[continuum brief ·/.test(o) && o.includes(OBJECTIVE_LINE)), summaryPresent: /The worker was looking at files\./.test(all), prunedMarker: /tool result middle pruned/.test(all),
     evidenceMessages: messages.filter((m) => m.role === 'user' && textOf(m.content).startsWith('[continuum recovered evidence')).length,
     editDenied: outputs.some((o) => /continuum-current-read-required/.test(o)), recallExact: outputs.some((o) => /^\[continuum p\d+ · exact/.test(o) && /billing_value_150 =/.test(o)), guidanceArrived: /GUIDANCE-C3/.test(user),
     toolProtocolIntact: (() => { const open = []; for (const m of messages) { if (m.role === 'tool') { if (open.shift() !== m.tool_call_id) return false; continue } if (open.length) return false; for (const c of m.tool_calls || []) open.push(c.id) } return open.length === 0 })(),
@@ -102,7 +104,8 @@ function decide(body) {
     () => ({ tools: [{ name: 'working_directory', args: {} }] }),
     () => ({ tools: ['src/auth.js', 'src/billing.js', 'src/search.js'].map((f) => ({ name: 'read', args: { file_path: at(f) } })) }),
     () => ({ tools: [{ name: 'bash', args: { command: 'node test/check.js', description: 'run the project check' } }] }),
-    () => { const page = /(p\d+) read [^;\n]*billing\.js/.exec(recordText); state.recalled = page ? page[1] : null; return page && tools.includes('recall') ? { tools: [{ name: 'recall', args: { page: page[1] } }] } : { tools: [{ name: 'working_directory', args: {} }] } },
+    () => (tools.includes('recall') ? { tools: [{ name: 'recall', args: { pattern: 'billing_value_150 =' } }] } : { tools: [{ name: 'working_directory', args: {} }] }),
+    () => { const page = outputs.map((o) => /^\[continuum search\][^\n]*\n(p\d+) read [^\n]*billing\.js/.exec(o)).find(Boolean); state.recalled = page ? page[1] : null; return page ? { tools: [{ name: 'recall', args: { page: page[1] } }, { name: 'recall', args: { page: 'brief' } }] } : { tools: [{ name: 'working_directory', args: {} }] } },
     () => ({ tools: [{ name: 'edit', args: { file_path: at('src/search.js'), old_string: 'search_value_7 =', new_string: 'search_value_7b =' } }] }),
     () => ({ tools: [{ name: 'read', args: { file_path: at('src/search.js'), offset: 1, limit: 12 } }] }),
     () => ({ tools: [{ name: 'write', args: { file_path: at(node && node[1] === 'extra' ? 'note.js' : 'add.js'), content: node && node[1] === 'extra' ? "exports.note = 'done'\n" : 'exports.add = (a, b) => a + b\n' } }] }),
