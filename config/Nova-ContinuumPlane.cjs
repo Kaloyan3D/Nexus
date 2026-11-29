@@ -22,11 +22,11 @@ function apply(ctx, config = {}) {
   const defineTool = config.defineTool || dshRequire()('@deepseek-ai/dsh-tools').defineTool
   ctx.tools.register(defineTool({
     name: 'recall',
-    description: 'Return the exact earlier output of one of your own tool calls, by the page id shown in a Nexus Controller record (such as p42). Use it for output that left your context. It says whether it still matches the current files; read a file again before changing it.',
+    description: 'Return the exact earlier output of one of your own tool calls that left your context. Give the page id (such as p42, listed in a Nexus Controller record), or give only "pattern" to find which earlier outputs contain that exact text. It says whether the output still matches the current files; read a file again before changing it.',
     parameters: {
-      page: { type: 'string', required: true, description: 'page id such as p42' },
+      page: { type: 'string', description: 'page id such as p42; omit to search with "pattern"' },
       lines: { type: 'string', description: 'optional: only these lines, "N" or "N-M" (file line numbers for a read)' },
-      pattern: { type: 'string', description: 'optional: only lines containing this exact text, with two lines around each' },
+      pattern: { type: 'string', description: 'with a page: only lines containing this exact text, with two lines around each; without a page: find pages containing it' },
     },
     output: { schema: { type: 'string' }, render: (args, value) => [{ type: 'text', text: value }] },
     execute: async (args, exec) => {

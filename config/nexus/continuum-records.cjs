@@ -63,7 +63,7 @@ function checkpoint({ index, view, absent }) {
   const gone = [...index.pages.values()].filter((p) => absent(p) && p.kind !== 'mutate' && p.kind !== 'recall' && p.chars > 200)
   const value = (p) => (p.status === 'failed' ? 3 : p.kind === 'command' && !p.views ? 2 : sessionFreshness(index, p) !== 'current' ? 1 : 0)
   const refs = gone.sort((a, b) => value(b) - value(a) || b.seq - a.seq).slice(0, LIMITS.evidenceRefs).sort((a, b) => a.seq - b.seq)
-  if (refs.length) lines.push('Earlier output no longer in context, exact original through recall (' + refs.length + ' of ' + gone.length + '): ' + refs.map((p) => p.id + ' ' + p.tool + ' ' + named(p, 50) + (p.status === 'failed' ? ' [failed]' : '') + (sessionFreshness(index, p) === 'superseded' ? ' [historical]' : '')).join('; '))
+  if (refs.length) lines.push('Earlier output no longer in context, exact original through recall (' + refs.length + ' of ' + gone.length + '; recall with only a pattern finds the others): ' + refs.map((p) => p.id + ' ' + p.tool + ' ' + named(p, 50) + (p.status === 'failed' ? ' [failed]' : '') + (sessionFreshness(index, p) === 'superseded' ? ' [historical]' : '')).join('; '))
   let text = lines.join('\n')
   if (text.length > LIMITS.checkpointChars) text = text.slice(0, LIMITS.checkpointChars - 1) + '…'
   return text

@@ -23,7 +23,7 @@ const PROTECT_EVENT = 'nova/continuum-protect'
 const DEFAULTS = Object.freeze({
   protect: true, checkpoint: true, toolRecovery: true, controllerRecovery: true, editGuard: 'enforce',
   recoveryTokensPerStep: 2500, recoveriesPerStep: 2, windowLines: 30,
-  recallMaxChars: 24000, patternMatches: 60,
+  recallMaxChars: 24000, patternMatches: 60, findMatches: 8,
   protectRecallSteps: 2, protectRecallChars: 32000,
   anchorsPerRecord: 150, maxHashedBytes: 8 * 1024 * 1024,
 })
@@ -63,7 +63,7 @@ function createNovaContinuum(options = {}) {
   const records = options.records || { view: () => null, anchor: () => {} }
   const log = typeof options.log === 'function' ? options.log : () => {}
   const sessions = new Map()   // sessionId -> state; only sessions the adapter bound
-  const metrics = { compactionsSeen: 0, records: 0, recordTokens: 0, instructionsRestated: 0, checkpoints: 0, anchored: 0, anchorFailures: 0, recalls: 0, recallTokens: 0, recallRefused: 0, integrityFailures: 0, recovered: 0, recoveredTokens: 0, recoveryWithheld: 0, editsDenied: 0, editsWouldDeny: 0, prunerProtected: 0, errors: 0 }
+  const metrics = { compactionsSeen: 0, records: 0, recordTokens: 0, instructionsRestated: 0, checkpoints: 0, anchored: 0, anchorFailures: 0, searches: 0, recalls: 0, recallTokens: 0, recallRefused: 0, integrityFailures: 0, recovered: 0, recoveredTokens: 0, recoveryWithheld: 0, editsDenied: 0, editsWouldDeny: 0, prunerProtected: 0, errors: 0 }
 
   function bind(binding) {
     if (!binding || typeof binding.sessionId !== 'string' || typeof binding.workspaceRoot !== 'string') throw new Error('continuum: a binding needs a session id and a workspace root')
@@ -174,10 +174,33 @@ function createNovaContinuum(options = {}) {
     return { text, selection: null }
   }
 
+  /** Finding: which of this session's out-of-context pages contain an exact text. Ids and one line each; the content is a second call. */
+  function find(state, session, pattern) {
+    const absent = P.absentFrom(state.index, surfaceOf(session))
+    const hits = []; let total = 0
+    for (const page of [...state.index.pages.values()].sort((a, b) => b.seq - a.seq)) {
+      if (page.kind === 'recall' || !absent(page)) continue
+      const checked = verified(state, session, page)
+      if (!checked.ok) continue
+      const line = checked.text.split('\n').find((l) => l.includes(pattern))
+      if (line === undefined) continue
+      total += 1
+      if (hits.length < config.findMatches) hits.push(page.id + ' ' + page.tool + ' ' + String(page.file || page.command || page.files[0] || '').slice(-80) + (page.status === 'failed' ? ' [failed]' : '') + '\n    ' + line.trim().slice(0, 160))
+    }
+    const out = total ? '[continuum search] ' + total + ' earlier output(s) no longer in context contain ' + JSON.stringify(pattern) + ', newest first. Recall one by its page id.\n' + hits.join('\n') : '[continuum search] no earlier output that left context contains ' + JSON.stringify(pattern) + '.'
+    metrics.searches += 1; metrics.recallTokens += P.tokensOf(out.length); state.overhead.recalls += 1; state.overhead.recallTokens += P.tokensOf(out.length)
+    return out
+  }
+
   function recall(session, args = {}) {
     const state = stateFor(session)
     if (!state) { metrics.recallRefused += 1; return 'recall is not available in this session' }
     sync(state, session)
+    if (args.page === undefined || args.page === null || args.page === '') {
+      const pattern = String(args.pattern || '').slice(0, 200)
+      if (pattern.length < 4) { metrics.recallRefused += 1; return 'recall needs a page id, or a "pattern" of at least 4 characters to search for' }
+      return find(state, session, pattern)
+    }
     const page = P.pageById(state.index, args.page)
     if (!page) { metrics.recallRefused += 1; return 'No page ' + String(args.page).slice(0, 20) + ' in this session. Only this session’s own earlier output can be recalled.' }
     const checked = verified(state, session, page)

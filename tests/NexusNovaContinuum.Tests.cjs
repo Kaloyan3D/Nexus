@@ -208,7 +208,7 @@ async function main() {
     assert.ok(!/## [^\n]*guidance[^\n]*\nORCHESTRATOR GUIDANCE:\nNEWEST/.test(text), 'guidance still in context is not repeated')
     assert.match(text, /## Unresolved failure[\s\S]*\$ npm test[\s\S]*src\/auth\.js:41/)
     assert.match(text, /## Checkpoint[\s\S]*Phase: task executing, attempt 1 of 1\./); assert.match(text, /Commands the Controller observed in this attempt: 0 finished, 1 failed or timed out\.|Commands the Controller observed in this attempt: 1 finished/)
-    assert.match(text, /exact original through recall \(\d+ of \d+\): .*p\d+ read /)
+    assert.match(text, /exact original through recall \(\d+ of \d+; recall with only a pattern finds the others\): .*p\d+ read /)
     assert.ok(text.length < BRIEF.length + 4200, 'the record is compact: ' + text.length)
     assert.equal(added[0].source.kind, P.SOURCE_KIND); assert.equal(added[0].role, 'user', 'restated with a user message’s authority, never as a system prompt')
     // it is not injected again while it is still there
@@ -219,7 +219,14 @@ async function main() {
     // exact recall through the preset tool, with selections and freshness
     const page = /(p\d+) read [^;]*auth\.js/.exec(text) || /(p\d+) read/.exec(text)
     const authPage = [...text.matchAll(/(p\d+) read ([^;\n]+)/g)].find((m) => /auth\.js/.test(m[2]))[1]
+    // finding a page the record does not list: ids and one line each, from this session only, only what left context
+    const found = w.continuum.recall(w.session, { pattern: 'auth_value_77 =' })
+    assert.match(found, new RegExp('^\\[continuum search\\] 1 earlier output\\(s\\) no longer in context contain .*\\n' + authPage + ' read .*auth\\.js\\n +77: const auth_value_77 ='))
+    assert.ok(found.length < 400, 'a search returns places, not contents')
+    assert.match(w.continuum.recall(w.session, { pattern: 'no-such-text-anywhere' }), /no earlier output that left context contains/)
+    assert.match(w.continuum.recall(w.session, { pattern: 'ab' }), /needs a page id, or a "pattern" of at least 4/)
     await w.turn('recall it', call('q1', 'recall', { page: authPage }), { say: 'got' })
+    assert.match(w.continuum.recall(w.session, { pattern: 'auth_value_77 =' }), /no earlier output that left context contains/, 'what is in context again (through the recall) is not offered')
     const whole = w.results('q1')
     assert.ok(whole.endsWith(readEnvelope(w.file('auth'))), 'the exact original'); assert.match(whole.split('\n')[0], /CURRENT: the file is unchanged since this was read/)
     fs.writeFileSync(w.file('auth'), fs.readFileSync(w.file('auth'), 'utf8').replace('auth_value_41 =', 'auth_value_41_changed ='))
