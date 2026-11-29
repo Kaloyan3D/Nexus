@@ -284,13 +284,15 @@ async function main() {
     await w.compact()
     await w.turn('overwrite', { calls: [{ id: 'w1', name: 'write', args: { file_path: w.file('search'), content: 'x' } }, { id: 'w2', name: 'write', args: { file_path: path.join(w.workspaceRoot, 'src', 'new.js'), content: 'new file' } }] }, { say: 'ok' })
     assert.match(w.results('w1'), /continuum-current-read-required/); assert.match(w.results('w2'), /has been written/, 'a file never seen is left to DSH')
+    await w.turn('window then overwrite', read('g0', w.file('search'), { offset: '1', limit: '5' }), call('w0', 'write', { file_path: w.file('search'), content: 'x' }), { say: 'no' })
+    assert.match(w.results('w0'), /continuum-current-read-required/, 'a window does not license overwriting the whole file')
     await w.turn('whole read then overwrite', read('g', w.file('search')), call('w3', 'write', { file_path: w.file('search'), content: 'rewritten' }), { say: 'ok' })
     assert.match(w.results('w3'), /has been written/)
     await w.turn('read billing', read('h', w.file('billing')), { say: 'ok' })
     fs.writeFileSync(w.file('billing'), source('billing_v3'))
     await w.turn('stale after an outside change', call('e4', 'edit', { file_path: w.file('billing'), old_string: 'billing_v3_value_7 =', new_string: 'y =' }), { say: 'no' })
     assert.match(w.results('e4'), /continuum-current-read-required: (this file has changed since you last saw it|your earlier view)/)
-    assert.equal(w.continuum.metrics().editsDenied, 2)
+    assert.equal(w.continuum.metrics().editsDenied, 3)
     pass('a change to a file whose view left context or no longer matches the disk waits for a current read of the part being changed; new files and current views are untouched')
   })
 
@@ -324,7 +326,10 @@ async function main() {
     await w.turn(BRIEF, read('a', w.file('auth')), read('b', w.file('billing')), { say: 'read' }); await w.compact()
     const realView = w.records.view; w.records.view = () => { throw new Error('journal offline') }
     const [sent] = await w.turn('go', { say: 'ok' }); w.records.view = realView
-    assert.ok(sent.length > 0)
+    const [record] = records(sent)
+    assert.ok(record && textOf(record).includes(BRIEF), 'the instructions the session itself holds are still restated')
+    assert.ok(!/Phase: |Recorded |Verification: /.test(textOf(record)), 'no journal statement is made without the journal')
+    assert.equal(w.continuum.metrics().errors, 0)
     pass('if the journal cannot be read, the run continues; nothing is invented')
   })
 
