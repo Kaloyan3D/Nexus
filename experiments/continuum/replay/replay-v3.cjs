@@ -7,8 +7,8 @@
  *
  *   A  native DSH after Phase 0 (DSH defaults: the route's 1,048,576-token window, so no compaction on these sessions)
  *   B  native DSH with tuned compaction
- *   C  B + Continuum explicit recall only
- *   D  B + the full hybrid (Controller record and checkpoint after compaction, B and C recovery, edit guard in observe mode)
+ *   C  B + Continuum explicit recall and pruner protection only (the recall-only mode)
+ *   D  B + the full hybrid (continuation record after compaction, B and C recovery, edit guard in observe mode)
  *   D-records  D without automatic B/C recovery
  *   E  B + DSH's own recovery tools (session_event_search, session_event_read), single session
  *
@@ -21,6 +21,7 @@ const os = require('node:os')
 const path = require('node:path')
 const H = require('../harness.cjs')
 const P = require('../../../config/nexus/continuum-pages.cjs')
+const R = require('../../../config/nexus/continuum-records.cjs')
 const { createNovaContinuum } = require('../../../config/nexus/nova-continuum.cjs')
 const plane = require('../../../config/Nova-ContinuumPlane.cjs')
 const prunerGuard = require('../../../config/Nova-ContinuumPrunerGuard.cjs')
@@ -134,6 +135,9 @@ async function replaySegment(segment, armName, threshold, recovery, totals) {
         const users = messages.filter((m) => m.role === 'user').map(contentOf)
         const holds = (i) => i && users.some((t) => t.includes(i.text))
         if (holds(index.instructions[0])) totals.briefRetained += 1
+        // the sentences of the first instruction that the V3.1 wording rule calls constraints: how many are still before the model. The
+        // rule is Continuum's own, so for arm D this shows that restoring works, not that the rule picks the right sentences.
+        for (const unit of index.instructions[0] ? R.constraintsIn(index.instructions[0].text).units : []) { totals.constraintChecks += 1; if (users.some((t) => t.includes(unit))) totals.constraintsHeld += 1 }
         if (holds(index.instructions[index.instructions.length - 1])) totals.currentGuidanceRetained += 1
       }
       if (!counted.has(next)) {
@@ -215,7 +219,7 @@ async function replaySegment(segment, armName, threshold, recovery, totals) {
     }
     if (continuum) {
       const m = continuum.metrics()
-      for (const key of ['records', 'recordTokens', 'instructionsRestated', 'checkpoints', 'anchored', 'recovered', 'recoveredTokens', 'recoveryWithheld', 'recalls', 'recallTokens', 'integrityFailures', 'editsWouldDeny', 'errors']) totals['continuum_' + key] = (totals['continuum_' + key] || 0) + m[key]
+      for (const key of ['records', 'recordTokens', 'constraintsRestored', 'checkpoints', 'anchored', 'recovered', 'recoveredTokens', 'recoveryWithheld', 'recalls', 'recallTokens', 'integrityFailures', 'editsWouldDeny', 'errors']) totals['continuum_' + key] = (totals['continuum_' + key] || 0) + m[key]
       for (const r of recovered) { totals.recoveriesJudged += 1; const page = P.pageById(index, r.page); if (page && segment.deps.slice(r.at, r.at + USEFUL_WITHIN).some((d) => d[page.callId])) totals.recoveriesUsed += 1 }
     }
     totals.briefChars = index.instructions[0] ? index.instructions[0].text.length : 0
@@ -227,7 +231,7 @@ async function main() {
   const dir = option('segments'); const armName = option('arm'); const threshold = Number(option('threshold', 50000)); const recovery = option('recovery', 'silent'); const out = option('out')
   if (!dir || !ARMS[armName] || !out) throw new Error('usage: --segments <dir> --arm ' + Object.keys(ARMS).join('|') + ' --threshold N --recovery silent|oracle --out <file>')
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().slice(0, Number(option('limit', Infinity)))
-  const fresh = () => Object.fromEntries(['segments', 'requests', 'logical', 'cached', 'output', 'largestRequest', 'compactions', 'dependencySteps', 'dependencies', 'missed', 'missedReproducible', 'missedNotReproducible', 'recoveryRequests', 'recoveryCalls', 'recoveryInputTokens', 'searches', 'searchHits', 'briefChars', 'recoveredExact', 'notRecovered', 'requestsAfterCompaction', 'briefRetained', 'currentGuidanceRetained', 'results', 'resultsPreserved', 'recallSampled', 'recallSampledExact', 'recoveriesJudged', 'recoveriesUsed', 'edits'].map((k) => [k, 0]))
+  const fresh = () => Object.fromEntries(['segments', 'requests', 'logical', 'cached', 'output', 'largestRequest', 'compactions', 'dependencySteps', 'dependencies', 'missed', 'missedReproducible', 'missedNotReproducible', 'recoveryRequests', 'recoveryCalls', 'recoveryInputTokens', 'searches', 'searchHits', 'briefChars', 'recoveredExact', 'notRecovered', 'requestsAfterCompaction', 'briefRetained', 'constraintChecks', 'constraintsHeld', 'currentGuidanceRetained', 'results', 'resultsPreserved', 'recallSampled', 'recallSampledExact', 'recoveriesJudged', 'recoveriesUsed', 'edits'].map((k) => [k, 0]))
   const per = []; const failures = []; const started = Date.now()
   for (const file of files) {
     const segment = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'))
