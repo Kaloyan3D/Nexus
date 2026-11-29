@@ -1,0 +1,42 @@
+frozen state verified
+20:12:31 run audit-table / native / v31-gate (simple)
+20:14:54   phase accepted criteria 97/97 compactions 3 ok 0 failed, repeats 0, in 361484+635258cr out 20816 143s 
+20:14:54 gate passed
+frozen state verified
+20:14:58 run audit-table / native / v31-audit-table (simple)
+20:17:54   phase accepted criteria 97/97 compactions 0 ok 0 failed, repeats 0, in 121953+775516cr out 12259 175s 
+frozen state verified
+20:17:59 run audit-table / recall-only / v31-audit-table (simple)
+20:20:53   phase accepted criteria 97/97 compactions 4 ok 0 failed, repeats 5, in 388362+839012cr out 25386 173s 
+frozen state verified
+20:20:58 run audit-table / full / v31-audit-table (simple)
+20:24:13   phase accepted criteria 97/97 compactions 4 ok 0 failed, repeats 1, in 459383+710364cr out 27804 195s 
+frozen state verified
+20:24:17 run incident-ledger / recall-only / v31-incident-ledger (simple)
+20:26:34   phase failed criteria 34/34 compactions 3 ok 0 failed, repeats 0, in 379315+444312cr out 20346 137s 
+frozen state verified
+20:26:37 run incident-ledger / full / v31-incident-ledger (simple)
+20:28:38   phase failed criteria 34/34 compactions 3 ok 0 failed, repeats 1, in 354845+516971cr out 17631 121s 
+frozen state verified
+20:28:41 run incident-ledger / native / v31-incident-ledger (simple)
+20:30:38   phase failed criteria 34/34 compactions 3 ok 0 failed, repeats 0, in 338199+373769cr out 17114 117s 
+frozen state verified
+20:30:41 run layered-spec / full / v31-layered-spec (complex)
+20:33:34   phase accepted criteria 23/23 compactions 4 ok 0 failed, repeats 17, in 381226+756776cr out 20913 173s 
+frozen state verified
+20:33:38 run layered-spec / native / v31-layered-spec (complex)
+20:35:59   phase accepted criteria 23/23 compactions 3 ok 0 failed, repeats 12, in 372724+808269cr out 18951 141s 
+frozen state verified
+20:36:03 run layered-spec / recall-only / v31-layered-spec (complex)
+20:38:54   phase accepted criteria 23/23 compactions 3 ok 0 failed, repeats 19, in 382179+917329cr out 20470 170s 
+frozen state verified
+20:38:58 run moving-target / native / v31-moving-target (simple)
+20:40:50   phase accepted criteria 76/76 compactions 4 ok 0 failed, repeats 14, in 415108+383226cr out 17352 113s 
+frozen state verified
+20:40:53 run moving-target / recall-only / v31-moving-target (simple)
+20:42:55   phase accepted criteria 76/76 compactions 3 ok 0 failed, repeats 3, in 344434+499932cr out 18346 122s 
+frozen state verified
+20:43:00 run moving-target / full / v31-moving-target (simple)
+20:44:48   phase accepted criteria 76/76 compactions 3 ok 0 failed, repeats 0, in 323985+560845cr out 12290 107s 
+20:44:48 campaign complete: 12 runs
+20:44:48 verdict: native passed 100% of criteria: no room to show improvement
