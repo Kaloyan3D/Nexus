@@ -22,6 +22,8 @@ for spec in early-rule:simple one-shot-evidence:simple constraints:simple test-f
     : > "$H/dsh.out.log"
     env -i HOME="$HOME" USER="$USER" LANG=en_US.UTF-8 PATH=/usr/bin:/bin:/usr/sbin:/sbin NODE_OPTIONS="--require $HERE/egress-guard.cjs" NEXUS_BENCH_GUARD_LOG="$STAGE/guard-$arm.jsonl" NEXUS_BENCH_STOP="$STOP" sh "$H/start.sh" --nova-simulated-sentry "bench-force-$strategy" >> "$PROGRESS" 2>&1 || { say "host $arm did not start"; exit 4; }
     n=0; while [ $n -lt 120 ] && ! grep -q "token=" "$H/dsh.out.log"; do "$NODE" -e 'setTimeout(()=>{},1000)'; n=$((n + 1)); done
+    # no task is submitted unless the guard is running inside THIS host process
+    grep -q "\"loaded\":true,\"pid\":$(cat "$H/pid")}" "$STAGE/guard-$arm.jsonl" 2>/dev/null || { say "the egress guard is not active in the $arm host: nothing submitted"; sh "$H/stop.sh" >> "$PROGRESS" 2>&1; exit 7; }
     say "run $task / $arm ($strategy)"
     lines_before=$([ -f "$RESULTS" ] && wc -l < "$RESULTS" || echo 0)
     NEXUS_BENCH_OWNER_APPROVAL="$APPROVAL" NEXUS_BENCH_GUARD_LOG="$STAGE/guard-$arm.jsonl" NEXUS_BENCH_STOP="$STOP" "$NODE" "$HERE/run-task.mjs" "$H" $port "$task" "stage1-$task" "$arm" "$RESULTS" > "$STAGE/run-$task-$arm.log" 2>&1
