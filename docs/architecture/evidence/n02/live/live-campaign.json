@@ -1,0 +1,193 @@
+{
+ "baseURL": "https://opencode.ai/zen/go/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "1-valid-admission",
+   "at": "2026-11-14T10:34:42.748Z",
+   "ok": true,
+   "providerCalls": 1,
+   "disposition": "settled-trusted",
+   "issues": [],
+   "remaining": {
+    "requests": 2,
+    "tokens": 3921,
+    "costMicros": null,
+    "concurrent": 1,
+    "retries": null
+   },
+   "ledger": {
+    "authorizedCalls": 1,
+    "reportedTokens": 79,
+    "estimatedTokens": 0,
+    "unknownTokenCalls": 0,
+    "billedCostMicros": 0,
+    "estimatedCostMicros": 0,
+    "unknownCostCalls": 1,
+    "overruns": 0
+   },
+   "permitModel": "muse-spark-1.3-contributor"
+  },
+  {
+   "scenario": "2-refused-zero-calls",
+   "at": "2026-11-14T10:34:42.750Z",
+   "decision": "model-unavailable",
+   "reason": "eligibility-revoked",
+   "providerCalls": 0
+  },
+  {
+   "scenario": "5-second-request-after-settle",
+   "at": "2026-11-14T10:34:43.915Z",
+   "ok": true,
+   "providerCalls": 1,
+   "disposition": "settled-trusted",
+   "remaining": {
+    "requests": 1,
+    "tokens": 3842,
+    "costMicros": null,
+    "concurrent": 1,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "6-provider-error",
+   "at": "2026-11-14T10:34:44.113Z",
+   "ok": false,
+   "stage": "provider",
+   "status": 400,
+   "providerCalls": 1,
+   "state": "provider-error",
+   "remaining": {
+    "requests": 0,
+    "tokens": 3760,
+    "costMicros": null,
+    "concurrent": 1,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "4-budget-limit-reached",
+   "at": "2026-11-14T10:34:44.114Z",
+   "decision": "budget-exhausted",
+   "reason": "requests-exhausted",
+   "providerCalls": 0,
+   "authorizedCalls": 3
+  },
+  {
+   "scenario": "3-7-usage-and-identity",
+   "at": "2026-11-14T10:34:44.115Z",
+   "operations": [
+    {
+     "state": "settled",
+     "charge": {
+      "requests": 1,
+      "tokens": 79,
+      "costMicros": 0,
+      "costKnown": false,
+      "tokensKnown": true,
+      "overrun": false
+     }
+    },
+    {
+     "state": "settled",
+     "charge": {
+      "requests": 1,
+      "tokens": 79,
+      "costMicros": 0,
+      "costKnown": false,
+      "tokensKnown": true,
+      "overrun": false
+     }
+    },
+    {
+     "state": "provider-error",
+     "charge": {
+      "requests": 1,
+      "tokens": 82,
+      "costMicros": 0,
+      "costKnown": false,
+      "tokensKnown": false,
+      "overrun": false
+     }
+    }
+   ],
+   "settled": [
+    {
+     "opId": "nop_7a00dcbb1f89581d45de398e5de3bc7e",
+     "model": "muse-spark-1.3-contributor",
+     "reportedModel": "muse-spark-1.3-contributor",
+     "tokens": {
+      "input": 15,
+      "output": 64,
+      "total": 79,
+      "source": "provider"
+     },
+     "cost": {
+      "micros": null,
+      "source": "unknown"
+     },
+     "disposition": "settled-trusted",
+     "issues": [],
+     "reserved": {
+      "requests": 1,
+      "tokens": 264,
+      "costMicros": null
+     }
+    },
+    {
+     "opId": "nop_41644eadceff553588fffd649352726f",
+     "model": "muse-spark-1.3-contributor",
+     "reportedModel": "muse-spark-1.3-contributor",
+     "tokens": {
+      "input": 15,
+      "output": 64,
+      "total": 79,
+      "source": "provider"
+     },
+     "cost": {
+      "micros": null,
+      "source": "unknown"
+     },
+     "disposition": "settled-trusted",
+     "issues": [],
+     "reserved": {
+      "requests": 1,
+      "tokens": 264,
+      "costMicros": null
+     }
+    },
+    {
+     "opId": "nop_8133625797c4be6145b380faf1901ac7",
+     "model": "nexus-n02-nonexistent-model",
+     "reportedModel": null,
+     "tokens": {
+      "input": null,
+      "output": null,
+      "total": null,
+      "source": "unknown"
+     },
+     "cost": {
+      "micros": null,
+      "source": "unknown"
+     },
+     "disposition": "provider-error",
+     "issues": [
+      "usage-missing"
+     ],
+     "reserved": {
+      "requests": 1,
+      "tokens": 82,
+      "costMicros": null
+     }
+    }
+   ]
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T10:34:44.117Z",
+   "totalProviderCalls": 3,
+   "bound": 8,
+   "firstCallOk": true
+  }
+ ]
+}
