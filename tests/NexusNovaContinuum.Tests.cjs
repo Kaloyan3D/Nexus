@@ -193,7 +193,8 @@ async function main() {
   // ── after compaction: instructions restated once, checkpoint from the journal, exact recall ──
   await inNovaTask('protect', { prompt: OBJECTIVE }, async (w) => {
     w.bashResults['npm test'] = 'FAIL token expiry\n  at src/auth.js:41\nassertion: expected rejection\n[exit code: 1]'
-    await w.turn(BRIEF, read('r1', w.file('auth')), call('t1', 'bash', { command: 'npm test' }), { say: 'looking' })
+    w.bashResults["cat > out.txt <<'EOF'\nalpha\nbeta\nEOF"] = 'heredoc output line one\nline two'
+    await w.turn(BRIEF, read('r1', w.file('auth')), call('t1', 'bash', { command: 'npm test' }), call('h1', 'bash', { command: "cat > out.txt <<'EOF'\nalpha\nbeta\nEOF" }), { say: 'looking' })
     await w.turn('ORCHESTRATOR GUIDANCE:\nOLD-GUIDANCE: check the report module first.', read('r2', w.file('report')), { say: 'ok' })
     await w.turn('ORCHESTRATOR GUIDANCE:\nNEW-GUIDANCE: leave the report module; handle expiry only.', read('r3', w.file('search')), { say: 'ok' })
     assert.equal(records(w.world.requests.at(-1)).length, 0, 'nothing is added before any compaction')
@@ -207,7 +208,7 @@ async function main() {
     assert.ok(!text.includes('NEW-GUIDANCE'), 'guidance replaced by the one arriving with this very request is not restated as current')
     assert.ok(!/## [^\n]*guidance[^\n]*\nORCHESTRATOR GUIDANCE:\nNEWEST/.test(text), 'guidance still in context is not repeated')
     assert.match(text, /## Unresolved failure[\s\S]*\$ npm test[\s\S]*src\/auth\.js:41/)
-    assert.match(text, /## Checkpoint[\s\S]*Phase: task executing, attempt 1 of 1\./); assert.match(text, /Commands the Controller observed in this attempt: 0 finished, 1 failed or timed out\.|Commands the Controller observed in this attempt: 1 finished/)
+    assert.match(text, /## Checkpoint[\s\S]*Phase: task executing, attempt 1 of 1\./); assert.match(text, /Commands the Controller observed in this attempt: 1 finished, 1 failed or timed out\./)
     assert.match(text, /exact original through recall \(\d+ of \d+; recall with only a pattern finds the others\): .*p\d+ read /)
     assert.ok(text.length < BRIEF.length + 4200, 'the record is compact: ' + text.length)
     assert.equal(added[0].source.kind, P.SOURCE_KIND); assert.equal(added[0].role, 'user', 'restated with a user message’s authority, never as a system prompt')
@@ -224,6 +225,12 @@ async function main() {
     assert.match(found, new RegExp('^\\[continuum search\\] 1 earlier output\\(s\\) no longer in context contain .*\\n' + authPage + ' read .*auth\\.js\\n +77: const auth_value_77 ='))
     assert.ok(found.length < 400, 'a search returns places, not contents')
     assert.match(w.continuum.recall(w.session, { pattern: 'no-such-text-anywhere' }), /no earlier output that left context contains/)
+    {
+      // a multi-line command still gives a one-line header, so the original starts right after it
+      const event = w.session.snapshotEvents().find((e) => e.type === 'tool/result' && e.data.message.toolCallId === 'h1')
+      const reply = w.continuum.recall(w.session, { page: 'p' + event.seq })
+      assert.equal(reply.slice(reply.indexOf('\n') + 1), 'heredoc output line one\nline two'); assert.match(reply.slice(0, reply.indexOf('\n')), /^\[continuum p\d+ · exact earlier output of bash cat > out\.txt <<'EOF' alpha beta EOF · .*\]$/)
+    }
     assert.match(w.continuum.recall(w.session, { pattern: 'ab' }), /needs a page id, or a "pattern" of at least 4/)
     await w.turn('recall it', call('q1', 'recall', { page: authPage }), { say: 'got' })
     assert.match(w.continuum.recall(w.session, { pattern: 'auth_value_77 =' }), /no earlier output that left context contains/, 'what is in context again (through the recall) is not offered')

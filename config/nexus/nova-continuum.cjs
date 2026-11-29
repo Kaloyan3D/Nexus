@@ -28,6 +28,8 @@ const DEFAULTS = Object.freeze({
   anchorsPerRecord: 150, maxHashedBytes: 8 * 1024 * 1024,
 })
 const MUTATORS = new Set(['edit', 'write', 'str_replace_editor'])
+// a header is ONE line: a heredoc command must not make it unclear where the original begins
+const oneLine = (value) => String(value || '').replace(/\s+/g, ' ').trim()
 const sha = P.sha
 
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
@@ -185,7 +187,7 @@ function createNovaContinuum(options = {}) {
       const line = checked.text.split('\n').find((l) => l.includes(pattern))
       if (line === undefined) continue
       total += 1
-      if (hits.length < config.findMatches) hits.push(page.id + ' ' + page.tool + ' ' + String(page.file || page.command || page.files[0] || '').slice(-80) + (page.status === 'failed' ? ' [failed]' : '') + '\n    ' + line.trim().slice(0, 160))
+      if (hits.length < config.findMatches) hits.push(page.id + ' ' + page.tool + ' ' + oneLine(page.file || page.command || page.files[0]).slice(-80) + (page.status === 'failed' ? ' [failed]' : '') + '\n    ' + line.trim().slice(0, 160))
     }
     const out = total ? '[continuum search] ' + total + ' earlier output(s) no longer in context contain ' + JSON.stringify(pattern) + ', newest first. Recall one by its page id.\n' + hits.join('\n') : '[continuum search] no earlier output that left context contains ' + JSON.stringify(pattern) + '.'
     metrics.searches += 1; metrics.recallTokens += P.tokensOf(out.length); state.overhead.recalls += 1; state.overhead.recallTokens += P.tokensOf(out.length)
@@ -214,7 +216,7 @@ function createNovaContinuum(options = {}) {
       rest = '\n(' + (body.length - kept.length) + ' more characters not shown: call recall again with "lines" or "pattern")'
       body = kept
     }
-    const out = '[continuum ' + page.id + ' · exact ' + (chosen.selection ? chosen.selection + ' of the ' : '') + 'earlier output of ' + page.tool + ' ' + String(page.file || page.command || page.files[0] || '').slice(0, 160) + ' · ' + statusOf(state, session, page) + ']\n' + body + rest
+    const out = '[continuum ' + page.id + ' · exact ' + (chosen.selection ? chosen.selection + ' of the ' : '') + 'earlier output of ' + page.tool + ' ' + oneLine(page.file || page.command || page.files[0]).slice(0, 160) + ' · ' + statusOf(state, session, page) + ']\n' + body + rest
     metrics.recalls += 1; metrics.recallTokens += P.tokensOf(out.length); state.overhead.recalls += 1; state.overhead.recallTokens += P.tokensOf(out.length)
     log({ event: 'continuum-recall', taskId: state.binding.taskId, page: page.id, selection: chosen.selection ? chosen.selection.split(' ')[0] : null, chars: out.length })
     return out
