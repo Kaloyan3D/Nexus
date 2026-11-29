@@ -33,6 +33,8 @@ const ARMS = {
   D: { compaction: true, continuum: { editGuard: 'observe' } },
   'D-records': { compaction: true, continuum: { editGuard: 'observe', toolRecovery: false, controllerRecovery: false } },
   E: { compaction: true, dshQuery: true },
+  // ablation: C without the pruner guard, to see how much of the difference to E is the guard
+  'C-noguard': { compaction: true, noGuard: true, continuum: { protect: false, checkpoint: false, toolRecovery: false, controllerRecovery: false, editGuard: false } },
 }
 const CACHE_RATIOS = [0.02, 0.1, 0.25, 0.5]
 const USEFUL_WITHIN = 20
@@ -176,8 +178,10 @@ async function replaySegment(segment, armName, threshold, recovery, totals) {
   }
   if (continuum) {
     await world.ctx.plugin({ name: plane.name, inject: plane.inject, apply: plane.apply }, { defineTool: H.tools.defineTool })
-    await world.ctx.plugin({ name: prunerGuard.name, inject: prunerGuard.inject, apply: prunerGuard.apply })
+    if (!arm.noGuard) await world.ctx.plugin({ name: prunerGuard.name, inject: prunerGuard.inject, apply: prunerGuard.apply })
     continuum.attach(world.ctx, { createUserMessage: H.llm.createUserMessage })
+    // in Nova the adapter's tool gate asks the edit guard; here it is asked the same way, observing only
+    if (arm.continuum.editGuard === 'observe') world.ctx.on('tools/pre-execute', (exec, nextHook) => { continuum.editVerdict(exec.agent.session, exec.name, exec.args !== undefined ? exec.args : exec.arguments); return nextHook() }, { prepend: true })
   }
   world.ctx.on('agent/pre-step', async (payload, nextHook) => {
     const decision = await nextHook()

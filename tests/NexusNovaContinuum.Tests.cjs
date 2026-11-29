@@ -176,6 +176,16 @@ async function main() {
     pass('with neither setting the composed presets are the Phase 0 ones byte for byte; compaction keys and Continuum touch only the Nova preset, and the guard sits beside DSH’s pruner')
   }
 
+  // ── a long brief never crowds out the current guidance ──
+  {
+    const R = require('../config/nexus/continuum-records.cjs')
+    const index = P.createIndex(); index.instructions.push({ seq: 1, text: 'LONG-BRIEF ' + 'b'.repeat(30000) }, { seq: 2, text: 'ORCHESTRATOR GUIDANCE:\nCURRENT-ONE ' + 'g'.repeat(1500) })
+    const built = R.afterCompaction({ index, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null })
+    assert.deepEqual(built.parts.instructions, ['brief', 'guidance']); assert.ok(built.text.includes(index.instructions[1].text), 'the current guidance is whole')
+    assert.match(built.text, /too long to restate in full/); assert.ok(built.text.length < R.LIMITS.instructionChars + built.checkpoint.length + 900, 'the guidance comes out of the same budget: ' + built.text.length)
+    pass('current guidance is restated whole even beside a brief too long to restate; the record stays bounded')
+  }
+
   // ── without the flag nothing exists ──
   {
     assert.match(String(toolVerdict({ workspaceRoot: scratch }, 'recall', { page: 'p1' }, [], true)), /^tool-not-available/)
