@@ -39,6 +39,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
+const { readNovaSettings } = require('../config/nexus/continuum-settings.cjs')
 
 const NOVA_OMITTED_ROWS = Object.freeze(['tool-jobs', 'tool-schedule', 'tool-skill', 'tool-goal', 'tool-ask-user', 'tool-web', 'present', 'tool-plugin-manager', 'tool-plugin-market'])
 // Without the tool-jobs row no job controller serves a worker, so DSH's bash tool must say so: foreground only, and a timeout kills the
@@ -183,6 +184,26 @@ function addRowConfig(lines, presetId, id, settings) {
   lines.splice(end, 0, pad + 'config:', ...Object.entries(settings).map(([key, value]) => pad + '  ' + key + ': ' + value))
 }
 
+/** Add a closure plugin as the next row after `after`, inside the same group (so it sees the services that group isolates). */
+function addGroupRow(lines, presetId, after, id, url) {
+  const at = lines.findIndex((line) => line.trim() === '- id: ' + after)
+  if (at < 0) fail('configured-row-missing', presetId + ': ' + after)
+  const dash = lines[at].indexOf('-')
+  let end = at + 1
+  while (end < lines.length && lines[end].startsWith(' '.repeat(dash + 2))) end += 1
+  lines.splice(end, 0, ' '.repeat(dash) + '- id: ' + id, ' '.repeat(dash + 2) + 'name: ' + quote(url))
+}
+
+/**
+ * The Nova worker preset as this installation's settings want it: DSH compaction keys for benchmarking, and, only when Nexus Continuum is
+ * enabled, its recall tool and its pruner guard. With neither setting the preset is exactly the committed one.
+ */
+function novaPlane(plane, nova) {
+  const compaction = nova.compaction ? { ...plane.rowConfig, 'compaction-basic': { ...plane.rowConfig['compaction-basic'], ...Object.fromEntries(Object.entries(nova.compaction).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v])) } } : plane.rowConfig
+  if (!nova.continuum) return { ...plane, rowConfig: compaction }
+  return { ...plane, rowConfig: compaction, groupRows: [['tool-result-pruner', 'nova-continuum-pruner-guard', 'aih-nova-worker/Nova-ContinuumPrunerGuard.cjs']], tail: [...plane.tail, ['aih-nova-continuum', 'aih-nova-worker/Nova-ContinuumPlane.cjs']] }
+}
+
 function presetRow(presetId, plane, items, metadata, closureRoot, configDir) {
   const out = []
   const omitted = new Set(plane.omit || [])
@@ -195,6 +216,7 @@ function presetRow(presetId, plane, items, metadata, closureRoot, configDir) {
     else out.push(...dedent(item, 10))
   }
   for (const [id, settings] of Object.entries(plane.rowConfig || {})) addRowConfig(out, presetId, id, settings)
+  for (const [after, id, relative] of plane.groupRows || []) addGroupRow(out, presetId, after, id, pathToFileURL(path.join(closureRoot, relative)).href)
   // Relative plugin names do not start inside an in-memory preset tree (DSH 0.2.x
   // registry mounts have no file base and report "never started"), so closure
   // modules are addressed by absolute file URL.
@@ -247,8 +269,10 @@ function build(installRoot, options = {}) {
   rows.push('- insert:')
   const closureRoot = path.join(root, 'data', '.agent-presets')
   rows.push(`    - id: ${HOST_CONTROLLER_ROW.id}`, `      name: ${quote(pathToFileURL(path.join(closureRoot, HOST_CONTROLLER_ROW.closure, HOST_CONTROLLER_ROW.entry)).href)}`)
+  const nova = readNovaSettings(settings)
   for (const presetId of Object.keys(PLANES)) {
-    rows.push(presetRow(presetId, PLANES[presetId], items, readMetadata(path.join(configDir, PLANES[presetId].metadata)), path.join(root, 'data', '.agent-presets'), configDir))
+    const plane = presetId === 'aih-nova-worker' ? novaPlane(PLANES[presetId], nova) : PLANES[presetId]
+    rows.push(presetRow(presetId, plane, items, readMetadata(path.join(configDir, PLANES[presetId].metadata)), path.join(root, 'data', '.agent-presets'), configDir))
   }
   rows.push(END)
   const output = staticPatch + '\n\n' + rows.join('\n') + '\n'

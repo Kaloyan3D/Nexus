@@ -89,6 +89,8 @@ const inside = (child, parent) => child === parent || child.startsWith(parent.en
 /** null when the call is allowed, else a stable refusal reason. Pure over (binding, tool, args). */
 function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = false) {
   const isShell = String(name) === 'bash'
+  // recall reads only the calling session's own log, through Continuum; it exists only for bindings made with it
+  if (String(name) === 'recall' && binding && binding.recall === true) return null
   if (!FILE_TOOLS.has(String(name)) && !(isShell && shellEnabled)) return 'tool-not-available-in-nova-simple:' + String(name)
   let parsed = args
   if (typeof args === 'string') { try { parsed = JSON.parse(args) } catch { return 'tool-arguments-unreadable' } }
@@ -154,6 +156,7 @@ function createNovaSimple(options) {
   const currentIsolatedRoots = () => isolatedRootsConfigured.map(resolveRoot)
   let attachedCount = 0
   const shell = options.shell || null
+  const continuum = options.continuum || null
   const shellOps = new Map()    // `${sessionId}:${callId}` -> { opId, taskId, attemptId, sessionId }
   const bindings = new Map()    // sessionId -> binding
   const byTask = new Map()      // taskId -> Set<sessionId> (one for Simple/Complex; one per worker identity for Parallel)
@@ -208,7 +211,9 @@ function createNovaSimple(options) {
     const budget = view.budgets.find((b) => b.ownerAgentId === input.agentId)
     if (!budget) throw new NovaSimpleError('NO_BUDGET', 'the agent has no budget scope on this task')
     const route = input.route || options.route
-    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, reasoningEffort: route.reasoningEffort || null, maxOutputTokens: route.maxOutputTokens || null, isolated, tempKey: isolated ? input.sessionId : input.taskId })
+    const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, reasoningEffort: route.reasoningEffort || null, maxOutputTokens: route.maxOutputTokens || null, isolated, tempKey: isolated ? input.sessionId : input.taskId, recall: Boolean(continuum) })
+    // Nexus Continuum (only when the installation enables it) serves exactly the sessions bound here, each in its own workspace
+    if (continuum) continuum.bind({ sessionId: binding.sessionId, taskId: binding.taskId, attemptId: binding.attemptId, agentId: binding.agentId, workspaceRoot: root })
     bindings.set(input.sessionId, binding)
     if (!byTask.has(input.taskId)) byTask.set(input.taskId, new Set())
     byTask.get(input.taskId).add(input.sessionId)
@@ -218,6 +223,7 @@ function createNovaSimple(options) {
     const b = bindings.get(sessionId)
     if (!b) return
     bindings.delete(sessionId); measuredPrompt.delete(sessionId)
+    if (continuum) continuum.unbind(sessionId)
     const set = byTask.get(b.taskId); if (set) { set.delete(sessionId); if (set.size === 0) byTask.delete(b.taskId) }
     for (const key of [...open.keys()]) if (key.startsWith(sessionId + ':')) open.delete(key)
   }
@@ -305,8 +311,11 @@ function createNovaSimple(options) {
   /** One line per model request of a worker session: the provider's own token classes (null: not reported), never zeros for unknown. */
   function recordUsage(binding, entry) {
     const t = entry.reported ? entry.reported.tokens : null
+    // what Continuum added since the previous step (estimated): the step's own provider-reported usage already includes it
+    const added = continuum && entry.kind === 'step' ? continuum.takeOverhead(binding.sessionId) : null
     log({ event: 'nova-request-usage', kind: entry.kind, taskId: binding.taskId, agentId: binding.agentId, session: binding.sessionId.slice(-8), turn: entry.turn === undefined ? null : entry.turn, step: entry.step === undefined ? null : entry.step,
-      provider: binding.provider, model: entry.model || binding.model, finish: entry.finish, budgeted: entry.budgeted, usage: t ? { ...t.detail, output: t.output } : null })
+      provider: binding.provider, model: entry.model || binding.model, finish: entry.finish, budgeted: entry.budgeted, usage: t ? { ...t.detail, output: t.output } : null,
+      ...(added ? { continuum: { recallRelated: added.recalls > 0, recalls: added.recalls, estimatedAddedTokens: { record: added.recordTokens, recovered: added.recoveredTokens, recallReplies: added.recallTokens } } } : {}) })
   }
 
   /**
@@ -465,6 +474,7 @@ function createNovaSimple(options) {
    * unaffected whether or not Nova is enabled.
    */
   function attach(ctx) {
+    if (continuum && typeof options.createUserMessage !== 'function') throw new NovaSimpleError('CONTINUUM_UNAVAILABLE', 'Nexus Continuum needs DSH’s createUserMessage')
     const disposers = []
     disposers.push(ctx.on('agent/request', async (payload, next) => {
       const sessionId = payload && payload.agent && payload.agent.session && payload.agent.session.id
@@ -507,6 +517,8 @@ function createNovaSimple(options) {
       if (!binding) return next()
       const args = exec.args !== undefined ? exec.args : exec.arguments
       let reason = toolVerdict(binding, exec.name, args, protectedRoots, shellReady())
+      // Continuum's edit guard applies only to calls Nova's own gate already allows
+      if (reason === null && continuum) reason = continuum.editVerdict(exec.agent.session, exec.name, args)
       if (reason === null && exec.name === 'bash') {
         // `danger-full-access` makes DSH skip confinement altogether: a bound session must never run in that mode.
         let mode = null
@@ -527,6 +539,7 @@ function createNovaSimple(options) {
       }
       return next()
     }, { prepend: true }))
+    if (continuum) disposers.push(continuum.attach(ctx, { createUserMessage: options.createUserMessage }))
     attachedCount += 1
     disposers.push(ctx.on('session/event', (session, event) => {
       if (!session || !isBound(session.id) || !event) return

@@ -24,6 +24,8 @@ const crypto = require('node:crypto')
 const nexusDir = path.join(__dirname, '..')
 const { loadModelRoles } = require('../model-roles.cjs')
 const { createNovaSimple, classifyTurnEnd } = require('../nova-simple.cjs')
+const { createNovaContinuum, ANCHOR_KIND } = require('../nova-continuum.cjs')
+const { readNovaSettings } = require('../continuum-settings.cjs')
 const { createNovaComplex } = require('../nova-complex.cjs')
 const { createNovaParallel } = require('../nova-parallel.cjs')
 const { createStrategyRouter } = require('../strategy-router.cjs')
@@ -111,6 +113,26 @@ function readBrokerDescriptor(file) {
   for (const k of ['executable', 'importRoot']) if (typeof d[k] !== 'string' || !path.isAbsolute(d[k]) || !fs.existsSync(d[k])) throw new Error('real mode: broker descriptor path missing: ' + k)
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(String(d.instance)) || !d.cliEnv || typeof d.cliEnv.HOME !== 'string' || typeof d.cliEnv.TMPDIR !== 'string') throw new Error('real mode: broker descriptor is incomplete')
   return Object.freeze({ executable: d.executable, importRoot: d.importRoot, instance: d.instance, cliEnv: Object.freeze({ HOME: d.cliEnv.HOME, TMPDIR: d.cliEnv.TMPDIR }), agents: Object.freeze([...d.agents]), provider: String(d.provider || ''), model: d.model, variant: d.variant, runtimeVersion: d.runtimeVersion })
+}
+
+/** The Continuum runtime over the task journal, or null. A settings file that cannot be read leaves Continuum off and says so. */
+function continuumFor({ installRoot, dataRoot, log, parts }) {
+  const file = path.join(dataRoot, 'nexus-settings.yaml')
+  if (!fs.existsSync(file)) return null
+  const load = require('node:module').createRequire(path.join(installRoot, 'app', 'package.json'))
+  let enabled = false
+  try { enabled = readNovaSettings(load('js-yaml').load(fs.readFileSync(file, 'utf8'))).continuum } catch (error) { log({ event: 'nova-continuum-settings-unreadable', error: String(error && error.message).slice(0, 200) }); return null }
+  if (!enabled) return null
+  const INTERNAL = { kind: 'internal' }
+  const runtime = createNovaContinuum({
+    log,
+    records: {
+      view: (taskId) => parts().store.getTask(INTERNAL, taskId),
+      anchor: ({ taskId, attemptId, opKey, payload }) => parts().store.recordObservation(INTERNAL, { taskId, attemptId, kind: ANCHOR_KIND, opKey, subjectDigest: crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex'), payload }),
+    },
+  })
+  log({ event: 'nova-continuum-enabled' })
+  return { runtime, adapterOptions: { continuum: runtime, createUserMessage: load('@deepseek-ai/dsh-llm').createUserMessage } }
 }
 
 /**
@@ -300,7 +322,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // Real mode composes ALL THREE strategies behind the one router (the existing drivers, unchanged). Parallel workers run in isolated directories OUTSIDE the Controller's data root,
   // under the adapter's trusted isolated root; each directory is registered as its own DSH workspace when its session is created.
   const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
-  const simple = createNovaSimple({ log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
+  // Nexus Continuum V3, only when this installation's settings enable it (the same file the preset composer read)
+  const continuum = continuumFor({ installRoot, dataRoot, log, parts: () => { const r = core.nova.ensure(); if (!r.ok) throw new Error('the Nova Foundation is not ready'); return r.data } })
+  const simple = createNovaSimple({ ...(continuum ? continuum.adapterOptions : {}), log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
   const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}) })
   const holdBridge = createSentryHoldBridge()
