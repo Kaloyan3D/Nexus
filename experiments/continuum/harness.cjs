@@ -14,10 +14,10 @@ const sessionPkg = appRequire('@deepseek-ai/dsh-session')
 
 const textOf = (m) => (Array.isArray(m.content) ? m.content : []).map((b) => b.text || b.arguments || '').join('')
 
-async function coreContext() {
+async function coreContext({ persona = 'continuum prototype agent' } = {}) {
   const ctx = new Context()
   await ctx.plugin(llm.default); await ctx.plugin(sessionPkg.default); await ctx.plugin(appRequire('@deepseek-ai/dsh-session-projection').default)
-  await ctx.plugin(appRequire('@deepseek-ai/dsh-system-prompt').default, { persona: 'continuum prototype agent' }); await ctx.plugin(tools.default)
+  await ctx.plugin(appRequire('@deepseek-ai/dsh-system-prompt').default, { persona }); await ctx.plugin(tools.default)
   await ctx.plugin(appRequire('@deepseek-ai/dsh-tool-executor-native')); await ctx.plugin(appRequire('@deepseek-ai/dsh-agent').default)
   await ctx.plugin(appRequire('@deepseek-ai/dsh-token-meter').default); await ctx.plugin(appRequire('@deepseek-ai/dsh-agent-loop').default, { agents: [] })
   return ctx
@@ -38,8 +38,8 @@ function scriptedTool(ctx, name, parameters, answer) {
  * @param {(request) => object} options.model returns { calls: [{id,name,args}], say } for each request the loop makes
  * @param {number} [options.window] the context window the adapter reports
  */
-async function createWorld({ model, window = 1048576, onRequest = () => {}, auxiliary = () => 'AUXILIARY' }) {
-  const ctx = await coreContext()
+async function createWorld({ model, window = 1048576, onRequest = () => {}, auxiliary = () => 'AUXILIARY', persona }) {
+  const ctx = await coreContext({ persona })
   class Scripted extends llm.LlmAdapter {
     providerRetryPolicy() { return llm.resolveRetryPolicy({ mode: 'normal', maxRetries: 0, retryableCodes: ['NONE'] }, 'continuum') }
     resolveModel(provider, id) { return Promise.resolve({ provider, id, name: id, context: { contextWindow: window } }) }
