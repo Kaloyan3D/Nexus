@@ -52,7 +52,8 @@ function checkpoint({ index, view, absent }) {
     const decisions = latestEvidence(view, 'orchestration-decision').slice(-LIMITS.decisions)
     if (decisions.length) lines.push('Recorded orchestrator decisions: ' + decisions.map((d) => 'round ' + d.payload.round + ' ' + d.payload.decision + ' — ' + clip(d.payload.reason, 140)).join(' | '))
     const commands = (view.effects || []).filter((e) => e.kind === 'shell-command' && e.attemptId === view.currentAttemptId)
-    if (commands.length) lines.push('Commands the Controller observed in this attempt: ' + commands.filter((e) => e.state === 'succeeded').length + ' finished, ' + commands.filter((e) => e.state === 'failed').length + ' failed or timed out.')
+    // the journal's outcome is about the OPERATION: a test run that exits 1 ran to completion. Exit codes are never restated as success.
+    if (commands.length) { const done = commands.filter((e) => e.state === 'succeeded').length; lines.push('Commands the Controller observed in this attempt: ' + done + ' ran to completion (whether they passed is in their output, not in this count), ' + (commands.length - done) + ' did not (timed out, or no confirmed end).') }
     const findings = standingFindings(view)
     lines.push(findings.length ? 'Verification: the latest verdict did not pass: ' + findings.join(' | ') : (view.verifications || []).some((v) => v.verdict) ? 'Verification: the latest verdict passed.' : 'Verification: no verdict has been recorded.')
   }
