@@ -18,6 +18,8 @@ const VIEWER = /^\s*(cd\s+[^;&|]+(&&|;)\s*)?(cat|sed\s+-n|head|tail|nl|grep|rg|a
 const MAY_MUTATE = /(^|[;&|]\s*)(sed\s+-i|perl\s+-[a-z]*i|mv|cp|rm|tee|truncate|patch|git\s+(checkout|restore|reset|apply|stash|merge|rebase|pull|revert)|npm\s+(run|install)|node\s+\S*(build|migrate|generate))\b|(^|[^2&>])>{1,2}(?!&)/
 const FAILED_OUTPUT = /\[exit code: [1-9]\d*\]|\[timed out after |\[killed by signal|^Exit code [1-9]/m
 
+/** May this shell command have changed files? (It cannot be known which beyond those it names.) */
+const mayMutate = (command) => MAY_MUTATE.test(String(command || '')) || WRITES_FROM_A_SCRIPT.test(String(command || ''))
 const sha = (text) => crypto.createHash('sha256').update(text).digest('hex')
 const textOf = (content) => (typeof content === 'string' ? content : (Array.isArray(content) ? content : []).map((b) => (b && (b.text || b.arguments)) || '').join(''))
 const tokensOf = (chars) => Math.ceil(chars / 4)
@@ -35,7 +37,7 @@ function createIndex() {
   return {
     lastSeq: -1, step: 0, calls: new Map(), pages: new Map(), byCall: new Map(), replacements: new Map(), copies: new Map(),
     versions: new Map(), dirty: new Map(), changed: new Map(), knownFiles: new Set(), openFailures: new Map(), latestByOperation: new Map(),
-    instructions: [], records: [], compactions: 0,
+    instructions: [], records: [], compactions: 0, todo: null,
     fresh: { pages: [], calls: [], instructions: [], compacted: null, pruned: 0 },
   }
 }
@@ -61,6 +63,8 @@ function ingest(index, events) {
         const args = parseArgs(block.arguments)
         const files = targetsOf(block.name, args).flatMap((f) => { const known = matchFile(index, f); return known.length ? known : [f] })
         if (kindOfTool(block.name) !== 'command') for (const f of files) index.knownFiles.add(f)
+        // the worker's own todo list: its statement about its progress, kept as such
+        if (block.name === 'todo_write' && Array.isArray(args.todos)) index.todo = args.todos
         const call = { id: block.id, name: block.name, args, files, step: index.step, seq: event.seq }
         index.calls.set(block.id, call); index.fresh.calls.push(call)
       }
@@ -86,7 +90,7 @@ function ingest(index, events) {
       // only the line NUMBERS a failure names are kept, never its text
       if (kind === 'command' && failed) page.failureLines = Object.fromEntries(page.outputFiles.map((f) => [f, linesNamed(text, f).slice(0, 8)]).filter(([, lines]) => lines.length))
       if (kind === 'mutate' && file && !failed) { index.versions.set(file, (index.versions.get(file) || 0) + 1); page.version = index.versions.get(file); index.changed.set(file, call.step) }
-      const mutates = kind === 'command' && (MAY_MUTATE.test(command) || WRITES_FROM_A_SCRIPT.test(command))
+      const mutates = kind === 'command' && mayMutate(command)
       if (mutates) for (const f of call.files) index.dirty.set(f, call.step)
       if (kind === 'command' && !mutates && !failed && VIEWER.test(command) && call.files.length) page.views = call.files.slice(0, 4)
       if (kind === 'read' && file) page.views = [file]
@@ -183,4 +187,4 @@ function readLines(text) {
   return out.length ? out : null
 }
 
-module.exports = { EVIDENCE_MARK, RECORD_MARK, SOURCE_KIND, sha, textOf, tokensOf, kindOfTool, filesNamed, linesNamed, createIndex, ingest, matchFile, pageById, availability, absentFrom, sessionFreshness, recoveryCandidates, readLines }
+module.exports = { EVIDENCE_MARK, RECORD_MARK, SOURCE_KIND, sha, textOf, tokensOf, kindOfTool, filesNamed, linesNamed, mayMutate, createIndex, ingest, matchFile, pageById, availability, absentFrom, sessionFreshness, recoveryCandidates, readLines }

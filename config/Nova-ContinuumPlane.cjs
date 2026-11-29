@@ -24,7 +24,7 @@ function apply(ctx, config = {}) {
     name: 'recall',
     description: 'Return the exact earlier output of one of your own tool calls that left your context. Give the page id (such as p42, listed in a Nexus Controller record), or give only "pattern" to find which earlier outputs contain that exact text. It says whether the output still matches the current files; read a file again before changing it.',
     parameters: {
-      page: { type: 'string', description: 'page id such as p42; omit to search with "pattern"' },
+      page: { type: 'string', description: 'page id such as p42, or "brief" for your original instructions whole; omit to search with "pattern"' },
       lines: { type: 'string', description: 'optional: only these lines, "N" or "N-M" (file line numbers for a read)' },
       pattern: { type: 'string', description: 'with a page: only lines containing this exact text, with two lines around each; without a page: find pages containing it' },
     },

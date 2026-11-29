@@ -65,7 +65,7 @@ function createNovaContinuum(options = {}) {
   const records = options.records || { view: () => null, anchor: () => {} }
   const log = typeof options.log === 'function' ? options.log : () => {}
   const sessions = new Map()   // sessionId -> state; only sessions the adapter bound
-  const metrics = { compactionsSeen: 0, records: 0, recordTokens: 0, instructionsRestated: 0, checkpoints: 0, anchored: 0, anchorFailures: 0, searches: 0, recalls: 0, recallTokens: 0, recallRefused: 0, integrityFailures: 0, recovered: 0, recoveredTokens: 0, recoveryWithheld: 0, editsDenied: 0, editsWouldDeny: 0, prunerProtected: 0, errors: 0 }
+  const metrics = { compactionsSeen: 0, records: 0, recordTokens: 0, constraintsRestored: 0, checkpoints: 0, anchored: 0, anchorFailures: 0, searches: 0, recalls: 0, recallTokens: 0, recallRefused: 0, integrityFailures: 0, recovered: 0, recoveredTokens: 0, recoveryWithheld: 0, editsDenied: 0, editsWouldDeny: 0, prunerProtected: 0, errors: 0 }
 
   function bind(binding) {
     if (!binding || typeof binding.sessionId !== 'string' || typeof binding.workspaceRoot !== 'string') throw new Error('continuum: a binding needs a session id and a workspace root')
@@ -194,10 +194,19 @@ function createNovaContinuum(options = {}) {
     return out
   }
 
+  /** The session's instructions in force, whole: what the record after a compaction only excerpts. */
+  function instructions(state) {
+    const view = safeView(state)
+    const out = '[continuum brief · your instructions, verbatim. They are the work already under way, not a new assignment]\n' + R.instructionsInForce(state.index, view).map((i) => '## ' + i.label + '\n' + i.text).join('\n\n')
+    metrics.recalls += 1; metrics.recallTokens += P.tokensOf(out.length); state.overhead.recalls += 1; state.overhead.recallTokens += P.tokensOf(out.length)
+    return out.length > config.recallMaxChars ? out.slice(0, config.recallMaxChars) + '\n(cut)' : out
+  }
+
   function recall(session, args = {}) {
     const state = stateFor(session)
     if (!state) { metrics.recallRefused += 1; return 'recall is not available in this session' }
     sync(state, session)
+    if (args.page === 'brief') return instructions(state)
     if (args.page === undefined || args.page === null || args.page === '') {
       const pattern = String(args.pattern || '').slice(0, 200)
       if (pattern.length < 4) { metrics.recallRefused += 1; return 'recall needs a page id, or a "pattern" of at least 4 characters to search for' }
@@ -297,14 +306,18 @@ function createNovaContinuum(options = {}) {
       if (config.protect || config.checkpoint) {
         const userTexts = session.surface.nodes.map((seq) => session.eventAt(seq)).filter((e) => e.type === 'user/message').map((e) => P.textOf(e.data.content)).concat(arriving.map((i) => i.text))
         const view = safeView(state)
-        const built = R.afterCompaction({ index: { ...state.index, instructions }, view, absent, surfaceUserTexts: userTexts, outputOf: (page) => (messageAt(session, page.seq) || { content: [] }).content, compaction: state.index.compactions, previousCheckpoint: state.lastCheckpoint, protect: config.protect, withCheckpoint: config.checkpoint })
+        const root = state.binding.workspaceRoot
+        const built = R.afterCompaction({ index: { ...state.index, instructions }, view, absent, surfaceUserTexts: userTexts, outputOf: (page) => (messageAt(session, page.seq) || { content: [] }).content, compaction: state.index.compactions, previousCheckpoint: state.lastCheckpoint, protect: config.protect, withCheckpoint: config.checkpoint,
+          // whether the workspace still holds what a view saw; and paths as the worker would name them
+          fileState: (page, file) => { const check = validate(state, session, page, file); return check === 'changed' || P.sessionFreshness(state.index, page) === 'superseded' ? 'changed' : check === 'current' || check === 'lines-current' ? 'unchanged' : 'unknown' },
+          short: (file) => { const f = String(file); return f.startsWith(root + path.sep) ? f.slice(root.length + 1) : f } })
         if (built) {
           const text = built.text
           out.push(message(text))
           if (built.checkpoint !== null) state.lastCheckpoint = built.checkpoint
           const tokens = P.tokensOf(text.length); metrics.records += 1; metrics.recordTokens += tokens; state.overhead.recordTokens += tokens
-          metrics.instructionsRestated += built.parts.instructions.length; if (built.parts.checkpoint) metrics.checkpoints += 1
-          log({ event: 'continuum-record', taskId: state.binding.taskId, compaction: state.index.compactions, restated: built.parts.instructions, activeEvidence: built.parts.activeEvidence, tokens })
+          metrics.constraintsRestored += built.parts.constraints; if (built.parts.checkpoint) metrics.checkpoints += 1
+          log({ event: 'continuum-record', taskId: state.binding.taskId, compaction: state.index.compactions, constraints: built.parts.constraints, objective: built.parts.objective, guidance: built.parts.guidance, activeEvidence: built.parts.activeEvidence, checkpoint: built.parts.checkpoint, chars: text.length, tokens })
         }
       }
     }

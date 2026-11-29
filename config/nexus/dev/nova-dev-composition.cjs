@@ -25,7 +25,7 @@ const nexusDir = path.join(__dirname, '..')
 const { loadModelRoles } = require('../model-roles.cjs')
 const { createNovaSimple, classifyTurnEnd } = require('../nova-simple.cjs')
 const { createNovaContinuum, ANCHOR_KIND } = require('../nova-continuum.cjs')
-const { readNovaSettings } = require('../continuum-settings.cjs')
+const { readNovaSettings, CONTINUUM_MODES } = require('../continuum-settings.cjs')
 const { createNovaComplex } = require('../nova-complex.cjs')
 const { createNovaParallel } = require('../nova-parallel.cjs')
 const { createStrategyRouter } = require('../strategy-router.cjs')
@@ -131,18 +131,19 @@ function continuumFor({ installRoot, dataRoot, log, parts }) {
   const file = path.join(dataRoot, 'nexus-settings.yaml')
   if (!fs.existsSync(file)) return null
   const load = require('node:module').createRequire(path.join(installRoot, 'app', 'package.json'))
-  let enabled = false
-  try { enabled = readNovaSettings(load('js-yaml').load(fs.readFileSync(file, 'utf8'))).continuum } catch (error) { log({ event: 'nova-continuum-settings-unreadable', error: String(error && error.message).slice(0, 200) }); return null }
-  if (!enabled) return null
+  let settings = null
+  try { settings = readNovaSettings(load('js-yaml').load(fs.readFileSync(file, 'utf8'))) } catch (error) { log({ event: 'nova-continuum-settings-unreadable', error: String(error && error.message).slice(0, 200) }); return null }
+  if (!settings.continuum) return null
   const INTERNAL = { kind: 'internal' }
   const runtime = createNovaContinuum({
     log,
+    config: CONTINUUM_MODES[settings.mode],
     records: {
       view: (taskId) => parts().store.getTask(INTERNAL, taskId),
       anchor: ({ taskId, attemptId, opKey, payload }) => parts().store.recordObservation(INTERNAL, { taskId, attemptId, kind: ANCHOR_KIND, opKey, subjectDigest: crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex'), payload }),
     },
   })
-  log({ event: 'nova-continuum-enabled' })
+  log({ event: 'nova-continuum-enabled', mode: settings.mode })
   return { runtime, adapterOptions: { continuum: runtime, createUserMessage: load('@deepseek-ai/dsh-llm').createUserMessage } }
 }
 
