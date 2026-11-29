@@ -6,7 +6,8 @@
  * request DSH's own adapter produced.
  * Nothing is forwarded. NOVA_INTERCEPT_LOG gets one line of FLAGS per request (never prompt text). The scripted worker reads large files until
  * DSH compacts, runs a failing check, finds a lost output with recall and recalls it and its brief, tries an edit from memory,
- * reads, and edits again.
+ * reads, and edits again. With NOVA_INTERCEPT_PLAN=read-all the worker instead reads every .js file under src/, in the batch sizes seen in
+ * real runs, and its summaries have the size real ones had: a check that compaction succeeds at a given threshold on a real host.
  */
 
 const fs = require('node:fs')
@@ -77,9 +78,10 @@ function decide(body) {
   if (!tools.length && /ORCHESTRATOR/.test(user)) { assessments += 1; return { role: 'orchestrator (assessment)', ...json(assessments % 2 === 1 ? { decision: 'continue', reason: 'one more check', guidance: 'GUIDANCE-C3: check src/search.js again, then finish.' } : { decision: 'ready', reason: 'done' }) } }
   const last = messages.length ? textOf(messages[messages.length - 1].content) : ''
   // DSH's summary request: answer with a deliberately lossy summary that keeps only the script's own tag
-  if (/summar/i.test(last) && messages.length > 2 && !/Nexus Controller record/.test(last)) { const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); // the script itself needs to know which worker it is: its identity survives the summary in every arm, so arms differ only in what Nova adds
+  // (only an instruction can ask for it: a tool result that merely mentions summarising must not be taken for one)
+  if (messages.length > 2 && messages[messages.length - 1].role === 'user' && /summar/i.test(last) && !/Nexus Controller record/.test(last)) { const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); // the script itself needs to know which worker it is: its identity survives the summary in every arm, so arms differ only in what Nova adds
     const identity = /You are worker "[a-z0-9-]+" of a PARALLEL team/.exec(all)
-    return { role: 'compaction', text: 'The worker was looking at files. ' + (tag ? tag[0] : '') + (identity ? ' ' + identity[0] : '') } }
+    return { role: 'compaction', text: 'The worker was looking at files. ' + (tag ? tag[0] : '') + (identity ? ' ' + identity[0] : '') + (process.env.NOVA_INTERCEPT_PLAN === 'read-all' ? ' ' + 'progress '.repeat(245) : '') } }
   if (!tools.length) return { role: 'auxiliary', text: 'Task' }
   const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); const node = /You are worker "([a-z0-9-]+)" of a PARALLEL team/.exec(all) || /OBJECTIVE-C3 (core) part/.exec(all) || (/Write note\.js/.test(all) ? [null, 'extra'] : null)
   const key = (tag ? tag[1] : 'none') + ':' + (node ? node[1] : 'single')
@@ -110,7 +112,15 @@ function decide(body) {
     () => ({ tools: [{ name: 'read', args: { file_path: at('src/search.js'), offset: 1, limit: 12 } }] }),
     () => ({ tools: [{ name: 'write', args: { file_path: at(node && node[1] === 'extra' ? 'note.js' : 'add.js'), content: node && node[1] === 'extra' ? "exports.note = 'done'\n" : 'exports.add = (a, b) => a + b\n' } }] }),
   ]
-  const answer = state.step < plan.length ? plan[state.step]() : { text: 'Done (scripted Continuum worker).' }
+  const readAll = () => {
+    if (state.step === 0) return { tools: [{ name: 'working_directory', args: {} }] }
+    if (state.step === 1) return { tools: [{ name: 'bash', args: { command: 'find src -name "*.js" | sort', description: 'list the sources' } }] }
+    if (!state.files) { state.files = (outputs.map((o) => o.match(/^src\/\S+\.js$/gm)).find((m) => m && m.length > 20) || []); state.next = 0; state.batches = 0 }
+    if (state.next >= state.files.length) return { text: 'Done (scripted read of every source).' }
+    const size = [5, 16, 8, 12, 6, 15][state.batches++ % 6]; const batch = state.files.slice(state.next, state.next + size); state.next += batch.length
+    return { tools: batch.map((f) => ({ name: 'read', args: { file_path: at(f) } })) }
+  }
+  const answer = process.env.NOVA_INTERCEPT_PLAN === 'read-all' ? readAll() : state.step < plan.length ? plan[state.step]() : { text: 'Done (scripted Continuum worker).' }
   state.step += 1
   return { role, flags: { ...flags, recalledPage: state.recalled || null }, ...answer }
 }
