@@ -21,10 +21,14 @@ const USAGE_HEADER = /rate-?limit|usage|quota|remaining|reset|retry-after|credit
 // wording of an exhausted allowance or a payment demand; a short per-minute rate limit does not match
 const EXHAUSTED = /usage limit|quota|limit (has been )?(reached|exceeded)|insufficient[^"]{0,40}(balance|credit|fund)|out of credit|payment required|billing|add (a )?(balance|credits)|upgrade your|subscription (has )?(ended|expired|inactive)/i
 
-if (!LOG || !STOP) throw new Error('egress guard: NEXUS_BENCH_GUARD_LOG and NEXUS_BENCH_STOP are required')
-record({ loaded: true, pid: process.pid })
+// NODE_OPTIONS reaches every Node process the host starts, the worker's own test commands included: the guard acts in the DSH host only
+const IS_HOST = /[\\/]dsh[\\/]lib[\\/]bin\.js$/.test(String(process.argv[1] || ''))
+if (IS_HOST) {
+  if (!LOG || !STOP) throw new Error('egress guard: NEXUS_BENCH_GUARD_LOG and NEXUS_BENCH_STOP are required')
+  record({ loaded: true, pid: process.pid })
+}
 
-globalThis.fetch = async function guarded(input, init) {
+if (IS_HOST) globalThis.fetch = async function guarded(input, init) {
   let url
   try { url = new URL(typeof input === 'string' ? input : (input && input.url) || String(input)) } catch { return real.apply(this, arguments) }
   if (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return real.apply(this, arguments)
