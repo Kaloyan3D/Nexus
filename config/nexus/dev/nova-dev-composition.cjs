@@ -74,8 +74,8 @@ const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 10, ma
 const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
 /**
  * OWNER DECISION for the paired Continuum benchmark (stage 1): no benchmark or per-agent token ceiling may end a valid task. Every budget and
- * time allowance below is raised far beyond what a task can use; admission, accounting, tool, route and egress policy are unchanged. Only
- * `NEXUS_NOVA_BENCH=stage1` on a development host selects it, and both compared arms run with it.
+ * time allowance below is raised far beyond what a task can use; admission, accounting, tool, route and egress policy are unchanged. Only the
+ * activation scenarios `bench-force-simple` and `bench-force-complex` select it, and both compared arms run with the same scenario.
  */
 const BENCH_STAGE1 = Object.freeze({
   task: { requests: 2000, tokens: 200000000 },
@@ -175,11 +175,11 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')   // intercepted mode runs with a placeholder
   const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
-  const forced = /^force-(simple|complex|parallel)$/.exec(scenario)
-  const bench = realMode && process.env.NEXUS_NOVA_BENCH === 'stage1' ? BENCH_STAGE1 : null
+  const forced = /^(bench-)?force-(simple|complex|parallel)$/.exec(scenario)
+  const bench = forced && forced[1] ? BENCH_STAGE1 : null
   if (bench) log({ event: 'nova-bench-profile', profile: 'stage1', task: bench.task, sessionTimeoutMs: bench.sessionTimeoutMs, ceiling: bench.policy.ceiling })
   if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
-  const forceStrategy = forced ? forced[1] : null
+  const forceStrategy = forced ? forced[2] : null
   const doc = JSON.parse(fs.readFileSync(path.join(nexusDir, 'nova-models.json'), 'utf8'))
   const regs = Object.fromEntries(['simple', 'complex', 'parallel'].map((strategy) => [strategy, loadModelRoles(doc, { strategy, verification: MODEL_VERIFICATION })]))
   if (!regs.simple.ok) throw new Error('the development composition needs a valid model role registry: ' + regs.simple.problems.join('; '))
