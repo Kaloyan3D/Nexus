@@ -11,7 +11,7 @@
  */
 const { sessionFreshness, textOf } = require('./continuum-pages.cjs')
 
-const LIMITS = Object.freeze({ constraintChars: 2200, guidanceChars: 6000, objectiveChars: 300, progressChars: 2400, failureTail: 700, filesPerLine: 40, commands: 8, todos: 10, evidenceRefs: 5, decisions: 3 })
+const LIMITS = Object.freeze({ constraintChars: 2200, guidanceChars: 6000, objectiveChars: 300, progressChars: 3600, failureTail: 700, filesPerLine: 120, commands: 8, todos: 10, evidenceRefs: 5, decisions: 3 })
 const clip = (value, n) => { const s = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const latestEvidence = (view, kind) => (view && view.evidence ? view.evidence.filter((e) => e.trusted === true && e.kind === kind && e.attemptId === view.currentAttemptId) : [])
 
@@ -30,8 +30,13 @@ function instructionsInForce(index, view) {
 }
 
 // ── task memory: which sentences of the instructions are constraints ──
-// A fixed wording rule, not a model. It errs towards keeping a sentence; the whole text stays one recall away.
-const CONSTRAINT_WORDS = /\b(must|never|do not|don['’]t|cannot|can not|may not|only|exactly|keep|without|unchanged|forbidden|prohibited|required?|requires|ensure|preserve|no new|add no|at most|at least|not allowed|constraints?|acceptance)\b/i
+// A fixed wording rule, not a model. It errs towards keeping a sentence; the whole text stays one recall away. "only", "exactly" and the
+// like also occur in plain task steps ("First run X, exactly once"), and restating a step reads as an order to do it again: in a sentence
+// that opens as a step they do not make it a constraint. Words that forbid or require always do.
+const CONSTRAINT_WORDS = /\b(must|never|do not|don['’]t|cannot|can not|may not|keep|without|unchanged|forbidden|prohibited|required?|requires|ensure|preserve|no new|add no|not allowed|constraints?|acceptance)\b/i
+const LIMITING_WORDS = /\b(only|exactly|at most|at least)\b/i
+const STEP_OPENING = /^[\s\d.)*-]*(first|then|next|finally|after|before|start|begin|run|read|review|audit|phase|step)\b/i
+const isConstraint = (sentence) => CONSTRAINT_WORDS.test(sentence) || (LIMITING_WORDS.test(sentence) && !STEP_OPENING.test(sentence))
 const BLOCK_HEAD = /^\s*(#{1,6}\s*)?(constraints?|acceptance( criteria)?|requirements?|rules)\b[^\n]{0,160}:\s*$/i
 // text the Controller marked as UNTRUSTED evidence is never turned into a constraint: that would give it an instruction's authority
 const FENCE_OPEN = /^\s*<<</
@@ -48,7 +53,7 @@ function constraintsIn(text) {
     if (!line.trim()) { block = false; continue }
     if (BLOCK_HEAD.test(line)) { block = true; continue }
     if (block || /^\s*constraints?\b/i.test(line)) { add(heading, line); continue }
-    for (const sentence of line.split(/(?<=[.!?])\s+(?=[A-Z0-9"'`([-])/)) if (CONSTRAINT_WORDS.test(sentence)) add(elsewhere, sentence)
+    for (const sentence of line.split(/(?<=[.!?])\s+(?=[A-Z0-9"'`([-])/)) if (isConstraint(sentence)) add(elsewhere, sentence)
   }
   const units = []; let room = LIMITS.constraintChars; let dropped = 0
   for (const unit of heading.concat(elsewhere)) { if (unit.length <= room) { units.push(unit); room -= unit.length } else dropped += 1 }
