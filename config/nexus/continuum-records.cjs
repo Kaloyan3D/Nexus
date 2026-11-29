@@ -30,11 +30,11 @@ function instructionsInForce(index, view) {
 }
 
 // ── task memory: which sentences of the instructions are constraints ──
-// A fixed wording rule, not a model. It errs towards keeping a sentence; the whole text stays one recall away. "only", "exactly" and the
-// like also occur in plain task steps ("First run X, exactly once"), and restating a step reads as an order to do it again: in a sentence
+// A fixed wording rule, not a model. It errs towards keeping a sentence; the whole text stays one recall away. "only", "exactly",
+// "without" and the like also occur in plain task steps ("First run X, exactly once"), and restating a step reads as an order to do it again: in a sentence
 // that opens as a step they do not make it a constraint. Words that forbid or require always do.
-const CONSTRAINT_WORDS = /\b(must|never|do not|don['’]t|cannot|can not|may not|keep|without|unchanged|forbidden|prohibited|required?|requires|ensure|preserve|no new|add no|not allowed|constraints?|acceptance)\b/i
-const LIMITING_WORDS = /\b(only|exactly|at most|at least)\b/i
+const CONSTRAINT_WORDS = /\b(must|never|do not|don['’]t|cannot|can not|may not|keep|unchanged|forbidden|prohibited|required?|requires|ensure|preserve|no new|add no|not allowed|constraints?|acceptance)\b/i
+const LIMITING_WORDS = /\b(only|exactly|without|at most|at least)\b/i
 const STEP_OPENING = /^[\s\d.)*-]*(first|then|next|finally|after|before|start|begin|run|read|review|audit|phase|step)\b/i
 const isConstraint = (sentence) => CONSTRAINT_WORDS.test(sentence) || (LIMITING_WORDS.test(sentence) && !STEP_OPENING.test(sentence))
 const BLOCK_HEAD = /^\s*(#{1,6}\s*)?(constraints?|acceptance( criteria)?|requirements?|rules)\b[^\n]{0,160}:\s*$/i
