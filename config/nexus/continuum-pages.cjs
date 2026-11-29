@@ -8,6 +8,8 @@ const crypto = require('node:crypto')
 
 const EVIDENCE_MARK = '[continuum recovered evidence '
 const RECORD_MARK = '[Nexus Controller record'
+// DSH session format v4 refuses the retired catch-all `plugin` kind on every durable read: each producer owns its source kind
+const SOURCE_KIND = 'nexus-continuum'
 const FILE_TOKEN = /(?:[A-Za-z0-9_~.-]*\/)*[A-Za-z0-9_.-]+\.(?:c?js|mjs|jsx|tsx?|py|ps1|md|json|ya?ml|toml|sh|rs|go|java|kt|swift|c|h|cc|cpp|rb|php|css|html|sql|txt)\b/g
 const WRITES_FROM_A_SCRIPT = /open\([^)]*,\s*['"][wax]|write(File|_text|_bytes)(Sync)?\(|appendFile(Sync)?\(/
 // a command that only shows file content: its output is evidence OF the files it names
@@ -97,10 +99,10 @@ function ingest(index, events) {
     } else if (event.type === 'user/message') {
       const text = textOf(data.content); const origin = data.source && data.source.kind
       // in a Nova worker session only the Controller sends user messages: they are its instructions, in order
-      if (origin === 'user') { const entry = { seq: event.seq, text }; index.instructions.push(entry); index.fresh.instructions.push(entry) } else if (origin === 'plugin' && text.startsWith(EVIDENCE_MARK)) {
+      if (origin === 'user') { const entry = { seq: event.seq, text }; index.instructions.push(entry); index.fresh.instructions.push(entry) } else if (origin === SOURCE_KIND && text.startsWith(EVIDENCE_MARK)) {
         const m = /^\[continuum recovered evidence (p\d+)(?: lines (\d+)-(\d+))?\]/.exec(text); const page = m && pageById(index, m[1])
         if (page) index.copies.set(event.seq, { node: event.seq, of: page.seq, from: m[2] ? Number(m[2]) : null, to: m[3] ? Number(m[3]) : null })
-      } else if (origin === 'plugin' && text.startsWith(RECORD_MARK)) index.records.push({ seq: event.seq, text })
+      } else if (origin === SOURCE_KIND && text.startsWith(RECORD_MARK)) index.records.push({ seq: event.seq, text })
     }
   }
   return index
@@ -181,4 +183,4 @@ function readLines(text) {
   return out.length ? out : null
 }
 
-module.exports = { EVIDENCE_MARK, RECORD_MARK, sha, textOf, tokensOf, kindOfTool, filesNamed, linesNamed, createIndex, ingest, matchFile, pageById, availability, absentFrom, sessionFreshness, recoveryCandidates, readLines }
+module.exports = { EVIDENCE_MARK, RECORD_MARK, SOURCE_KIND, sha, textOf, tokensOf, kindOfTool, filesNamed, linesNamed, createIndex, ingest, matchFile, pageById, availability, absentFrom, sessionFreshness, recoveryCandidates, readLines }

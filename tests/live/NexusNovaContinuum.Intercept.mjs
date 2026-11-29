@@ -22,7 +22,7 @@ const wait = async (fn, what, ms = 180000) => { const end = Date.now() + ms; for
 const dir = path.join(host, 'workspace', label + '-' + Date.now()); fs.mkdirSync(path.join(dir, 'test'), { recursive: true }); fs.mkdirSync(path.join(dir, 'src'))
 const source = (name) => Array.from({ length: 150 }, (_, i) => 'const ' + name + '_value_' + (i + 1) + ' = transform("' + name + '", ' + (i + 1) + ') // deliberate padding for a realistic size').join('\n') + '\n'
 for (const name of ['auth', 'billing', 'search']) fs.writeFileSync(path.join(dir, 'src', name + '.js'), source(name))
-fs.writeFileSync(path.join(dir, 'check.js'), "console.error('TypeError: token expired not rejected\\n    at check (src/auth.js:41:9)'); process.exit(1)\n")
+fs.writeFileSync(path.join(dir, 'test', 'check.js'), "console.error('TypeError: token expired not rejected\\n    at check (src/auth.js:41:9)'); process.exit(1)\n")
 fs.writeFileSync(path.join(dir, 'add.js'), 'exports.add = (a, b) => a - b\n'); fs.writeFileSync(path.join(dir, 'test', 'smoke.test.js'), "console.log('smoke ok')\n"); fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"calc","version":"1.0.0"}\n')
 for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '-qm', 'base']]) execFileSync('git', a, { cwd: dir })
 

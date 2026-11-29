@@ -18,6 +18,7 @@ const { createNovaSimple, toolVerdict } = require('../config/nexus/nova-simple.c
 const { createNovaContinuum, ANCHOR_KIND } = require('../config/nexus/nova-continuum.cjs')
 const { readNovaSettings } = require('../config/nexus/continuum-settings.cjs')
 const P = require('../config/nexus/continuum-pages.cjs')
+const { isRefusedSourceKind } = require('../config/Nexus-MessageSource.cjs')
 const plane = require('../config/Nova-ContinuumPlane.cjs')
 const prunerGuard = require('../config/Nova-ContinuumPrunerGuard.cjs')
 
@@ -116,7 +117,9 @@ async function inNovaTask(label, { continuum: continuumConfig = {}, enabled = tr
       const file = (name) => path.join(workspaceRoot, 'src', name + '.js')
       const results = (id) => world.requests.at(-1).filter((m) => m.role === 'tool' && m.toolCallId === id).map(textOf)[0]
       const surfaceTexts = () => agent.session.surface.nodes.map((s) => agent.session.deriveEventMessage(agent.session.eventAt(s))).filter(Boolean).map(textOf)
-      try { await inside({ world, simple, continuum, agent, session: agent.session, turn, compact, view, logs, taskId, workspaceRoot, file, bashResults, results, surfaceTexts, records, sessionId, parts, owner }); out.completed = true } catch (error) { out.error = error; throw error }
+      // every session a test leaves behind must survive DSH's durable read: a real host rejects the whole turn otherwise
+      const durable = () => { for (const event of agent.session.snapshotEvents()) { const messages = event.type === 'user/message' ? [event.data] : event.data && event.data.message ? [event.data.message] : []; for (const m of messages) if (isRefusedSourceKind(m.source) && m.role !== 'assistant') throw new Error('format v4 would refuse ' + event.type + ' ' + JSON.stringify(m.source)) } }
+      try { await inside({ world, simple, continuum, agent, session: agent.session, turn, compact, view, logs, taskId, workspaceRoot, file, bashResults, results, surfaceTexts, records, sessionId, parts, owner }); durable(); out.completed = true } catch (error) { out.error = error; throw error }
     } finally { detach(); await world.ctx.fiber.dispose().catch(() => {}) }
     fs.writeFileSync(path.join(workspaceRoot, 'add.js'), H.GOOD)
     return { summary: 'done' }
@@ -207,7 +210,7 @@ async function main() {
     assert.match(text, /## Checkpoint[\s\S]*Phase: task executing, attempt 1 of 1\./); assert.match(text, /Commands the Controller observed in this attempt: 0 finished, 1 failed or timed out\.|Commands the Controller observed in this attempt: 1 finished/)
     assert.match(text, /exact original through recall \(\d+ of \d+\): .*p\d+ read /)
     assert.ok(text.length < BRIEF.length + 4200, 'the record is compact: ' + text.length)
-    assert.equal(added[0].source.kind, 'plugin'); assert.equal(added[0].role, 'user', 'restated with a user message’s authority, never as a system prompt')
+    assert.equal(added[0].source.kind, P.SOURCE_KIND); assert.equal(added[0].role, 'user', 'restated with a user message’s authority, never as a system prompt')
     // it is not injected again while it is still there
     await w.turn('keep going', { say: 'a' }); await w.turn('and again', { say: 'b' })
     assert.equal(w.surfaceTexts().filter((t) => t.startsWith(P.RECORD_MARK)).length, 1)

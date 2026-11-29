@@ -265,7 +265,7 @@ function createNovaContinuum(options = {}) {
     const compaction = state.pendingCompaction
     state.pendingCompaction = null
     state.index.fresh = { pages: [], calls: [], instructions: [], compacted: null, pruned: 0 }
-    const message = (text) => createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'plugin', name: 'continuum' } })
+    const message = (text) => createUserMessage({ content: [{ type: 'text', text }], source: { kind: P.SOURCE_KIND, plugin: P.SOURCE_KIND } })
     const out = []
     if (compaction !== null) {
       anchor(state, session, absent, compaction)

@@ -2,7 +2,8 @@
 
 /**
  * TEST ONLY. Preloaded (NODE_OPTIONS=--require) into an `intercepted` Nova development host to check Nexus Continuum on a real pinned DSH:
- * every provider request is answered here, in the OpenAI-completions wire format, from the SERIALIZED request DSH's own adapter produced.
+ * every provider request is answered here, in the wire format it was sent in (OpenAI Responses or Chat Completions), from the SERIALIZED
+ * request DSH's own adapter produced.
  * Nothing is forwarded. NOVA_INTERCEPT_LOG gets one line of FLAGS per request (never prompt text). The scripted worker reads large files until
  * DSH compacts, runs a failing check, recalls what the Controller record names, tries an edit from memory, reads, and edits again.
  */
@@ -25,6 +26,39 @@ function reply(model, answer, promptChars) {
   const usage = { prompt_tokens: Math.ceil(promptChars / 4), completion_tokens: 40, total_tokens: Math.ceil(promptChars / 4) + 40 }
   const events = [{ ...base, choices: [{ index: 0, delta, finish_reason: null }] }, { ...base, choices: [{ index: 0, delta: {}, finish_reason: answer.tools ? 'tool_calls' : 'stop' }] }, { ...base, choices: [], usage }]
   return new Response(events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('') + 'data: [DONE]\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } })
+}
+
+/** A Responses request as the same conversation of {role, content, tool_calls, tool_call_id}. */
+function fromResponses(body) {
+  const out = []
+  if (body.instructions) out.push({ role: 'system', content: body.instructions })
+  for (const item of Array.isArray(body.input) ? body.input : [{ role: 'user', content: String(body.input || '') }]) {
+    if (item.type === 'function_call') {
+      const last = out[out.length - 1]; const call = { id: item.call_id, function: { name: item.name, arguments: item.arguments } }
+      if (last && last.role === 'assistant') (last.tool_calls = last.tool_calls || []).push(call); else out.push({ role: 'assistant', content: '', tool_calls: [call] })
+    } else if (item.type === 'function_call_output') out.push({ role: 'tool', tool_call_id: item.call_id, content: item.output })
+    else if (item.role) out.push({ role: item.role, content: item.content })
+  }
+  return { model: body.model, messages: out, tools: (body.tools || []).map((t) => ({ function: { name: t.name || (t.function && t.function.name) } })) }
+}
+
+function responsesReply(model, answer, promptChars) {
+  const id = 'resp_' + (++serial)
+  const input = Math.ceil(promptChars / 4)
+  const usage = { input_tokens: input, output_tokens: 40, total_tokens: input + 40, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } }
+  const events = [{ type: 'response.created', response: { id, model, status: 'in_progress' } }]
+  if (answer.tools) {
+    answer.tools.forEach((t, index) => {
+      const args = JSON.stringify(t.args); const item = { type: 'function_call', id: 'fc_' + serial + '_' + index, call_id: 'call_' + serial + '_' + index, name: t.name, arguments: '', status: 'in_progress' }
+      events.push({ type: 'response.output_item.added', output_index: index, item }, { type: 'response.function_call_arguments.delta', output_index: index, item_id: item.id, delta: args }, { type: 'response.function_call_arguments.done', output_index: index, item_id: item.id, arguments: args }, { type: 'response.output_item.done', output_index: index, item: { ...item, arguments: args, status: 'completed' } })
+    })
+  } else {
+    const item = { type: 'message', id: 'msg_' + serial, role: 'assistant', status: 'in_progress', content: [] }
+    const done = { ...item, status: 'completed', content: [{ type: 'output_text', text: answer.text, annotations: [] }] }
+    events.push({ type: 'response.output_item.added', output_index: 0, item }, { type: 'response.content_part.added', output_index: 0, item_id: item.id, content_index: 0, part: { type: 'output_text', text: '', annotations: [] } }, { type: 'response.output_text.delta', output_index: 0, item_id: item.id, content_index: 0, delta: answer.text }, { type: 'response.output_item.done', output_index: 0, item: done })
+  }
+  events.push({ type: 'response.completed', response: { id, model, status: 'completed', usage } })
+  return new Response(events.map((e) => 'event: ' + e.type + '\ndata: ' + JSON.stringify(e) + '\n\n').join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } })
 }
 
 function decide(body) {
@@ -63,7 +97,7 @@ function decide(body) {
   const plan = [
     () => ({ tools: [{ name: 'working_directory', args: {} }] }),
     () => ({ tools: ['src/auth.js', 'src/billing.js', 'src/search.js'].map((f) => ({ name: 'read', args: { file_path: at(f) } })) }),
-    () => ({ tools: [{ name: 'bash', args: { command: 'node check.js', description: 'run the project check' } }] }),
+    () => ({ tools: [{ name: 'bash', args: { command: 'node test/check.js', description: 'run the project check' } }] }),
     () => { const page = /(p\d+) read [^;\n]*billing\.js/.exec(recordText); state.recalled = page ? page[1] : null; return page && tools.includes('recall') ? { tools: [{ name: 'recall', args: { page: page[1] } }] } : { tools: [{ name: 'working_directory', args: {} }] } },
     () => ({ tools: [{ name: 'edit', args: { file_path: at('src/search.js'), old_string: 'search_value_7 =', new_string: 'search_value_7b =' } }] }),
     () => ({ tools: [{ name: 'read', args: { file_path: at('src/search.js'), offset: 1, limit: 12 } }] }),
@@ -83,8 +117,9 @@ globalThis.fetch = async function intercepted(input, init) {
   if (!raw && request) raw = await request.clone().text().catch(() => null)
   let body = null
   try { body = JSON.parse(typeof raw === 'string' ? raw : Buffer.from(raw).toString('utf8')) } catch { body = null }
-  if (!body || !url.pathname.endsWith('/chat/completions')) { record({ host: url.hostname, path: url.pathname, refused: true }); return new Response('{"error":{"message":"refused by the test interceptor"}}', { status: 403, headers: { 'content-type': 'application/json' } }) }
-  const answer = decide(body)
-  record({ role: answer.role, model: body.model, ...(answer.flags || {}) })
-  return reply(body.model, answer, JSON.stringify(body).length)
+  const responses = url.pathname.endsWith('/responses')
+  if (!body || (!responses && !url.pathname.endsWith('/chat/completions'))) { record({ host: url.hostname, path: url.pathname, refused: true }); return new Response('{"error":{"message":"refused by the test interceptor"}}', { status: 403, headers: { 'content-type': 'application/json' } }) }
+  const answer = decide(responses ? fromResponses(body) : body)
+  record({ role: answer.role, model: body.model, protocol: responses ? 'openai-responses' : 'openai-completions', ...(answer.flags || {}), ...(answer.flags ? { bodyChars: JSON.stringify(body).length } : {}) })
+  return (responses ? responsesReply : reply)(body.model, answer, JSON.stringify(body).length)
 }
