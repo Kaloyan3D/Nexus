@@ -26,6 +26,10 @@ fs.writeFileSync(path.join(dir, 'test', 'check.js'), "console.error('TypeError: 
 fs.writeFileSync(path.join(dir, 'add.js'), 'exports.add = (a, b) => a - b\n'); fs.writeFileSync(path.join(dir, 'test', 'smoke.test.js'), "console.log('smoke ok')\n"); fs.writeFileSync(path.join(dir, 'package.json'), '{"name":"calc","version":"1.0.0"}\n')
 for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '-qm', 'base']]) execFileSync('git', a, { cwd: dir })
 
+// only what THIS run adds to the host's log and journals is counted
+const logFile = path.join(host, 'root', 'data', 'logs', 'nexus-controller.log'); const logBefore = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').split('\n').filter(Boolean).length : 0
+const tasksDir = path.join(host, 'root', 'data', 'nexus', 'nova', 'tasks'); const tasksBefore = new Set(fs.existsSync(tasksDir) ? fs.readdirSync(tasksDir) : [])
+
 const workspace = await api('workspace/create', { path: dir })
 const sessionId = (await api('session/create', { workspaceId: workspace.value.workspace.workspaceId, agentPreset: 'aih-nova-worker' })).value.sessionId
 await request('/nexus/nova-chat/conversation', { sessionId, enabled: true })
@@ -34,9 +38,8 @@ const run = await wait(async () => { const v = (await request('/nexus/nova-chat/
 
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean) : [])
 const requests = lines(path.join(host, 'intercept', label + '.jsonl')).map((l) => JSON.parse(l))
-const controllerLog = lines(path.join(host, 'root', 'data', 'logs', 'nexus-controller.log')).map((l) => { try { return JSON.parse(l) } catch { return {} } })
-const journals = fs.readdirSync(path.join(host, 'root', 'data', 'nexus', 'nova', 'tasks')).map((t) => lines(path.join(host, 'root', 'data', 'nexus', 'nova', 'tasks', t, 'journal.jsonl')).map((l) => JSON.parse(l)))
-const taskIds = new Set(controllerLog.filter((e) => e.event === 'nova-request-usage').map((e) => e.taskId))
+const controllerLog = lines(logFile).slice(logBefore).map((l) => { try { return JSON.parse(l) } catch { return {} } })
+const journals = fs.readdirSync(tasksDir).filter((t) => !tasksBefore.has(t)).map((t) => lines(path.join(host, 'root', 'data', 'nexus', 'nova', 'tasks', t, 'journal.jsonl')).map((l) => JSON.parse(l)))
 const mine = controllerLog.filter((e) => e.event && (e.event.startsWith('continuum') || e.event === 'nova-continuum-enabled' || e.event === 'nova-request-usage' || e.event === 'nova-shell-settle-failed'))
 const workers = requests.filter((r) => /^worker/.test(r.role))
 const after = workers.filter((r) => r.summaryPresent)
@@ -52,7 +55,7 @@ const observation = {
   continuumEvents: mine.filter((e) => e.event !== 'nova-request-usage').reduce((t, e) => ({ ...t, [e.event]: (t[e.event] || 0) + 1 }), {}),
   usageRecords: mine.filter((e) => e.event === 'nova-request-usage').reduce((t, e) => ({ ...t, [e.kind + (e.budgeted ? '' : ' (unbudgeted)')]: (t[e.kind + (e.budgeted ? '' : ' (unbudgeted)')] || 0) + 1 }), {}),
   recallRelatedSteps: mine.filter((e) => e.continuum && e.continuum.recallRelated).length,
-  journal: { compactionPermits: journals.flat().filter((r) => r.type === 'effect_intent' && /^ns-compact-/.test((r.params && r.params.logicalOp) || '')).length, anchorRecords: journals.flat().filter((r) => r.type === 'evidence_recorded' && r.evidence.kind === 'continuum-pages').length, held: journals.flat().filter((r) => r.type === 'effect_conflict').length, tasks: taskIds.size },
+  journal: { compactionPermits: journals.flat().filter((r) => r.type === 'effect_intent' && /^ns-compact-/.test((r.params && r.params.logicalOp) || '')).length, anchorRecords: journals.flat().filter((r) => r.type === 'evidence_recorded' && r.evidence.kind === 'continuum-pages').length, held: journals.flat().filter((r) => r.type === 'effect_conflict').length, tasks: journals.length },
   workspaceAfter: { addFixed: /a \+ b/.test(fs.readFileSync(path.join(dir, 'add.js'), 'utf8')), billingUntouched: fs.readFileSync(path.join(dir, 'src', 'billing.js'), 'utf8') === source('billing') },
 }
 const all = fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : { schema: 'nexus.nova-continuum-intercept/1', runs: {} }

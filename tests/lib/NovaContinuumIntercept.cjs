@@ -71,10 +71,14 @@ function decide(body) {
   if (/You are an independent code reviewer/.test(user)) { const c = /candidateId: (\S+)/.exec(user); const d = /snapshotDigest: (\S+)/.exec(user); return { role: 'reviewer', ...json({ candidateId: c && c[1], snapshotDigest: d && d[1], verdict: 'pass', summary: 'scripted', findings: [] }) } }
   if (!tools.length && /ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(user)) return { role: 'orchestrator (parallel plan)', ...json({ summary: 'Two parts.', nodes: [{ id: 'core', title: 'Fix add', brief: 'OBJECTIVE-C3 core part. ' + OBJECTIVE_LINE, dependsOn: [], paths: ['add.js'], weight: 1 }, { id: 'extra', title: 'Note', brief: 'Write note.js. ' + OBJECTIVE_LINE, dependsOn: [], paths: ['note.js'], weight: 1 }] }) }
   if (!tools.length && /You are the ORCHESTRATOR of a two-agent/.test(user)) return { role: 'orchestrator (complex plan)', ...json({ summary: 'Fix add.', steps: [{ title: 'Fix add.js' }], acceptance: ['add works'], risks: [], workerBrief: 'Make add.js add its two arguments.' }) }
+  // the Parallel orchestrator may only say ready or abort
+  if (!tools.length && /All worker nodes have finished/.test(user)) return { role: 'orchestrator (parallel assessment)', ...json({ decision: 'ready', reason: 'integrated' }) }
   if (!tools.length && /ORCHESTRATOR/.test(user)) { assessments += 1; return { role: 'orchestrator (assessment)', ...json(assessments % 2 === 1 ? { decision: 'continue', reason: 'one more check', guidance: 'GUIDANCE-C3: check src/search.js again, then finish.' } : { decision: 'ready', reason: 'done' }) } }
   const last = messages.length ? textOf(messages[messages.length - 1].content) : ''
   // DSH's summary request: answer with a deliberately lossy summary that keeps only the script's own tag
-  if (/summar/i.test(last) && messages.length > 2 && !/Nexus Controller record/.test(last)) { const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); return { role: 'compaction', text: 'The worker was looking at files. ' + (tag ? tag[0] : '') } }
+  if (/summar/i.test(last) && messages.length > 2 && !/Nexus Controller record/.test(last)) { const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); // the script itself needs to know which worker it is: its identity survives the summary in every arm, so arms differ only in what Nova adds
+    const identity = /You are worker "[a-z0-9-]+" of a PARALLEL team/.exec(all)
+    return { role: 'compaction', text: 'The worker was looking at files. ' + (tag ? tag[0] : '') + (identity ? ' ' + identity[0] : '') } }
   if (!tools.length) return { role: 'auxiliary', text: 'Task' }
   const tag = /\[\[k:([a-z0-9-]+)\]\]/.exec(all); const node = /You are worker "([a-z0-9-]+)" of a PARALLEL team/.exec(all) || /OBJECTIVE-C3 (core) part/.exec(all) || (/Write note\.js/.test(all) ? [null, 'extra'] : null)
   const key = (tag ? tag[1] : 'none') + ':' + (node ? node[1] : 'single')
