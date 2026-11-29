@@ -7,7 +7,7 @@
  */
 const { sessionFreshness, textOf } = require('./continuum-pages.cjs')
 
-const LIMITS = Object.freeze({ checkpointChars: 1800, evidenceRefs: 10, decisions: 3, failureTail: 1600, planSteps: 8, instructionChars: 16000, guidanceReserve: 6000 })
+const LIMITS = Object.freeze({ checkpointChars: 1800, evidenceRefs: 10, decisions: 3, failureTail: 1600, planSteps: 8, instructionChars: 16000, guidanceChars: 6000 })
 const clip = (value, n) => { const s = String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 /** A path keeps its END (the file name is what identifies it); a command keeps its beginning. */
 const named = (page, n) => { const file = page.file || (page.command === null ? page.files[0] : null); if (file) { const s = String(file); return s.length > n ? '…' + s.slice(-(n - 1)) : s } return clip(page.command || page.files[0] || '', n) }
@@ -77,16 +77,15 @@ function checkpoint({ index, view, absent }) {
 function afterCompaction({ index, view, absent, surfaceUserTexts, outputOf, compaction, previousCheckpoint, protect = true, withCheckpoint = true }) {
   const sections = []; const parts = { instructions: [], activeEvidence: null, checkpoint: false }
   const missing = protect ? missingInstructions(index, view, surfaceUserTexts) : []
-  // the CURRENT guidance is allotted first: a long brief must never crowd out what the worker is to do now
-  const latest = missing.find((i) => i.key === 'guidance')
-  const reserved = latest ? Math.min(latest.text.length, LIMITS.guidanceReserve) : 0
-  let budget = LIMITS.instructionChars - reserved
+  // the brief (with the objective) and the CURRENT guidance have separate limits: neither can crowd out the other
+  let budget = LIMITS.instructionChars
   for (const item of missing) {
-    const room = item === latest ? reserved + Math.max(0, budget) : budget
+    const current = item.key === 'guidance'
+    const room = current ? LIMITS.guidanceChars : budget
     if (room <= 0) continue
     if (item.text.length > room) sections.push('## ' + item.label + '\n(too long to restate in full; this is its beginning)\n' + item.text.slice(0, room))
     else sections.push('## ' + item.label + ' — verbatim\n' + item.text)
-    if (item !== latest) budget -= Math.min(item.text.length, room)
+    if (!current) budget -= Math.min(item.text.length, room)
     parts.instructions.push(item.key)
   }
   const failing = protect ? [...index.openFailures.values()].map((seq) => index.pages.get(seq)).filter((p) => p && absent(p)).slice(-1)[0] : undefined

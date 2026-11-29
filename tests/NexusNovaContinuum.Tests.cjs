@@ -182,8 +182,14 @@ async function main() {
     const index = P.createIndex(); index.instructions.push({ seq: 1, text: 'LONG-BRIEF ' + 'b'.repeat(30000) }, { seq: 2, text: 'ORCHESTRATOR GUIDANCE:\nCURRENT-ONE ' + 'g'.repeat(1500) })
     const built = R.afterCompaction({ index, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null })
     assert.deepEqual(built.parts.instructions, ['brief', 'guidance']); assert.ok(built.text.includes(index.instructions[1].text), 'the current guidance is whole')
-    assert.match(built.text, /too long to restate in full/); assert.ok(built.text.length < R.LIMITS.instructionChars + built.checkpoint.length + 900, 'the guidance comes out of the same budget: ' + built.text.length)
-    pass('current guidance is restated whole even beside a brief too long to restate; the record stays bounded')
+    assert.match(built.text, /too long to restate in full/); assert.ok(built.text.length < R.LIMITS.instructionChars + index.instructions[1].text.length + built.checkpoint.length + 900, 'the record stays bounded: ' + built.text.length)
+    // a brief within its own limit stays whole however long the guidance is, and each has its own cap
+    const both = P.createIndex(); both.instructions.push({ seq: 1, text: 'BRIEF ' + 'b'.repeat(15000) }, { seq: 2, text: 'GUIDANCE ' + 'g'.repeat(5000) })
+    const kept = R.afterCompaction({ index: both, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null })
+    assert.ok(kept.text.includes(both.instructions[0].text) && kept.text.includes(both.instructions[1].text), 'both whole')
+    const huge = P.createIndex(); huge.instructions.push({ seq: 1, text: 'short brief' }, { seq: 2, text: 'GUIDANCE ' + 'g'.repeat(40000) })
+    assert.ok(R.afterCompaction({ index: huge, view: null, absent: () => true, surfaceUserTexts: [], outputOf: () => [], compaction: 1, previousCheckpoint: null }).text.length < R.LIMITS.guidanceChars + 1200 + R.LIMITS.checkpointChars)
+    pass('the brief and the current guidance have separate limits: neither crowds out the other, and the record stays bounded')
   }
 
   // ── without the flag nothing exists ──
