@@ -1,6 +1,6 @@
 {
   "schema": "nexus.continuum-bench-plan/2",
-  "status": "PREPARED, NOT RUN. Real inference needs the owner's separate approval of this plan.",
+  "status": "Approved by the owner on 2026-11-29 without a campaign token ceiling; NOT RUN at the time of this freeze. Starting also needs extra usage verified, or confirmed, to be disabled.",
   "arms": {
     "native": { "nova-continuum": { "enabled": false } },
     "recall-only": { "nova-continuum": { "enabled": true, "mode": "recall-only" } },
@@ -30,13 +30,13 @@
   "rules": [
     "Every run is reported. A run is repeated only if the provider or the harness cut it short (score.cjs calls it void); both attempts are listed. A completed run is never replaced.",
     "No change to code, thresholds, prompts, tasks or rules after the freeze: campaign-v31.sh verifies it before every run.",
-    "Stop at once on a guard violation or an exhausted allowance, on the second held run, or when counted input passes the cap."
+    "Stop at once on a guard violation or an exhausted allowance, or on the second held run."
   ],
   "estimate": {
     "basis": "A projection, not a measurement: each memory repository is about 97-111k tokens to read, with worker requests of 15-53k tokens.",
     "perRun": "30-70 requests; 0.8-2.0 million input tokens counting cached ones",
     "total13Runs": "10-26 million input tokens (Stage 1 used 4.6 million for 12 runs); about 1-2 hours",
-    "stopCap": "no new run starts once the recorded input of all runs passes 40 million tokens",
+    "campaignCeiling": "none: removed by the owner when approving, before the first real run; the campaign is these 13 runs and no others",
     "subscription": "OpenCode Go sends no usage headers, so allowance use cannot be seen from here: check the console before and after, and confirm extra usage is off."
   }
 }

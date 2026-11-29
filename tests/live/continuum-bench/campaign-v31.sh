@@ -1,14 +1,15 @@
 #!/bin/sh
 # The V3.1 follow-up (plan-v31.json). PREPARED, NOT RUN: it starts real inference and needs the owner's approval of the plan.
 # usage: campaign-v31.sh <stage dir holding the prepared hosts native/, recall-only/ and full/> "<owner approval text>"
+# The owner removed the campaign token ceiling when approving (2026-11-29, before the first real run). It runs the frozen tasks and no others.
 #
 # Each host was prepared with scripts/Prepare-NovaDevHost.sh from the frozen commit on its own port, written to <host>/bench-port, with the
 # plan's nova-compaction and the arm's nova-continuum settings, and recomposed. One gate run first; then four tasks on three arms.
-# It never repeats or discards a run. It stops on the guard's STOP file, on the second held run, when a run produced no result, when the
-# frozen state no longer verifies, or when recorded input passes the cap.
+# It never repeats or discards a run. It stops on the guard's STOP file, on the second held run, when a run produced no result, or when the
+# frozen state no longer verifies.
 set -u
 [ $# -eq 2 ] && [ -n "$2" ] || { echo "usage: campaign-v31.sh <stage dir> \"<owner approval text>\"" >&2; exit 2; }
-STAGE=$1; APPROVAL=$2; CAP=40000000
+STAGE=$1; APPROVAL=$2
 HERE=$(cd "$(dirname "$0")" && pwd)
 NODE="$HOME/Nexus-DSH-0.2.2-Test/root/runtime/node/bin/node"
 RESULTS="$STAGE/results.jsonl"; GATE="$STAGE/gate.jsonl"; STOP="$STAGE/STOP"; PROGRESS="$STAGE/progress.log"
@@ -29,8 +30,6 @@ run() {
   [ -e "$STOP" ] && { say "STOPPED before $task/$arm: $(cat "$STOP")"; exit 3; }
   if [ -f "$out" ] && grep -q "\"task\":\"$task\",\"seed\":\"$seed\",\"arm\":\"$arm\"" "$out"; then say "already recorded: $task/$arm"; return 0; fi
   "$NODE" "$HERE/freeze.cjs" verify >> "$PROGRESS" 2>&1 || { say "the frozen state does not verify: nothing submitted"; exit 8; }
-  used=$(cat "$RESULTS" "$GATE" 2>/dev/null | "$NODE" -e "console.log(require('fs').readFileSync(0,'utf8').split('\n').filter(Boolean).reduce((n,l)=>{const t=JSON.parse(l).tokens;return n+t.uncachedInput+t.cacheRead+t.cacheWrite},0))")
-  [ "$used" -lt "$CAP" ] || { say "STOPPED: recorded input $used passed the cap $CAP"; exit 9; }
   H="$STAGE/$arm"; port=$(cat "$H/bench-port")
   : > "$H/dsh.out.log"
   env -i HOME="$HOME" USER="$USER" LANG=en_US.UTF-8 PATH=/usr/bin:/bin:/usr/sbin:/sbin NODE_OPTIONS="--require $HERE/egress-guard.cjs" NEXUS_BENCH_GUARD_LOG="$STAGE/guard-$arm.jsonl" NEXUS_BENCH_STOP="$STOP" sh "$H/start.sh" --nova-simulated-sentry "bench-force-$strategy" >> "$PROGRESS" 2>&1 || { say "host $arm did not start"; exit 4; }
