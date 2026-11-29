@@ -246,6 +246,11 @@ async function main() {
     const tampered = createNovaContinuum({ records: { ...w.records, view: (id) => { const v = structuredClone(w.records.view(id)); for (const e of v.evidence) if (e.kind === ANCHOR_KIND) for (const row of e.payload.pages) if (row[0] === authPage) row[2] = '0'.repeat(64); return v } } })
     tampered.bind({ sessionId: w.sessionId, taskId: w.taskId, attemptId: w.view().currentAttemptId, workspaceRoot: w.workspaceRoot })
     assert.match(tampered.recall(w.session, { page: authPage }), /is not returned: the content does not match the digest recorded in the task journal/); assert.equal(tampered.metrics().integrityFailures, 1)
+    // search must not surface text from a page that fails the same check
+    assert.match(w.continuum.recall(w.session, { pattern: 'report_value_5 =' }), /1 earlier output/)
+    const corrupt = createNovaContinuum({ records: { ...w.records, view: (id) => { const v = structuredClone(w.records.view(id)); for (const e of v.evidence) if (e.kind === ANCHOR_KIND) for (const row of e.payload.pages) row[2] = '0'.repeat(64); return v } } })
+    corrupt.bind({ sessionId: w.sessionId, taskId: w.taskId, attemptId: w.view().currentAttemptId, workspaceRoot: w.workspaceRoot })
+    assert.match(corrupt.recall(w.session, { pattern: 'report_value_5 =' }), /no earlier output that left context contains/)
 
     // accounting: every request admitted; recall-related requests and added tokens are recorded
     const steps = w.logs.filter((e) => e.event === 'nova-request-usage' && e.kind === 'step')
