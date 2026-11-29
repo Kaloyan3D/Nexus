@@ -85,7 +85,7 @@
    "recoveredEvidenceOnWire": true,
    "guidanceArrived": false,
    "toolProtocolIntactInEveryRequest": true,
-   "largestWorkerRequestChars": 38896,
+   "largestWorkerRequestChars": 39072,
    "continuumEvents": {
     "continuum-record": 2,
     "continuum-recovered": 1,
@@ -196,7 +196,7 @@
    "recoveredEvidenceOnWire": true,
    "guidanceArrived": true,
    "toolProtocolIntactInEveryRequest": true,
-   "largestWorkerRequestChars": 39128,
+   "largestWorkerRequestChars": 39304,
    "continuumEvents": {
     "continuum-record": 2,
     "continuum-recovered": 1,
@@ -311,7 +311,7 @@
    "recoveredEvidenceOnWire": true,
    "guidanceArrived": false,
    "toolProtocolIntactInEveryRequest": true,
-   "largestWorkerRequestChars": 39834,
+   "largestWorkerRequestChars": 40109,
    "continuumEvents": {
     "continuum-record": 4,
     "continuum-recovered": 2,
@@ -338,10 +338,11 @@
   }
  },
  "durableSessionLogs": {
-  "workerSessionLogs": 18,
-  "continuumMessagesPersisted": 30,
+  "workerSessionLogs": 8,
+  "continuumMessagesPersisted": 12,
   "messagesDshWouldRefuseOnDurableRead": 0,
   "logsWithoutSystemHeadFirst": 0
  },
- "note": "Real pinned DSH 0.2.2-rc.1 dev host, intercepted provider (nothing reached a provider). Same compaction settings in off and on arms (thresholdRatio 0.007, retainRatio 0.001). The compaction summary is scripted and deliberately lossy: verbatim retention in the off arms is 0 BY CONSTRUCTION and shows the mechanism only."
+ "code": "the final product code of this branch",
+ "note": "Real pinned DSH 0.2.2-rc.1 dev host, intercepted provider (nothing reached a provider). Same compaction settings in off and on arms (thresholdRatio 0.007, retainRatio 0.001, a deliberately tiny context). The compaction summary is scripted and lossy: verbatim retention of 0 in the off arms is BY CONSTRUCTION and shows the mechanism only. durableSessionLogs applies the Nexus mirror of DSH format v4 source rules."
 }
