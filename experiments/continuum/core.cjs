@@ -19,6 +19,9 @@ const CHECKPOINT_MARK = '[continuum checkpoint]'
 const INSTRUCTION_FILES = /(^|\/)(AGENTS|CLAUDE|MEMORY|SKILL)\.md$/i
 const FILE_TOKEN = /(?:[A-Za-z0-9_~.-]*\/)*[A-Za-z0-9_.-]+\.(?:c?js|mjs|jsx|tsx?|py|ps1|md|json|ya?ml|toml|sh|rs|go|java|css|html|sql|txt)\b/g
 // shell commands that may change a file they name; the session cannot know they did, so such a file's earlier pages become UNVERIFIED
+const WRITES_FROM_A_SCRIPT = /open\([^)]*,\s*['"][wax]|write(File|_text|_bytes)(Sync)?\(|appendFile(Sync)?\(/
+// a command that only shows file content: its output is evidence OF the files it names, like a read
+const VIEWER = /^\s*(cd\s+[^;&|]+(&&|;)\s*)?(cat|sed\s+-n|head|tail|nl|grep|rg|awk)\b/
 const MAY_MUTATE = /(^|[;&|]\s*)(sed\s+-i|perl\s+-[a-z]*i|mv|cp|rm|tee|truncate|patch|git\s+(checkout|restore|reset|apply|stash|merge|rebase|pull|revert)|npm\s+(run|install)|node\s+\S*(build|migrate|generate))\b|(^|[^2&>])>{1,2}(?!&)/
 
 const tokensOf = (chars) => Math.ceil(chars / 4)
@@ -57,6 +60,8 @@ function ingest(index, events, hooks = {}) {
     if (!event || event.seq <= index.lastSeq) continue
     index.lastSeq = event.seq
     const data = event.data || {}
+    // DSH's own compaction moved things out of context: the same recovery and checkpoint apply to what it removed
+    if (event.type === 'compaction/summary') index.fresh.compacted = true
     if (event.type === 'assistant/message') {
       index.step += 1
       for (const block of (data.message && data.message.content) || []) {
@@ -81,7 +86,12 @@ function ingest(index, events, hooks = {}) {
       const file = kind === 'read' || kind === 'mutate' ? call.files[0] || null : null
       const page = { id: 'p' + event.seq, seq: event.seq, node: event.seq, callId: message.toolCallId, tool: call.name, kind, file, files: call.files, outputFiles: kind === 'command' || kind === 'search' ? filesNamed(text) : [], operation, chars: text.length, tokens: tokensOf(text.length), digest: sha(text), step: call.step, failed, version: file ? index.versions.get(file) || 0 : null, dirtyAt: null, refersTo: kind === 'recall' ? String(call.args.page || '') : null, diskDigest: file && kind === 'read' && hooks.fileDigest ? hooks.fileDigest(file) : null }
       if (kind === 'mutate' && file && !failed) { index.versions.set(file, (index.versions.get(file) || 0) + 1); page.version = index.versions.get(file); index.changed.set(file, call.step) }
-      if (kind === 'command' && MAY_MUTATE.test(String(call.args.command || ''))) for (const f of call.files) index.dirty.set(f, call.step)
+      const command = String(call.args.command || '')
+      const mutates = kind === 'command' && (MAY_MUTATE.test(command) || WRITES_FROM_A_SCRIPT.test(command))
+      if (mutates) for (const f of call.files) index.dirty.set(f, call.step)
+      if (kind === 'command' && !mutates && !failed && VIEWER.test(command) && call.files.length) page.views = call.files.slice(0, 4)
+      if (kind === 'read' && file) page.views = [file]
+      for (const f of page.views || []) index.knownFiles.add(f)
       if (file) index.knownFiles.add(file)
       for (const f of page.outputFiles) if (kind === 'search' && f.includes('/')) index.knownFiles.add(f)
       if (kind === 'command') { if (failed) index.openFailures.set(operation, event.seq); else index.openFailures.delete(operation) }
@@ -114,6 +124,11 @@ function freshness(index, page, hooks = {}) {
   if (page.kind === 'mutate') return page.file && (index.versions.get(page.file) || 0) > page.version ? 'superseded' : 'current'
   const latest = index.latestByOperation.get(page.operation)
   if (latest !== undefined && latest !== page.seq) return 'superseded'
+  if (page.views && page.kind === 'command') {
+    if (page.views.some((f) => (index.changed.get(f) || -1) > page.step)) return 'superseded'
+    if (page.views.some((f) => (index.dirty.get(f) || -1) >= page.step)) return 'unverified'
+    return 'current'
+  }
   if (page.kind === 'search' || page.kind === 'command') return page.files.concat(page.outputFiles).some((f) => (index.changed.get(f) || -1) > page.step) ? 'unverified' : 'current'
   return 'current'
 }
@@ -165,7 +180,7 @@ function selectVictims(index, inContext, needTokens, policy, config = DEFAULTS, 
  */
 function recoveryCandidates(index, referenced, { toolOperations, controller }, hooks = {}) {
   const wanted = new Map()
-  const newest = (file) => { let best = null; for (const page of index.pages.values()) if (page.kind === 'read' && page.file === file && referenced(page) && freshness(index, page, hooks) === 'current' && (!best || page.seq > best.seq)) best = page; return best }
+  const newest = (file) => { let best = null; for (const page of index.pages.values()) if (page.views && page.views.includes(file) && referenced(page) && freshness(index, page, hooks) === 'current' && (!best || page.seq > best.seq)) best = page; return best }
   const offer = (token, reason, priority) => { for (const file of matchFile(index, token)) { const page = newest(file); if (page && !wanted.has(page.seq)) wanted.set(page.seq, { page, reason, priority }) } }
   if (controller) for (const g of index.fresh.guidance) for (const f of g.files || filesNamed(g.text)) offer(f, 'named by the ' + g.source, 0)
   if (toolOperations) {

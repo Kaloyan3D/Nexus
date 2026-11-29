@@ -106,6 +106,7 @@ function createContinuum(options = {}) {
     const referenced = referencedIn(state, surface)
     // candidates come from what happened BEFORE this boundary, so a page that is leaving now is not brought straight back
     const candidates = C.recoveryCandidates(state.index, referenced, { toolOperations: options.toolRecovery === true, controller: options.controllerRecovery === true }, options)
+    const compacted = state.index.fresh.compacted === true
     state.index.fresh = { pages: [], calls: [], guidance: [] }
     const boundary = demote(session)
     const out = []
@@ -117,11 +118,11 @@ function createContinuum(options = {}) {
       room -= c.page.tokens; stats.recovered += 1; stats.recoveredTokens += C.tokensOf(text.length)
       log({ event: 'continuum-recovered', page: c.page.id, reason: c.reason })
     }
-    if (boundary && options.checkpoint) {
+    if ((boundary || compacted) && options.checkpoint) {
       const current = surfaceSet(session)
       const text = C.checkpointText(state.index, referencedIn(state, current), state.facts)
       // an earlier checkpoint is replaced at this boundary only when the rewrite already reaches back that far
-      const first = Math.min(...boundary.victims.map((v) => v.node))
+      const first = boundary ? Math.min(...boundary.victims.map((v) => v.node)) : Infinity
       for (const node of [...state.index.checkpoints]) if (current.has(node) && node > first) replaceNode(session, { node }, C.CHECKPOINT_MARK + ' superseded by a later checkpoint')
       out.push(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'plugin', name: 'continuum' } }))
       stats.checkpoints += 1; stats.checkpointTokens += C.tokensOf(text.length)
@@ -150,13 +151,14 @@ function createContinuum(options = {}) {
       execute: async (args, exec) => (exec && exec.agent && appliesTo(exec.agent.session) ? recall(exec.agent.session, args.page) : 'recall is not available in this session'),
     })))
     disposers.push(ctx.on('agent/pre-step', async (payload, next) => {
+      // after the others, so that a native compaction of this step has already happened; nothing is changed for a rejected step
+      const decision = await next()
       const session = payload && payload.agent && payload.agent.session
-      if (!session || !appliesTo(session)) return next()
+      if (!decision || decision.kind !== 'enter' || !session || !appliesTo(session)) return decision
       let added = []
       // a failure here must leave the run exactly as plain DSH would have it
       try { added = prepare(session, createUserMessage) } catch (error) { stats.errors += 1; log({ event: 'continuum-failed', error: String(error && error.message).slice(0, 200) }) }
-      const decision = await next()
-      return decision && decision.kind === 'enter' && added.length ? { ...decision, messages: [...decision.messages, ...added] } : decision
+      return added.length ? { ...decision, messages: [...decision.messages, ...added] } : decision
     }, { prepend: true }))
     return () => { for (const d of disposers) { try { if (typeof d === 'function') d() } catch { /* already disposed */ } } }
   }
@@ -171,7 +173,7 @@ function createContinuum(options = {}) {
   /** Read-only view for tests and reports: every page with its physical state and its logical tier. */
   function pages(session) {
     const state = sync(session); const surface = surfaceSet(session)
-    return [...state.index.pages.values()].map((p) => ({ id: p.id, seq: p.seq, tool: p.tool, file: p.file, tokens: p.tokens, digest: p.digest, physical: surface.has(p.seq) ? 'in-context' : 'referenced', tier: C.tierOf(state.index, p, config, state.pinned), freshness: C.freshness(state.index, p, options) }))
+    return [...state.index.pages.values()].map((p) => ({ id: p.id, seq: p.seq, callId: p.callId, tool: p.tool, file: p.file, tokens: p.tokens, digest: p.digest, physical: surface.has(p.seq) ? 'in-context' : 'referenced', tier: C.tierOf(state.index, p, config, state.pinned), freshness: C.freshness(state.index, p, options) }))
   }
   return Object.freeze({ attach, demote, prepare, recall, guide, pin, setFacts, pages, stats: () => ({ ...stats }) })
 }

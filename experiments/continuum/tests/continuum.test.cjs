@@ -139,6 +139,17 @@ async function main() {
   }
   pass('a failed command naming a file brings back that file\'s exact current evidence, appended; evidence superseded by an edit stays out')
 
+  // ── shell viewers count as reads of the files they show; a scripted write makes them unverified ──
+  for (const rewritten of [false, true]) {
+    const c = make({ policy: 'recency', toolRecovery: true })
+    const steps = [{ calls: [bash('v1', "sed -n '1,200p' src/one.js")] }, ...(rewritten ? [{ calls: [bash('w1', "python3 - <<'E'\nopen('src/one.js','w').write('x')\nE")] }] : []), ...filler(0, 8), { calls: [bash('b9', 'node test/run.js')] }, { say: 'looking' }]
+    const s = await scenario({ continuum: c, steps, results: { b9: { text: 'TypeError at src/one.js:14\n[exit code: 1]' }, w1: { text: 'ok' } } })
+    await s.turn('make the tests pass')
+    assert.equal(c.stats().recovered, rewritten ? 0 : 1, JSON.stringify(c.stats()))
+    await s.close()
+  }
+  pass('output of a viewing command is recovered like a read, and not after a script may have rewritten the file')
+
   // ── C: the controller names what matters ──
   {
     const c = make({ policy: 'recency', controllerRecovery: true })
@@ -202,6 +213,28 @@ async function main() {
     assert.match(text, /Controller state: executing, attempt 1/); assert.match(text, /src\/two\.js \(1 change\)/); assert.match(text, /- p\d+ read src\/one\.js/); assert.ok(!text.includes('GOAL-TEXT'), 'the instruction is not restated as a summary')
     await s.close()
     pass('each boundary appends one checkpoint made from recorded operations: controller facts, changed files and what left context')
+  }
+
+  // ── DSH's own compaction: what it removes stays recoverable, exactly ──
+  {
+    const c = make({ policy: 'tiered', controllerRecovery: true, checkpoint: true, gate: { ...GATE, activationTokens: Number.MAX_SAFE_INTEGER } })
+    const s = await scenario({ continuum: c, steps: [{ calls: [read('r1', 'src/auth.js')] }, ...filler(0, 3), { say: 'read' }] })
+    const { BasicCompactionEngine } = H.appRequire('@deepseek-ai/dsh-compaction-basic')
+    class Fixed extends BasicCompactionEngine { async summarize() { return { summary: [{ type: 'text', text: 'SUMMARY' }], provider: 'none', model: 'none' } } }
+    const engine = new Fixed(s.world.ctx, { auto: false })
+    await s.turn('read')
+    for (let i = 0; i < 3; i += 1) { s.push({ say: 'y'.repeat(2000) }); await s.turn('padding ' + 'x'.repeat(2000)) }
+    assert.ok(await engine.compactNow(s.agent, new AbortController().signal))
+    const page = c.pages(s.session).find((p) => p.file === 'src/auth.js'); assert.equal(page.physical, 'referenced')
+    assert.ok(c.recall(s.session, page.id).endsWith('\n' + body('r1')))
+    c.guide(s.session, { source: 'verification finding', files: ['src/auth.js'] })
+    s.push({ say: 'ok' }); await s.turn('continue')
+    const sent = s.requests.at(-1).map(H.textOf)
+    assert.ok(sent.some((t) => t.startsWith(C.EVIDENCE_MARK) && t.endsWith('\n' + body('r1'))), 'evidence removed by compaction comes back exactly')
+    assert.ok(sent.some((t) => t.startsWith(C.CHECKPOINT_MARK)), 'a native compaction is followed by a checkpoint')
+    assert.deepEqual([c.stats().boundaries, c.stats().checkpoints], [0, 1])
+    await s.close()
+    pass('after DSH native compaction removes a result, it is still recalled and recovered exactly, with a checkpoint naming what left')
   }
 
   // ── a fault in the prototype leaves DSH unchanged ──
