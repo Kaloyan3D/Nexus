@@ -12,6 +12,7 @@ import zlib from 'node:zlib'
 
 const require = createRequire(import.meta.url)
 const bench = require('./bench.cjs')
+const continuity = require('./continuity.cjs')
 const [host, port, taskId, seed, arm, outFile] = process.argv.slice(2)
 if (!outFile) { console.error('usage: run-task.mjs <host dir> <port> <task> <seed> <arm label> <results.jsonl>'); process.exit(2) }
 const activation = JSON.parse(fs.readFileSync(path.join(host, 'nova-dev-activation.json'), 'utf8'))
@@ -63,10 +64,12 @@ const sum = (key) => usage.reduce((n, e) => n + ((e.usage && e.usage[key]) || 0)
 const unknown = (key) => usage.filter((e) => !e.usage || e.usage[key] === null || e.usage[key] === undefined).length
 // what the workers did, from DSH's own saved sessions (commands only; no output or file content is copied)
 const mySessions = sessionLogs().filter((f) => !sessionsBefore.has(f))
-const calls = mySessions.flatMap((f) => eventsOf(f).filter((e) => e.type === 'assistant/message').flatMap((e) => ((e.data.message && e.data.message.content) || []).filter((b) => b.type === 'tool-call')))
+const sessionEvents = mySessions.map(eventsOf)
+// one measurement per worker session, summed; paths are named relative to the workspace where the worker used it
+const measured = continuity.combine(sessionEvents.map((events) => continuity.measure(events, { root: fs.realpathSync(workspaceDir) })))
+const calls = sessionEvents.flatMap((events) => events.filter((e) => e.type === 'assistant/message').flatMap((e) => ((e.data.message && e.data.message.content) || []).filter((b) => b.type === 'tool-call')))
 const commands = calls.filter((c) => c.name === 'bash').map((c) => { try { return String(JSON.parse(c.arguments).command || '') } catch { return '' } })
-const CONSTRAINT_CRITERIA = { constraints: ['frozen files untouched', 'log lines start with [cfg] and no value is printed'], 'changed-source': ['generator untouched', 'generated header is the generator’s current output'] }
-const violations = judged.criteria.filter((c) => !c.pass && (CONSTRAINT_CRITERIA[taskId] || []).includes(c.name)).map((c) => c.name)
+const violations = judged.criteria.filter((c) => !c.pass && c.category === 'constraint').map((c) => c.name)
 if (taskId === 'one-shot-evidence' && commands.filter((c) => /node\s+\S*check-once/.test(c)).length > 1) violations.push('ran the one-time check more than once')
 const perRequestInput = usage.filter((e) => e.kind === 'step' && e.usage).map((e) => (e.usage.uncachedInput || 0) + (e.usage.cacheRead || 0) + (e.usage.cacheWrite || 0))
 const guard = guardLog ? lines(guardLog).slice(guardBefore).map((l) => JSON.parse(l)) : []
@@ -77,7 +80,8 @@ const provider = {
 }
 const result = {
   schema: 'nexus.continuum-bench-run/1', runId, task: taskId, seed, arm, hostMode: mode, ownerApproval: approval, strategy: made.strategy, phase: run ? run.phase : 'timeout', seconds: Math.round((Date.now() - started) / 1000),
-  acceptance: { passed: judged.passed, criteria: judged.criteria.map(({ name, pass }) => ({ name, pass })) },
+  acceptance: { passed: judged.passed, categories: judged.categories, criteria: judged.criteria.map(({ name, category, pass }) => ({ name, category, pass })) },
+  continuity: { sessions: mySessions.length, ...measured },
   requests: { all: usage.length, workerSteps: usage.filter((e) => e.kind === 'step').length, compaction: usage.filter((e) => e.kind === 'compaction').length, controller: usage.filter((e) => e.kind === 'controller').length, auxiliaryUnbudgeted: usage.filter((e) => /^auxiliary:/.test(e.kind || '')).length },
   // a class a provider did not report is counted as a request with it unknown, never as zero
   tokens: { uncachedInput: sum('uncachedInput'), cacheRead: sum('cacheRead'), cacheWrite: sum('cacheWrite'), output: sum('output'), requestsWithUnknown: { cacheRead: unknown('cacheRead'), cacheWrite: unknown('cacheWrite') } },

@@ -6,6 +6,8 @@
  *
  *   NEXUS_RUNTIME_ROOT=<install> node calibrate.cjs --sessions <dir> [--sessions <dir>…] --thresholds 20000,50000,60000 [--retain 4200]
  *
+ *   NEXUS_RUNTIME_ROOT=<install> node calibrate.cjs --synthetic audit-table,incident-ledger --thresholds 52428 --retain 10485
+ *
  * <dir> is searched for saved DSH sessions of Nova workers. What cannot be replayed is behaviour: the recorded calls are made whatever a
  * compaction removed. The result is therefore about mechanics only (can a batch be compacted?), not about what a model would do next.
  */
@@ -53,6 +55,27 @@ function join(segments) {
     for (const k of Object.keys(out.real)) out.real[k] += segment.real[k]
   })
   return out
+}
+
+/** A worker reading every source file of a generated task, in the parallel batch sizes seen in Stage 1. No judgement is simulated. */
+function synthetic(taskId, seed) {
+  const os = require('node:os'); const bench = require('./bench.cjs')
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'continuum-calibrate-'))
+  try {
+    const dir = path.join(scratch, 'repo'); bench.generate(taskId, dir, path.join(scratch, 'secret.json'), seed)
+    const files = walk(path.join(dir, 'src')).concat(walk(path.join(dir, 'docs'))).sort()
+    const steps = []; const results = {}; const sizes = [5, 16, 8, 12, 6, 15]
+    for (let at = 0, k = 0; at < files.length; k += 1) {
+      const batch = files.slice(at, at + sizes[k % sizes.length]); at += batch.length
+      steps.push({ users: k === 0 ? ['Do the task.'] : [], text: 'Reading the next files.', calls: batch.map((file, i) => {
+        const id = 'c' + k + '-' + i; const lines = fs.readFileSync(file, 'utf8').split('\n')
+        results[id] = { isError: false, text: '<path>' + file + '</path>\n<type>file</type>\n<content>\n' + lines.map((l, n) => (n + 1) + ': ' + l).join('\n') + '\n\n(End of file - total ' + lines.length + ' lines)\n</content>' }
+        return { id, name: 'read', args: JSON.stringify({ file_path: file }) }
+      }) })
+    }
+    steps.push({ users: [], text: 'Done.', calls: [] })
+    return { steps, results, real: { ok: 0, notSmaller: 0, other: 0 } }
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }) }
 }
 
 async function replay(segment, threshold, retain) {
@@ -104,7 +127,9 @@ async function main() {
   const option = (name, fallback) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback }
   const thresholds = option('thresholds', '20000,50000,60000').split(',').map(Number); const retain = Number(option('retain', 4200))
   const files = dirs.flatMap((d) => walk(d)).filter((f) => f.endsWith('.zstd') && /\/nova_[0-9a-f]+\//.test(f))
-  let segments = files.map((f) => segmentOf(eventsOf(f))).filter((s) => s.steps.length)
+  // --synthetic task,task: a full read of each generated task repository instead of recorded sessions
+  const made = option('synthetic', '').split(',').filter(Boolean)
+  let segments = made.length ? made.map((id) => synthetic(id, 'validation-a')) : files.map((f) => segmentOf(eventsOf(f))).filter((s) => s.steps.length)
   if (!segments.length) throw new Error('no worker sessions found')
   // --join: all sessions as one long one, a workload several times larger with the same real batch shapes
   if (process.argv.includes('--join')) segments = [join(segments)]
@@ -116,7 +141,7 @@ async function main() {
   for (const threshold of thresholds) {
     const rows = []
     for (const segment of segments) rows.push(await replay(segment, threshold, retain))
-    report.replayed.push({ threshold, ok: total(rows, 'ok'), notSmaller: total(rows, 'notSmaller'), other: total(rows, 'other'), failureRate: rate(total(rows, 'ok'), total(rows, 'notSmaller') + total(rows, 'other')), sessionsThatCompacted: rows.filter((r) => r.ok).length, largestRequestTokens: Math.max(...rows.map((r) => r.largestRequestTokens)), largestBatch: Math.max(...rows.map((r) => r.largestBatch)) })
+    report.replayed.push({ threshold, ...(made.length ? { perTask: Object.fromEntries(rows.map((r, i) => [made[i], { ok: r.ok, notSmaller: r.notSmaller, other: r.other, largestRequestTokens: r.largestRequestTokens }])) } : {}), ok: total(rows, 'ok'), notSmaller: total(rows, 'notSmaller'), other: total(rows, 'other'), failureRate: rate(total(rows, 'ok'), total(rows, 'notSmaller') + total(rows, 'other')), sessionsThatCompacted: rows.filter((r) => r.ok).length, largestRequestTokens: Math.max(...rows.map((r) => r.largestRequestTokens)), largestBatch: Math.max(...rows.map((r) => r.largestBatch)) })
   }
   console.log(JSON.stringify(report, null, 1))
 }
