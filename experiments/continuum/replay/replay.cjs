@@ -27,6 +27,21 @@ const ARMS = {
   'tiered+BC': { continuum: { policy: 'tiered', toolRecovery: true, controllerRecovery: true } },
   full: { continuum: { policy: 'tiered', toolRecovery: true, controllerRecovery: true, checkpoint: true } },
   // DSH compaction does the shrinking; Continuum never demotes and only gives exact recovery of what compaction removed
+  // the simplified design: HOT and pinned stay, everything else oldest first, with B, C and the checkpoint
+  simplified: { continuum: { policy: 'hot-only', toolRecovery: true, controllerRecovery: true, checkpoint: true } },
+  // which tier distinctions change anything
+  'tiered-merged': { continuum: { policy: 'tiered-merged' } },
+  'hot-only': { continuum: { policy: 'hot-only' } },
+  'archive-first': { continuum: { policy: 'archive-first' } },
+  // partial batches: only part of what could leave does, so the ORDER between tiers is exercised
+  'p-recency': { continuum: { policy: 'recency' }, gate: { partial: true } },
+  'p-tiered': { continuum: { policy: 'tiered' }, gate: { partial: true } },
+  'p-tiered-merged': { continuum: { policy: 'tiered-merged' }, gate: { partial: true } },
+  'p-hot-only': { continuum: { policy: 'hot-only' }, gate: { partial: true } },
+  'p-archive-first': { continuum: { policy: 'archive-first' }, gate: { partial: true } },
+  // the cost gate with an ASSUMED cache price (20 requests horizon)
+  'tiered+gate0.02': { continuum: { policy: 'tiered' }, gate: { cacheRatio: 0.02, horizonRequests: 20 } },
+  'tiered+gate0.1': { continuum: { policy: 'tiered' }, gate: { cacheRatio: 0.1, horizonRequests: 20 } },
   'compact+recall': { compaction: true, continuum: { policy: 'tiered', checkpoint: true }, neverDemote: true },
   'compact+recall+BC': { compaction: true, continuum: { policy: 'tiered', toolRecovery: true, controllerRecovery: true, checkpoint: true }, neverDemote: true },
 }
@@ -56,7 +71,7 @@ async function replaySegment(segment, armName, activation, recovery, totals) {
   const steps = segment.steps
   let next = 0; let previous = null; let attempted = new Set(); let recallId = 0; let injected = -1
   const log = []
-  const continuum = arm.continuum ? createContinuum({ experimental: true, env: { NEXUS_EXPERIMENTAL_CONTINUUM: '1' }, ...arm.continuum, gate: { activationTokens: arm.neverDemote ? Number.MAX_SAFE_INTEGER : activation, targetTokens: Math.round(activation * 0.5), minBatchTokens: Math.round(activation * 0.2), maxRecoveryTokensPerStep: 6000 }, log: (e) => { if (e.event === 'continuum-recovered') log.push({ page: e.page, at: next }) } }) : null
+  const continuum = arm.continuum ? createContinuum({ experimental: true, env: { NEXUS_EXPERIMENTAL_CONTINUUM: '1' }, ...arm.continuum, gate: { activationTokens: arm.neverDemote ? Number.MAX_SAFE_INTEGER : activation, targetTokens: Math.round(activation * 0.5), minBatchTokens: Math.round(activation * 0.2), maxRecoveryTokensPerStep: 6000, ...(arm.gate || {}) }, log: (e) => { if (e.event === 'continuum-recovered') log.push({ page: e.page, at: next }) } }) : null
   let session = null
   const account = (messages, output) => {
     const chars = messages.reduce((n, m) => n + wireOf(m).length, 0)
@@ -148,7 +163,7 @@ async function replaySegment(segment, armName, activation, recovery, totals) {
     for (const step of steps) for (const call of step.calls) { totals.results += 1; const recorded = answer(call.id); const logged = originals.get(call.id); if (logged !== undefined && logged.includes(recorded.text)) totals.resultsPreserved += 1 }
     if (continuum) {
       const stats = continuum.stats()
-      for (const key of ['boundaries', 'pagesDemoted', 'tokensDemoted', 'recalls', 'recovered', 'recoveredTokens', 'checkpoints', 'checkpointTokens', 'errors']) totals[key] = (totals[key] || 0) + stats[key]
+      for (const key of ['declinedByCost', 'boundaries', 'pagesDemoted', 'tokensDemoted', 'recalls', 'recovered', 'recoveredTokens', 'checkpoints', 'checkpointTokens', 'errors']) totals[key] = (totals[key] || 0) + stats[key]
       const pages = new Map(continuum.pages(session).map((p) => [p.id, p.callId]))
       for (const r of log) { totals.recoveriesJudged += 1; const source = pages.get(r.page); if (segment.deps.slice(r.at, r.at + USEFUL_WITHIN).some((d) => d[source])) totals.recoveriesUsed += 1 }
     }

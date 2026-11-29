@@ -202,6 +202,15 @@ async function main() {
     pass('with a known cache price a batch that cannot repay its rewrite is declined; with an unknown price only context pressure moves anything')
   }
 
+  // ── partial batches leave the rest for the policy's order to decide ──
+  {
+    const run = async (partial) => { const c = make({ policy: 'recency', gate: { ...GATE, targetTokens: 0, minBatchTokens: 2000, partial } }); const s = await scenario({ continuum: c, steps: [...filler(0, 10), { say: 'done' }] }); await s.turn('go'); const out = { ...c.stats(), first: c.pages(s.session).map((p) => p.physical) }; await s.close(); return out }
+    const all = await run(false); const part = await run(true)
+    assert.ok(part.boundaries > 0 && part.pagesDemoted / part.boundaries < all.pagesDemoted / all.boundaries)
+    assert.equal(part.first[0], 'referenced', 'recency still takes the oldest first')
+    pass('in partial mode a boundary moves about one batch and keeps the rest, oldest first under recency')
+  }
+
   // ── checkpoint ──
   {
     const c = make({ policy: 'tiered', checkpoint: true })

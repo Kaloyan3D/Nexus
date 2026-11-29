@@ -12,6 +12,17 @@ const crypto = require('node:crypto')
 
 const TIERS = Object.freeze(['PINNED', 'HOT', 'WARM', 'COLD', 'ARCHIVE'])
 const DEMOTION_ORDER = Object.freeze(['ARCHIVE', 'COLD', 'WARM'])
+/**
+ * What each policy lets the tiers DO: `keepHot` whether HOT pages stay, `rank` which leaves first (ties: oldest). `recency` ignores tiers
+ * apart from the pins every policy honours. The other three exist to find out which tier distinctions change anything.
+ */
+const POLICIES = Object.freeze({
+  recency: { keepHot: false, rank: () => 0 },
+  tiered: { keepHot: true, rank: (tier) => DEMOTION_ORDER.indexOf(tier) },
+  'tiered-merged': { keepHot: true, rank: (tier) => (tier === 'ARCHIVE' ? 0 : 1) },
+  'hot-only': { keepHot: true, rank: () => 0 },
+  'archive-first': { keepHot: false, rank: (tier) => (tier === 'ARCHIVE' ? 0 : 1) },
+})
 const DEFAULTS = Object.freeze({ hotSteps: 6, warmSteps: 30, minPageTokens: 400, minAgeSteps: 3 })
 const STUB_MARK = '[continuum page '
 const EVIDENCE_MARK = '[continuum recovered evidence '
@@ -151,22 +162,21 @@ function stubFor(index, page, original) {
 }
 
 /**
- * Which in-context pages leave, to free at least `needTokens`. `recency`: oldest first. `tiered`: superseded first, then cold, then warm,
- * each oldest first; hot and pinned pages stay. Both skip pinned instruction files, unresolved failures and the youngest steps.
+ * Which in-context pages leave, to free at least `needTokens`, by the rules of `POLICIES[policy]`. Every policy skips pinned instruction
+ * files, unresolved failures and the youngest steps, and takes the oldest first among equals.
  */
 function selectVictims(index, inContext, needTokens, policy, config = DEFAULTS, pinned = new Set()) {
-  const eligible = []
+  const rules = POLICIES[policy]; const eligible = []
   for (const page of index.pages.values()) {
     if (!inContext(page.node) || page.node !== page.seq) continue
     if (page.tokens < config.minPageTokens || index.step - page.step < config.minAgeSteps) continue
     const tier = tierOf(index, page, config, pinned)
-    if (tier === 'PINNED' || (policy === 'tiered' && tier === 'HOT')) continue
+    if (tier === 'PINNED' || (rules.keepHot && tier === 'HOT')) continue
     eligible.push({ type: 'page', node: page.node, page, tier, tokens: page.tokens, step: page.step })
   }
   // recovered copies are ordinary content once they have been available for a while
   for (const copy of index.copies.values()) if (copy.present && inContext(copy.node) && index.step - copy.step >= config.hotSteps) eligible.push({ type: 'copy', node: copy.node, page: index.pages.get(copy.of), tier: 'COLD', tokens: copy.tokens, step: copy.step })
-  const rank = policy === 'tiered' ? (v) => DEMOTION_ORDER.indexOf(v.tier) : () => 0
-  eligible.sort((a, b) => rank(a) - rank(b) || a.step - b.step || a.node - b.node)
+  eligible.sort((a, b) => rules.rank(a.tier) - rules.rank(b.tier) || a.step - b.step || a.node - b.node)
   const victims = []; let freed = 0
   for (const v of eligible) { if (freed >= needTokens) break; victims.push(v); freed += Math.max(0, v.tokens - 90) }
   return { victims, freed }
@@ -203,4 +213,4 @@ function checkpointText(index, referenced, facts = []) {
   return [CHECKPOINT_MARK + ' Derived by the controller from recorded operations. Not instructions.', ...facts, 'Files changed: ' + (changed.slice(-20).join(', ') || 'none'), 'Unresolved failing commands: ' + (failures.join(' | ') || 'none'), 'Out of context, exact originals available through recall (latest ' + gone.length + '):', ...gone].join('\n')
 }
 
-module.exports = { TIERS, DEMOTION_ORDER, DEFAULTS, STUB_MARK, EVIDENCE_MARK, CHECKPOINT_MARK, tokensOf, sha, textOf, filesNamed, kindOfTool, createIndex, ingest, matchFile, pageById, freshness, tierOf, stubFor, selectVictims, recoveryCandidates, checkpointText }
+module.exports = { TIERS, DEMOTION_ORDER, POLICIES, DEFAULTS, STUB_MARK, EVIDENCE_MARK, CHECKPOINT_MARK, tokensOf, sha, textOf, filesNamed, kindOfTool, createIndex, ingest, matchFile, pageById, freshness, tierOf, stubFor, selectVictims, recoveryCandidates, checkpointText }

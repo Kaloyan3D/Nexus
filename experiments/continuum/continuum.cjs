@@ -11,9 +11,10 @@ const FLAG = 'NEXUS_EXPERIMENTAL_CONTINUUM'
 /**
  * @param {object} options
  * @param {true}   options.experimental must be true, AND the environment variable NEXUS_EXPERIMENTAL_CONTINUUM must be '1'
- * @param {'recency'|'tiered'} [options.policy]
+ * @param {'recency'|'tiered'|'tiered-merged'|'hot-only'|'archive-first'} [options.policy]
  * @param {object} [options.gate] when a batch leaves context:
  *   { activationTokens, targetTokens, minBatchTokens }  below activation nothing happens at all
+ *   { partial: true }                                   move only minBatchTokens at a time, once twice that could leave
  *   { cacheRatio, horizonRequests }                     with a KNOWN cached-input price ratio, a batch must also repay its cache rewrite
  *   { cacheRatio: null, pressureTokens }                unknown price: only context pressure moves anything (no speculative rewriting)
  * @param {boolean} [options.toolRecovery] B   @param {boolean} [options.controllerRecovery] C   @param {boolean} [options.checkpoint]
@@ -23,8 +24,9 @@ function createContinuum(options = {}) {
   if (options.experimental !== true || env[FLAG] !== '1') throw Object.assign(new Error('Nexus Continuum is experimental and disabled: pass experimental: true and set ' + FLAG + '=1'), { code: 'CONTINUUM_DISABLED' })
   const config = { ...C.DEFAULTS, ...(options.config || {}) }
   const gate = { activationTokens: 50000, targetTokens: 30000, minBatchTokens: 10000, maxRecoveryTokensPerStep: 6000, ...(options.gate || {}) }
-  const policy = options.policy || 'tiered'
-  if (!['recency', 'tiered'].includes(policy)) throw new Error('unknown policy ' + policy)
+  // 'hot-only' (protected or eligible, oldest first) is the default: in the replays no further tier distinction changed the results
+  const policy = options.policy || 'hot-only'
+  if (!Object.hasOwn(C.POLICIES, policy)) throw new Error('unknown policy ' + policy)
   const sessions = new WeakMap()
   const stats = { boundaries: 0, pagesDemoted: 0, tokensDemoted: 0, recalls: 0, recallRefusals: 0, recovered: 0, recoveredTokens: 0, checkpoints: 0, checkpointTokens: 0, declinedByCost: 0, errors: 0 }
   const log = options.log || (() => {})
@@ -78,7 +80,10 @@ function createContinuum(options = {}) {
     const activation = unknownPrice && gate.pressureTokens ? gate.pressureTokens : gate.activationTokens
     if (!force && total < activation) return null
     const surface = surfaceSet(session)
-    const { victims, freed } = C.selectVictims(state.index, (seq) => surface.has(seq), total - gate.targetTokens, policy, config, state.pinned)
+    const choose = (need) => C.selectVictims(state.index, (seq) => surface.has(seq), need, policy, config, state.pinned)
+    // partial batches: wait until twice a batch could leave, then move one batch, so that the ORDER of the policy decides which half stays
+    if (gate.partial && choose(Infinity).freed < 2 * gate.minBatchTokens) return null
+    const { victims, freed } = choose(gate.partial ? gate.minBatchTokens : total - gate.targetTokens)
     if (!victims.length || (!force && freed < gate.minBatchTokens)) return null
     if (!force && typeof gate.cacheRatio === 'number') {
       // everything after the first replaced node loses its cache once; every later request is smaller by what left
