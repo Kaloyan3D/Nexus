@@ -47,6 +47,9 @@ const STRATEGY_ID = 'nexus.nova-simple'
 const SESSION_ID = /^[A-Za-z0-9._:-]{1,128}$/
 // Failure codes that mean the provider answered definitively without consuming a request. Anything else
 // (timeouts, resets, aborts, unknown) is ambiguous: the request may have been processed.
+// endings that say the provider processed the request: what the reply is worth is a separate question
+const COMPLETED_INFERENCE = new Set(['stop', 'max-tokens', 'tool-calls'])
+const isToolCallChunk = (chunk) => Boolean(chunk) && (chunk.type === 'tool-call-delta' || (chunk.type === 'block-start' && chunk.blockType === 'tool-call') || (chunk.type === 'block-end' && Boolean(chunk.block) && chunk.block.type === 'tool-call'))
 const DEFINITE_FAILURES = new Set(['RATE_LIMITED', 'AUTH', 'AUTHENTICATION', 'INVALID_REQUEST', 'BAD_REQUEST', 'CONTEXT_OVERFLOW', 'MODEL_NOT_FOUND', 'QUOTA_EXCEEDED'])
 
 /**
@@ -163,7 +166,7 @@ function createNovaSimple(options) {
   const open = new Map()        // `${sessionId}:${turn}:${step}` or `${sessionId}:compaction:<id>` -> { permit, attempt }
   const measuredPrompt = new Map()  // sessionId -> provider-measured input + output of its last answered step (sizes a compaction's reservation)
   const attempts = new Map()    // `${sessionId}:${turn}:${step}` -> count
-  const metrics = { compactionsAdmitted: 0, requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, auxiliaryRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
+  const metrics = { compactionsAdmitted: 0, compactionSummariesRejected: 0, requestsAdmitted: 0, requestsRefused: 0, settled: 0, uncertain: 0, retriesRefused: 0, turnEnds: 0, toolsAllowed: 0, toolsRefused: 0, auxiliaryRefused: 0, shellCommands: 0, shellSettled: 0, shellUncertain: 0 }
 
   const ready = () => { const r = foundation.ensure(); if (!r.ok) throw new NovaSimpleError('HOST_NOT_READY', 'the Nova Foundation is not ready: ' + (r.message || r.code)); return r.data }
   const taskView = (parts, taskId) => parts.store.getTask(INTERNAL, taskId)
@@ -314,24 +317,39 @@ function createNovaSimple(options) {
     // what Continuum added since the previous step (estimated): the step's own provider-reported usage already includes it
     const added = continuum && entry.kind === 'step' ? continuum.takeOverhead(binding.sessionId) : null
     log({ event: 'nova-request-usage', kind: entry.kind, taskId: binding.taskId, agentId: binding.agentId, session: binding.sessionId.slice(-8), turn: entry.turn === undefined ? null : entry.turn, step: entry.step === undefined ? null : entry.step,
-      provider: binding.provider, model: entry.model || binding.model, finish: entry.finish, budgeted: entry.budgeted, usage: t ? { ...t.detail, output: t.output } : null,
+      provider: binding.provider, model: entry.model || binding.model, finish: entry.finish, budgeted: entry.budgeted, usage: t ? { ...t.detail, output: t.output } : null, ...(entry.summaryRejected ? { summaryRejected: entry.summaryRejected } : {}),
       ...(added ? { continuum: { recallRelated: added.recalls > 0, recalls: added.recalls, estimatedAddedTokens: { record: added.recordTokens, recovered: added.recoveredTokens, recallReplies: added.recallTokens } } } : {}) })
   }
 
   /**
    * A compaction or other auxiliary request as it streams: the compaction is admitted before anything is sent and settled by how the stream
    * ends; an end that does not say whether the provider processed it settles uncertain (held), as for a step.
+   *
+   * Four separate questions about a compaction reply:
+   *   - was the inference completed? Any of the provider's own endings (stop, max-tokens, tool-calls) says it was;
+   *   - its usage: a completed inference is settled and charged, whatever it contains;
+   *   - is it a valid summary? A reply that attempts a tool call is NOT (DSH would otherwise keep only its text as the whole history it
+   *     replaces). DSH is handed a definite failure instead, so the history stays as it was;
+   *   - tools: nothing in a compaction reply is ever executed (DSH's summarizer runs no tool, and the reply is refused anyway).
    */
   function metered(binding, request, next) {
     const compaction = request.purpose === 'compaction'
     return (async function* auxiliary() {
       const admitted = compaction ? admitCompaction(request) : null
-      let usage = null; let finish = null; let sent = false
+      let usage = null; let finish = null; let sent = false; let toolCall = false; let rejected = null
       try {
         for await (const chunk of await next()) {
           sent = true
           if (chunk && chunk.type === 'usage') usage = chunk.usage
-          if (chunk && chunk.type === 'finish') finish = chunk.reason
+          if (isToolCallChunk(chunk)) toolCall = true
+          if (chunk && chunk.type === 'finish') {
+            finish = chunk.reason
+            if (compaction && finish && COMPLETED_INFERENCE.has(finish.kind) && (toolCall || finish.kind === 'tool-calls')) {
+              rejected = 'tool-call'
+              yield { ...chunk, reason: { kind: 'error', failure: { message: 'Nexus: the compaction reply attempted a tool call; it is not accepted as a summary and no tool is run', code: 'NEXUS_INVALID_SUMMARY' } } }
+              continue
+            }
+          }
           yield chunk
         }
       } finally {
@@ -340,9 +358,10 @@ function createNovaSimple(options) {
         if (admitted && open.delete(admitted.key)) {
           const parts = ready()
           const code = String(finish && finish.failure && finish.failure.code || '').toUpperCase()
-          if (kind === 'stop' || kind === 'max-tokens') { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'completed', usage: reported }); metrics.settled += 1 } else if (kind === 'error' && DEFINITE_FAILURES.has(code)) { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'provider-error', error: code }); metrics.settled += 1 } else { parts.admission.settleUncertain(INTERNAL, admitted.permit, 'compaction-ended-without-result:' + (code || kind)); metrics.uncertain += 1 }
+          if (rejected) { metrics.compactionSummariesRejected += 1; log({ event: 'nova-compaction-summary-rejected', taskId: binding.taskId, reason: rejected, providerFinish: kind }) }
+          if (COMPLETED_INFERENCE.has(kind)) { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'completed', usage: reported }); metrics.settled += 1 } else if (kind === 'error' && DEFINITE_FAILURES.has(code)) { parts.admission.settle(INTERNAL, admitted.permit, { outcome: 'provider-error', error: code }); metrics.settled += 1 } else { parts.admission.settleUncertain(INTERNAL, admitted.permit, 'compaction-ended-without-result:' + (code || kind)); metrics.uncertain += 1 }
         }
-        if (sent || admitted) recordUsage(binding, { kind: compaction ? 'compaction' : 'auxiliary:' + String(request.purpose).slice(0, 40), reported, finish: kind, budgeted: compaction })
+        if (sent || admitted) recordUsage(binding, { kind: compaction ? 'compaction' : 'auxiliary:' + String(request.purpose).slice(0, 40), reported, finish: kind, budgeted: compaction, ...(rejected ? { summaryRejected: rejected } : {}) })
       }
     })()
   }

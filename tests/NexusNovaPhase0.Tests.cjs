@@ -43,6 +43,13 @@ async function dshWorld(usageFor, compaction) {
       sent.push({ purpose: options.purpose || null, sessionId: options.sessionId })
       const plan = usageFor(options, sent.filter((s) => s.purpose === (options.purpose || null)).length)
       if (plan.fail) { yield { type: 'finish', reason: { kind: 'error', failure: plan.fail } }; return }
+      if (plan.reply === 'tool-call') {
+        // the shape seen on a real provider: a one-line preamble as text, then a tool call; or the same ending 'stop'
+        yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'block-end', index: 0, block: { type: 'text', text: 'Auditing every module now.' } }
+        yield { type: 'block-start', index: 1, blockType: 'tool-call' }; yield { type: 'block-end', index: 1, block: { type: 'tool-call', id: 'call_summary', name: 'glob', arguments: '{"pattern":"**/*"}' } }
+        if (plan.usage) yield { type: 'usage', usage: plan.usage }
+        yield { type: 'finish', reason: { kind: plan.finish || 'tool-calls' } }; return
+      }
       const text = options.purpose ? 'SUMMARY OF EARLIER WORK' : 'answer ' + 'x'.repeat(1500)
       yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'block-end', index: 0, block: { type: 'text', text } }
       if (plan.usage) yield { type: 'usage', usage: plan.usage }
@@ -50,10 +57,12 @@ async function dshWorld(usageFor, compaction) {
     }
   }
   ctx.llm.registerAdapter(['p'], new Scripted())
+  const executed = []
+  ctx.tools.register(appRequire('@deepseek-ai/dsh-tools').defineTool({ name: 'glob', description: 'spy', parameters: { pattern: { type: 'string', description: 'p' } }, output: { schema: { type: 'string' }, render: (a, v) => [{ type: 'text', text: v }] }, execute: async (args) => { executed.push(args); return 'ran' } }))
   const { BasicCompactionEngine } = appRequire('@deepseek-ai/dsh-compaction-basic')
   // the Nova preset bounds the summary request (checked above); the scripted model's own limit here is 4,096
   const engine = new BasicCompactionEngine(ctx, { auto: false, ...(compaction || { maxTokens: 4096 }) })
-  return { ctx, llm, engine, sent }
+  return { ctx, llm, engine, sent, executed }
 }
 
 /** A real Nova task; `inside` runs while the task is executing, with a real DSH worker session bound to it. */
@@ -218,6 +227,26 @@ async function main() {
     assert.equal(modelEffects(w.view()).at(-1).state, 'failed', JSON.stringify(modelEffects(w.view()).at(-1)))
   })
   pass('an ambiguous compaction failure is settled uncertain and holds the task; a definite one is settled as a provider error')
+
+  // ── a compaction reply that attempts a tool call: finished and charged, but never a summary and never executed ──
+  for (const finish of ['tool-calls', 'stop']) {
+    await inExecutingTask('invalid-summary-' + finish, { usageFor: (o) => (o.purpose ? { reply: 'tool-call', finish, usage: { inputTokens: 40, cacheReadTokens: 4400, outputTokens: 150 } } : { usage: FULL }) }, async (w) => {
+      await w.turn('first ' + 'a'.repeat(30000)); await w.turn('second ' + 'b'.repeat(30000))
+      const surface = w.agent.session.surface.nodes.join()
+      await assert.rejects(w.world.engine.compactNow(w.agent, new AbortController().signal), (e) => /not accepted as a summary/.test(String(e.cause && e.cause.message)))
+      assert.equal(w.agent.session.surface.nodes.join(), surface, 'the history is exactly as it was: no summary replaced anything')
+      assert.deepEqual(w.world.executed, [], 'no tool ran')
+      const effect = modelEffects(w.view()).at(-1)
+      assert.equal(effect.state, 'succeeded', 'the inference completed: ' + JSON.stringify(effect.outcome))
+      assert.deepEqual([settled(effect).input, settled(effect).output], [4440, 150], 'and its usage is charged')
+      assert.equal(w.view().hold, null, 'nothing is held')
+      const rec = w.logs.filter((e) => e.event === 'nova-request-usage' && e.kind === 'compaction').at(-1)
+      assert.deepEqual([rec.finish, rec.summaryRejected, rec.usage.cacheRead], [finish, 'tool-call', 4400])
+      assert.ok(w.logs.some((e) => e.event === 'nova-compaction-summary-rejected')); assert.equal(w.simple.metrics().compactionSummariesRejected, 1)
+      await w.turn('third, the task goes on')
+    })
+  }
+  pass('a compaction reply with a tool call is settled and charged, refused as a summary, never executed; history and task are untouched')
 
   // ── 6. a command the shell executor killed at its timeout is journalled as failed, from the structured result only ──
   await inExecutingTask('shell-timeout', { usageFor: () => ({ usage: FULL }) }, async (w) => {
