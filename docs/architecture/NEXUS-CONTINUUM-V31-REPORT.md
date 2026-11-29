@@ -1,5 +1,7 @@
 # Continuum V3.1 — corrective iteration and proposed follow-up
 
+> **Update:** the follow-up proposed here was approved and run. See [the results](NEXUS-CONTINUUM-V31-RESULTS.md). The text below is as written before the run.
+
 2026-11-29. Branch `work/continuum-v31`, local only. **All work was offline: no model was called.** Stage 2 was not started. Nothing was pushed, merged or activated. Continuum stays off by default.
 
 ## 1. Where this stands

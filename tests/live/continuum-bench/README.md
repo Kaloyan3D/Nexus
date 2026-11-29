@@ -20,7 +20,7 @@ Per arm, on a prepared dev host (`scripts/Prepare-NovaDevHost.sh <new dir>`):
 
 ## V3.1 follow-up (memory-intensive set, three arms)
 
-**Prepared, not run.** It starts real inference and needs the owner's separate approval of `plan-v31.json`.
+**Run once on 2026-11-29**, with the owner's approval. Native passed every check, so the competition build is native; see `docs/architecture/NEXUS-CONTINUUM-V31-RESULTS.md`. Do not run it again without a new approval.
 
 | File | What it is |
 |---|---|
