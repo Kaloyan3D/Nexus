@@ -32,6 +32,7 @@ Measured from the saved Stage 1 sessions (`evidence/continuum-v3/stage1/continui
 | Compactions succeeded / failed | 19 / 35 | 33 / 32 |
 | Reads | 122 | 212 |
 | **Repeated unchanged reads after compaction** | **19** | **112** |
+| Repeated commands after compaction | 0 | 0 |
 | Intervals between compactions with no progress | 3 of 13 | 18 of 27 |
 | Record text added, characters | 0 | 42,265 |
 
@@ -123,6 +124,25 @@ At 50k:
 - Full V3.1 keeps every sentence its own wording rule picks in front of the model; native keeps almost none of them word for word. This only shows that restoring works. The rule marks its own homework, and native's summary can carry a constraint in other words.
 - **A replay cannot show behaviour.** It cannot show whether V3.1 stops the repeat loop, or whether the model will ever call `recall`. **In Stage 1 it called it zero times.** If that holds, the recall advantage above is worth nothing in practice, and recall only should behave like native.
 
+### Do the record and automatic recovery earn their cost?
+
+**Offline, no.** Share of needed lines missing at 30k / 50k / 100k, when the model does not ask:
+
+| | 30k | 50k | 100k |
+|---|---|---|---|
+| Native | 53.7% | 42.4% | 30.8% |
+| Recall only | 53.9% | 42.7% | 30.7% |
+| Record, without automatic recovery | 56.3% | 45.3% | 30.6% |
+| Full V3.1 (record and recovery) | 54.7% | 43.6% | 28.6% |
+
+- The record alone loses more than native at 30k and 50k, most likely because its text brings the next compaction sooner.
+- Automatic recovery wins back 1.6–2.0 points. That leaves full mode worse than native at 30k and 50k, and 2.2 points better at 100k.
+- Only **2–5% of automatic recoveries** were used within the next 20 requests (about 574k tokens of recovered text at 50k, when the model also asks).
+- Exact recovery does not improve over recall only.
+- The edit guard, observing only, would have held 14 of 508 edits at 50k. A replay cannot tell whether any of those holds would have prevented a mistake.
+
+The one thing left in their favour is what a replay cannot measure: whether the continuation message changes how the model behaves after compaction. The follow-up's comparison of full mode with recall only tests exactly that.
+
 
 ## 8. Repaired benchmark
 
@@ -170,8 +190,9 @@ Each run reports every check by category, constraint violations, compaction succ
 
 **One gate run, then 12 counted runs.** Details: `tests/live/continuum-bench/plan-v31.json`.
 
-1. **Gate (not counted):** native, `audit-table`. Continue only if at least 2 compactions succeed, at most 20% of attempts fail, and the egress guard reports nothing.
-2. **Campaign:** 4 memory tasks × 3 arms × 1 seed, with the arm order rotating. Stage 1 models, budgets and simulated-Sentry mode. OpenCode Go only.
+1. **Gate (not counted):** native, `audit-table`. Continue only if at least 2 compactions succeed, at most 20% of attempts fail, and the egress guard reports no violation.
+2. **Campaign:** 4 memory tasks × 3 arms × 1 seed, with the arm order rotating. Same models and simulated-Sentry mode as Stage 1. OpenCode Go only, with no paid fallback, purchase or overage.
+3. **Budgets:** the same raised limits as Stage 1, on the benchmark hosts only. You approved them for Stage 1, so please confirm them for this run too.
 
 **Estimate, a projection and not a measurement:** 0.8–2.0 million input tokens per run, counting cached ones; **10–26 million in total** (Stage 1 used 4.6 million), over about 1–2 hours. No new run starts after 40 million. OpenCode Go sends no usage headers, so please check your console before and after, and confirm extra usage is off.
 
@@ -188,7 +209,7 @@ The competition build is **native unless an arm meets this**. Full mode is chose
 
 **What it can show:** with one run per cell, a direction, not statistics. A 5-point margin could come from chance.
 
-**What I need from you:** approval of this plan, or changes to it.
+**What I need from you:** approval of this plan, or changes to it. If you would rather spend nothing more, the evidence so far supports building with native compaction and keeping Continuum off.
 
 ## 10. Where things are
 
