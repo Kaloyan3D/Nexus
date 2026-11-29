@@ -301,7 +301,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 19,
-   "millisecondsPerRequest": 1.56
+   "millisecondsPerRequest": 1.58
   },
   {
    "arm": "D-records",
@@ -358,8 +358,8 @@
    ],
    "integrityFailures": 0,
    "internalErrors": 0,
-   "wallSeconds": 18,
-   "millisecondsPerRequest": 1.53
+   "wallSeconds": 19,
+   "millisecondsPerRequest": 1.54
   },
   {
    "arm": "E",
@@ -590,8 +590,8 @@
    ],
    "integrityFailures": 0,
    "internalErrors": 0,
-   "wallSeconds": 18,
-   "millisecondsPerRequest": 1.56
+   "wallSeconds": 19,
+   "millisecondsPerRequest": 1.62
   },
   {
    "arm": "D-records",
@@ -649,7 +649,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 17,
-   "millisecondsPerRequest": 1.45
+   "millisecondsPerRequest": 1.49
   },
   {
    "arm": "E",
@@ -939,7 +939,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 18,
-   "millisecondsPerRequest": 1.55
+   "millisecondsPerRequest": 1.58
   },
   {
    "arm": "D-records",
@@ -1229,7 +1229,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 17,
-   "millisecondsPerRequest": 1.55
+   "millisecondsPerRequest": 1.54
   },
   {
    "arm": "D-records",
@@ -1287,7 +1287,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 17,
-   "millisecondsPerRequest": 1.52
+   "millisecondsPerRequest": 1.51
   },
   {
    "arm": "E",
@@ -1577,7 +1577,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 18,
-   "millisecondsPerRequest": 1.6
+   "millisecondsPerRequest": 1.62
   },
   {
    "arm": "D-records",
@@ -1635,7 +1635,7 @@
    "integrityFailures": 0,
    "internalErrors": 0,
    "wallSeconds": 18,
-   "millisecondsPerRequest": 1.58
+   "millisecondsPerRequest": 1.56
   },
   {
    "arm": "E",
@@ -1866,8 +1866,8 @@
    ],
    "integrityFailures": 0,
    "internalErrors": 0,
-   "wallSeconds": 17,
-   "millisecondsPerRequest": 1.53
+   "wallSeconds": 18,
+   "millisecondsPerRequest": 1.62
   },
   {
    "arm": "D-records",

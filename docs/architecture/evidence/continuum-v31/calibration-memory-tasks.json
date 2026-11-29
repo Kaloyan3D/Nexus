@@ -1,0 +1,54 @@
+{
+ "schema": "nexus.continuum-calibration/1",
+ "sessions": 4,
+ "toolResultChars": {
+  "total": 1893476,
+  "largestSession": 508623
+ },
+ "summaryChars": 2250,
+ "retainTokens": 10485,
+ "recorded": {
+  "ok": 0,
+  "notSmaller": 0,
+  "other": 0,
+  "failureRate": "–"
+ },
+ "replayed": [
+  {
+   "threshold": 52428,
+   "perTask": {
+    "audit-table": {
+     "ok": 3,
+     "notSmaller": 0,
+     "other": 0,
+     "largestRequestTokens": 50056
+    },
+    "incident-ledger": {
+     "ok": 2,
+     "notSmaller": 0,
+     "other": 0,
+     "largestRequestTokens": 52766
+    },
+    "layered-spec": {
+     "ok": 2,
+     "notSmaller": 0,
+     "other": 0,
+     "largestRequestTokens": 46219
+    },
+    "moving-target": {
+     "ok": 2,
+     "notSmaller": 0,
+     "other": 0,
+     "largestRequestTokens": 52807
+    }
+   },
+   "ok": 9,
+   "notSmaller": 0,
+   "other": 0,
+   "failureRate": "0%",
+   "sessionsThatCompacted": 4,
+   "largestRequestTokens": 52807,
+   "largestBatch": 16
+  }
+ ]
+}

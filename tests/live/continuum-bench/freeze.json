@@ -12,7 +12,7 @@
     "tests/live/continuum-bench/campaign-v31.sh": "5ac786ba8e4b14a8a8c47cdcf32fc0ba5d6fcee6ffbdf5fdac80594dff57287a",
     "tests/live/continuum-bench/plan-v31.json": "7b4b79c4a87220b6a8debefbd8ae5516dc6223c38ae4993eea2421501ab6ebec",
     "config/nexus/continuum-pages.cjs": "932ca9fbf8cc6cd27f118338ca145263510ff6fd99fd4959839358f83ae54d67",
-    "config/nexus/continuum-records.cjs": "87261632dd46daf635b5b5ab8fd3662a03061caf826f81e0db587b290ef3fdb5",
+    "config/nexus/continuum-records.cjs": "379628eadd7f97cd2dc843fe7dfa25938fc02feb2a9ecc4cd362c970a7635c55",
     "config/nexus/continuum-settings.cjs": "05d149f3c5379af745f8813508feea9224f9ae807ad7f7271139c0e3ae694cd0",
     "config/nexus/nova-continuum.cjs": "47e7a7e922807e1a232634d1d819b42385ef18fd75e8f78ee1c37fc36b177065",
     "config/nexus/nova-simple.cjs": "15085a5337738cd2378cbbea695eda71fff9098c1b3115f913237fd7c1e1ab27",

@@ -37,7 +37,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 34215,
+      "largestWorkerRequestChars": 34226,
       "continuumEvents": {},
       "usageRecords": {
         "controller (unbudgeted)": 2,
@@ -95,7 +95,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 32549,
+      "largestWorkerRequestChars": 32554,
       "continuumEvents": {
         "continuum-recall": 1
       },
@@ -155,7 +155,7 @@
       "recoveredEvidenceOnWire": true,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 39320,
+      "largestWorkerRequestChars": 39332,
       "continuumEvents": {
         "continuum-record": 3,
         "continuum-recovered": 1,
@@ -217,7 +217,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": true,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 34227,
+      "largestWorkerRequestChars": 34238,
       "continuumEvents": {},
       "usageRecords": {
         "controller (unbudgeted)": 4,
@@ -276,7 +276,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": true,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 32555,
+      "largestWorkerRequestChars": 32560,
       "continuumEvents": {
         "continuum-recall": 1
       },
@@ -337,7 +337,7 @@
       "recoveredEvidenceOnWire": true,
       "guidanceArrived": true,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 39241,
+      "largestWorkerRequestChars": 39253,
       "continuumEvents": {
         "continuum-record": 3,
         "continuum-recovered": 1,
@@ -401,7 +401,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 32767,
+      "largestWorkerRequestChars": 32776,
       "continuumEvents": {},
       "usageRecords": {
         "controller (unbudgeted)": 3,
@@ -462,7 +462,7 @@
       "recoveredEvidenceOnWire": false,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 32744,
+      "largestWorkerRequestChars": 32749,
       "continuumEvents": {
         "continuum-recall": 2
       },
@@ -525,7 +525,7 @@
       "recoveredEvidenceOnWire": true,
       "guidanceArrived": false,
       "toolProtocolIntactInEveryRequest": true,
-      "largestWorkerRequestChars": 39592,
+      "largestWorkerRequestChars": 39604,
       "continuumEvents": {
         "continuum-record": 6,
         "continuum-recovered": 2,
@@ -550,5 +550,6 @@
         "billingUntouched": true
       }
     }
-  }
+  },
+  "note": "native and recall-only runs from commit 7effddd8, full runs from d663577d; the only product file that differs is continuum-records.cjs, which only full mode uses"
 }
