@@ -81,7 +81,10 @@ function normalizeConfig(overrides) {
       else target[key] = value
     }
   }
-  merge(cfg, overrides, '')
+  // `ceiling` (the most one worker scope may be given) is optional: absent, the allocation and the policy digest are what they always were
+  const { ceiling, ...rest } = overrides || {}
+  merge(cfg, rest, '')
+  if (ceiling !== undefined) { if (ceiling && Number.isSafeInteger(ceiling.requests) && ceiling.requests > 0 && Number.isSafeInteger(ceiling.tokens) && ceiling.tokens > 0) cfg.ceiling = { requests: ceiling.requests, tokens: ceiling.tokens }; else problems.push('ceiling needs positive integer requests and tokens') }
   if (!POSITIVE(cfg.exchange.secondsPerKiloToken)) problems.push('exchange.secondsPerKiloToken must be positive')
   if (!(cfg.riskyMultiplier >= 1)) problems.push('riskyMultiplier must be >= 1')
   if (!(cfg.parallel.minSavingFraction >= 0 && cfg.parallel.minSavingFraction < 1)) problems.push('parallel.minSavingFraction must be in [0,1)')
@@ -235,7 +238,8 @@ function fitResources(strategy, remaining, profile, cfg) {
   const roles = []   // { role, min, preferred, flex }
   // a single worker's request allowance grows with the work it is assessed to carry (the first live run: 24 requests were not enough for three substantial modules)
   const comps = Math.max(1, profile ? profile.components.length : 1)
-  const scaled = (w) => ({ min: w.min, preferred: { requests: Math.min(120, w.preferred.requests + 12 * (comps - 1)), tokens: Math.min(1200000, w.preferred.tokens + 150000 * (comps - 1)) } })
+  const cap = cfg.ceiling || { requests: 120, tokens: 1200000 }
+  const scaled = (w) => ({ min: w.min, preferred: { requests: Math.min(cap.requests, w.preferred.requests + 12 * (comps - 1)), tokens: Math.min(cap.tokens, w.preferred.tokens + 150000 * (comps - 1)) } })
   if (strategy === 'simple') roles.push({ role: 'worker', ...scaled(s.simple.worker), flex: true })
   else if (strategy === 'complex') roles.push({ role: 'orchestrator', ...s.complex.orchestrator }, { role: 'worker', ...scaled(s.complex.worker), flex: true })
   else {

@@ -73,6 +73,17 @@ const SECURITY_CHECK = SECURITY_PACK.SECURITY_CHECK
 const REAL_REPAIR = { repair: { maxCycles: 2, maxPerFinding: 2, maxScans: 10, maxRequests: 40, maxTokens: 500000, timeMs: 1800000, findingsPerCycle: 1 } }
 const AUTHORIZED_QA_AGENTS = Object.freeze(['opencode'])
 /**
+ * OWNER DECISION for the paired Continuum benchmark (stage 1): no benchmark or per-agent token ceiling may end a valid task. Every budget and
+ * time allowance below is raised far beyond what a task can use; admission, accounting, tool, route and egress policy are unchanged. Only
+ * `NEXUS_NOVA_BENCH=stage1` on a development host selects it, and both compared arms run with it.
+ */
+const BENCH_STAGE1 = Object.freeze({
+  task: { requests: 2000, tokens: 200000000 },
+  sessionTimeoutMs: 60 * 60 * 1000,
+  policy: { ceiling: { requests: 1000, tokens: 150000000 }, shapes: { reviewer: { requests: 1, tokens: 2000000 }, simple: { worker: { preferred: { requests: 1000, tokens: 150000000 } } }, complex: { orchestrator: { preferred: { requests: 40, tokens: 4000000 } }, worker: { preferred: { requests: 1000, tokens: 150000000 } } } } },
+  repair: { repair: { ...REAL_REPAIR.repair, maxRequests: 1000, maxTokens: 100000000, timeMs: 60 * 60 * 1000 } },
+})
+/**
  * The guard in front of every mutating Sentry call of real and intercepted mode: a run or retest may name ONLY the agents pinned to the
  * feature that owns the Sentry project, all of them for a start, and only agents the connected runtime was set up to offer.
  */
@@ -164,7 +175,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')   // intercepted mode runs with a placeholder
   const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
-  const forced = /^force-(complex|parallel)$/.exec(scenario)
+  const forced = /^force-(simple|complex|parallel)$/.exec(scenario)
+  const bench = realMode && process.env.NEXUS_NOVA_BENCH === 'stage1' ? BENCH_STAGE1 : null
+  if (bench) log({ event: 'nova-bench-profile', profile: 'stage1', task: bench.task, sessionTimeoutMs: bench.sessionTimeoutMs, ceiling: bench.policy.ceiling })
   if (forced && !realMode) throw new Error('a forced strategy scenario needs real mode')
   const forceStrategy = forced ? forced[1] : null
   const doc = JSON.parse(fs.readFileSync(path.join(nexusDir, 'nova-models.json'), 'utf8'))
@@ -326,7 +339,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const continuum = continuumFor({ installRoot, dataRoot, log, parts: () => { const r = core.nova.ensure(); if (!r.ok) throw new Error('the Nova Foundation is not ready'); return r.data } })
   const simple = createNovaSimple({ ...(continuum ? continuum.adapterOptions : {}), log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
-  const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}) })
+  const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}), ...(bench ? { policy: bench.policy } : {}) })
   const holdBridge = createSentryHoldBridge()
   const agents = { engineer: { ...worker }, reviewer: { ...reviewer }, orchestrator: { ...roles.route('orchestrator') }, classifier: (() => { try { return { ...roles.route('classifier') } } catch { return {} } })() }
   // limits and orchestrator settings are those of the audited router live campaign (tests/live/NexusNovaRouter.Live.mjs)
@@ -336,8 +349,8 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const nova = {
     modelPolicy: { verification: MODEL_VERIFICATION, declared: declaredRoute },
     enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, executorKind: 'nova-adaptive',
-    adaptive: { router, strategies, defaultBudget: realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
-    sessionTimeoutMs: realMode ? 900000 : providerMode ? 600000 : 120000, limits: realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), sentryHold: holdBridge,
+    adaptive: { router, strategies, defaultBudget: bench ? { ...bench.task } : realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
+    sessionTimeoutMs: bench ? bench.sessionTimeoutMs : realMode ? 900000 : providerMode ? 600000 : 120000, limits: bench ? { maxRequests: bench.task.requests, maxTokens: bench.task.tokens } : realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), sentryHold: holdBridge,
   }
 
   // Provider and real modes spend real money and act on real agents: every privileged OPERATOR action (gate decisions, hold resolution, override, review waiver) needs a human at the host
@@ -383,7 +396,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })   // the repair controller restores the workspace from a scratch directory after a refused repair; it must exist (the first real run found it missing)
       // a lifecycle takes the settings snapshot at its start; where inference is real (or intercepted) the snapshot must be runnable as DSH and Sentry report it now.
       // The scripted scenarios answer every model turn themselves, so no provider needs to be connected for them.
-      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: REAL_REPAIR } : {}), settings: { snapshot: settingsService.snapshot, problems: providerMode ? settingsService.problems : async () => [] }, beforeStep: async () => { await catalog() }, log })
+      const manager = createLifecycleManager({ core, shadow, scratchDir, checks: realMode ? ['unit', 'security'] : ['unit'], ...(realMode ? { repairConfig: bench ? bench.repair : REAL_REPAIR } : {}), settings: { snapshot: settingsService.snapshot, problems: providerMode ? settingsService.problems : async () => [] }, beforeStep: async () => { await catalog() }, log })
       lifecycleManager = manager
       log({ event: 'nova-dev-composition-ready', scenario, mode: activation.summary.mode })
       return { manager, shadow, detach, fakeSentry }
