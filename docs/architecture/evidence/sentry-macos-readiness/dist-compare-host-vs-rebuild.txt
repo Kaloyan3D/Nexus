@@ -1,0 +1,17 @@
+  DIFF packages/domain/dist/stacks.d.ts
+  DIFF packages/domain/dist/stacks.d.ts.map
+  DIFF packages/harness-opencode/dist/adapter.d.ts.map
+  DIFF packages/harness-opencode/dist/adapter.js
+  DIFF packages/harness-opencode/dist/adapter.js.map
+  DIFF packages/harness-opencode/dist/environment.d.ts
+  DIFF packages/harness-opencode/dist/environment.d.ts.map
+  DIFF packages/harness-opencode/dist/environment.js
+  DIFF packages/harness-opencode/dist/environment.js.map
+  DIFF packages/run-engine/dist/index.d.ts
+  DIFF packages/runtime-protocol/dist/protocol.d.ts
+packages/*/dist common=548 differing=31 onlyInFirst=0 onlyInSecond=0
+  DIFF apps/cli/dist/exit-codes.d.ts
+  DIFF apps/cli/dist/run-summary.d.ts
+apps/cli/dist common=48 differing=2 onlyInFirst=0 onlyInSecond=0
+apps/runtime/dist common=36 differing=0 onlyInFirst=0 onlyInSecond=0
+apps/desktop/dist/main common=112 differing=0 onlyInFirst=0 onlyInSecond=0

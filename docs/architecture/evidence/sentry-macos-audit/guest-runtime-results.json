@@ -1,0 +1,65 @@
+{
+ "hello": {
+  "ok": true,
+  "nodeVersion": "v24.18.1",
+  "platform": "linux",
+  "isWsl": false,
+  "dataRootIsDisposable": true,
+  "runtimeVersion": "2.0.1"
+ },
+ "add": {
+  "ok": true,
+  "keys": [
+   "project",
+   "managedCopy",
+   "revision",
+   "context"
+  ]
+ },
+ "R1": {
+  "hashVersion": 2,
+  "stats": {
+   "fileCount": 3,
+   "directoryCount": 1,
+   "totalBytes": 11
+  }
+ },
+ "updates": {
+  "newIdOnChange": true,
+  "newIdOnIdenticalUpdate": true,
+  "identicalUpdateSameContentHash": true,
+  "changedUpdateDifferentContentHash": true,
+  "revisionCount": 3,
+  "revisionOrder": [
+   0,
+   1,
+   2
+  ],
+  "currentIsLatest": true,
+  "listedRevisionKeys": [
+   "schemaVersion",
+   "id",
+   "projectId",
+   "sourcePath",
+   "importedAt",
+   "contentHash",
+   "hashVersion",
+   "stats"
+  ]
+ },
+ "retention": {
+  "r1Bytes": "a-v1",
+  "r2Bytes": "a-v2",
+  "excludedNodeModulesAbsentInRetained": "absent",
+  "logExcluded": "absent"
+ },
+ "updateErrors": {
+  "unknownProject": "PROJECT_NOT_FOUND",
+  "relativePath": "INVALID_SOURCE_PATH",
+  "missingPath": "PROJECT_SOURCE_UNAVAILABLE",
+  "revisionCountUnchanged": true
+ },
+ "exportLimit": "RUNTIME_EXPORT_MAX_RAW_BYTES = 6_000_000",
+ "cleanedUp": true,
+ "stderrTail": "sentry runtime ready protocol=1 dataRoot=<guest-tmp>/data\n"
+}
