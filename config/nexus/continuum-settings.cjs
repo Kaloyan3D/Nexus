@@ -28,9 +28,13 @@ function readNovaSettings(settings) {
   const continuum = all['nova-continuum']
   if (continuum !== undefined && continuum !== null && !(isRecord(continuum) && Object.keys(continuum).every((k) => k === 'enabled' || k === 'mode') && typeof continuum.enabled === 'boolean' && (continuum.mode === undefined || Object.hasOwn(CONTINUUM_MODES, continuum.mode)))) fail('nova-continuum takes "enabled: true|false" and optionally "mode: ' + Object.keys(CONTINUUM_MODES).join('|') + '"')
   const enabled = Boolean(continuum && continuum.enabled); const mode = enabled ? continuum.mode || 'full' : null
-  const compaction = all['nova-compaction']
-  if (compaction === undefined || compaction === null) return { continuum: enabled, mode, compaction: null }
-  if (!isRecord(compaction)) fail('nova-compaction must be a mapping')
+  const raw = all['nova-compaction']
+  if (raw === undefined || raw === null) return { continuum: enabled, mode, compaction: null }
+  if (!isRecord(raw)) fail('nova-compaction must be a mapping')
+  // `alignEffort` is Nexus's own key (readCompactionAlignment); it never reaches DSH's compaction configuration
+  const { alignEffort, ...compaction } = raw
+  void alignEffort
+  if (!Object.keys(compaction).length) return { continuum: enabled, mode, compaction: null }
   for (const key of Object.keys(compaction)) if (key !== 'modelPolicies' && !COMPACTION_KEYS.includes(key)) fail('nova-compaction does not take "' + key + '" (allowed: ' + COMPACTION_KEYS.join(', ') + ', modelPolicies)')
   checkNumbers(compaction, 'nova-compaction')
   if (compaction.modelPolicies !== undefined) {
@@ -40,4 +44,22 @@ function readNovaSettings(settings) {
   return { continuum: enabled, mode, compaction }
 }
 
-module.exports = { readNovaSettings, COMPACTION_KEYS, CONTINUUM_MODES }
+/**
+ * Cache-aligned compaction (validated on OpenCode Go, 2026-11-29: the summary call read 99% of its input from the provider cache once it
+ * carried the session's own reasoning effort, against 0.3% without). Off unless configured:
+ *
+ *   nova-compaction:
+ *     alignEffort: true                     # every provider
+ *     alignEffort: { providers: [opencode-go] }   # only these providers
+ *
+ * @returns {null | {providers: string[] | null}}  null: off; providers null: every provider
+ */
+function readCompactionAlignment(settings) {
+  const raw = isRecord(settings) && isRecord(settings['nova-compaction']) ? settings['nova-compaction'].alignEffort : undefined
+  if (raw === undefined || raw === null || raw === false) return null
+  if (raw === true) return { providers: null }
+  if (!isRecord(raw) || !Object.keys(raw).every((k) => k === 'providers') || !Array.isArray(raw.providers) || !raw.providers.length || !raw.providers.every((p) => typeof p === 'string' && /^[A-Za-z0-9._-]+$/.test(p))) fail('nova-compaction.alignEffort takes true, false, or { providers: [<provider id>, ...] }')
+  return { providers: [...new Set(raw.providers)] }
+}
+
+module.exports = { readNovaSettings, readCompactionAlignment, COMPACTION_KEYS, CONTINUUM_MODES }

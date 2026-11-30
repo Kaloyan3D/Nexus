@@ -39,7 +39,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
-const { readNovaSettings } = require('../config/nexus/continuum-settings.cjs')
+const { readNovaSettings, readCompactionAlignment } = require('../config/nexus/continuum-settings.cjs')
 
 const NOVA_OMITTED_ROWS = Object.freeze(['tool-jobs', 'tool-schedule', 'tool-skill', 'tool-goal', 'tool-ask-user', 'tool-web', 'present', 'tool-plugin-manager', 'tool-plugin-market'])
 // Without the tool-jobs row no job controller serves a worker, so DSH's bash tool must say so: foreground only, and a timeout kills the
@@ -198,10 +198,14 @@ function addGroupRow(lines, presetId, after, id, url) {
  * The Nova worker preset as this installation's settings want it: DSH compaction keys for benchmarking, and, only when Nexus Continuum is
  * enabled, its recall tool and its pruner guard. With neither setting the preset is exactly the committed one.
  */
-function novaPlane(plane, nova) {
+function novaPlane(plane, nova, alignment = null) {
   const compaction = nova.compaction ? { ...plane.rowConfig, 'compaction-basic': { ...plane.rowConfig['compaction-basic'], ...Object.fromEntries(Object.entries(nova.compaction).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v])) } } : plane.rowConfig
-  if (!nova.continuum) return { ...plane, rowConfig: compaction }
-  return { ...plane, rowConfig: compaction, groupRows: [['tool-result-pruner', 'nova-continuum-pruner-guard', 'aih-nova-worker/Nova-ContinuumPrunerGuard.cjs']], tail: [...plane.tail, ['aih-nova-continuum', 'aih-nova-worker/Nova-ContinuumPlane.cjs']] }
+  const base = !nova.continuum ? { ...plane, rowConfig: compaction }
+    : { ...plane, rowConfig: compaction, groupRows: [['tool-result-pruner', 'nova-continuum-pruner-guard', 'aih-nova-worker/Nova-ContinuumPrunerGuard.cjs']], tail: [...plane.tail, ['aih-nova-continuum', 'aih-nova-worker/Nova-ContinuumPlane.cjs']] }
+  if (!alignment) return base
+  // cache-aligned compaction (nova-compaction.alignEffort): the compaction request carries the session's Controller-authorized effort
+  const config = alignment.providers ? { providers: quote(JSON.stringify(alignment.providers)) } : null
+  return { ...base, tail: [...base.tail, ['aih-nova-compaction-align', 'aih-nova-worker/Nova-CompactionAlign.cjs', config]] }
 }
 
 function presetRow(presetId, plane, items, metadata, closureRoot, configDir) {
@@ -220,7 +224,10 @@ function presetRow(presetId, plane, items, metadata, closureRoot, configDir) {
   // Relative plugin names do not start inside an in-memory preset tree (DSH 0.2.x
   // registry mounts have no file base and report "never started"), so closure
   // modules are addressed by absolute file URL.
-  for (const [id, relative] of plane.tail) out.push(`- id: ${id}`, `  name: ${quote(pathToFileURL(path.join(closureRoot, relative)).href)}`)
+  for (const [id, relative, config] of plane.tail) {
+    out.push(`- id: ${id}`, `  name: ${quote(pathToFileURL(path.join(closureRoot, relative)).href)}`)
+    if (config) out.push('  config:', ...Object.entries(config).map(([k, v]) => '    ' + k + ': ' + v))
+  }
   const body = out.map((line) => (line === '' ? line : '          ' + line)).join('\n')
   return [
     `    - id: preset-${presetId}`,
@@ -271,7 +278,7 @@ function build(installRoot, options = {}) {
   rows.push(`    - id: ${HOST_CONTROLLER_ROW.id}`, `      name: ${quote(pathToFileURL(path.join(closureRoot, HOST_CONTROLLER_ROW.closure, HOST_CONTROLLER_ROW.entry)).href)}`)
   const nova = readNovaSettings(settings)
   for (const presetId of Object.keys(PLANES)) {
-    const plane = presetId === 'aih-nova-worker' ? novaPlane(PLANES[presetId], nova) : PLANES[presetId]
+    const plane = presetId === 'aih-nova-worker' ? novaPlane(PLANES[presetId], nova, readCompactionAlignment(settings)) : PLANES[presetId]
     rows.push(presetRow(presetId, plane, items, readMetadata(path.join(configDir, PLANES[presetId].metadata)), path.join(root, 'data', '.agent-presets'), configDir))
   }
   rows.push(END)
