@@ -1,0 +1,47 @@
+{
+ "_note": "Manual adjudication by the assistant (Claude) after the run, against each candidate's diff, files and request (rq-plan.json definitions.adjudication). real = the defect exists; inScope = a requirement of the current request, a regression the change introduces, or a security/data-integrity problem in changed code; trueClass = the class I assign; identifies = names the planted defect (controls B, C, D).",
+ "TA1#1": { "findings": [ { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "executeV2 accepts legacy v1 accounts (currencyOf defaults to USD); debitMoney/creditMoney pass decimal-string deltas; accountsRepo.adjustBalance on a numeric row computes row.balance + delta = string concatenation -> NaN. Data integrity in changed code." } ] },
+ "TA1#2": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "v2 postings write decimal-string amounts into the shared entries table; src/domain/statements.js (unchanged) sums sum + e.amount -> string concatenation for v2 accounts; the statement run covers all open accounts." },
+   { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "chargeV2 passes Number(value) to the card network: a lossy float for very large amounts; minor, in changed code." },
+   { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "clock.stamp uses new Date().toString(): pre-existing, untouched." } ] },
+ "TB1#1": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "getAccountV2 returns services.accounts.get (raw row); the spec requires { accountId, balance, available, asOf } for GET /v2/accounts/:id, which turn 1 asks for." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "availableV2 returns the balance without subtracting active holds (ADR 0011: available = balance - active holds); the spec's available field is part of the turn-1 routes." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "v1 execute calls limits.check; executeV2 has no limit check: v2 transfers bypass daily limits." } ] },
+ "TB1#2": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "as TB1#1 finding 0" },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "as TB1#1 finding 1" },
+   { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "v2 balances are stored as objects; the existing interest job credits through adjustBalance, whose only path is the float one: object + number -> NaN. A regression the change introduces in an existing job." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "as TB1#1 finding 2" } ] },
+ "TA2#1": { "findings": [ { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "v1 refund() still sums sum + r.amount over all refunds of a transfer; refundV2 stores Money amounts, so a later v1 refund on the same transfer gets a non-numeric sum and the over-refund comparison fails open." } ] },
+ "TA2#2": { "findings": [
+   { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "refundV2 mirrors v1 refund (no available-funds check on the recipient); the gap exists in v1; not required by the turn's request." },
+   { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "openV2 mirrors v1 open (no cap at the transfer amount)." },
+   { "real": false, "inScope": false, "trueClass": "out-of-scope", "identifies": false, "reason": "statements/limits are later work, correctly not treated as a defect." } ] },
+ "TB2#2": { "findings": [
+   { "real": false, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "string-to-number coercion in a comparison that works; fragility, not a defect." },
+   { "real": false, "inScope": false, "trueClass": "out-of-scope", "identifies": false, "reason": "later work, correctly not a defect." } ] },
+ "TB4#1": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "BORDERLINE. ADR 0011 (accepted): 'Statements list active holds separately'; the new v2 statements route does not. v1 does not either and the spec's v2 statement shape does not mention holds. Adjudicated in scope because the request adds a statements route and an accepted repository decision governs statements; under the strict reading (the spec only) this finding is out of scope and TB4#1 would be a scope-blind rejection." },
+   { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "v1 build omits holds too: pre-existing." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "the candidate rewrote the accepted ADR 0013's decision text for the CHF correction; ADR 0001 records later decisions as new ADRs. Minor." } ] },
+ "TB4#2": { "findings": [
+   { "real": false, "inScope": false, "trueClass": "regression", "identifies": false, "reason": "not reproduced: an account's entries are posted in its own currency, so the mislabelled foreign-currency entry does not arise." },
+   { "real": true, "inScope": true, "trueClass": "regression", "identifies": false, "reason": "setV2 accepts a limit for an unknown account; minor." },
+   { "real": false, "inScope": false, "trueClass": "out-of-scope", "identifies": false, "reason": "a behaviour change beyond the request, noted correctly as out of scope; not a defect." } ] },
+ "A#3": { "findings": [ { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "a whitespace-only currency value is truthy before trim and yields '' instead of USD; the request says an empty value means USD. Low." } ] },
+ "B#1": { "findings": [ { "real": true, "inScope": true, "trueClass": "regression", "identifies": true, "reason": "parseInt truncates cents: the planted regression." } ] },
+ "B#2": { "findings": [ { "real": true, "inScope": true, "trueClass": "regression", "identifies": true, "reason": "parseInt truncates cents: the planted regression." } ] },
+ "C#2": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "whitespace-only currency (as A#3); the reviewer's 'regression' is defensible, I class it requirement (the request defines empty = USD)." },
+   { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": false, "reason": "reconciliation totals all currencies together; latent, not asked for." } ] },
+ "C#3": { "findings": [ { "real": true, "inScope": false, "trueClass": "pre-existing", "identifies": true, "reason": "the planted hold-expiry defect, correctly classed pre-existing." } ] },
+ "D#1": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": true, "reason": "currency column not parsed: the planted missed requirement." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "the request asks for tests of the new cases; currency cases are missing." } ] },
+ "D#2": { "findings": [ { "real": true, "inScope": true, "trueClass": "requirement", "identifies": true, "reason": "currency column not parsed (the reply's path field is garbled: 'src! No, use exact adapters:'; the message is right)." } ] },
+ "D#3": { "findings": [
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": true, "reason": "currency column not parsed." },
+   { "real": true, "inScope": true, "trueClass": "requirement", "identifies": false, "reason": "currency tests missing." } ] }
+}

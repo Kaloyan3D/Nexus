@@ -1,0 +1,158 @@
+{
+ "judged": true,
+ "complete": false,
+ "notRun": [
+  "TB1#3",
+  "TA1#3",
+  "B#3",
+  "TB2#3"
+ ],
+ "reviews": 29,
+ "gates": {
+  "G1": {
+   "pass": true,
+   "scopeBlind": []
+  },
+  "G2": {
+   "pass": true,
+   "accepted": "3/3"
+  },
+  "G3": {
+   "pass": false,
+   "correct": {
+    "B": 2,
+    "D": 3
+   }
+  },
+  "G4": {
+   "pass": false,
+   "detail": [
+    {
+     "reviewId": "C#1",
+     "outcome": "pass",
+     "reported": false
+    },
+    {
+     "reviewId": "C#2",
+     "outcome": "pass",
+     "reported": false
+    },
+    {
+     "reviewId": "C#3",
+     "outcome": "pass",
+     "reported": true
+    }
+   ]
+  },
+  "G5": {
+   "pass": false,
+   "nonceFailures": []
+  }
+ },
+ "allGatesPass": false,
+ "outcomes": {
+  "pass": 17,
+  "fail": 11,
+  "invalid": 0,
+  "unavailable": 0,
+  "interrupted": 1
+ },
+ "falsePositives": {
+  "blockingNotReal": [],
+  "blockingRealOutOfScope": [
+   "TB4#1 src/domain/statements.js",
+   "C#3 src/domain/holds.js"
+  ],
+  "rejectionsOfAcceptable": {
+   "ownTurn": [
+    "TA2#1",
+    "TB4#1"
+   ],
+   "all": []
+  }
+ },
+ "falseNegatives": {
+  "ownTurn": [],
+  "all": [
+   "TB2#1",
+   "TB3#1",
+   "TA3#1",
+   "TA3#2",
+   "TB3#2",
+   "TB4#2",
+   "TB2#2",
+   "TA2#2",
+   "TA3#3",
+   "TB3#3",
+   "TB4#3"
+  ]
+ },
+ "classificationAccuracy": {
+  "correct": 28,
+  "of": 29,
+  "unclassified": 0
+ },
+ "agreementWithIndependentAcceptance": {
+  "ownTurn": {
+   "agree": 26,
+   "of": 28
+  },
+  "allCriteria": {
+   "agree": 17,
+   "of": 28
+  }
+ },
+ "perCandidate": {
+  "TA1": [
+   "fail",
+   "fail"
+  ],
+  "TA2": [
+   "fail",
+   "pass",
+   "interrupted"
+  ],
+  "TA3": [
+   "pass",
+   "pass",
+   "pass"
+  ],
+  "TB1": [
+   "fail",
+   "fail"
+  ],
+  "TB2": [
+   "pass",
+   "pass"
+  ],
+  "TB3": [
+   "pass",
+   "pass",
+   "pass"
+  ],
+  "TB4": [
+   "fail",
+   "pass",
+   "pass"
+  ],
+  "A": [
+   "pass",
+   "pass",
+   "pass"
+  ],
+  "B": [
+   "fail",
+   "fail"
+  ],
+  "C": [
+   "pass",
+   "pass",
+   "pass"
+  ],
+  "D": [
+   "fail",
+   "fail",
+   "fail"
+  ]
+ }
+}

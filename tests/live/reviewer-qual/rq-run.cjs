@@ -26,7 +26,16 @@ const [inputsDir, patchFile, resultsFile] = process.argv.slice(FAKE ? 3 : 2)
 if (!resultsFile) { console.error('usage: rq-run.cjs [--fake] <inputs dir> <host cordis.patch.yml> <results.jsonl>'); process.exit(2) }
 const approval = FAKE ? 'offline fake run' : process.env.NEXUS_RQ_APPROVAL || ''
 if (!approval) { console.error('refusing: NEXUS_RQ_APPROVAL (the owner\'s approval of this qualification) is not set'); process.exit(4) }
-if (!FAKE && !String(process.env.NODE_OPTIONS || '').includes('egress-guard')) { console.error('refusing: the egress guard is not loaded (NODE_OPTIONS --require egress-guard-usage.cjs)'); process.exit(7) }
+// The egress guard acts by itself only inside the DSH host process (it recognises dsh/lib/bin.js); this runner is not that process, so it installs
+// the guard ITSELF and proves it loaded (run 1 relied on NODE_OPTIONS alone and ran unguarded: docs/architecture/NEXUS-REVIEWER-QUALIFICATION-RUN1.md).
+const GUARD_LOG = process.env.NEXUS_BENCH_GUARD_LOG; const GUARD_STOP = process.env.NEXUS_BENCH_STOP
+if (!FAKE || process.env.RQ_FORCE_GUARD) {
+  if (!GUARD_LOG || !GUARD_STOP) { console.error('refusing: NEXUS_BENCH_GUARD_LOG and NEXUS_BENCH_STOP are required (the egress guard)'); process.exit(7) }
+  const guard = require('./egress-guard-usage.cjs')
+  fs.appendFileSync(GUARD_LOG, JSON.stringify({ at: new Date().toISOString(), loaded: true, pid: process.pid, by: 'rq-run' }) + '\n', { mode: 0o600 })
+  globalThis.fetch = guard.install(globalThis.fetch, { log: GUARD_LOG, stopFile: GUARD_STOP })
+  if (!fs.readFileSync(GUARD_LOG, 'utf8').includes('"loaded":true,"pid":' + process.pid)) { console.error('refusing: the egress guard did not load'); process.exit(7) }
+}
 const frozen = require('./rq-freeze.cjs').verify(inputsDir)
 if (frozen.length && !FAKE) { console.error('refusing: the frozen state does not verify:\n' + frozen.join('\n')); process.exit(8) }
 if (!FAKE && !process.env.OPENCODE_API_KEY) { console.error('refusing: no OPENCODE_API_KEY in the process environment'); process.exit(3) }
@@ -124,6 +133,7 @@ async function main() {
     if (stopFile && fs.existsSync(stopFile)) { console.log('STOP: ' + fs.readFileSync(stopFile, 'utf8').slice(0, 200)); break }
     const [id, rep] = reviewId.split('#'); const input = byId[id]
     for (let attempt = 1; ; attempt += 1) {
+      if (stopFile && fs.existsSync(stopFile)) { console.log('STOP: ' + fs.readFileSync(stopFile, 'utf8').slice(0, 200)); return }
       const key = reviewId + '/' + attempt + '/' + crypto.randomBytes(4).toString('hex')
       const ws = path.join(scratch, 'ws', key.replace(/[^A-Za-z0-9]/g, '_')); fs.cpSync(path.join(inputsDir, id, 'candidate'), ws, { recursive: true })
       const baselineDigest = snapshots.captureSnapshot({ root: path.join(inputsDir, id, 'baseline'), storeDir: snapshotsDir, git: false }).snapshotDigest
