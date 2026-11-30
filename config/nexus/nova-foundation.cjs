@@ -37,6 +37,7 @@ const os = require('node:os')
 const fs = require('node:fs')
 const path = require('node:path')
 const C = require('./contracts.cjs')
+const ReviewContext = require('./review-context.cjs')
 const { NovaError } = C
 const taskStoreModule = require('./task-store.cjs')
 const modelEligibility = require('./model-eligibility.cjs')
@@ -332,36 +333,12 @@ function createNovaFoundation(options) {
     try { if (parts && parts.snapshotsDir) return snapshots.captureSnapshot({ root, storeDir: parts.snapshotsDir, git: false }).snapshotDigest } catch { /* the review then shows the candidate without a diff */ }
     return null
   }
-  const REPAIR = /^NEXUS REPAIR TASK/
-  /**
-   * The context every Nova reviewer receives, built by the Controller from its own records only: the current user request (for a repair:
-   * the request of the feature it repairs), the Controller's instructions when they differ from it, the intended scope, applicable
-   * conversation context, the deterministic check results of this plan, and the baseline the candidate is diffed against.
-   */
+  /** The context every Nova reviewer receives (nexus/review-context.cjs), from the Controller's own records only. */
   function reviewContextOf(taskId, planId) {
-    const v = viewOf(taskId)
-    const prompt = String(v.request && v.request.prompt || '')
-    const repair = REPAIR.test(prompt)
-    let featureRequest = null
-    if (repair) {
-      const pin = (v.evidence || []).find((e) => e.trusted && e.payload && e.payload.fromTaskId)
-      if (pin) { const o = locateTask(pin.payload.fromTaskId); if (!o.error) featureRequest = String(o.view.request && o.view.request.prompt || '') || null }
-    }
-    const effect = (v.effects || []).filter((e) => e.attemptId === v.currentAttemptId && e.params && e.params.baselineDigest).slice(-1)[0]
-    const parallelBase = (v.evidence || []).filter((e) => e.trusted && e.payload && e.payload.snapshotDigest && e.payload.treeDigest && e.attemptId === v.currentAttemptId).slice(-1)[0]
-    const baselineDigest = (effect && effect.params.baselineDigest) || (parallelBase && parallelBase.payload.snapshotDigest) || null
-    const checks = (v.evidence || []).filter((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload && e.payload.planId === planId && e.payload.kind !== 'review').map((e) => ({ checkId: e.payload.checkId, outcome: e.payload.outcome, reason: e.payload.reason || null, exitCode: e.payload.exitCode === undefined ? null : e.payload.exitCode }))
-    // A request carries a conversation brief only when Conversation Continuity is in the build; that integration renders it here
-    // (Brief.renderBrief(v.request.context)). This build has no continuity, so a request never carries one.
-    const conversation = null
-    return {
-      request: repair ? featureRequest : prompt,
-      instructions: repair ? prompt : null,
-      scope: repair
-        ? 'This candidate is a REPAIR: it should fix exactly the defects listed in the Controller instructions, within the allowed files, without changing anything else. Other work is out of scope.'
-        : 'This candidate should implement the current request. Work the request does not ask for (including later work planned in the repository\'s own documents) is out of scope.',
-      conversation, checks, baselineDigest,
-    }
+    // a repair's request is its feature's: the origin task named by the role-pin evidence
+    const requestOfTask = (id) => { const o = locateTask(id); return o.error ? null : String(o.view.request && o.view.request.prompt || '') || null }
+    // no renderConversation: this build has no Conversation Continuity, so a request never carries a brief
+    return ReviewContext.buildReviewContext(viewOf(taskId), planId, { requestOfTask })
   }
 
   // ── submit ──
