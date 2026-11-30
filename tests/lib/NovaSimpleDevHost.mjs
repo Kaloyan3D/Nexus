@@ -79,6 +79,9 @@ if (!LIVE) ctx.on('llm/stream', function scripted(options) {
 })   // NOT prepended: this stands where the PROVIDER stands, inside every transport guard of the host (Routing-Integrity, the Nova checks)
 
 const core = ctx.get('nexusController')
+// The native chat guard (nova-conversation.cjs) runs only the prompts the trusted Nova composition declared for a worker session; this test host's
+// drivers declare each prompt before sending it, exactly like the shipped composition (nova-dev-composition.cjs).
+const authorizeWorkerPrompt = (r) => { if (core && typeof core.authorizeWorkerPrompt === 'function') core.authorizeWorkerPrompt(r.sessionId, r.requestId) }
 for (let i = 0; i < 600 && core && core.ownership.state === 'not-acquired'; i += 1) await sleep(10)
 for (let i = 0; i < 300 && core && core.managedGates && core.managedGates.routeGuards === 0; i += 1) await sleep(10)
 
@@ -196,7 +199,7 @@ async function handle(msg) {
             return created && created.sessionId
           },
           async prepare() {},
-          async prompt(r) { await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
+          async prompt(r) { authorizeWorkerPrompt(r); await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
           async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
           async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
           async inspectSession(sessionId) { return recordOfSession(sessionId) },
@@ -234,7 +237,7 @@ async function handle(msg) {
         async prompt(r) {
           const prior = turnEnds.get(r.sessionId)
           if (prior && prior.done) { const entry = { done: false, promise: null, resolve: null }; entry.promise = new Promise((res) => { entry.resolve = (v) => { entry.done = true; res(v) } }); turnEnds.set(r.sessionId, entry) }
-          await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
+          authorizeWorkerPrompt(r); await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
         },
         async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
         async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
@@ -278,7 +281,7 @@ async function handle(msg) {
           return created && created.sessionId
         },
         async prepare() {},
-        async prompt(r) { await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
+        async prompt(r) { authorizeWorkerPrompt(r); await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal) },
         async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
         async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
           async inspectSession(sessionId) { return recordOfSession(sessionId) },
@@ -333,7 +336,7 @@ async function handle(msg) {
         async prompt(r) {
           const prior = turnEnds.get(r.sessionId)
           if (prior && prior.done) { const entry = { done: false, promise: null, resolve: null }; entry.promise = new Promise((res) => { entry.resolve = (v) => { entry.done = true; res(v) } }); turnEnds.set(r.sessionId, entry) }
-          await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
+          authorizeWorkerPrompt(r); await ctx.get('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
         },
         async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); return { reason: await Promise.race([t.promise, timeout]) } },
         async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
