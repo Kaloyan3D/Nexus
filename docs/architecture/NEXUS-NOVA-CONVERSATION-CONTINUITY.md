@@ -130,3 +130,16 @@ lifecycle, Foundation, router, verifier and Sentry repair (UI fixtures):
 **Not done:** real-model behaviour. Whether a worker actually honours carried constraints, decisions and supersessions is what Track M
 measures (`tests/live/long-horizon/m1-task.cjs`, `run-m-task.mjs`, `m1-plan.json` on `work/long-horizon-bench`). It is prepared offline and
 needs a separate approval.
+
+## 9. Real-model qualification (Track M, 2026-11-30)
+
+A = no brief; B = brief. Same models, task, seed, messages and budgets (`work/long-horizon-bench`: `NEXUS-TRACK-M-RUN1.md`):
+- The brief carried exactly this conversation's earlier messages, completely.
+- The superseding correction was applied.
+- No earlier objective was re-done or treated as an assignment.
+- Overhead was about 250–400 tokens per request.
+- Constraint and decision preservation were equal (M1 does not stress them).
+- Nova acceptance was 0/3 (A) vs 2/4 (B). That came through the **reviewer**, which now sees the request and context and no longer rejects
+  turns for work later turns were meant to do.
+
+A worker-memory benefit needs a constraint-stressing task before any claim.
