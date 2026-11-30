@@ -1,6 +1,6 @@
 # Nova conversation continuity: product issue and proposed minimal solution
 
-2026-11-30. Branch `work/nova-conversation-continuity`, from 5f01f09d. **Investigation and proposal only: nothing is implemented.** This is
+2026-11-30. Branch `work/nova-conversation-continuity`, from 5f01f09d. **Implemented (§8) after the owner approved the semantics; not activated, pushed or merged.** This is
 a Nova product issue. It is **not** about DSH compaction, which only manages context inside one worker session.
 
 ## 1. The issue
@@ -96,3 +96,37 @@ with the brief measures the fix. That is about 5–10M tokens per run, and it ne
 
 1. The intended semantics (§2): a sequence of tasks that carry the user's instructions forward, or independent tasks.
 2. If the first: approve implementing the brief (§4) on its own branch, with tests, and measuring it with Track M.
+
+## 8. Implementation (owner-approved semantics, 2026-11-30)
+
+**Semantics (owner):** a Nova conversation is a sequence of independent, Controller-governed tasks that preserve applicable user instructions
+and decisions across submissions.
+
+| Requirement | How |
+|---|---|
+| On by default, within one conversation and its authorized workspace | `createNovaConversations({ continuity })`: enabled unless a host sets `enabled: false`. Only earlier submissions of the same conversation binding **and** the same workspace are carried |
+| Each submission stays an independent lifecycle | Unchanged: own idempotency key, intake, admission, budget, execution, verification and settlement. The brief is extra input to that lifecycle, nothing more |
+| Earlier user messages verbatim, bounded | `nova-conversation-brief.cjs`: the user's own text (kept in the binding, or read back from the conversation log for older bindings). The most recent messages that fit (default 6,000 characters, 12 messages; hard limits 24,000 and 50) are carried **whole and contiguous** |
+| Authoritative outcome records | For each earlier submission, the Controller's own `novaLifecycleStatus` (or the start refusal). **Only `accepted` is "completed"**; rejected, failed, held and unfinished tasks are labelled NOT completed, and refused ones not started |
+| No transcripts, model summaries or tool results | The only sources are user text and Controller records. Nothing is generated |
+| Historical objectives are not new assignments | Every role receives `CURRENT REQUEST (this is your assignment)` first, then a delimited section: earlier messages are reference, not tasks; constraints still apply unless the current request changes them; the current request wins, and a later message wins over an earlier one. **Routing reads only the current request** (tested) |
+| Failed work never shown as completed | Outcome labels (above); tested with a failed prior task |
+| Immutable intake, restart reproducibility, idempotency | The brief is decided once, at claim time, and frozen into the claimed run before anything starts. It then goes into `intake.json` with its digest. A replay with a different brief is `IDEMPOTENCY_CONFLICT`; a claimed run started after a restart uses the frozen brief (tested). A brief is accepted only well-formed, bounded, for the same workspace and with a matching digest; the IPC boundary does not accept one at all |
+| Admission accounting | Each worker request of a task with a brief reserves the composed text's size (2 bytes per token + 64) on top of the fixed per-request bound (`nova-simple`). The reviewer's input, and therefore its admitted reservation, includes the brief. The scripted engineer path admits the composed text |
+| The same context for every role | Simple workers; Complex and Parallel planners, workers and assessments (the objective stays the current request; the context section is added beside it); the independent reviewer (the request plus the context, only when a brief exists); Sentry **repair workers** (the brief plus the feature's own request as context; the repair brief stays the assignment) |
+| Show exactly what was carried; explicit omissions | A `context` node before each run's nodes lists every carried message (full text, its outcome) and every omission (number, reason). A worker or reviewer is told `INCOMPLETE: … could not be carried` when anything was omitted |
+| Start Fresh | The "Start fresh for the next request" button on the context card (`POST /nexus/nova-chat/conversation { sessionId, startFresh: true }`, same admission as the mode switch), or a message starting with `/fresh`. Everything before it is excluded, and the brief and card say so |
+| Without a brief, nothing changes | No brief: the worker text, the review input and the repair task are byte-identical to before (tested) |
+
+**Tests:** `tests/NexusNovaConversationContinuity.Tests.cjs`, 13 groups. Unit level, the brief. End to end on the real Controller,
+lifecycle, Foundation, router, verifier and Sentry repair (UI fixtures):
+- what the 2nd and 3rd task's intake, Foundation request, worker, reviewer and repair worker receive, and the worker admission reserve;
+- a failed prior task, conversation isolation, `/fresh` and Start Fresh, a restart, idempotency and forged or foreign briefs;
+- oversized history;
+- continuity switched off;
+- Complex and Parallel (planner, workers, assessment);
+- the client card.
+
+**Not done:** real-model behaviour. Whether a worker actually honours carried constraints, decisions and supersessions is what Track M
+measures (`tests/live/long-horizon/m1-task.cjs`, `run-m-task.mjs`, `m1-plan.json` on `work/long-horizon-bench`). It is prepared offline and
+needs a separate approval.

@@ -26,6 +26,7 @@
  * informational and never a lookup key.
  */
 
+const briefModule = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -785,13 +786,15 @@ function createTaskApi(options) {
   async function novaSubmit(principal, input) {
     const denied = authorize(principal, 'novaSubmit'); if (denied) return denied
     if (!core.nova) return novaDisabled(principal, 'novaSubmit')
-    if (!strictFields(input, ['idempotencyKey', 'workspace', 'prompt', 'budget'])) return fail('USAGE', 'novaSubmit accepts idempotencyKey, workspace, prompt and budget only.')
+    if (!strictFields(input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'context'])) return fail('USAGE', 'novaSubmit accepts idempotencyKey, workspace, prompt, budget and context only.')
+    // `context`: a Controller-built conversation brief (nova-conversation-brief.cjs). The IPC boundary does not accept it; only in-process Controller code passes one.
+    const briefCheck = briefModule.validateBrief(input.context); if (!briefCheck.ok) return fail('USAGE', 'context is not a valid conversation brief (' + briefCheck.reason + ').')
     if (typeof input.idempotencyKey !== 'string' || !NOVA_KEY.test(input.idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 of letters, digits . _ : -.')
     if (typeof input.workspace !== 'string' || !path.isAbsolute(input.workspace)) return fail('USAGE', 'workspace must be an absolute directory path.')
     if (typeof input.prompt !== 'string' || input.prompt.trim() === '' || input.prompt.length > 4000) return fail('USAGE', 'prompt must be 1-4000 characters.')
     if (input.budget !== undefined && !(strictFields(input.budget, ['engineerRequests', 'engineerTokens', 'reviewerRequests', 'reviewerTokens', 'orchestratorRequests', 'orchestratorTokens', 'totalRequests', 'totalTokens']) && Object.values(input.budget).every((n) => Number.isSafeInteger(n) && n >= 0))) return fail('USAGE', 'budget accepts non-negative integer engineerRequests, engineerTokens, reviewerRequests, reviewerTokens, orchestratorRequests, orchestratorTokens, totalRequests, totalTokens only (the adaptive host takes totalRequests and totalTokens only).')
     if (!(await workspaceAllowed(principal, { workspace: input.workspace }))) { metrics.notFound += 1; return fail('WORKSPACE_NOT_REGISTERED', 'The workspace is not registered with this host.') }
-    return fromResult(await core.nova.submit(novaActor(principal), { idempotencyKey: input.idempotencyKey, workspaceRoot: input.workspace, prompt: input.prompt, budget: input.budget }))
+    return fromResult(await core.nova.submit(novaActor(principal), { idempotencyKey: input.idempotencyKey, workspaceRoot: input.workspace, prompt: input.prompt, budget: input.budget, ...(briefCheck.brief ? { context: briefCheck.brief } : {}) }))
   }
 
   async function novaOperation(principal, operation, input, extra, run) {
@@ -933,7 +936,7 @@ function createTaskApi(options) {
     metrics.reads += 1
     return fromManager(await run(m, input || {}, actorOfPrincipal(principal)))
   }
-  const novaLifecycleStart = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, actor }))
+  const novaLifecycleStart = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'context'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, context: i.context, actor }))
   const novaLifecycleResume = (principal, input) => lifecycleOperation(principal, 'novaLifecycleResume', input, ['featureId'], (m, i) => m.resume(i.featureId))
   const novaLifecycleStatus = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStatus', input, ['featureId'], (m, i) => m.status(i.featureId))
   const novaFindings = (principal, input) => lifecycleOperation(principal, 'novaFindings', input, ['featureId', 'findingKey'], (m, i) => m.findings(i.featureId, i.findingKey))

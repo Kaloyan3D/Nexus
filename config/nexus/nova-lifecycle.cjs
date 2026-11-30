@@ -18,6 +18,7 @@
  * verifier's own operator operations, with the actor derived from the authenticated principal. There is no operation that accepts a feature.
  */
 
+const Brief = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const LifecycleLog = require('./lifecycle-log.cjs')
 const fs = require('node:fs')
@@ -109,7 +110,7 @@ function createLifecycleManager(options) {
   /** A verification that ended HELD (an uncertain Sentry effect) is a wait for the authenticated hold resolution, not a block. */
   const stopFor = (r) => ({ stop: /HELD/.test(String(r.code)) ? 'held' : 'blocked', code: r.code || 'FAILED', message: r.message })
   async function firstTask(fid, rec) {
-    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace: rec.workspace, prompt: rec.prompt, ...(rec.budget ? { budget: rec.budget } : {}) })
+    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace: rec.workspace, prompt: rec.prompt, ...(rec.budget ? { budget: rec.budget } : {}), ...(rec.context ? { context: rec.context } : {}) })
     if (!s.ok) return { stop: 'refused', code: s.error.code, message: s.error.message }
     const taskId = s.data.taskId; shadow.registerTask(fid, taskId)
     const pinned = pinSettings(taskId, rec)
@@ -271,14 +272,18 @@ function createLifecycleManager(options) {
   // ── public commands ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const featureIdFor = (p, key) => 'ft_' + sha256('nova-lifecycle|' + (p && p.principalId || p && p.kind || 'owner') + '|' + key).slice(0, 24)
 
-  async function start({ idempotencyKey, workspace, prompt, budget, actor }) {
+  async function start({ idempotencyKey, workspace, prompt, budget, context, actor }) {
     if (typeof idempotencyKey !== 'string' || !KEY.test(idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 characters of [A-Za-z0-9._:-].')
     if (typeof workspace !== 'string' || !workspace.trim() || workspace.length > 1024) return fail('USAGE', 'workspace is required.')
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > MAX_PROMPT) return fail('USAGE', 'prompt is required (at most ' + MAX_PROMPT + ' characters).')
+    const checked = Brief.validateBrief(context); if (!checked.ok) return fail('USAGE', 'context is not a valid conversation brief (' + checked.reason + ').')
+    if (checked.brief && checked.brief.workspace !== workspace) return fail('USAGE', 'the conversation brief belongs to another workspace.')
+    const contextDigest = checked.brief ? checked.brief.digest : null
     const fid = featureIdFor(actor, idempotencyKey); const promptDigest = sha256(prompt)
     const existing = readIntake(fid)
     if (existing) {
-      if (existing.promptDigest !== promptDigest || existing.workspace !== workspace) return fail('IDEMPOTENCY_CONFLICT', 'this idempotency key was used for a different task.')
+      // the brief is part of the immutable intake: a replay with another brief is another task
+      if (existing.promptDigest !== promptDigest || existing.workspace !== workspace || (existing.contextDigest || null) !== contextDigest) return fail('IDEMPOTENCY_CONFLICT', 'this idempotency key was used for a different task.')
       if (!flights.has(fid)) void kick(fid)
       return ok({ featureId: fid, replayed: true, ...status(fid).data })
     }
@@ -290,13 +295,13 @@ function createLifecycleManager(options) {
       try { settings = await options.settings.snapshot(); problems = await options.settings.problems(settings) } catch (error) { problems = [clip(error && error.message, 200) || 'the model settings cannot be read'] }
       if (problems.length) return fail('MODEL_SETTINGS_INVALID', 'Nexus Nova cannot start with the current settings (Settings, Model Registry): ' + problems.slice(0, 3).join('; ') + (problems.length > 3 ? ' (and ' + (problems.length - 3) + ' more)' : ''), { problems: problems.slice(0, 12) })
     }
-    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt, promptDigest, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), createdAt: now() }
+    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt, promptDigest, ...(checked.brief ? { context: checked.brief, contextDigest } : {}), checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), createdAt: now() }
     let wrote; try { wrote = writeIntake(rec) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the lifecycle intake could not be written: ' + clip(error && error.message, 120)) }
     if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor })
-    appendLog(fid, 'lifecycle_started', { keyHash: rec.keyHash, promptDigest, workspace: path.basename(workspace) })
+    appendLog(fid, 'lifecycle_started', { keyHash: rec.keyHash, promptDigest, workspace: path.basename(workspace), ...(contextDigest ? { context: { digest: contextDigest, carried: checked.brief.carried.length, omitted: checked.brief.omitted.length, chars: checked.brief.chars } } : {}) })
     // register the feature and submit the first task NOW (admission is cheap and its refusal is the answer); the run itself is never inside this call
     const reg = verifier.registerFeature({ multiTask: true, principal: { kind: 'controller' }, featureId: fid }); if (!reg.ok) { note(fid, 'start', 'blocked', reg.code, reg.message); return fail(reg.code, reg.message) }
-    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt, ...(budget ? { budget } : {}) })
+    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt, ...(budget ? { budget } : {}), ...(checked.brief ? { context: checked.brief } : {}) })
     if (!s.ok) { note(fid, 'start', 'refused', s.error.code, s.error.message); return fail(s.error.code, s.error.message, { featureId: fid }) }
     shadow.registerTask(fid, s.data.taskId)
     const pinned = pinSettings(s.data.taskId, rec)

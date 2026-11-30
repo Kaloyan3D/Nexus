@@ -21,6 +21,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { projectChatNodes, NODE_SCHEMA, NODE_TYPE, TRANSIENT } = require('./nova-chat-projection.cjs')
 const { sessionEvents } = require('../Dsh-SessionEvents.cjs')
+const Brief = require('./nova-conversation-brief.cjs')
 
 const SCHEMA = 'nexus.nova.conversation-binding/1'
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
@@ -61,7 +62,9 @@ function closingTextOf(session) {
  * @param {(id: string) => object|undefined} options.getSession the live DSH session, if loaded
  * @param {(sessionId: string, requestId: string) => boolean} options.isWorkerPromptAuthorized
  */
-function createNovaConversations({ core, principal, dsh, getSession, isWorkerPromptAuthorized, log = () => {}, now = () => new Date().toISOString() }) {
+function createNovaConversations({ core, principal, dsh, getSession, isWorkerPromptAuthorized, log = () => {}, now = () => new Date().toISOString(), continuity = {} }) {
+  const briefLimits = { maxChars: continuity.maxChars || Brief.DEFAULT_MAX_CHARS, maxEntries: continuity.maxEntries || Brief.DEFAULT_MAX_ENTRIES }
+  const continuityOn = continuity.enabled !== false   // on by default within a conversation and its workspace
   if (!core || !core.dataRoot) throw new Error('nova-conversation needs the Controller core')
   for (const port of ['appendPluginRecord', 'createSystemMessage', 'pluginRecordOf']) if (!dsh || typeof dsh[port] !== 'function') throw new Error('nova-conversation needs dsh.' + port)
   const root = path.join(core.dataRoot, 'nexus', 'nova', 'conversations')
@@ -105,7 +108,8 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     const record = read(sessionId)
     return {
       sessionId, nova: Boolean(record && record.nova), locked: Boolean(record && (record.runs.length || record.damaged)), available: available(), damaged: Boolean(record && record.damaged),
-      runs: record ? record.runs.map((r) => ({ requestKey: r.requestKey, featureId: r.featureId || null, state: r.state, phase: r.phase || null, refusal: r.refusal || null, createdAt: r.createdAt })) : [],
+      runs: record ? record.runs.map((r) => ({ requestKey: r.requestKey, index: r.index || null, featureId: r.featureId || null, state: r.state, phase: r.phase || null, refusal: r.refusal || null, createdAt: r.createdAt, context: r.context === undefined || r.context === null ? r.context : Brief.contextView(r.context) })) : [],
+      continuity: { enabled: continuityOn, contextFrom: record && record.contextFrom ? record.contextFrom : null },
     }
   }
 
@@ -162,8 +166,12 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
   function planRun(record, message, session) {
     const requestKey = requestKeyOf(message)
     if (record.runs.some((r) => r.requestKey === requestKey)) return null
-    const text = textOf(message).trim()
-    const run = { requestKey, messageId: message.id || null, idempotencyKey: 'chat-' + sha256(record.sessionId + '\n' + requestKey).slice(0, 40), workspace: (session.header && session.header.cwd) || null, prompt: text, state: 'claimed', createdAt: now() }
+    let text = textOf(message).trim()
+    // `/fresh <request>`: Start Fresh for this submission (and every later one): nothing earlier is carried. The command itself is not part of the request.
+    const fresh = /^\/fresh(\s|$)/i.test(text)
+    if (fresh) { text = text.replace(/^\/fresh\s*/i, ''); record.contextFrom = record.runs.length + 1; record.freshAt = now() }
+    // `text` is the user's verbatim submission, kept for the conversation brief of later submissions (`prompt` is the start input, dropped once started)
+    const run = { requestKey, messageId: message.id || null, index: record.runs.length + 1, idempotencyKey: 'chat-' + sha256(record.sessionId + '\n' + requestKey).slice(0, 40), workspace: (session.header && session.header.cwd) || null, prompt: text, text, state: 'claimed', createdAt: now() }
     const busy = record.runs.find((r) => !FINISHED.includes(r.phase || r.state))
     const nonText = (message.content || []).some((b) => b && b.type !== 'text')
     if (!available()) refuseRun(run, 'NOVA_DISABLED', 'Nexus Nova is not enabled on this host, so nothing was started. No other agent runs this conversation.')
@@ -181,13 +189,49 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     try {
       // durable BEFORE the message enters the log: after a crash the binding either owns this submission (and starts it once) or the submission was never accepted
       const next = { ...record, runs: [...record.runs] }
-      for (const message of users) { const run = planRun(next, message, session); if (run) { next.runs.push(run); metrics.claimed += 1 } }
+      for (const message of users) {
+        const run = planRun(next, message, session)
+        if (!run) continue
+        // the conversation brief is decided HERE, once, and frozen into the claimed run before anything starts: a restart starts it with the same brief
+        if (run.state === 'claimed' && continuityOn) { try { run.context = await briefFor(next, run, session) } catch (error) { log({ event: 'nova-conversation-brief-failed', sessionId: session.id, error: clip(error && error.message, 200) }); refuseRun(run, 'CONTEXT_UNAVAILABLE', 'The context of the earlier requests in this conversation could not be read, so nothing was started. Send the request again, or start fresh.') } }
+        if (run.state === 'claimed' && !continuityOn) run.context = null
+        next.runs.push(run); metrics.claimed += 1
+      }
       write(next)
       admitIntoLog(session, payload, users)
     } catch (error) {
       log({ event: 'nova-conversation-claim-failed', sessionId: session.id, error: clip(error && error.message, 200) })
     }
     return { kind: 'reject' }
+  }
+
+  /** The authoritative outcome of an earlier run: the Controller's lifecycle status, never the binding's cached phase when the Controller can answer. */
+  async function outcomeFor(run) {
+    if (run.state === 'refused-start') return Brief.outcomeOf({ state: run.state, refusal: run.refusal })
+    if (!run.featureId) return Brief.outcomeOf({ phase: run.phase || run.state })
+    let status = null
+    try { status = core.lifecycle ? await core.tasks.novaLifecycleStatus(principal, { featureId: run.featureId }) : null } catch { status = null }
+    if (status && status.ok) return Brief.outcomeOf({ phase: status.data.phase, decision: status.data.decision, reason: status.data.reason })
+    return Brief.outcomeOf({ phase: run.phase || 'unknown' })
+  }
+  /** The verbatim text of an earlier submission: kept in the binding; for a binding written before continuity, read back from the conversation's own log. */
+  function textFor(run, session) {
+    if (typeof run.text === 'string') return run.text
+    const event = (eventsOf(session) || []).find((e) => e.type === 'user/message' && e.data && e.data.id && e.data.id === run.messageId && isUserInput(e.data))
+    return event ? textOf(event.data).trim() : null
+  }
+  async function briefFor(record, run, session) {
+    const earlier = []
+    for (const r of record.runs) earlier.push({ index: r.index || earlier.length + 1, requestKey: r.requestKey, workspace: r.workspace, text: textFor(r, session), at: r.createdAt || null, featureId: r.featureId || null, outcome: await outcomeFor(r) })
+    return Brief.buildBrief({ conversationId: record.sessionId, workspace: run.workspace, earlier, fromIndex: record.contextFrom || 0, ...briefLimits })
+  }
+  /** Start Fresh: the NEXT submission (and every later one) carries nothing from before this point. Earlier tasks are untouched. */
+  function startFresh(sessionId) {
+    const record = read(sessionId)
+    if (!record || !record.nova) return { ok: false, code: 'NOT_NOVA', message: 'this conversation does not run Nexus Nova.' }
+    if (record.damaged) return { ok: false, code: 'BINDING_DAMAGED', message: 'the conversation binding is damaged.' }
+    try { write({ ...record, contextFrom: record.runs.length + 1, freshAt: now() }) } catch (error) { return { ok: false, code: 'BINDING_STORE_FAILED', message: clip(error && error.message, 160) } }
+    return { ok: true, data: view(sessionId) }
   }
 
   /** A worker session runs only what the Controller's own driver sent it. */
@@ -224,7 +268,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     if (starting.has(run.requestKey)) return starting.get(run.requestKey)
     const promise = (async () => {
       let response
-      try { response = await core.tasks.novaLifecycleStart(principal, { idempotencyKey: run.idempotencyKey, workspace: run.workspace, prompt: run.prompt }) } catch (error) { log({ event: 'nova-conversation-start-error', sessionId, error: clip(error && error.message, 200) }); return }
+      try { response = await core.tasks.novaLifecycleStart(principal, { idempotencyKey: run.idempotencyKey, workspace: run.workspace, prompt: run.prompt, ...(run.context ? { context: run.context } : {}) }) } catch (error) { log({ event: 'nova-conversation-start-error', sessionId, error: clip(error && error.message, 200) }); return }
       const record = read(sessionId); const current = record && record.runs.find((r) => r.requestKey === run.requestKey)
       if (!current || current.state !== 'claimed') return
       const featureId = response.ok ? response.data.featureId : (response.error && response.error.details && response.error.details.featureId) || null
@@ -269,7 +313,13 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     return true
   }
 
+  /** The run's nodes, preceded by the context node: exactly what was carried into this task from earlier requests, and what was not. */
   async function nodesFor(run) {
+    const out = await lifecycleNodesFor(run)
+    if (run.context) out.nodes = [{ key: 'context', type: 'context', body: Brief.contextView(run.context) }, ...out.nodes]
+    return out
+  }
+  async function lifecycleNodesFor(run) {
     if (run.state === 'claimed') return { nodes: [{ key: 'strategy', type: 'strategy', body: { state: 'routing', featureId: null } }], phase: null }
     if (run.state === 'refused-start') return { nodes: [{ key: 'strategy', type: 'strategy', body: { state: 'refused', featureId: run.featureId || null, code: run.refusal.code, message: run.refusal.message } }], phase: 'refused-start' }
     // the Controller's journals, ledger and lifecycle log only: no worker session record is read (their content is DSH's to render, in the worker session)
@@ -349,7 +399,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
   }
   function stop() { if (timer) clearInterval(timer); timer = null }
 
-  return Object.freeze({ view, setMode, parentOf, preStep, onSessionEvent, sync, syncAll, start, stop, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ view, setMode, startFresh, parentOf, preStep, onSessionEvent, sync, syncAll, start, stop, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaConversations, SCHEMA, SYSTEM_HEAD, WORKER_SESSION }

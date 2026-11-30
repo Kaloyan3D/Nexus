@@ -33,6 +33,7 @@
  * host lost the lock or whose fence/generation moved, makes no further model request.
  */
 
+const Brief = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -240,6 +241,14 @@ function createNovaSimple(options) {
   const refuseRequest = (code, message, details) => { metrics.requestsRefused += 1; metrics.lastRefusal = { code, message: String(message).slice(0, 200), at: new Date().toISOString() }; throw new NovaSimpleError(code, message, { providerContacted: false, ...(details || {}) }) }
 
   /** The task must still be the one that bound the session, and executing, and the request must use the admitted provider and model. */
+  const briefReserves = new Map()
+  /** Upper bound (2 bytes per token, as the reviewer's admission) of the conversation brief the task's worker received; 0 without one. */
+  function briefReserve(view) {
+    const brief = view && view.request && view.request.context
+    if (!brief) return 0
+    if (!briefReserves.has(brief.digest)) briefReserves.set(brief.digest, Math.ceil(Buffer.byteLength(Brief.composeTaskText(view.request)) / 2) + 64)
+    return briefReserves.get(brief.digest)
+  }
   function requestableView(parts, binding, request) {
     const view = taskView(parts, binding.taskId)
     if (view.health !== 'ok') refuseRequest('TASK_UNHEALTHY', 'the task journal is ' + view.health)
@@ -282,7 +291,8 @@ function createNovaSimple(options) {
     const permit = admitCall(parts, binding, view, {
       idempotencyKey: 'ns-' + digest(binding.sessionId + ':' + request.turn + ':' + request.step + ':' + attemptNo, 40),
       logicalOp: 'ns-step-' + digest(binding.sessionId + ':' + request.turn + ':' + request.step, 24), attempt: attemptNo,
-      expected: { inputTokensUpperBound: inputBound, maxOutputTokens: Math.min(outputBound, request.maxOutputTokens || outputBound) },
+      // a task that carries a conversation brief reserves its size on every request too (the brief is in the worker's context): admission accounts for it
+      expected: { inputTokensUpperBound: inputBound + briefReserve(view), maxOutputTokens: Math.min(outputBound, request.maxOutputTokens || outputBound) },
     })
     attempts.set(key, attemptNo + 1); open.set(key, { permit, attempt: attemptNo })
     metrics.requestsAdmitted += 1

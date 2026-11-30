@@ -51,13 +51,17 @@ const MIN_INPUT_CHARS = 2000
 const TEXT = /^[\x09\x0a\x0d\x20-\x7e -￿]*$/
 
 /** Build the bounded review input from a CAPTURED snapshot. */
-function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS) {
+function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, taskContext = null) {
+  // with a conversation brief the reviewer gets the same carried context as the worker (and the request it applies to); without one the input is unchanged
+  // (rendered by the caller: N03 loads no Nova module)
+  const contextLines = taskContext && taskContext.text ? ['THE REQUEST this change was made for (judge the change against it):\n' + String(taskContext.prompt || ''), String(taskContext.text), 'Use "fail" also if the change violates an instruction from the conversation context that the current request did not change.'] : []
   const head = [
     'You are an independent code reviewer. You did not write this change.',
     'Review ONLY the candidate below. Reply with a single JSON object and nothing else:',
     '{"candidateId":"<echo>","snapshotDigest":"<echo>","verdict":"pass"|"fail","summary":"<one sentence>","findings":[{"severity":"high|medium|low","path":"<file>","message":"<text>"}]}',
     'Output ONLY that JSON object: no reasoning, no preamble, no markdown fence.',
     'Use "fail" if you find a defect that should block acceptance; otherwise "pass".',
+    ...contextLines,
     'candidateId: ' + binding.candidateId,
     'snapshotDigest: ' + binding.snapshotDigest,
     'files (' + snapshot.manifest.entries.filter((e) => !e.deleted).length + ', deleted: ' + snapshot.manifest.entries.filter((e) => e.deleted).length + '):',
@@ -147,7 +151,7 @@ function createReviewer(options) {
           const ceiling = input.maxInputChars || INPUT_CHARS_CEILING
           maxChars = remaining === null || remaining === undefined ? ceiling : Math.max(MIN_INPUT_CHARS, Math.min(ceiling, Math.floor((remaining - maxOutputTokens - 64) * 2 * 0.9)))
         }
-        const built = buildReviewInput(snapshot, binding, maxChars)
+        const built = buildReviewInput(snapshot, binding, maxChars, input.taskContext || null)
         const policy = { maxOutputTokens, responseFormat: input.responseFormat === 'json_object' ? 'json_object' : null, reasoningEffort: ['low', 'medium', 'high'].includes(input.reasoningEffort) ? input.reasoningEffort : null, timeoutMs: Number.isInteger(input.timeoutMs) ? input.timeoutMs : null, inputChars: built.chars, inputCharsAllowed: maxChars || MAX_INPUT_CHARS, fitInputToBudget: input.fitInputToBudget === true }
         const fresh = store.getTask(INTERNAL, input.taskId)
         const decision = admission.admit(INTERNAL, {
