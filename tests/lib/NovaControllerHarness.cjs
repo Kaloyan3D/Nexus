@@ -32,24 +32,24 @@ const SUBTLE = 'exports.add = (a, b) => (a === 0 ? b : a + b) // reviewer-only d
 function makeTransport(state) {
   return {
     async call(request) {
-      state.calls.push({ model: request.model, kind: /candidateId: /.test(request.input) ? 'review' : 'engineer', maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs })
+      state.calls.push({ model: request.model, kind: /reviewNonce: /.test(request.input) ? 'review' : 'engineer', maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs })
       const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
-      const m = /candidateId: (\S+)/.exec(request.input)
+      const m = /reviewNonce: (\S+)/.exec(request.input)
       if (!m) {
         if (state.engineerMode === 'drop') throw new Error('socket hang up')
         return { ok: true, text: 'implementing', usage, reportedModel: request.model }
       }
-      const candidateId = m[1]
-      const snapshotDigest = /snapshotDigest: (\S+)/.exec(request.input)[1]
-      const bad = /a - b/.test(request.input) || /reviewer-only defect/.test(request.input)
-      const reply = (o) => ({ ok: true, text: JSON.stringify({ candidateId, snapshotDigest, summary: 's', findings: [], ...o }), usage, reportedModel: request.model })
+      const reviewNonce = m[1]
+      const shown = String(request.input).includes('=== FILES OF THE CANDIDATE') ? String(request.input).slice(String(request.input).indexOf('=== FILES OF THE CANDIDATE')) : String(request.input)   // the candidate, not the removed lines of its diff
+      const bad = /a - b/.test(shown) || /reviewer-only defect/.test(shown)
+      const reply = (o) => ({ ok: true, text: JSON.stringify({ reviewNonce, summary: 's', findings: [], ...o }), usage, reportedModel: request.model })
       const mode = state.reviewMode || 'honest'
       if (mode === 'drop') throw new Error('socket hang up')
       if (mode === 'prose') return { ok: true, text: 'looks fine to me', usage, reportedModel: request.model }
       if (mode === 'http') return { ok: false, status: 503, error: 'down' }
       if (mode === 'truncated') return { ok: true, text: '', finish: { status: 'incomplete', reason: 'max_output_tokens', truncated: true }, usage: { tokens: { input: 100, output: 400, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
-      if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId: 'cand_' + 'f'.repeat(64), snapshotDigest, verdict: 'pass' }) }
-      if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
+      if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, candidateId: 'cand_' + 'f'.repeat(64), verdict: 'pass' }) }
+      if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'always-pass') return reply({ verdict: 'pass' })
       return reply({ verdict: bad ? 'fail' : 'pass', findings: bad ? [{ severity: 'high', path: 'add.js', message: 'defect' }] : [] })
     },

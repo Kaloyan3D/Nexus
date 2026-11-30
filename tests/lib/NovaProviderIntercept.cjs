@@ -35,8 +35,8 @@ function decide({ user, toolOutputs }, hasTools) {
   const json = (v) => ({ text: JSON.stringify(v) })
   if (/STRATEGY CLASSIFIER/.test(user)) return { role: 'classifier', ...json({ recommendedStrategy: 'simple', rationale: 'One agent can finish it.', difficulty: 'low', planningNeed: 'none', couplingRisk: 'low', components: [{ id: 'c1', title: 'Component c1', paths: ['add.js'], size: 's', dependsOn: [] }], parallelOpportunities: [], confidence: 0.9 }) }
   if (/You are an independent code reviewer/.test(user)) {
-    const candidate = /candidateId: (\S+)/.exec(user); const digest = /snapshotDigest: (\S+)/.exec(user)
-    return { role: 'reviewer', ...json({ candidateId: candidate && candidate[1], snapshotDigest: digest && digest[1], verdict: 'pass', summary: 'intercepted scripted review', findings: [] }) }
+    const nonce = /reviewNonce: (\S+)/.exec(user)
+    return { role: 'reviewer', ...json({ reviewNonce: nonce && nonce[1], verdict: 'pass', summary: 'intercepted scripted review', findings: [] }) }
   }
   if (!hasTools && /ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(user)) return { role: 'orchestrator (parallel plan)', ...json({ summary: 'Two independent parts.', nodes: [{ id: 'core', title: 'Fix add', brief: 'Make add.js add its arguments.', dependsOn: [], paths: ['add.js'], weight: 3 }, { id: 'extra', title: 'Add a note', brief: 'Create note.js exporting a note string.', dependsOn: [], paths: ['note.js'], weight: 1 }], acceptance: ['add works'], risks: [] }) }
   if (!hasTools && /You are the ORCHESTRATOR of a two-agent/.test(user)) return { role: 'orchestrator (complex plan)', ...json({ summary: 'Fix add.', steps: [{ title: 'Fix add.js' }], acceptance: ['add works'], risks: [], workerBrief: 'Make add.js add its two arguments.' }) }

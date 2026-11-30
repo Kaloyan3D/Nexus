@@ -193,10 +193,10 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const scriptedTransport = { async call(request) {
     const input = String(request.input)
     if (/STRATEGY CLASSIFIER/.test(input)) return { ok: true, text: CLASSIFICATION, usage: USAGE, reportedModel: request.model }
-    const candidate = /candidateId: (\S+)/.exec(input); const digest = /snapshotDigest: (\S+)/.exec(input)
-    if (!candidate || !digest) return { ok: false, status: 400, error: 'development transport: unsupported prompt' }
-    const bad = /a - b/.test(input)
-    return { ok: true, text: JSON.stringify({ candidateId: candidate[1], snapshotDigest: digest[1], verdict: bad ? 'fail' : 'pass', summary: 'development scripted review', findings: [] }), usage: USAGE, reportedModel: request.model }
+    const nonce = /reviewNonce: (\S+)/.exec(input)
+    if (!nonce) return { ok: false, status: 400, error: 'development transport: unsupported prompt' }
+    const bad = /a - b/.test(input.includes('=== FILES OF THE CANDIDATE') ? input.slice(input.indexOf('=== FILES OF THE CANDIDATE')) : input)
+    return { ok: true, text: JSON.stringify({ reviewNonce: nonce[1], verdict: bad ? 'fail' : 'pass', summary: 'development scripted review', findings: [] }), usage: USAGE, reportedModel: request.model }
   } }
 
   // The classifier, orchestrator and reviewer calls go through DSH's own model service: whatever provider a route names, with DSH's endpoint and key.

@@ -38,15 +38,14 @@ function startProvider() {
     req.on('end', () => {
       const request = JSON.parse(body)
       const input = String(request.input)
-      const m = /candidateId: (\S+)/.exec(input)
+      const m = /reviewNonce: (\S+)/.exec(input)
       log.push({ kind: m ? 'review' : 'engineer', model: request.model, max: request.max_output_tokens })
       const usage = { input_tokens: 100, output_tokens: 30, total_tokens: 130 }
       res.setHeader('content-type', 'application/json')
       let text = 'implementing'
       if (m) {
-        const digest = /snapshotDigest: (\S+)/.exec(input)[1]
-        const bad = /a - b/.test(input)
-        text = JSON.stringify({ candidateId: m[1], snapshotDigest: digest, verdict: bad ? 'fail' : 'pass', summary: 's', findings: bad ? [{ severity: 'high', path: 'add.js', message: 'subtracts' }] : [] })
+        const bad = /a - b/.test(input.includes('=== FILES OF THE CANDIDATE') ? input.slice(input.indexOf('=== FILES OF THE CANDIDATE')) : input)
+        text = JSON.stringify({ reviewNonce: m[1], verdict: bad ? 'fail' : 'pass', summary: 's', findings: bad ? [{ severity: 'high', path: 'add.js', message: 'subtracts' }] : [] })
       }
       res.end(JSON.stringify({ id: 'resp_' + log.length, model: request.model, status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }], usage }))
     })

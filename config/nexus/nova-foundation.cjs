@@ -292,7 +292,7 @@ function createNovaFoundation(options) {
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
   const strategyConfig = (kind = config.executorKind) => { const c = scopedConfig(kind); return c ? (kind === COMPLEX_KIND ? c.complex : kind === PARALLEL_KIND ? c.parallel : null) : null }
   const sessionPorts = (kind = config.executorKind) => { const c = scopedConfig(kind); return STRATEGY_KINDS.has(kind) ? strategyConfig(kind) && strategyConfig(kind).ports : c && c.emv2 && c.emv2.ports }
-  const complexHost = (kind = config.executorKind) => ({ taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
+  const complexHost = (kind = config.executorKind) => ({ captureBaseline: (root) => captureBaseline(root), taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
 
   // ── adaptive routing: the facade the strategy router sees (it can read, record and carve scopes; it cannot run, verify or complete) ──
   function availabilityOf(registries) {
@@ -325,6 +325,42 @@ function createNovaFoundation(options) {
       if (d.decision !== 'admitted' && !d.budgetId) throw new NovaError('BUDGET_INVALID', 'budget allocation refused: ' + d.reason)
       return d.budgetId
     } }
+  }
+
+  /** Best effort: store the workspace as it is before a task runs, under its digest, so the reviewer can see what the candidate changed. */
+  function captureBaseline(root) {
+    try { if (parts && parts.snapshotsDir) return snapshots.captureSnapshot({ root, storeDir: parts.snapshotsDir, git: false }).snapshotDigest } catch { /* the review then shows the candidate without a diff */ }
+    return null
+  }
+  const REPAIR = /^NEXUS REPAIR TASK/
+  /**
+   * The context every Nova reviewer receives, built by the Controller from its own records only: the current user request (for a repair:
+   * the request of the feature it repairs), the Controller's instructions when they differ from it, the intended scope, applicable
+   * conversation context, the deterministic check results of this plan, and the baseline the candidate is diffed against.
+   */
+  function reviewContextOf(taskId, planId) {
+    const v = viewOf(taskId)
+    const prompt = String(v.request && v.request.prompt || '')
+    const repair = REPAIR.test(prompt)
+    let featureRequest = null
+    if (repair) {
+      const pin = (v.evidence || []).find((e) => e.trusted && e.payload && e.payload.fromTaskId)
+      if (pin) { const o = locateTask(pin.payload.fromTaskId); if (!o.error) featureRequest = String(o.view.request && o.view.request.prompt || '') || null }
+    }
+    const effect = (v.effects || []).filter((e) => e.attemptId === v.currentAttemptId && e.params && e.params.baselineDigest).slice(-1)[0]
+    const parallelBase = (v.evidence || []).filter((e) => e.trusted && e.payload && e.payload.snapshotDigest && e.payload.treeDigest && e.attemptId === v.currentAttemptId).slice(-1)[0]
+    const baselineDigest = (effect && effect.params.baselineDigest) || (parallelBase && parallelBase.payload.snapshotDigest) || null
+    const checks = (v.evidence || []).filter((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload && e.payload.planId === planId && e.payload.kind !== 'review').map((e) => ({ checkId: e.payload.checkId, outcome: e.payload.outcome, reason: e.payload.reason || null, exitCode: e.payload.exitCode === undefined ? null : e.payload.exitCode }))
+    let conversation = null
+    try { const brief = v.request && v.request.context; if (brief) conversation = require('./nova-conversation-brief.cjs').renderBrief(brief) || null } catch { conversation = null }   // present once conversation continuity is in the build
+    return {
+      request: repair ? featureRequest : prompt,
+      instructions: repair ? prompt : null,
+      scope: repair
+        ? 'This candidate is a REPAIR: it should fix exactly the defects listed in the Controller instructions, within the allowed files, without changing anything else. Other work is out of scope.'
+        : 'This candidate should implement the current request. Work the request does not ask for (including later work planned in the repository\'s own documents) is out of scope.',
+      conversation, checks, baselineDigest,
+    }
   }
 
   // ── submit ──
@@ -492,6 +528,7 @@ function createNovaFoundation(options) {
     const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null
     try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+    captureBaseline(view.workspace.root)   // the reviewer diffs the candidate against it (content-addressed: same digest as baselineDigest)
     // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
     const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'n05-session-intent', kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
     faultPoint('run:after-intent')
@@ -655,7 +692,7 @@ function createNovaFoundation(options) {
             const reviewerBudget = viewOf(input.taskId).budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
             const reviewerTarget = taskTarget(viewOf(input.taskId), 'reviewer', agents.reviewer)
             const policy = reviewerPolicyOf(reviewerTarget)
-            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: reviewerTarget.provider, model: reviewerTarget.model }, maxOutputTokens: (policy && policy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(policy ? { responseFormat: policy.responseFormat || undefined, reasoningEffort: policy.reasoningEffort || undefined, timeoutMs: policy.timeoutMs || undefined, fitInputToBudget: policy.fitInputToBudget === true } : {}) })
+            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewContext: reviewContextOf(input.taskId, plan.planId), reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: reviewerTarget.provider, model: reviewerTarget.model }, maxOutputTokens: (policy && policy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(policy ? { responseFormat: policy.responseFormat || undefined, reasoningEffort: policy.reasoningEffort || undefined, timeoutMs: policy.timeoutMs || undefined, fitInputToBudget: policy.fitInputToBudget === true } : {}) })
             faultPoint('verify:after-review')
           }
           const after = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)

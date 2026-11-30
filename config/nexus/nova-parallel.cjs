@@ -239,6 +239,7 @@ function createNovaParallel(options) {
     if (!baseEv) {
       let snapshotDigest
       try { snapshotDigest = snapshots.workspaceDigest(destRoot, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+      if (typeof host.captureBaseline === 'function') host.captureBaseline(destRoot)   // for the reviewer's diff
       rc.artifacts.ingestTree(destRoot, destTree)
       const manifestDigest = rc.artifacts.putJson('manifests', W.manifestOf(destTree))
       record(host, taskId, attemptId, BASELINE_KIND, 'np-baseline-' + attemptId, { treeDigest: W.treeDigest(destTree), manifestDigest, snapshotDigest, files: destTree.size })

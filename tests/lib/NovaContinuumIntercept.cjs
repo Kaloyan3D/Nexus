@@ -70,7 +70,7 @@ function decide(body) {
   const tools = (body.tools || []).map((t) => t.function && t.function.name)
   const json = (v) => ({ text: JSON.stringify(v) })
   if (/STRATEGY CLASSIFIER/.test(user)) return { role: 'classifier', ...json({ recommendedStrategy: 'simple', rationale: 'one worker', difficulty: 'low', planningNeed: 'none', couplingRisk: 'low', components: [{ id: 'c1', title: 'c', paths: ['add.js'], size: 's', dependsOn: [] }] }) }
-  if (/You are an independent code reviewer/.test(user)) { const c = /candidateId: (\S+)/.exec(user); const d = /snapshotDigest: (\S+)/.exec(user); return { role: 'reviewer', ...json({ candidateId: c && c[1], snapshotDigest: d && d[1], verdict: 'pass', summary: 'scripted', findings: [] }) } }
+  if (/You are an independent code reviewer/.test(user)) { const c = /reviewNonce: (\S+)/.exec(user); return { role: 'reviewer', ...json({ reviewNonce: c && c[1], verdict: 'pass', summary: 'scripted', findings: [] }) } }
   if (!tools.length && /ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(user)) return { role: 'orchestrator (parallel plan)', ...json({ summary: 'Two parts.', nodes: [{ id: 'core', title: 'Fix add', brief: 'OBJECTIVE-C3 core part. ' + OBJECTIVE_LINE, dependsOn: [], paths: ['add.js'], weight: 1 }, { id: 'extra', title: 'Note', brief: 'Write note.js. ' + OBJECTIVE_LINE, dependsOn: [], paths: ['note.js'], weight: 1 }] }) }
   if (!tools.length && /You are the ORCHESTRATOR of a two-agent/.test(user)) return { role: 'orchestrator (complex plan)', ...json({ summary: 'Fix add.', steps: [{ title: 'Fix add.js' }], acceptance: ['add works'], risks: [], workerBrief: 'Make add.js add its two arguments.' }) }
   // the Parallel orchestrator may only say ready or abort

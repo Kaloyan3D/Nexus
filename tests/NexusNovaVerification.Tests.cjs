@@ -98,13 +98,12 @@ function transportFor(mode, calls) {
   return {
     async call(request) {
       calls.push(request)
-      const candidateId = /candidateId: (\S+)/.exec(request.input)[1]
-      const snapshotDigest = /snapshotDigest: (\S+)/.exec(request.input)[1]
-      const reply = (o) => ({ ok: true, text: JSON.stringify({ candidateId, snapshotDigest, summary: 's', findings: [], ...o }), usage: { tokens: { input: 100, output: 20, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model })
+      const reviewNonce = /reviewNonce: (\S+)/.exec(request.input)[1]
+      const reply = (o) => ({ ok: true, text: JSON.stringify({ reviewNonce, summary: 's', findings: [], ...o }), usage: { tokens: { input: 100, output: 20, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model })
       if (mode === 'pass') return reply({ verdict: 'pass' })
       if (mode === 'fail') return reply({ verdict: 'fail', findings: [{ severity: 'high', path: 'src.js', message: 'bad' }] })
-      if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId: 'cand_' + 'f'.repeat(64), snapshotDigest, verdict: 'pass' }) }
-      if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ candidateId, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
+      if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, candidateId: 'cand_' + 'f'.repeat(64), verdict: 'pass' }) }
+      if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'prose') return { ok: true, text: 'looks good to me', usage: { tokens: { input: 1, output: 1, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
       if (mode === 'truncated') return { ok: true, text: '', finish: { status: 'incomplete', reason: 'max_output_tokens', truncated: true }, diagnostics: { status: 'incomplete', incompleteReason: 'max_output_tokens', itemTypes: ['reasoning'], contentTypes: [], textChars: 0, reasoningTokens: 400 }, usage: { tokens: { input: 100, output: 400, source: 'provider' }, cost: { source: 'unknown' } }, reportedModel: request.model }
       if (mode === 'http') return { ok: false, status: 503, error: 'down' }
@@ -546,7 +545,7 @@ async function main() {
     const r = await reviewer.runReview(P, { taskId: t.taskId, planId: pl.planId, checkId: 'review', reviewer: REVIEWER(t) })
     assert.deepEqual([r.ok, r.outcome], [true, 'pass'])
     assert.equal(calls.length, 1); assert.match(calls[0].input, /exports\.add = \(a, b\) => a \+ b/); assert.doesNotMatch(calls[0].input, /SOMETHING ELSE/)
-    assert.match(calls[0].input, new RegExp(cap.candidateId))
+    assert.match(calls[0].input, /reviewNonce: [0-9A-HJKMNP-TV-Z]{8}\n/); assert.doesNotMatch(calls[0].input, new RegExp('candidateId: ' + cap.candidateId), 'the reviewer echoes the short Controller-bound nonce, not the long id')
     const ev = view(env, t.taskId).evidence.find((e) => e.kind === 'check-result' && e.payload.checkId === 'review')
     assert.equal(ev.payload.independent, true); assert.equal(ev.payload.reviewer.agentId, 'rev1'); assert.equal(ev.payload.reviewer.model, 'rev-1'); assert.match(ev.payload.reviewer.permitId, C.ID_PATTERNS.operation)
     const fin = env.verifier.finalize(P, { taskId: t.taskId, planId: pl.planId })

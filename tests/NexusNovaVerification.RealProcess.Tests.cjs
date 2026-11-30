@@ -202,9 +202,9 @@ async function main() {
       req.on('end', () => {
         const parsed = JSON.parse(body); requests.push(parsed)
         const text = parsed.input
-        const candidateId = /candidateId: (\S+)/.exec(text)[1]; const snapshotDigest = /snapshotDigest: (\S+)/.exec(text)[1]
+        const reviewNonce = /reviewNonce: (\S+)/.exec(text)[1]
         res.setHeader('content-type', 'application/json')
-        res.end(JSON.stringify({ id: 'r1', model: 'rev-local', output_text: JSON.stringify({ candidateId, snapshotDigest, verdict: 'pass', summary: 'fine', findings: [] }), usage: { input_tokens: 50, output_tokens: 10, total_tokens: 60 } }))
+        res.end(JSON.stringify({ id: 'r1', model: 'rev-local', output_text: JSON.stringify({ reviewNonce, verdict: 'pass', summary: 'fine', findings: [] }), usage: { input_tokens: 50, output_tokens: 10, total_tokens: 60 } }))
       })
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))

@@ -122,9 +122,9 @@ ctx.on('session/event', (session, event) => {
 })
 const LIVE_TRANSPORT = LIVE ? nodeRequire(path.join(path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'), 'tests', 'lib', 'ResponsesTransport.cjs')).createResponsesTransport({ baseURL: process.env.NEXUS_NOVA_LIVE_BASE_URL || 'https://opencode.ai/zen/go/v1', getApiKey: () => process.env.OPENCODE_API_KEY, timeoutMs: 120000 }) : null
 const REVIEW_TRANSPORT = LIVE ? LIVE_TRANSPORT : { async call(request) {
-  const m = /candidateId: (\S+)/.exec(request.input); const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
-  const digest = /snapshotDigest: (\S+)/.exec(request.input)[1]; const bad = /a - b/.test(request.input)
-  return { ok: true, text: JSON.stringify({ candidateId: m[1], snapshotDigest: digest, verdict: bad ? 'fail' : 'pass', summary: 's', findings: [] }), usage, reportedModel: request.model }
+  const m = /reviewNonce: (\S+)/.exec(request.input); const usage = { tokens: { input: 100, output: 30, source: 'provider' }, cost: { source: 'unknown' } }
+  const bad = /a - b/.test(String(request.input).includes('=== FILES OF THE CANDIDATE') ? String(request.input).slice(String(request.input).indexOf('=== FILES OF THE CANDIDATE')) : String(request.input))
+  return { ok: true, text: JSON.stringify({ reviewNonce: m[1], verdict: bad ? 'fail' : 'pass', summary: 's', findings: [] }), usage, reportedModel: request.model }
 } }
 // Nova Complex: the ORCHESTRATOR's provider (scripted unless NOVA_DEV_LIVE). It answers plan and assessment prompts from scripts
 // the test sets with `scriptOrchestrator`; review prompts go to the reviewer transport. It records every call (no credential).
