@@ -8,6 +8,8 @@ const { execFileSync } = require('node:child_process')
 const bench = require('./live/continuum-bench/bench.cjs')
 const { RULES, score } = require('./live/continuum-bench/score.cjs')
 const freeze = require('./live/continuum-bench/freeze.cjs')
+/** The commit whose product code the V3.1 freeze (freeze.json) describes. */
+const FREEZE_SNAPSHOT = 'cb004ef3'
 const continuity = require('./live/continuum-bench/continuity.cjs')
 
 let passed = 0
@@ -94,7 +96,18 @@ const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
 }
 
 {
-  assert.deepEqual(freeze.verify(), [], 'tests/live/continuum-bench changed since the freeze: a change needs a new freeze and new seeds')
+  // The freeze is scoped to the V3.1 snapshot. The harness, rules, plan and every seed's repository must stay frozen in this tree; the
+  // product code under test must be intact AT THE SNAPSHOT (FREEZE_SNAPSHOT), so later product development does not break the record.
+  // A V3.1 run stays reproducible only from that snapshot: campaign-v31.sh runs `freeze.cjs verify` on the whole tree and refuses otherwise.
+  const manifest = JSON.parse(fs.readFileSync(freeze.MANIFEST, 'utf8'))
+  const product = Object.keys(manifest.files).filter((f) => !f.startsWith('tests/live/continuum-bench/'))
+  const differs = freeze.verify()
+  assert.deepEqual(differs.filter((d) => !product.some((f) => d === 'files: ' + f)), [], 'tests/live/continuum-bench changed since the freeze: a change needs a new freeze and new seeds')
+  let atSnapshot = null
+  try { atSnapshot = product.filter((f) => require('node:crypto').createHash('sha256').update(execFileSync('git', ['-C', path.join(__dirname, '..'), 'show', FREEZE_SNAPSHOT + ':' + f], { stdio: ['ignore', 'pipe', 'ignore'] })).digest('hex') !== manifest.files[f]) } catch { atSnapshot = null }
+  if (atSnapshot === null) console.log('SKIP: the V3.1 snapshot ' + FREEZE_SNAPSHOT + ' is not in this repository’s history; its product code was not checked')
+  else assert.deepEqual(atSnapshot, [], 'the product code of the V3.1 snapshot ' + FREEZE_SNAPSHOT + ' no longer matches its freeze')
+  if (differs.length) console.log('NOTE: this tree’s product code differs from the V3.1 snapshot (' + differs.join(', ') + '): V3.1 runs only from ' + FREEZE_SNAPSHOT)
   const plan = JSON.parse(fs.readFileSync(path.join(__dirname, 'live/continuum-bench/plan-v31.json'), 'utf8'))
   assert.match(plan.status, /NOT RUN/); assert.deepEqual(Object.keys(plan.arms), RULES.arms)
   assert.deepEqual(plan.instances.filter((i) => i.seed !== plan.gate.seed).map((i) => i.task), RULES.tasks)
@@ -102,7 +115,7 @@ const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
   const script = path.join(__dirname, 'live/continuum-bench/campaign-v31.sh')
   const refused = (args) => { try { execFileSync('sh', [script, ...args], { stdio: 'pipe' }); return false } catch (error) { return error.status === 2 } }
   assert.ok(refused([]) && refused([os.tmpdir(), '']) && refused([path.join(os.tmpdir(), 'no-hosts-here'), 'text']))
-  pass('the follow-up is exactly as frozen (code, rules, plan, and each seed’s repository and prompt) and cannot start by accident')
+  pass('the follow-up is exactly as frozen (harness, rules, plan, each seed’s repository and prompt; product code at its snapshot) and cannot start by accident')
 }
 
 console.log('NexusContinuumBench: ' + passed + ' groups passed.')

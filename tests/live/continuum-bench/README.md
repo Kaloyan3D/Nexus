@@ -33,6 +33,8 @@ Per arm, on a prepared dev host (`scripts/Prepare-NovaDevHost.sh <new dir>`):
 
 Offline checks: `node tests/NexusContinuumBench.Tests.cjs` and `node tests/live/continuum-bench/freeze.cjs verify`.
 
+**Scope of the freeze (2026-11-30).** The freeze describes the V3.1 snapshot, commit `cb004ef3`. `NexusContinuumBench` checks the harness, rules, plan and seeds in the current tree, and the frozen product code at that snapshot, so later product changes no longer fail it. `freeze.cjs verify` still checks the whole tree, and `campaign-v31.sh` still refuses to run unless it passes: a V3.1 run is reproducible only from the snapshot.
+
 To prepare, make three hosts in one stage directory, `native/`, `recall-only/` and `full/`, from the frozen commit:
 
 1. `NOVA_DEV_PORT=<own free port> scripts/Prepare-NovaDevHost.sh <stage>/<arm>` and write that port to `<stage>/<arm>/bench-port`. Do not use a port another host holds.
