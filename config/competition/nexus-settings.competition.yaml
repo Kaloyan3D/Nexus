@@ -1,0 +1,12 @@
+# Nexus competition build: Nova worker compaction (owner-approved 2026-11-30).
+# Applied to an installation's data/nexus-settings.yaml by scripts/Apply-NexusCompetitionSettings.cjs, never by default.
+#   thresholdRatio / retainRatio  DSH compaction-basic: compact at about 52k tokens, keep about 10k, on the ~1.05M-token Muse route
+#                                 (ratios of the model's context window: a smaller window compacts proportionally earlier)
+#   alignEffort                   the compaction summary call carries the session's Controller-authorized effort, on OpenCode Go only
+#                                 (docs/architecture/NEXUS-CACHE-ALIGNED-COMPACTION.md)
+# No memory mechanism: no nova-continuum, notes, remember, EOQ or preservation.
+nova-compaction:
+  thresholdRatio: 0.05
+  retainRatio: 0.01
+  alignEffort:
+    providers: [opencode-go]
