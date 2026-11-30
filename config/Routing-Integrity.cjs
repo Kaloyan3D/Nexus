@@ -50,22 +50,32 @@ function expectedTargetFor(installRoot, binding) {
 }
 
 /**
+ * The live DSH sessions service, or null. Read with `ctx.get` (Cordis: a read without the `inject` requirement), never as `ctx.sessions`: this
+ * plugin does not declare `inject` on purpose, because a required dependency would UNLOAD the transport guard while the service is missing,
+ * and an unloaded guard lets requests through. `ctx.sessions` without `inject` throws on a real Cordis context.
+ */
+function sessionsOf(ctx) {
+  try {
+    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
+    return sessions && typeof sessions.get === 'function' ? sessions : null
+  } catch { return null }
+}
+
+/**
  * A Nexus Nova Controller call (classifier, orchestrator, reviewer): its id carries the Controller's prefix AND no DSH session of that id
  * exists, so it executes no Engineering session. A real session that carries the prefix is checked like any other.
  */
 function isNovaControllerCall(ctx, sessionId) {
   if (!/^nova_ctl_[0-9a-f]{24}$/.test(sessionId)) return false
-  try {
-    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
-    return Boolean(sessions && typeof sessions.get === 'function') && !sessions.get(sessionId)
-  } catch { return false }
+  const sessions = sessionsOf(ctx)
+  try { return Boolean(sessions) && !sessions.get(sessionId) } catch { return false }
 }
 
 /** Whether a live session is on the Nova preset. An unreadable session is not Nova: the Engineering assertions then apply as before. */
 function isNovaSession(ctx, sessionId) {
+  const sessions = sessionsOf(ctx)
   try {
-    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
-    const live = sessions && typeof sessions.get === 'function' ? sessions.get(sessionId) : null
+    const live = sessions ? sessions.get(sessionId) : null
     return Boolean(live) && nova.sessionPreset(live) === nova.NOVA_PRESET
   } catch { return false }
 }
@@ -82,13 +92,13 @@ function apply(ctx) {
     const installRoot = profiles.installRootOf()
     const binding = bindingFor(installRoot, request.sessionId)
     if (!binding) {
-      const session = ctx.sessions && typeof ctx.sessions.get === 'function' ? ctx.sessions.get(request.sessionId) : null
-      const preset = session && session.header && session.header.agentPreset
-      // 'aih-deepseek' (removed) stays guarded: an unbound saved session of it is refused, never passed through.
-      if (preset === 'aih-muse' || preset === 'aih-engineering' || preset === 'aih-deepseek') {
-        assertRoutingIntegrity({ engine: preset, taskId: 'unbound' }, null, request)
-      }
-      return next()
+      // An unbound request of a session that is not Nova is refused before transport. This is what production did on the pinned DSH 0.2.2 host: the
+      // earlier read here (`ctx.sessions`, no `inject`) threw for EVERY unbound request. The narrower rule this code once stated (refuse only the Nexus
+      // presets, let other presets through) would let unbound sessions reach a provider; adopting it is an owner decision, not a fix.
+      const sessions = sessionsOf(ctx)
+      let preset = null
+      try { const session = sessions ? sessions.get(request.sessionId) : null; preset = (session && session.header && session.header.agentPreset) || null } catch { preset = null }
+      assertRoutingIntegrity({ engine: preset || 'unknown', taskId: 'unbound' }, null, request)
     }
     assertRoutingIntegrity(binding, expectedTargetFor(installRoot, binding), request)
     // The LLM adapter starts only when the returned stream is iterated. Inspect
@@ -100,4 +110,4 @@ function apply(ctx) {
   }, { global: true, prepend: true })
 }
 
-module.exports = { name: 'nexus-routing-integrity', apply, bindingFor, routingTarget, assertRoutingIntegrity, expectedTargetFor }
+module.exports = { name: 'nexus-routing-integrity', apply, sessionsOf, bindingFor, routingTarget, assertRoutingIntegrity, expectedTargetFor }
