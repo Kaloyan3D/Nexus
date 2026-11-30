@@ -214,7 +214,7 @@ async function main() {
     const child = spawnChild({ ...d, catalog, baseURL, scenario: 'review-kill', tag: 'd', checks: [{ checkId: 'review', kind: 'review', required: true }] })
     assert.equal((await child.next('ownership')).state, 'held'); const t = await child.next('task'); const planned = await child.next('planned')
     await child.next('provider-responded'); assert.equal((await child.exit).signal, 'SIGKILL')
-    assert.equal(requests.length, 1); assert.match(requests[0].input, /a\.txt/); assert.match(requests[0].input, new RegExp(planned.candidateId))
+    assert.equal(requests.length, 1); assert.match(requests[0].input, /a\.txt/); assert.match(requests[0].input, /\nreviewNonce: [0-9A-HJKMNP-TV-Z]{8}\n/); assert.ok(!requests[0].input.includes(planned.candidateId), 'the short Controller-bound nonce replaces the long candidate id')
     const { lock, store, admission, verifier } = await takeOver(d.dataRoot, catalog)
     assert.equal(verifier.checkStates(P, t.taskId, planned.planId).find((s) => s.checkId === 'review').state, 'running')
     const a = admission.recover(P)

@@ -351,8 +351,9 @@ function createNovaFoundation(options) {
     const parallelBase = (v.evidence || []).filter((e) => e.trusted && e.payload && e.payload.snapshotDigest && e.payload.treeDigest && e.attemptId === v.currentAttemptId).slice(-1)[0]
     const baselineDigest = (effect && effect.params.baselineDigest) || (parallelBase && parallelBase.payload.snapshotDigest) || null
     const checks = (v.evidence || []).filter((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload && e.payload.planId === planId && e.payload.kind !== 'review').map((e) => ({ checkId: e.payload.checkId, outcome: e.payload.outcome, reason: e.payload.reason || null, exitCode: e.payload.exitCode === undefined ? null : e.payload.exitCode }))
-    let conversation = null
-    try { const brief = v.request && v.request.context; if (brief) conversation = require('./nova-conversation-brief.cjs').renderBrief(brief) || null } catch { conversation = null }   // present once conversation continuity is in the build
+    // A request carries a conversation brief only when Conversation Continuity is in the build; that integration renders it here
+    // (Brief.renderBrief(v.request.context)). This build has no continuity, so a request never carries one.
+    const conversation = null
     return {
       request: repair ? featureRequest : prompt,
       instructions: repair ? prompt : null,
