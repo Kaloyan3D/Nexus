@@ -29,6 +29,7 @@
  * Provider/model choice is not made here: routes come from the provider-neutral role registry (model-roles).
  */
 
+const N03Repair = require('./n03-repair.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -218,12 +219,12 @@ function createNovaComplex(options) {
     const stale = host.revisionOk(view, input.expectedRevision); if (stale) return stale
     if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
     if (view.state !== 'executing') return fail('TASK_NOT_RUNNABLE', 'run needs an executing task, not ' + view.state + '.', { state: view.state })
-    if (view.effects.some((x) => x.kind === 'agent-session')) return fail('TASK_NOT_RUNNABLE', 'A worker session already ran for this attempt.', { reason: 'already-executed' })
+    if (view.effects.some((x) => x.kind === 'agent-session' && x.attemptId === view.currentAttemptId)) return fail('TASK_NOT_RUNNABLE', 'A worker session already ran for this attempt.', { reason: 'already-executed' })
     let attempt = host.attemptOf(view)
     const worker = view.budgets.find((b) => b.ownerAgentId === host.agents.engineer.agentId)
     if (!worker) return fail('BUDGET_INVALID', 'The task has no worker budget scope.')
     host.metrics.runs += 1
-    const objective = String(view.request && view.request.prompt || '')
+    const objective = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
 
     // 1. PLAN (one orchestrator call; reused if one is already persisted for this attempt)
     let plan = (evidenceOf(view, PLAN_KIND, attempt.attemptId).slice(-1)[0] || {}).payload
@@ -252,7 +253,7 @@ function createNovaComplex(options) {
     try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
     if (typeof host.captureBaseline === 'function') host.captureBaseline(view.workspace.root)   // for the reviewer's diff
     const baseline = listTree(view.workspace.root)
-    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'nc-session-intent', kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(brief), baselineDigest, planDigest: planEvidence.planDigest, executorKind: 'nova-complex' }, replay: { policy: 'never' } })
+    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: N03Repair.attemptOpKey(view, 'nc-session-intent'), kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(brief), baselineDigest, planDigest: planEvidence.planDigest, executorKind: 'nova-complex' }, replay: { policy: 'never' } })
     host.faultPoint('complex:after-intent')
     entry.sessionId = sessionId
     let end = null; let bound = false; let rounds = 0; let finalDecision = null; let orchestrationFailure = null
@@ -299,7 +300,7 @@ function createNovaComplex(options) {
     const confirmed = end && ['end', 'error', 'aborted'].includes(end.reason)
     const heldByOrchestrator = orchestrationFailure && orchestrationFailure.code === 'OUTCOME_UNCERTAIN'
     const outcome = !confirmed || heldByOrchestrator ? 'uncertain' : (end.reason === 'end' && !(finalDecision && finalDecision.decision === 'abort')) ? 'succeeded' : 'failed'
-    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'nc-session-outcome', outcome, result: { turnEnd: end && end.reason, rounds, decision: finalDecision && finalDecision.decision, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: heldByOrchestrator ? 'orchestrator-call-uncertain' : 'session-outcome-unconfirmed' } : {}) })
+    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(host.viewOf(input.taskId), 'nc-session-outcome'), outcome, result: { turnEnd: end && end.reason, rounds, decision: finalDecision && finalDecision.decision, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: heldByOrchestrator ? 'orchestrator-call-uncertain' : 'session-outcome-unconfirmed' } : {}) })
     entry.cancelOutcome = entry.cancelRequested ? (confirmed ? 'confirmed-stopped' : 'outcome-unknown') : null
     view = host.viewOf(input.taskId)
     const ops = host.parts().admission.status(INTERNAL, input.taskId).operations

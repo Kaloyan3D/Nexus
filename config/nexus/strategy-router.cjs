@@ -22,6 +22,7 @@
  * The router cannot complete a task, verify a candidate or approve anything: it contains no verdict, attestation, check, review or completion call.
  */
 
+const N03Repair = require('./n03-repair.cjs')
 const crypto = require('node:crypto')
 const C = require('./contracts.cjs')
 const signalsModule = require('./strategy-signals.cjs')
@@ -48,8 +49,12 @@ const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n)
 
 /** The recorded decision of the CURRENT attempt, or null. Only a trusted Controller observation of that attempt counts: a claim or a decision of another attempt satisfies nothing. */
+function hasDecision(view, attemptId) { return evidenceOf(view, DECISION_KIND, attemptId).some((e) => e.payload && e.payload.schema === DECISION_SCHEMA && e.payload.attemptId === attemptId) }
 function decisionOf(view) {
-  const attemptId = view.currentAttemptId || (view.attempts[view.attempts.length - 1] || {}).attemptId
+  let attemptId = view.currentAttemptId || (view.attempts[view.attempts.length - 1] || {}).attemptId
+  // an N03 repair attempt (R3) keeps the strategy, role pins and budget scopes of the attempt it repairs: follow the Controller's brief chain back to the
+  // attempt that holds the decision (a repair is never re-classified onto another strategy)
+  for (let hops = 0; hops < 16 && !hasDecision(view, attemptId); hops += 1) { const b = N03Repair.briefOf(view, attemptId); if (!b || !b.fromAttemptId) break; attemptId = b.fromAttemptId }
   const found = evidenceOf(view, DECISION_KIND, attemptId).filter((e) => e.payload && e.payload.schema === DECISION_SCHEMA && e.payload.taskId === view.taskId && e.payload.attemptId === attemptId && STRATEGIES.includes(e.payload.strategy))
   return found.length ? found[found.length - 1].payload : null
 }

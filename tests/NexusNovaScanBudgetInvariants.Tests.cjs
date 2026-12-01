@@ -34,7 +34,7 @@ async function cell(scn, { maxScans, maxCycles, inCycle }) {
   const c = await F.boot(F.scratchDir(), { noFeature: true, repairOptions: { inCycleRevalidation: inCycle }, triage: { repair: { findingsPerCycle: 1, maxScans, maxCycles } } })
   c.mode.firstFiles = S.first; let n = 0; c.mode.steps = () => [{ tools: S.fix(++n).map((w) => ({ write: w })) }]
   if (S.misses) c.fake.setState({ misses: { names: ['bug-d'], afterRuns: 1 } })
-  const started = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'inv-' + scn + maxScans + maxCycles + inCycle, workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })
+  const started = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'inv-' + scn + maxScans + maxCycles + inCycle, workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })
   const fid = started.data.featureId; await c.lifecycle.idle()
   const v = c.shadow.view(fid); const st = (await c.api.novaLifecycleStatus(OWNER, { featureId: fid })).data
   const recs = ER.readLedger(c.dataRoot, fid).records; const runs = Object.values(c.fake.state().projects).flatMap((p) => Object.values(p.runs)).length

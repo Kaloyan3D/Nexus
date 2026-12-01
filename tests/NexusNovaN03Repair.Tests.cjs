@@ -1,0 +1,122 @@
+'use strict'
+
+/**
+ * R3 — the N03 repair lifecycle, on the real Controller (Nova Foundation, router, N01–N04, the corrected reviewer, the feature verifier and the
+ * lifecycle stepper) with the deterministic doubles. An ACTIONABLE N03 failure (a failed deterministic check, or a review rejection with a concrete
+ * blocking finding) opens the next attempt of the SAME task (`repair_pending → executing`) with the Controller's brief; the new candidate is verified
+ * from scratch; Sentry never sees a candidate N03 has not passed; anything without a concrete defect, and anything over the attempt limit, fails closed.
+ */
+const assert = require('node:assert/strict')
+const F = require('./lib/NovaUiFixtures.cjs')
+const H = require('./lib/NovaControllerHarness.cjs')
+const N03 = require('../config/nexus/n03-repair.cjs')
+const { localOwnerPrincipal } = require('../config/nexus/task-api.cjs')
+
+let passed = 0
+const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
+const OWNER = localOwnerPrincipal('gui')
+const PROMPT = 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
+const must = (r) => { assert.equal(r.ok, true, JSON.stringify(r.error || r)); return r.data }
+const COMMENTED = 'exports.add = (a, b) => a + b // the old body was a - b\n'   // passes the unit check, the honest reviewer rejects it (a concrete finding)
+const runsOf = (c) => Object.values(c.fake.state().projects).flatMap((p) => Object.values(p.runs))
+const taskOf = (c, id) => c.core.nova.parts().store.getTask({ kind: 'internal' }, id)
+
+async function lifecycle(c, key) {
+  const s = must(await c.api.novaLifecycleStart(OWNER, { idempotencyKey: key, workspace: c.workspace, prompt: PROMPT }))
+  await c.lifecycle.idle()
+  return { s, st: must(await c.api.novaLifecycleStatus(OWNER, { featureId: s.featureId })) }
+}
+
+async function main() {
+  // ── 1. a concrete reviewer rejection → one N03 repair attempt of the same task → re-verified from scratch → Sentry → accepted ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    const prompts = []
+    c.mode.simple = (r) => { prompts.push(r.text); return [{ tools: [{ write: ['add.js', prompts.length === 1 ? COMMENTED : H.GOOD] }] }] }
+    const { s, st } = await lifecycle(c, 'n03-review')
+    assert.equal(st.phase, 'accepted', JSON.stringify(st.reason))
+    const t = taskOf(c, s.taskId)
+    assert.equal(t.attempts.length, 2, 'one N03 repair attempt of the SAME task')
+    const brief = N03.briefOf(t, t.attempts[1].attemptId)
+    assert.ok(brief && brief.kinds.includes('reviewer') && brief.findings[0].path === 'add.js', JSON.stringify(brief))
+    assert.equal(t.request.prompt, PROMPT, 'the original request is unchanged')
+    assert.ok(prompts[1].startsWith(PROMPT) && /NEXUS N03 REPAIR/.test(prompts[1]) && /add\.js: defect/.test(prompts[1]), 'the repair attempt\'s worker gets the request AND the brief')
+    const reviews = c.b.state.calls.filter((k) => k.kind === 'review').map((k) => String(k.input))
+    assert.equal(reviews.length, 2, 'a NEW independent review of the repaired candidate')
+    assert.match(reviews[1], /=== CONTROLLER INSTRUCTIONS FOR THIS TASK[^\n]*\n=== NEXUS N03 REPAIR/)
+    assert.match(reviews[1], /later attempt of the SAME task/)
+    assert.ok(reviews[1].includes('=== THE CURRENT REQUEST (the user\'s own words) ===\n' + PROMPT))
+    assert.match(reviews[1], /--- diff: add\.js\n@@ after line 0 @@\n-exports\.add = \(a, b\) => a - b/, 'the diff is against the workspace BEFORE the task (the whole change is judged)')
+    const verdicts = t.verifications.map((p) => p.verdict && p.verdict.outcome)
+    assert.deepEqual(verdicts, ['failed', 'passed'])
+    // Sentry saw only the candidate N03 passed (the repaired one): the first scan's candidate is attempt 2's
+    const plans = Object.values(c.shadow.view(s.featureId).attempts)
+    assert.ok(plans.every((a) => a.taskId !== s.taskId || a.attemptId === t.attempts[1].attemptId), 'no Sentry plan for the rejected attempt')
+    const log = c.lifecycle.readLog(s.featureId).records.filter((r) => r.type === 'n03_repair_opened')
+    assert.equal(log.length, 1); assert.deepEqual(log[0].kinds, ['reviewer'])
+    await c.core.dispose()
+    pass('reviewer rejection with a concrete finding: one bounded N03 repair attempt of the same task (request unchanged, brief to the worker), new independent review with the brief as Controller instructions and a diff against the pre-task workspace, Sentry only after N03 passed, accepted')
+  }
+
+  // ── 2. a failed deterministic check (and the review of the same defect) → repair → accepted ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    let n = 0
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', ++n === 1 ? 'exports.add = (a, b) => a - b // attempt 1\n' : H.GOOD] }] }]
+    const { s, st } = await lifecycle(c, 'n03-unit')
+    assert.equal(st.phase, 'accepted', JSON.stringify(st.reason))
+    const t = taskOf(c, s.taskId); const brief = N03.briefOf(t, t.attempts[1].attemptId)
+    assert.deepEqual(brief.kinds, ['deterministic', 'reviewer'])
+    assert.equal(brief.failedChecks[0].checkId, 'unit'); assert.equal(brief.failedChecks[0].exitCode, 1)
+    assert.match(brief.brief, /- unit: failed \(exit 1\)/); assert.match(brief.brief, /FAIL: add\(2,3\)/, 'the failing output reaches the worker')
+    await c.core.dispose()
+    pass('failed deterministic check: the brief carries the check, its exit code and the end of its output; the repaired candidate passes and is accepted')
+  }
+
+  // ── 3. the defect persists → the attempt limit ends the task, fail closed; Sentry is never called ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    let k = 0
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // attempt ' + (++k) + '\n'] }] }]
+    const { s, st } = await lifecycle(c, 'n03-limit')
+    assert.equal(st.phase, 'failed'); assert.equal(st.reason.code, 'N03_REPAIR_LIMIT', JSON.stringify(st.reason))
+    assert.match(st.reason.message, /deterministic and reviewer verification of the task still fails after 2 N03 repair attempt/)
+    const t = taskOf(c, s.taskId)
+    assert.equal(t.attempts.length, 1 + N03.DEFAULTS.maxAttempts); assert.equal(t.state, 'repair_pending')
+    assert.equal(runsOf(c).length, 0, 'Sentry never received a candidate N03 did not pass')
+    await c.core.dispose()
+    pass('persistent defect: exactly ' + N03.DEFAULTS.maxAttempts + ' N03 repair attempts, then N03_REPAIR_LIMIT with the cause named; zero Sentry runs')
+  }
+
+  // ── 4. a review without a verdict (identity mismatch) is NOT repairable: fail closed with the reason ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', H.GOOD] }] }]
+    c.b.state.reviewMode = 'wrong-candidate'
+    const { s, st } = await lifecycle(c, 'n03-invalid')
+    // a review without a verdict never becomes a failed verdict: the task waits for an explicit operator decision (existing rule), and R3 never repairs it
+    assert.equal(st.phase, 'held'); assert.equal(st.reason.code, 'VERIFICATION_INTERRUPTED', JSON.stringify(st.reason))
+    const tv = taskOf(c, s.taskId); assert.equal(tv.state, 'verifying'); assert.equal(tv.attempts.length, 1, 'no repair attempt for a verification without a verdict')
+    assert.equal(runsOf(c).length, 0)
+    await c.core.dispose()
+    pass('a review without a verdict (identity mismatch): no repair attempt; the task stays held for an explicit operator decision (the existing rule); no Sentry run')
+  }
+
+  // ── 5. pure decision rules ──
+  {
+    const view = (results, extra = {}) => ({ state: 'repair_pending', currentAttemptId: 'a1', attempts: [{ attemptId: 'a1', candidate: { candidateId: 'c1' } }], verifications: [{ planId: 'p1', candidateId: 'c1', verdict: { outcome: 'failed' } }], evidence: results.map((payload) => ({ trusted: true, kind: 'check-result', payload: { planId: 'p1', ...payload } })), ...extra })
+    assert.equal(N03.repairFacts(view([{ checkId: 'independent-review', outcome: 'fail', findings: [{ class: 'pre-existing', severity: 'high', path: 'x', message: 'm' }, { class: 'out-of-scope', severity: 'medium', path: 'y', message: 'm' }] }])).refusal, 'no-concrete-defect', 'pre-existing/out-of-scope findings are not a reason to repair')
+    assert.equal(N03.repairFacts(view([{ checkId: 'independent-review', outcome: 'fail', findings: [{ class: 'requirement', severity: 'low', path: 'x', message: 'm' }] }])).refusal, 'no-concrete-defect', 'low severity only')
+    assert.equal(N03.repairFacts(view([{ checkId: 'independent-review', outcome: 'fail', findings: [{ class: 'requirement', severity: 'medium', path: 'x', message: 'm' }] }])).actionable, true)
+    assert.equal(N03.repairFacts(view([{ checkId: 'candidate-integrity', outcome: 'fail' }, { checkId: 'unit', outcome: 'fail', exitCode: 1 }])).refusal, 'candidate-integrity-failed', 'integrity always fails closed')
+    assert.equal(N03.repairFacts(view([{ checkId: 'unit', outcome: 'unavailable' }])).refusal, 'verification-without-verdict')
+    assert.equal(N03.repairFacts(view([{ checkId: 'unit', outcome: 'fail', exitCode: 1 }]), { maxAttempts: 0 }).refusal, 'repair-limit-reached')
+    assert.equal(N03.repairFacts({ ...view([]), state: 'reviewing_or_exempt' }).refusal, 'not-repair-pending')
+    const big = N03.repairBrief({ attemptsUsed: 0, limit: 2, failedChecks: [], findings: Array.from({ length: 12 }, (_, i) => ({ class: 'regression', severity: 'high', path: 'f' + i + '.js', message: 'x'.repeat(600) })) })
+    assert.ok(big.brief.length <= N03.DEFAULTS.maxBriefChars && /truncated to its bound/.test(big.brief))
+    assert.equal(N03.taskTextOf({ request: { prompt: 'P' }, currentAttemptId: 'a2', evidence: [{ trusted: true, kind: N03.BRIEF_KIND, attemptId: 'a1', payload: { brief: 'OLD' } }] }), 'P', 'a brief of an EARLIER attempt never reaches a later one')
+    pass('decision rules: pre-existing/out-of-scope/low findings never repaired, integrity and no-verdict fail closed, the limit, the bound, attempt-scoped briefs')
+  }
+  console.log('NexusNovaN03Repair: ' + passed + ' groups passed.')
+}
+main().catch((e) => { console.error('FAIL: ' + (e && e.stack || e)); process.exitCode = 1 })

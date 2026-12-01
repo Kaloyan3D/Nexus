@@ -27,7 +27,8 @@ const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
 const WORKER_SESSION = /^nova_[0-9a-f]{32}$/
 const SYSTEM_HEAD = 'This conversation runs in Nexus Nova mode. Requests sent here are executed by the Nexus Nova Controller in separate worker sessions; no agent answers in this conversation.'
 /** Phases after which a new submission may start another lifecycle in the same conversation. Everything else still owns the workspace. */
-const FINISHED = Object.freeze(['accepted', 'rejected', 'failed', 'refused-start'])
+// `task-accepted`: this submission's task is accepted and its feature stays open for later requests (R2): the submission itself is finished
+const FINISHED = Object.freeze(['accepted', 'task-accepted', 'rejected', 'failed', 'refused-start'])
 const NO_CHANGE = 'NO_WORKSPACE_CHANGE'
 const MAX_REPLY = 4000
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex')
@@ -224,11 +225,12 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     if (starting.has(run.requestKey)) return starting.get(run.requestKey)
     const promise = (async () => {
       let response
-      try { response = await core.tasks.novaLifecycleStart(principal, { idempotencyKey: run.idempotencyKey, workspace: run.workspace, prompt: run.prompt }) } catch (error) { log({ event: 'nova-conversation-start-error', sessionId, error: clip(error && error.message, 200) }); return }
+      // the authorized conversation (this DSH session) goes with the request: the Controller may continue its open feature (R1/R2)
+      try { response = await core.tasks.novaLifecycleStart(principal, { idempotencyKey: run.idempotencyKey, workspace: run.workspace, prompt: run.prompt, conversationId: sessionId }) } catch (error) { log({ event: 'nova-conversation-start-error', sessionId, error: clip(error && error.message, 200) }); return }
       const record = read(sessionId); const current = record && record.runs.find((r) => r.requestKey === run.requestKey)
       if (!current || current.state !== 'claimed') return
       const featureId = response.ok ? response.data.featureId : (response.error && response.error.details && response.error.details.featureId) || null
-      if (response.ok) { current.state = 'started'; current.featureId = featureId; metrics.started += 1 }
+      if (response.ok) { current.state = 'started'; current.featureId = featureId; current.taskId = response.data.taskId || null; current.submissionId = response.data.submissionId || null; metrics.started += 1 }
       else if (response.error.retryable) return
       else if (featureId) { current.state = 'started'; current.featureId = featureId; metrics.started += 1 }   // the lifecycle exists and recorded its own refusal: show that
       else refuseRun(current, response.error.code, clip(response.error.message, 400))
@@ -279,7 +281,9 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
     const status = core.lifecycle ? await core.tasks.novaLifecycleStatus(principal, { featureId: run.featureId }) : null
     let gate = null
     if (status && status.ok && status.data.gate) { const answer = await core.tasks.novaGate(principal, { featureId: run.featureId }); if (answer.ok) gate = answer.data }
-    return { nodes: projectChatNodes({ featureId: run.featureId, timeline: timeline.data, status: status && status.ok ? status.data : null, gate }), phase: status && status.ok ? status.data.phase : null, live: Boolean(status && status.ok) }
+    // THIS submission's phase (a feature may span several submissions of the conversation: each run shows its own task, R2)
+    const mine = status && status.ok && Array.isArray(status.data.submissions) ? status.data.submissions.find((s) => (run.submissionId && s.submissionId === run.submissionId) || (run.taskId && s.taskId === run.taskId)) : null
+    return { nodes: projectChatNodes({ featureId: run.featureId, timeline: timeline.data, status: status && status.ok ? status.data : null, gate }), phase: status && status.ok ? (mine ? mine.phase : status.data.phase) : null, live: Boolean(status && status.ok) }
   }
 
   /**
@@ -322,7 +326,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
       if (!stored) continue
       const phase = run.state === 'refused-start' ? 'refused-start' : projected.phase
       // settled: a Controller decision (or a refusal to start) is final and everything about it is already in the log
-      const settled = blank && ['accepted', 'rejected', 'refused-start'].includes(phase)
+      const settled = blank && ['accepted', 'task-accepted', 'rejected', 'refused-start'].includes(phase)
       if ((phase && stored.phase !== phase) || settled !== Boolean(stored.settled)) { if (phase) stored.phase = phase; if (settled) stored.settled = true; write(current) }
     }
   }

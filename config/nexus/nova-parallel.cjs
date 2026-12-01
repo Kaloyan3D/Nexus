@@ -33,6 +33,9 @@
  * the run with a typed error and leave the task workspace exactly as it was.
  */
 
+const N03Repair = require('./n03-repair.cjs')
+/** Journal keys of an attempt after the first (an N03 repair attempt) carry its id (n03-repair.cjs attemptOpKey); the first attempt's keys are unchanged. */
+const opk = (host, taskId, attemptId, key) => N03Repair.attemptOpKey(host.viewOf(taskId), key, attemptId)
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -215,7 +218,7 @@ function createNovaParallel(options) {
     const unsettled = view.effects.filter((e) => e.attemptId === attemptId && (e.kind === 'agent-session' || e.kind === 'workspace-publish') && (e.state === 'intended' || e.state === 'held'))
     if (unsettled.length) return fail('OUTCOME_UNCERTAIN', 'A worker session or publish of an earlier run was never settled; the task is held and nothing is retried.', { unsettled: unsettled.map((e) => ({ kind: e.kind, state: e.state })) })
     host.metrics.runs += 1
-    const objective = String(view.request && view.request.prompt || '')
+    const objective = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
     const destRoot = view.workspace.root
 
     // Isolated workspaces live under a trusted root that is unrelated to the task workspace and to Controller state.
@@ -462,7 +465,7 @@ function createNovaParallel(options) {
     if (rebase) stats.rebases += 1
     fp('parallel:node-before-intent')
     const view = host.viewOf(taskId)
-    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: 'np-intent-' + node.id + '-' + n, kind: 'agent-session', params: { nodeId: node.id, nodeAttempt: n, sessionId, preset: NOVA_WORKER_PRESET, target: sessionRoute(route), promptDigest: sha256(prompt), baseTreeDigest: baseDigest, baseManifestDigest: manifestDigest, workspaceRoot: real, workerRole: role, route: route.provider + '/' + route.model, planDigest: rc.planDigest, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
+    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: opk(host, taskId, attemptId, 'np-intent-' + node.id + '-' + n), kind: 'agent-session', params: { nodeId: node.id, nodeAttempt: n, sessionId, preset: NOVA_WORKER_PRESET, target: sessionRoute(route), promptDigest: sha256(prompt), baseTreeDigest: baseDigest, baseManifestDigest: manifestDigest, workspaceRoot: real, workerRole: role, route: route.provider + '/' + route.model, planDigest: rc.planDigest, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
     fp('parallel:node-after-intent')
     stats.nodesStarted += 1
     entry.sessions.add(sessionId)
@@ -495,7 +498,7 @@ function createNovaParallel(options) {
     entry.sessions.delete(sessionId); rc.active -= 1; slot.end = Date.now()
     fp('parallel:node-before-settle')
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
-    jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: 'np-outcome-' + node.id + '-' + n, outcome, result: { nodeId: node.id, nodeAttempt: n, turnEnd: end && end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed' } : {}) })
+    jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: opk(host, taskId, attemptId, 'np-outcome-' + node.id + '-' + n), outcome, result: { nodeId: node.id, nodeAttempt: n, turnEnd: end && end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed' } : {}) })
     fp('parallel:node-after-settle')
     if (outcome === 'uncertain') return { state: 'held', unconfirmed: true, reason: 'session-outcome-unconfirmed' + (end && end.error ? ':' + text(end.error, 160) : '') }
     if (outcome === 'failed') return { state: 'failed', reason: end.error ? text(end.error, 200) : 'session-' + end.reason }
@@ -508,7 +511,7 @@ function createNovaParallel(options) {
     let cap
     try { cap = W.captureChangeSet({ baseTree: base, root: real, store: rc.artifacts, taskId, nodeId: node.id, nodeAttempt: n }) } catch (error) {
       if (!(error instanceof W.ParallelError)) throw error
-      record(host, taskId, attemptId, NODE_RESULT_KIND, 'np-result-' + node.id + '-' + n, { nodeId: node.id, nodeAttempt: n, usable: false, reason: error.code + (error.details && error.details.reason ? ':' + error.details.reason : '') })
+      record(host, taskId, attemptId, NODE_RESULT_KIND, opk(host, taskId, attemptId, 'np-result-' + node.id + '-' + n), { nodeId: node.id, nodeAttempt: n, usable: false, reason: error.code + (error.details && error.details.reason ? ':' + error.details.reason : '') })
       return { state: 'failed', reason: 'result-unusable:' + error.code }
     }
     fp('parallel:node-after-capture')
@@ -528,7 +531,7 @@ function createNovaParallel(options) {
       captureNode(rc, node, p.nodeAttempt, baseTree, fs.realpathSync(p.workspaceRoot))
     } catch (error) {
       if (error && error.name === 'SimulatedCrash') { rc.crashed = error; return { crashed: true } }
-      record(host, taskId, rc.attemptId, NODE_RESULT_KIND, 'np-result-' + node.id + '-' + p.nodeAttempt, { nodeId: node.id, nodeAttempt: p.nodeAttempt, usable: false, reason: 'recapture-failed:' + text(error && error.code || error && error.message, 60) })
+      record(host, taskId, rc.attemptId, NODE_RESULT_KIND, opk(host, taskId, rc.attemptId, 'np-result-' + node.id + '-' + p.nodeAttempt), { nodeId: node.id, nodeAttempt: p.nodeAttempt, usable: false, reason: 'recapture-failed:' + text(error && error.code || error && error.message, 60) })
     }
     return null
   }
@@ -538,7 +541,7 @@ function createNovaParallel(options) {
    * superseded by an UNUSABLE record (so the journal says so and a later run may re-run the node within its attempt bound); the run goes on.
    */
   function markResultLost(rc, node, n, error) {
-    record(rc.host, rc.taskId, rc.attemptId, NODE_RESULT_KIND, 'np-result-lost-' + node.id + '-' + n, { nodeId: node.id, nodeAttempt: n, usable: false, reason: 'artifact-unusable:' + error.code })
+    record(rc.host, rc.taskId, rc.attemptId, NODE_RESULT_KIND, opk(rc.host, rc.taskId, rc.attemptId, 'np-result-lost-' + node.id + '-' + n), { nodeId: node.id, nodeAttempt: n, usable: false, reason: 'artifact-unusable:' + error.code })
     rc.dead.add(node.id); rc.failures.set(node.id, 'artifact-unusable:' + error.code)
   }
 
@@ -551,7 +554,7 @@ function createNovaParallel(options) {
     const r = IN.integrate({ tree: rc.tree, changeSet: cs, store: rc.artifacts })
     fp('parallel:before-integration-record')
     const results = r.results.slice(0, 60)
-    record(host, taskId, attemptId, INTEGRATION_KIND, 'np-integ-' + node.id + '-' + n, { nodeId: node.id, nodeAttempt: n, changeSetDigest, outcome: r.ok ? 'integrated' : 'conflict', results, resultsTruncated: r.results.length - results.length, conflicts: r.conflicts.slice(0, 20), treeDigestBefore: W.treeDigest(rc.tree), treeDigestAfter: r.ok ? W.treeDigest(r.tree) : W.treeDigest(rc.tree) })
+    record(host, taskId, attemptId, INTEGRATION_KIND, opk(host, taskId, attemptId, 'np-integ-' + node.id + '-' + n), { nodeId: node.id, nodeAttempt: n, changeSetDigest, outcome: r.ok ? 'integrated' : 'conflict', results, resultsTruncated: r.results.length - results.length, conflicts: r.conflicts.slice(0, 20), treeDigestBefore: W.treeDigest(rc.tree), treeDigestAfter: r.ok ? W.treeDigest(r.tree) : W.treeDigest(rc.tree) })
     if (r.ok) { rc.tree = r.tree; stats.nodesIntegrated += 1; stats.merged += r.results.filter((x) => x.how === 'merged').length; rc.integrated.push(node.id); removeWorkspace(rc, sessions && sessions.params.workspaceRoot) } else stats.conflicts += 1
     fp('parallel:after-integration')
     return r
@@ -602,7 +605,7 @@ function createNovaParallel(options) {
     const view = host.viewOf(taskId)
     const k = prior.length + 1
     fp('parallel:before-publish')
-    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: 'np-publish-intent-' + k, kind: 'workspace-publish', params: { baselineTreeDigest: W.treeDigest(rc.baselineTree), baselineDigest: snapshotDigest, integratedTreeDigest, planDigest: rc.planDigest, nodes: rc.plan.nodes.length, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
+    const intent = jstore.beginEffect(INTERNAL, { taskId, expectedRevision: view.revision, attemptId, expectedAttemptRevision: host.attemptOf(view).revision, opKey: opk(host, taskId, attemptId, 'np-publish-intent-' + k), kind: 'workspace-publish', params: { baselineTreeDigest: W.treeDigest(rc.baselineTree), baselineDigest: snapshotDigest, integratedTreeDigest, planDigest: rc.planDigest, nodes: rc.plan.nodes.length, executorKind: 'nova-parallel' }, replay: { policy: 'never' } })
     fp('parallel:publish-after-intent')
     let result
     try {
@@ -611,11 +614,11 @@ function createNovaParallel(options) {
       if (error && error.name === 'SimulatedCrash') throw error
       const d = (error && error.details) || {}
       const clean = d.rollback === 'complete' || d.rollback === 'not-started'
-      jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: 'np-publish-outcome-' + k, outcome: clean ? 'failed' : 'uncertain', result: { code: error && error.code, rollback: d.rollback || null, applied: d.applied || 0 }, ...(clean ? {} : { reason: 'publish-rollback-incomplete' }) })
+      jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: opk(host, taskId, attemptId, 'np-publish-outcome-' + k), outcome: clean ? 'failed' : 'uncertain', result: { code: error && error.code, rollback: d.rollback || null, applied: d.applied || 0 }, ...(clean ? {} : { reason: 'publish-rollback-incomplete' }) })
       return { ok: false, code: clean ? (error.code === 'DESTINATION_CHANGED' ? 'DESTINATION_CHANGED' : 'PUBLISH_FAILED') : 'OUTCOME_UNCERTAIN', message: clean ? 'Publishing was refused or failed and the task workspace was left as it was: ' + text(error && error.message, 160) : 'Publishing failed part-way and could not be fully rolled back; the task is held.', details: { reason: error && error.code, ...d } }
     }
     fp('parallel:publish-before-settle')
-    jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: 'np-publish-outcome-' + k, outcome: 'succeeded', result: { writes: result.writes, deletes: result.deletes, digest: result.digest } })
+    jstore.settleEffect(INTERNAL, { taskId, attemptId, opId: intent.opId, opKey: opk(host, taskId, attemptId, 'np-publish-outcome-' + k), outcome: 'succeeded', result: { writes: result.writes, deletes: result.deletes, digest: result.digest } })
     stats.publishes += 1
     fp('parallel:after-publish')
     return { ok: true, result: { writes: result.writes, deletes: result.deletes, digest: result.digest } }

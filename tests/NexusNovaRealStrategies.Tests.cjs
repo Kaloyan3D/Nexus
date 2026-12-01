@@ -93,7 +93,7 @@ async function main() {
     const { localOwnerPrincipal } = require('../config/nexus/task-api.cjs'); const OWNER = localOwnerPrincipal('gui'); const Pf = A.P
     const run = async (hooks, key, prompt, budget) => {
       const c = await F.boot(scratch, { hooks, noFeature: true })
-      const s = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: key, workspace: c.workspace, prompt, ...(budget ? { budget } : {}) }); assert.equal(s.ok, true, JSON.stringify(s.error))
+      const s = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: key, workspace: c.workspace, prompt, ...(budget ? { budget } : {}) }); assert.equal(s.ok, true, JSON.stringify(s.error))
       await c.lifecycle.idle()
       const st = (await c.api.novaLifecycleStatus(OWNER, { featureId: s.data.featureId })).data; const tl = (await c.api.novaTimeline(OWNER, { featureId: s.data.featureId })).data
       return { c, s: s.data, st, tl }

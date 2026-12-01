@@ -94,9 +94,12 @@ function createRepairController({ shadow, nova, config, clock, inCycleRevalidati
     const end = (outcome, reason, extra = {}) => { const r = verifier.endRepairCycle({ featureId, cycle, outcome, reason, ...extra }); return r.ok ? null : r }
     const abandon = (reason) => { if (taskId) verifier.abandonRepairTask({ featureId, taskId, reason }) }
 
-    // the first task registered in the feature is the execution being repaired
+    // the execution being repaired: the LATEST task of the feature's own work (not a repair task, not the owner) — for a one-task feature that is its
+    // first task, as before; for a feature that spans submissions (R2) it is the submission whose request the head candidate last implemented
     const registered = verifier.featureStatus(featureId)
-    const originTaskId = registered && registered.ok && registered.data.tasks.length ? registered.data.tasks[0].taskId : null
+    const cycleTasks = new Set(v.repair.cycles.map((c) => c.taskId).filter(Boolean)); const ownerId = v.owner && v.owner.taskId
+    const own = registered && registered.ok ? registered.data.tasks.map((x) => x.taskId).filter((id) => !cycleTasks.has(id) && id !== ownerId) : []
+    const originTaskId = own.length ? own[own.length - 1] : (registered && registered.ok && registered.data.tasks.length ? registered.data.tasks[0].taskId : null)
     let res
     try {
       res = await nova.runRepairTask({

@@ -38,6 +38,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const C = require('./contracts.cjs')
 const ReviewContext = require('./review-context.cjs')
+const N03Repair = require('./n03-repair.cjs')
+const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n)
 const { NovaError } = C
 const taskStoreModule = require('./task-store.cjs')
 const modelEligibility = require('./model-eligibility.cjs')
@@ -453,12 +455,12 @@ function createNovaFoundation(options) {
       const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
       if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
       if (view.state !== 'executing') return fail('TASK_NOT_RUNNABLE', 'run needs an executing task, not ' + view.state + '.', { state: view.state })
-      if (view.effects.some((e) => e.kind === 'workspace-execution')) return fail('TASK_NOT_RUNNABLE', 'The controlled execution step already ran for this attempt.', { reason: 'already-executed' })
+      if (view.effects.some((e) => e.kind === 'workspace-execution' && e.attemptId === view.currentAttemptId)) return fail('TASK_NOT_RUNNABLE', 'The controlled execution step already ran for this attempt.', { reason: 'already-executed' })
       const attempt = attemptOf(view)
       const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
       if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
       metrics.runs += 1
-      const prompt = String(view.request && view.request.prompt || '')
+      const prompt = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
       const model = config.models && config.models.find((m) => m.provider === agents.engineer.provider && m.model === agents.engineer.model)
       const expected = { inputTokensUpperBound: Math.ceil(Buffer.byteLength(prompt) / 2) + 64, maxOutputTokens: config.engineerMaxOutputTokens || 256 }
       const decision = admission.admit(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, expectedRevision: view.revision, idempotencyKey: 'n04-run-' + sha256(input.taskId + attempt.attemptId + ':' + view.effects.filter((e) => e.kind === 'model-permit').length).slice(0, 32), principalId: view.principalId, agent: { agentId: agents.engineer.agentId, role: 'engineer' }, budgetId: budget.budgetId, operation: 'model-call', provider: agents.engineer.provider, model: agents.engineer.model, workspaceId: view.workspace.id, expected })
@@ -472,17 +474,17 @@ function createNovaFoundation(options) {
       }
       // The execution step is an external effect on the workspace: durable intent first, outcome after.
       view = viewOf(input.taskId)
-      const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: 'n04-exec-intent', kind: 'workspace-execution', params: { permitId: decision.permit.permitId, replyDigest: sha256(String(call.text || '')), executorKind: SYNTHETIC_KIND }, replay: { policy: 'never' } })
+      const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: N03Repair.attemptOpKey(view, 'n04-exec-intent'), kind: 'workspace-execution', params: { permitId: decision.permit.permitId, replyDigest: sha256(String(call.text || '')), executorKind: SYNTHETIC_KIND }, replay: { policy: 'never' } })
       faultPoint('run:after-intent')
       let result
       try { result = await config.executor({ taskId: input.taskId, attemptId: attempt.attemptId, workspaceRoot: view.workspace.root, replyText: String(call.text || ''), prompt }) } catch (error) {
         if (error && error.name === 'SimulatedCrash') throw error
         view = viewOf(input.taskId)
-        store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n04-exec-outcome', outcome: 'uncertain', reason: 'executor-threw' })
+        store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(view, 'n04-exec-outcome'), outcome: 'uncertain', reason: 'executor-threw' })
         return fail('OUTCOME_UNCERTAIN', 'The execution step failed part-way; the task is held and nothing is retried.', { reason: 'executor-threw' })
       }
       faultPoint('run:before-settle')
-      store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n04-exec-outcome', outcome: 'succeeded', result: { summary: String(result && result.summary || '').slice(0, 200) } })
+      store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(view, 'n04-exec-outcome'), outcome: 'succeeded', result: { summary: String(result && result.summary || '').slice(0, 200) } })
       view = viewOf(input.taskId)
       return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, permitId: decision.permit.permitId, usage: call.settled && call.settled.disposition })
     })
@@ -496,19 +498,19 @@ function createNovaFoundation(options) {
     const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
     if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
     if (view.state !== 'executing') return fail('TASK_NOT_RUNNABLE', 'run needs an executing task, not ' + view.state + '.', { state: view.state })
-    if (view.effects.some((x) => x.kind === 'agent-session')) return fail('TASK_NOT_RUNNABLE', 'A session already ran for this attempt.', { reason: 'already-executed' })
+    if (view.effects.some((x) => x.kind === 'agent-session' && x.attemptId === view.currentAttemptId)) return fail('TASK_NOT_RUNNABLE', 'A session already ran for this attempt.', { reason: 'already-executed' })
     const attempt = attemptOf(view)
     const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
     if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
     metrics.runs += 1
-    const prompt = String(view.request && view.request.prompt || '')
+    const prompt = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null
     try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
     captureBaseline(view.workspace.root)   // the reviewer diffs the candidate against it (content-addressed: same digest as baselineDigest)
     // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
-    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: 'n05-session-intent', kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
+    const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: N03Repair.attemptOpKey(view, 'n05-session-intent'), kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
     faultPoint('run:after-intent')
     const entry = { sessionId, cancelRequested: false, cancelOutcome: null }
     live.set(input.taskId, entry)
@@ -537,7 +539,7 @@ function createNovaFoundation(options) {
     // Only a confirmed turn end proves the agent stopped. Anything else leaves the effect UNCERTAIN (held, never re-run).
     const confirmed = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted')
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
-    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: 'n05-session-outcome', outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
+    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(viewOf(input.taskId), 'n05-session-outcome'), outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
     entry.cancelOutcome = entry.cancelRequested ? (confirmed ? 'confirmed-stopped' : 'outcome-unknown') : null
     view = viewOf(input.taskId)
     const permits = view.effects.filter((x) => x.kind === 'model-permit').length
@@ -626,8 +628,8 @@ function createNovaFoundation(options) {
         // workspace is (a succeeded `workspace-publish` effect), so a task whose workers all succeeded but whose integration did not
         // finish has nothing to verify.
         const execEffect = kind === PARALLEL_KIND
-          ? view.effects.find((e) => e.kind === 'workspace-publish' && e.state === 'succeeded')
-          : view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded')
+          ? view.effects.find((e) => e.kind === 'workspace-publish' && e.state === 'succeeded' && e.attemptId === view.currentAttemptId)
+          : view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded' && e.attemptId === view.currentAttemptId)
         const executed = Boolean(execEffect)
         if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
         if (execEffect.kind === 'agent-session' || execEffect.kind === 'workspace-publish') {
@@ -642,7 +644,7 @@ function createNovaFoundation(options) {
         view = viewOf(input.taskId)
       }
       if (view.state === 'candidate_frozen') {
-        store.transition(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: 'n04-to-verifying', to: 'verifying' })
+        store.transition(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attemptOf(view).revision, opKey: N03Repair.attemptOpKey(view, 'n04-to-verifying'), to: 'verifying' })
         view = viewOf(input.taskId)
       }
       const candidate = attemptOf(view).candidate
@@ -667,7 +669,7 @@ function createNovaFoundation(options) {
         if (review) {
           const state = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((s) => s.checkId === review.checkId)
           if (!state || state.state === 'missing') {
-            const reviewerBudget = viewOf(input.taskId).budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
+            const reviewerBudget = reviewerBudgetOf(input.taskId)
             const reviewerTarget = taskTarget(viewOf(input.taskId), 'reviewer', agents.reviewer)
             const policy = reviewerPolicyOf(reviewerTarget)
             await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: review.checkId, reviewContext: reviewContextOf(input.taskId, plan.planId), reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: reviewerBudget && reviewerBudget.budgetId, provider: reviewerTarget.provider, model: reviewerTarget.model }, maxOutputTokens: (policy && policy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(policy ? { responseFormat: policy.responseFormat || undefined, reasoningEffort: policy.reasoningEffort || undefined, timeoutMs: policy.timeoutMs || undefined, fitInputToBudget: policy.fitInputToBudget === true } : {}) })
@@ -754,6 +756,62 @@ function createNovaFoundation(options) {
   }
 
   // ── status projection (read-only, journal-derived) ──
+  /** The reviewer scope a review uses: the newest one with requests left (an N03 repair attempt carves its own; the first review keeps the routed one). */
+  function reviewerBudgetOf(taskId) {
+    const view = viewOf(taskId)
+    const scopes = view.budgets.filter((b) => b.ownerAgentId === agents.reviewer.agentId)
+    if (scopes.length <= 1) return scopes[0]
+    let state = {}; try { state = parts.admission.status(INTERNAL, taskId).budgets } catch { /* the newest scope then */ }
+    const open = scopes.filter((b) => { const s = state[b.budgetId]; return !s || !s.remaining || s.remaining.requests === null || s.remaining.requests > 0 })
+    return (open.length ? open : scopes)[(open.length ? open : scopes).length - 1]
+  }
+
+  // ── N03 repair (Controller-internal, trusted callers only: the lifecycle stepper) ──
+  /** Read-only: is the failed N03 verification of the current attempt actionable, and how many repair attempts remain? (n03-repair.cjs) */
+  function n03RepairFacts(taskId) {
+    const loc = locateTask(taskId); if (loc.error) return loc.error
+    return ok(N03Repair.repairFacts(loc.view, { maxAttempts: config.n03Repair && config.n03Repair.maxAttempts }))
+  }
+  /**
+   * Open the next attempt of a task whose N03 verification failed with an ACTIONABLE defect (`repair_pending → executing`, the existing state machine)
+   * and record the Controller's repair brief on it as trusted evidence. Nothing else changes: the request, the budgets, the pinned roles and every
+   * verification rule stay; the new candidate is verified from scratch. Refuses anything that is not actionable or over the attempt limit.
+   */
+  function openN03Repair(principal, input) {
+    if (!principal || principal.kind !== 'internal') return fail('UNAUTHORIZED', 'an N03 repair attempt is opened by the Controller only')
+    const ready = ensure(); if (!ready.ok) return ready
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    let view = loc.view
+    const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+    if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+    const facts = N03Repair.repairFacts(view, { maxAttempts: config.n03Repair && config.n03Repair.maxAttempts })
+    if (!facts.actionable) return fail(facts.refusal === 'repair-limit-reached' ? 'N03_REPAIR_LIMIT' : 'N03_NOT_REPAIRABLE', 'no N03 repair: ' + facts.refusal, { facts: { refusal: facts.refusal, kinds: facts.kinds, attemptsUsed: facts.attemptsUsed, limit: facts.limit } })
+    const { brief, digest } = N03Repair.repairBrief(facts)
+    const fromAttemptId = view.currentAttemptId || (view.attempts.slice(-1)[0] || {}).attemptId
+    // Budget: the new attempt runs inside the task's OWN budget. The worker continues on its existing scope (it must have requests left); the new
+    // independent review needs one more reviewer scope, sized like the routed reviewer allocation and carved from the task's root budget. If the root
+    // has no room, there is no repair (fail closed): nothing is ever granted beyond what the task was authorized.
+    const root = view.budgets.find((b) => b.parentBudgetId === null)
+    if (!root) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task has no root budget')
+    let budgetState; try { budgetState = parts.admission.status(INTERNAL, input.taskId).budgets } catch (error) { return mapError(error) }
+    const left = (b) => { const s = budgetState[b.budgetId]; return !s || !s.remaining || s.remaining.requests === null || s.remaining.requests > 0 }
+    if (!view.budgets.some((b) => b.ownerAgentId === agents.engineer.agentId && left(b))) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the worker budget of the task is exhausted')
+    const decisionEv = (view.evidence || []).filter((e) => e.trusted && e.kind === 'strategy-decision' && e.payload && e.payload.budget && e.payload.budget.allocation).slice(-1)[0]
+    const shape = (decisionEv && decisionEv.payload.budget.allocation.reviewer) || { requests: 1, tokens: 40000 }
+    let carved
+    try { carved = parts.admission.allocate(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'n03-budget-reviewer-' + (facts.attemptsUsed + 1), parentBudgetId: root.budgetId, ownerAgentId: agents.reviewer.agentId, limits: { requests: shape.requests, tokens: shape.tokens } }) } catch (error) { return mapError(error) }
+    if (!carved || (carved.decision !== 'admitted' && !carved.budgetId)) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task\'s root budget has no room for another independent review (' + clip(carved && carved.reason, 80) + ')')
+    view = viewOf(input.taskId)
+    try {
+      parts.store.openAttempt(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'n03-repair-attempt-' + (facts.attemptsUsed + 1) })
+      view = viewOf(input.taskId)
+      const payload = { schema: N03Repair.SCHEMA, fromAttemptId, fromPlanId: facts.planId, repair: facts.attemptsUsed + 1, limit: facts.limit, kinds: facts.kinds, failedChecks: facts.failedChecks.map((c) => ({ checkId: c.checkId, exitCode: c.exitCode, reason: c.reason })), findings: facts.findings.map((f) => ({ class: f.class, severity: f.severity, path: f.path })), brief, briefDigest: digest }
+      parts.store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, kind: N03Repair.BRIEF_KIND, opKey: 'n03-repair-brief-' + (facts.attemptsUsed + 1), subjectDigest: digest, payload })
+    } catch (error) { return mapError(error) }
+    view = viewOf(input.taskId)
+    return ok({ taskId: input.taskId, attemptId: view.currentAttemptId, revision: String(view.revision), state: view.state, repair: facts.attemptsUsed + 1, limit: facts.limit, kinds: facts.kinds })
+  }
+
   const STATUS_OF = Object.freeze({ prepared: 'queued', executing: 'running', candidate_frozen: 'verifying', verifying: 'verifying', reviewing_or_exempt: 'verifying', ready_to_complete: 'verifying', complete: 'completed', repair_pending: 'failed', held: 'held', cancelling: 'cancelling', interrupted: 'interrupted' })
   function projectView(view) {
     const attempt = attemptOf(view) || view.attempts[view.attempts.length - 1] || null
@@ -832,7 +890,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

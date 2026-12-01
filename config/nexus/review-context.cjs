@@ -9,11 +9,13 @@
  */
 
 const C = require('./contracts.cjs')
+const N03Repair = require('./n03-repair.cjs')
 
 const REPAIR = /^NEXUS REPAIR TASK/
 const SCOPE = Object.freeze({
   task: 'This candidate should implement the current request. Work the request does not ask for (including later work planned in the repository\'s own documents) is out of scope.',
   repair: 'This candidate is a REPAIR: it should fix exactly the defects listed in the Controller instructions, within the allowed files, without changing anything else. Other work is out of scope.',
+  n03Repair: 'This candidate is a later attempt of the SAME task after its earlier candidate failed verification: it must implement the WHOLE current request and fix the defects listed in the Controller instructions. Judge the complete change against the request (the diff is against the workspace before the task). Work the request does not ask for is out of scope.',
 })
 
 /**
@@ -31,16 +33,19 @@ function buildReviewContext(v, planId, lookups = {}) {
     const pin = (v.evidence || []).find((e) => e.trusted && e.payload && e.payload.fromTaskId)
     if (pin && typeof lookups.requestOfTask === 'function') featureRequest = lookups.requestOfTask(pin.payload.fromTaskId) || null
   }
-  const effect = (v.effects || []).filter((e) => e.attemptId === v.currentAttemptId && e.params && e.params.baselineDigest).slice(-1)[0]
-  const parallelBase = (v.evidence || []).filter((e) => e.trusted && e.payload && e.payload.snapshotDigest && e.payload.treeDigest && e.attemptId === v.currentAttemptId).slice(-1)[0]
+  // an N03 repair attempt is judged as the whole task: its baseline is the workspace before the task's FIRST attempt
+  const n03 = !repair ? N03Repair.briefOf(v) : null
+  const baseAttemptId = n03 && (v.attempts || []).length ? v.attempts[0].attemptId : v.currentAttemptId
+  const effect = (v.effects || []).filter((e) => e.attemptId === baseAttemptId && e.params && e.params.baselineDigest).slice(-1)[0]
+  const parallelBase = (v.evidence || []).filter((e) => e.trusted && e.payload && e.payload.snapshotDigest && e.payload.treeDigest && e.attemptId === baseAttemptId).slice(-1)[0]
   const baselineDigest = (effect && effect.params.baselineDigest) || (parallelBase && parallelBase.payload.snapshotDigest) || null
   const checks = (v.evidence || []).filter((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload && e.payload.planId === planId && e.payload.kind !== 'review').map((e) => ({ checkId: e.payload.checkId, outcome: e.payload.outcome, reason: e.payload.reason || null, exitCode: e.payload.exitCode === undefined ? null : e.payload.exitCode }))
   const brief = v.request && v.request.context
   const conversation = brief && typeof lookups.renderConversation === 'function' ? lookups.renderConversation(brief) || null : null
   return {
     request: repair ? featureRequest : prompt,
-    instructions: repair ? prompt : null,
-    scope: repair ? SCOPE.repair : SCOPE.task,
+    instructions: repair ? prompt : n03 ? n03.brief : null,
+    scope: repair ? SCOPE.repair : n03 ? SCOPE.n03Repair : SCOPE.task,
     conversation, checks, baselineDigest,
   }
 }

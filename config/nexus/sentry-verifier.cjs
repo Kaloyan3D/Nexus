@@ -113,8 +113,10 @@ function createSentryVerifier(options) {
     const v = ledger.view(featureId)
     if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
     if (v.tasks.some((t) => t.taskId === taskId)) return ok({ featureId, taskId, replayed: true })
-    const standalone = ledger.view(featureId).tasks.length >= 1 && featureStandalone(featureId)
-    if (standalone) return fail('STANDALONE_FEATURE', 'a standalone verification unit holds exactly one task')
+    // a standalone unit holds exactly ONE task of its own; the only other task it may hold is the repair task of its own open repair cycle (P2: a Sentry
+    // finding in a standalone task is repaired and retested like any other), bound to that cycle right after this registration
+    const standalone = v.tasks.length >= 1 && featureStandalone(featureId)
+    if (standalone && !v.repair.cycles.some((c) => c.status === 'open' && !c.taskId)) return fail('STANDALONE_FEATURE', 'a standalone verification unit holds exactly one task (plus the repair task of an open repair cycle)')
     ledger.append(featureId, 'task_registered', { taskId }, 'task-' + taskId)
     return ok({ featureId, taskId })
   }
@@ -1005,7 +1007,7 @@ function createSentryVerifier(options) {
     const m = materialOf(candidateOf(candidate))
     return { tree: m.tree, graph: m.graph, treeDigest: m.treeDigest, modeDigest: m.modeDigest, expectedHash: m.expectedHash, readBlob: m.opened.readBlob }
   }
-  return Object.freeze({ registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
+  return Object.freeze({ isStandalone: (featureId) => featureStandalone(featureId), registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
 }
 
 module.exports = { createSentryVerifier, KINDS, DEFAULT_TIMING }

@@ -23,7 +23,7 @@ const PROMPT = 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
 const SPECULATIVE = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n'
 const REASON = 'I reviewed the reported behavior against the project and accept it for this synthetic project.'
 const must = (r) => { assert.equal(r.ok, true, JSON.stringify(r.error || r)); return r.data }
-const start = async (c, key, extra) => must(await c.api.novaLifecycleStart(OWNER, { idempotencyKey: key, workspace: c.workspace, prompt: PROMPT, ...(extra || {}) }))
+const start = async (c, key, extra) => must(await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: key, workspace: c.workspace, prompt: PROMPT, ...(extra || {}) }))
 const status = async (c, fid) => must(await c.api.novaLifecycleStatus(OWNER, { featureId: fid }))
 const gate = async (c, fid) => must(await c.api.novaGate(OWNER, { featureId: fid }))
 const timeline = async (c, fid) => must(await c.api.novaTimeline(OWNER, { featureId: fid }))
@@ -210,7 +210,7 @@ async function main() {
     // failed: the deterministic verification (N03) of the first candidate fails, so nothing is ever sent to Sentry
     c.mode.first = 'exports.add = (a, b) => a * b\n'
     const f = await start(c, 'fail-1'); await c.lifecycle.idle()
-    const fs1 = await status(c, f.featureId); assert.equal(fs1.phase, 'failed'); assert.equal(fs1.reason.code, 'TASK_VERIFICATION_FAILED'); assert.equal(runsOf(c).length, 0, 'no Sentry run for a candidate that failed N03')
+    const fs1 = await status(c, f.featureId); assert.equal(fs1.phase, 'failed'); assert.equal(fs1.reason.code, 'N03_REPAIR_NO_CHANGE', 'R3: an actionable N03 failure gets one bounded repair attempt; the scripted worker changed nothing, so the failure stands'); assert.equal(runsOf(c).length, 0, 'no Sentry run for a candidate that failed N03')
     const ft = await timeline(c, f.featureId); assert.equal(ft.summary.outcome, 'failed'); assert.ok(ft.events.some((e) => e.kind === 'driver-note' && e.severity === 'error'))
     // found by the real-mode run: a host restart (or a resume) only RE-EVALUATES a failed lifecycle; the Controller's unchanged note must not be shown as "in progress" afterwards, in the timeline or in the index
     assert.equal(must(await c.api.novaLifecycleResume(OWNER, { featureId: f.featureId })).featureId, f.featureId); await c.lifecycle.idle()

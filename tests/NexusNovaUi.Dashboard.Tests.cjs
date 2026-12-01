@@ -144,7 +144,7 @@ async function main() {
   // ── 9. the operator gate and the four finding groups, drawn from the REAL gate of a real lifecycle ──────────────────────────────────────────────────
   {
     const c = await F.boot(scratch); c.mode.first = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n'
-    const st = must(await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'ui-gate', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })); await c.lifecycle.idle()
+    const st = must(await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'ui-gate', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })); await c.lifecycle.idle()
     const g = must(await c.api.novaGate(OWNER, { featureId: st.featureId })); const gh = ND.renderGate(g)
     assert.match(gh, /Operator decision required/); assert.match(gh, new RegExp(g.gateId)); assert.match(gh, /does <strong>not<\/strong> accept the feature/)
     assert.equal(count(gh, /<fieldset class="gfinding"/g), g.findings.length)
@@ -173,10 +173,10 @@ async function main() {
     const server = http.createServer((req, res) => void gui(req, res)); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const port = server.address().port
     const post = (op, input) => new Promise((resolve, reject) => { const rq = http.request({ host: '127.0.0.1', port, path: '/nexus/tasks/v1/' + op, method: 'POST', headers: { 'content-type': 'application/json' } }, (res) => { let t = ''; res.on('data', (x) => { t += x }); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(t) })) }); rq.on('error', reject); rq.end(JSON.stringify({ schemaVersion: 1, requestId: 'ui-' + op, input })) })
     // not admitted: nothing starts, nothing is revealed
-    admitted = false; const no = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(no.status, 403); assert.equal(c.core.nova.parts().store.list({ kind: 'internal' }).length, 0, 'a refused request started nothing')
+    admitted = false; const no = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: '/feature Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(no.status, 403); assert.equal(c.core.nova.parts().store.list({ kind: 'internal' }).length, 0, 'a refused request started nothing')
     admitted = true
-    const a = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(a.json.ok, true)
-    const b = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(b.json.data.replayed, true); assert.equal(b.json.data.featureId, a.json.data.featureId)
+    const a = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: '/feature Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(a.json.ok, true)
+    const b = await post('novaLifecycleStart', { idempotencyKey: 'http-1', workspace: c.workspace, prompt: '/feature Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(b.json.data.replayed, true); assert.equal(b.json.data.featureId, a.json.data.featureId)
     await c.lifecycle.idle()
     const g = await post('novaGate', { featureId: a.json.data.featureId }); assert.equal(g.json.data.pending, true)
     const bad = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g.json.data.gateId, idempotencyKey: 'http-d', actor: { operatorId: 'op_x' }, decisions: [] }); assert.equal(bad.json.error.code, 'USAGE')

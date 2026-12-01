@@ -101,9 +101,9 @@ async function main() {
     for (const [label, ini] of [['vulnerable', vuln], ['fixed', fixed]]) {
       const c = await F.boot(F.scratchDir(), { noFeature: true, novaChecks: { unit: H.UNIT_CHECK, security: Pack.SECURITY_CHECK }, lifecycleChecks: ['unit', 'security'] })
       c.mode.firstFiles = [['add.js', H.GOOD], ['ini.js', ini]]
-      const started = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'sec-lc-' + label, workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(started.ok, true, JSON.stringify(started.error)); await c.lifecycle.idle()
+      const started = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'sec-lc-' + label, workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(started.ok, true, JSON.stringify(started.error)); await c.lifecycle.idle()
       const st = (await c.api.novaLifecycleStatus(OWNER, { featureId: started.data.featureId })).data; const led = c.shadow.view(started.data.featureId)
-      if (label === 'vulnerable') { assert.equal(st.phase, 'failed'); assert.equal(st.reason.code, 'TASK_VERIFICATION_FAILED'); assert.equal(led.featureAccepted, null); assert.equal(led.repair.cycles.length, 0, 'no artificial repair cycle'); assert.equal(Object.keys(led.runs).length, 0, 'no paid Sentry scan was spent on a candidate that failed deterministic verification') }
+      if (label === 'vulnerable') { assert.equal(st.phase, 'failed'); assert.equal(st.reason.code, 'N03_REPAIR_NO_CHANGE', 'R3: the failed security check got one bounded N03 repair attempt; the scripted worker changed nothing, so the failure stands'); assert.equal(led.featureAccepted, null); assert.equal(led.repair.cycles.length, 0, 'no artificial repair cycle'); assert.equal(Object.keys(led.runs).length, 0, 'no paid Sentry scan was spent on a candidate that failed deterministic verification') }
       else assert.equal(led.featureAccepted && led.featureAccepted.authority.kind, 'controller', JSON.stringify(st).slice(0, 300))
       await c.core.dispose()
     }

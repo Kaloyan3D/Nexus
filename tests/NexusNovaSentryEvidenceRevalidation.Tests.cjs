@@ -43,7 +43,7 @@ async function boot(spec, options = {}) {
   return c
 }
 async function run(c, key) {
-  const started = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: key, workspace: c.workspace, prompt: PROMPT }); assert.equal(started.ok, true, JSON.stringify(started.error))
+  const started = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: key, workspace: c.workspace, prompt: PROMPT }); assert.equal(started.ok, true, JSON.stringify(started.error))
   c.featureId = started.data.featureId; await c.lifecycle.idle(); return c
 }
 const v = (c) => c.shadow.view(c.featureId)

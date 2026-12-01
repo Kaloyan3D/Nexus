@@ -172,6 +172,14 @@ function createSentryShadow(options) {
   if (options.holdBridge) options.holdBridge.bind(verifier)
 
   const featureOf = (taskId) => { for (const id of ledger.listFeatures()) if (ledger.view(id).tasks.some((t) => t.taskId === taskId)) return id; return null }
+  /** The workspace before a task: the baseline its FIRST attempt recorded (Simple/Complex session effect, or the Parallel baseline evidence), or null. */
+  function baselineOf(task) {
+    const first = task.attempts && task.attempts[0] && task.attempts[0].attemptId
+    const effect = (task.effects || []).filter((e) => e.attemptId === first && e.params && e.params.baselineDigest).slice(-1)[0]
+    const par = (task.evidence || []).filter((e) => e.trusted && e.attemptId === first && e.payload && e.payload.snapshotDigest && e.payload.treeDigest).slice(-1)[0]
+    const digest = (effect && effect.params.baselineDigest) || (par && par.payload.snapshotDigest) || null
+    return digest && /^[0-9a-f]{64}$/.test(digest) ? { candidateId: 'baseline_' + digest.slice(0, 24), snapshotDigest: digest, manifestDigest: null } : null
+  }
   function taskFacts(taskId) {
     let task; try { task = store.getTask(INTERNAL, taskId) } catch (error) { return { error: fail('UNKNOWN_TASK', 'no such Nova task') } }
     if (task.health !== 'ok') return { error: fail('TASK_UNHEALTHY', 'the task journal is ' + task.health) }
@@ -195,7 +203,10 @@ function createSentryShadow(options) {
       if (!fid) { const r = verifier.registerFeature({ multiTask: false, principal: { kind: 'controller' } }); if (!r.ok) return r; fid = r.data.featureId; const t = verifier.registerTask(fid, taskId); if (!t.ok) return t }
       else if (!ledger.view(fid).tasks.some((t) => t.taskId === taskId)) { const t = verifier.registerTask(fid, taskId); if (!t.ok) return t }
       const candidate = { candidateId: f.attempt.candidate.candidateId, snapshotDigest: f.attempt.candidate.identity.snapshotDigest, manifestDigest: f.attempt.candidate.identity.baseDigest || null }
-      const r = await verifier.verify({ featureId: fid, taskId, attemptId: f.attempt.attemptId, candidate, prompt: String(f.task.request && f.task.request.prompt || '') })
+      // a STANDALONE unit (R1) is planned against the workspace before the task (its first attempt's captured baseline), so the policy sees the real diff;
+      // an unavailable baseline leaves the diff unknown and the policy escalates (never the reverse)
+      const base = verifier.isStandalone(fid) ? baselineOf(f.task) : null
+      const r = await verifier.verify({ featureId: fid, taskId, attemptId: f.attempt.attemptId, candidate, prompt: String(f.task.request && f.task.request.prompt || ''), ...(base ? { baseCandidate: base } : {}) })
       if (!r.ok) return { ...r, featureId: fid }
       let accepted = null
       if (r.data.usable) { const a = verifier.accept({ featureId: fid, taskId, attemptId: f.attempt.attemptId, n03: { outcome: 'passed', verdictDigest: f.plan.verdict.verdictDigest } }); accepted = a.ok ? true : a.code }

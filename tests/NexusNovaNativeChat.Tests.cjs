@@ -19,7 +19,8 @@ const { NODE_SCHEMA, NODE_TYPE } = require('../config/nexus/nova-chat-projection
 const OWNER = localOwnerPrincipal('gui')
 let passed = 0
 const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
-const PROMPT = 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
+// the user's own choice, typed in the chat: this conversation tests the feature pipeline (R1: a bounded fix would otherwise be a standalone task)
+const PROMPT = '/feature Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
 const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8')
 
 // ── a minimal DSH conversation and the three DSH functions ───────────────

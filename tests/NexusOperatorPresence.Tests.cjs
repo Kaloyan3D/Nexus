@@ -47,7 +47,7 @@ async function main() {
   const c = await F.boot(scratch, { triage: { repair: { maxCycles: 1 } } })
   c.fake.setState({ hideFromTargeted: true }); let n = 0
   c.mode.steps = () => [{ tools: [{ write: ['add.js', ++n === 1 ? 'exports.add = (a, b) => a + b\n// BUG:high:strong:hidden-until-the-final-scan\n' : A.H.GOOD] }] }]
-  const started = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'presence-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(started.ok, true)
+  const started = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'presence-1', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(started.ok, true)
   await c.lifecycle.idle()
   const s = { c, featureId: started.data.featureId, dataRoot: c.dataRoot, dispose: () => c.core.dispose() }
   const asked = []

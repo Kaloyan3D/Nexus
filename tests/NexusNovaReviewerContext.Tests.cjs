@@ -79,7 +79,7 @@ function snap(files) {
 async function main() {
   const c = await F.boot(F.scratchDir(), { noFeature: true })
   const PROMPT = 'Fix the bug in add.js: add(2, 3) must return 5. Keep the module format.'
-  const started = await c.core.tasks.novaLifecycleStart(OWNER, { idempotencyKey: 'rv-ctx-1', workspace: c.workspace, prompt: PROMPT })
+  const started = await c.core.tasks.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'rv-ctx-1', workspace: c.workspace, prompt: PROMPT })
   assert.equal(started.ok, true, JSON.stringify(started.error)); await c.lifecycle.idle()
   const reviews = c.b.state.calls.filter((k) => k.kind === 'review').map((k) => String(k.input))
   assert.ok(reviews.length >= 2, 'the first candidate and the repair were reviewed: ' + reviews.length)
