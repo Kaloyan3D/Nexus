@@ -58,7 +58,7 @@ async function main() {
     const guard = (info) => { if (!seen.has(info.runId)) { seen.add(info.runId); budget.begin({ runId: info.runId, scenarioId: 'guard-1', stackIds: [STACK.opencode] }) } return budget.guard({ runId: info.runId, tokens: info.tokens, elapsedMs: info.elapsedMs }) }
     const c = setup({ label: 'guard', agents: ['opencode'], extra: { runNote: 'E2E-SCENARIO:hold', resourceGuard: guard, timing: undefined } })
     // a long monitor deadline: the guard, not the deadline, must be what stops the run
-    const kit = c.kit; const v2 = kit.makeVerifier({ agents: ['opencode'], timing: { monitorDeadlineMs: 600000, pollMs: 1 }, extra: { runNote: 'E2E-SCENARIO:hold', resourceGuard: guard } })
+    const kit = c.kit; const v2 = kit.makeVerifier({ agents: ['opencode'], timing: { monitorDeadlineMs: 2000, pollMs: 1 }, extra: { runNote: 'E2E-SCENARIO:hold', resourceGuard: guard } })
     const reg = v2.registerFeature({ principal: { kind: 'controller' } }).data.featureId; const t = Kit.taskId(); v2.registerTask(reg, t); const att = Kit.attemptId()
     kit.fake.setState({ tokensPerPoll: 50000 })
     const r = await v2.verify({ featureId: reg, taskId: t, attemptId: att, candidate: kit.store.candidate(Q.materialize('Q1-paginator')), prompt: 'build' })

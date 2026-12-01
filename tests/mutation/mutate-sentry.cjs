@@ -16,7 +16,7 @@ const SRV = 'config/nexus/sentry-revalidation.cjs'; const REVT = 'tests/NexusNov
 const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests/NexusNovaRealLedgerReplay.Tests.cjs'; const NTL = 'config/nexus/nova-timeline.cjs'; const SLC = 'config/nexus/nova-lifecycle.cjs'; const EVT = 'tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; const SPK = 'config/nexus/dev/security-regression-pack.cjs'; const SECT = 'tests/NexusSecurityRegression.Tests.cjs'
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
-const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
+const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
 const M = [
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
@@ -367,6 +367,7 @@ const M = [
   ['FP2 plan: the plan digest is not checked', FP, "if (!building && r.planDigest !== digest)", "if (false)", [FPT]],
   ['FP3 plan: a required item is replaced by an optional one', FP, "(t.required && !by.required)", "false", [FPT]],
   ['FP4 plan: an item supersedes one of its own submission', FP, "t.submissionId === r.submissionId ||", "", [FPT]],
+  ['FP14 plan: a superseded item is superseded again', FP, "t.supersededBy ||", "", [FPT]],
   ['FP5 plan: an unknown supersession target is ignored', FP, "if (!target || superseded.some((s) => s.id === x.supersedes)) return", "if (false) return", [FPT]],
   ['FP6 plan: an oversized plan is accepted', FP, "if (n > LIMITS.items) return", "if (false) return", [FPT]],
   ['FP7 plan: the same submission extends the plan twice', FP, "if (plan.submissions.includes(r.submissionId)) return", "if (false) return", [FPT]],
@@ -376,21 +377,21 @@ const M = [
   ['FP11 extraction: a specification is background', FP, "|| SPECIFIES.test(s) ||", "||", [FPT]],
   ['FP12 extraction: a prohibition is background', FP, "|| INVARIANT.test(s) || NEGATIVE.test(s) ||", "||", [FPT]],
   ['FP13 extraction: background is dropped from the plan', FP, "if (rest.length) items.push(", "if (false) items.push(", [FPT]],
-  ['FA1 assessment: a missing item counts as addressed', FP, "if (!of.length) return { ...base0, problem: 'assessment-missing' }", "if (!of.length) return { ...base0, status: 'met', valid: true, refs: [{ type: 'code', path: [...files.keys()][0], changed: true, ok: true }] }", [FPT]],
-  ['FA2 assessment: two answers for one item are accepted', FP, "if (counts.get(item.id) !== 1) return", "if (false) return", [FPT]],
-  ['FA3 assessment: an invalid reference is accepted', FP, "if (out.refs.some((r) => !r.ok)) return", "if (false) return", [FPT]],
-  ['FA4 assessment: a quote is not compared with the file', FP, "ok: typeof text === 'string' && text.includes(q)", "ok: typeof text === 'string'", [FPT]],
-  ['FA5 assessment: an unknown check is evidence', FP, "ok: Boolean(k && k.outcome === 'pass' && k.checkId !== 'candidate-integrity')", "ok: true", [FPT]],
-  ['FA6 assessment: the integrity check is evidence of a requirement', FP, " && k.checkId !== 'candidate-integrity')", ")", [FPT]],
-  ['FA7 assessment: a file that still exists is cited as deleted', FP, "&& Boolean(base && base.has(p)) && !files.has(p) }", "&& Boolean(base && base.has(p)) }", [FPT]],
-  ['FA8 assessment: unchanged content proves a change', FP, "(r.type === 'code' && r.changed === true && provesDelivery(item, r.path))", "r.type === 'code'", [FPT]],
-  ['FA9 assessment: truncation is ignored', FP, "if (truncated) problems.push('truncated')", "", [FPT]],
-  ['FA10 assessment: an answer for an unknown item is ignored', FP, "if (!known.has(id)) problems.push('unknown-item'); else", "if (known.has(id))", [FPT]],
-  ['FA11 assessment: any item may be called no-requirement', FP, "return item.kind === 'residual' ? { ...out, valid: true } : { ...out, problem: 'no-requirement-not-allowed' }", "return { ...out, valid: true }", [FPT]],
-  ['FA12 assessment: met without evidence', FP, "if (!ev || !ev.length) return { ...out, problem: 'evidence-missing' }", "if (!ev || !ev.length) return { ...out, valid: true, refs: [{ type: 'code', path: [...files.keys()][0], changed: true, ok: true }] }", [FPT]],
-  ['FA13 assessment: prose proves a code requirement', FP, "const provesDelivery = (item, p) => ", "const provesDelivery = (item, p) => true || ", [FPT]],
-  ['FA14 assessment: a trivial quote is evidence', FP, "quoteMin: 6", "quoteMin: 1", [FPT]],
-  ['FA15 assessment: any number of references', FP, "if (ev.length > LIMITS.refs) return", "if (false) return", [FPT]],
+  ['FA1 assessment: a missing item counts as addressed', PA, "if (!of.length) return { ...base0, problem: 'assessment-missing' }", "if (!of.length) return { ...base0, status: 'met', valid: true, refs: [{ type: 'code', path: [...files.keys()][0], changed: true, ok: true }] }", [FPT]],
+  ['FA2 assessment: two answers for one item are accepted', PA, "if (counts.get(item.id) !== 1) return", "if (false) return", [FPT]],
+  ['FA3 assessment: an invalid reference is accepted', PA, "if (out.refs.some((r) => !r.ok)) return", "if (false) return", [FPT]],
+  ['FA4 assessment: a quote is not compared with the file', PA, "ok: typeof text === 'string' && text.includes(q)", "ok: typeof text === 'string'", [FPT]],
+  ['FA5 assessment: an unknown check is evidence', PA, "ok: Boolean(k && k.outcome === 'pass' && k.checkId !== 'candidate-integrity')", "ok: true", [FPT]],
+  ['FA6 assessment: the integrity check is evidence of a requirement', PA, " && k.checkId !== 'candidate-integrity')", ")", [FPT]],
+  ['FA7 assessment: a file that still exists is cited as deleted', PA, "&& Boolean(base && base.has(p)) && !files.has(p) }", "&& Boolean(base && base.has(p)) }", [FPT]],
+  ['FA8 assessment: unchanged content proves a change', PA, "(r.type === 'code' && r.changed === true && provesDelivery(item, r.path))", "r.type === 'code'", [FPT]],
+  ['FA9 assessment: truncation is ignored', PA, "if (truncated) problems.push('truncated')", "", [FPT]],
+  ['FA10 assessment: an answer for an unknown item is ignored', PA, "if (!known.has(id)) problems.push('unknown-item'); else", "if (known.has(id))", [FPT]],
+  ['FA11 assessment: any item may be called no-requirement', PA, "return item.kind === 'residual' ? { ...out, valid: true } : { ...out, problem: 'no-requirement-not-allowed' }", "return { ...out, valid: true }", [FPT]],
+  ['FA12 assessment: met without evidence', PA, "if (!ev || !ev.length) return { ...out, problem: 'evidence-missing' }", "if (!ev || !ev.length) return { ...out, valid: true, refs: [{ type: 'code', path: [...files.keys()][0], changed: true, ok: true }] }", [FPT]],
+  ['FA13 assessment: prose proves a code requirement', PA, "const provesDelivery = (item, p) => ", "const provesDelivery = (item, p) => true || ", [FPT]],
+  ['FA14 assessment: a trivial quote is evidence', PA, "quoteMin: 6", "quoteMin: 1", [FPT]],
+  ['FA15 assessment: any number of references', PA, "if (ev.length > LIMITS.refs) return", "if (false) return", [FPT]],
   ['FE1 state: a missing named file does not matter', FP, "if (missing.length) { out.state = 'pending'; out.reasons.push(", "if (false) { out.state = 'pending'; out.reasons.push(", [FPT]],
   ['FE2 state: unmet is not blocking', FP, "if (e.status === 'unmet') {", "if (false) {", [FPT]],
   ['FE3 state: uncertain is verified', FP, "if (e.status === 'uncertain') out.reasons.push('assessed-uncertain')", "", [FPT]],

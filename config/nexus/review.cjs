@@ -37,7 +37,7 @@ const crypto = require('node:crypto')
 const C = require('./contracts.cjs')
 const snapshots = require('./snapshot.cjs')
 const { createModelCallAdapter } = require('./model-call-adapter.cjs')
-const FeaturePlan = require('./nova-feature-plan.cjs')
+const PlanAssessment = require('./nova-plan-assessment.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const MAX_INPUT_CHARS = 16000
@@ -148,7 +148,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   if (c.scope) push('=== INTENDED SCOPE OF THIS CANDIDATE ===\n' + String(c.scope))
   if (c.conversation) push('=== APPLICABLE CONVERSATION CONTEXT ===\n' + String(c.conversation))
   if (Array.isArray(c.checks) && c.checks.length) push('=== VERIFICATION EVIDENCE (deterministic checks the Controller ran on this exact candidate) ===\n' + c.checks.map((k) => '- ' + k.checkId + ': ' + k.outcome + (k.exitCode !== undefined && k.exitCode !== null ? ' (exit ' + k.exitCode + ')' : '') + (k.reason ? ' — ' + k.reason : '')).join('\n'))
-  if (c.plan) push(FeaturePlan.renderSpec(c.plan))
+  if (c.plan) push(PlanAssessment.renderSpec(c.plan))
   const cand = entriesOf(snapshot); const base = c.baseline ? entriesOf(c.baseline) : null
   const live = (m, p) => m.has(p) && !m.get(p).deleted
   const changed = []
@@ -246,7 +246,7 @@ function createReviewer(options) {
     const files = filesOf(snapshot); let base = null
     if (context.planBaseDigest) { try { base = filesOf(snapshots.openSnapshot(snapshotsDir, context.planBaseDigest)) } catch { base = null } }
     const read = (p) => { const t = fs.readFileSync(path.join(snapshot.dir, 'blobs', files.get(p).blob), 'utf8'); return TEXT_OK(t) ? t : null }
-    return FeaturePlan.validateAssessment(spec, items, { files, base, read, checks: context.checks, truncated })
+    return PlanAssessment.validateAssessment(spec, items, { files, base, read, checks: context.checks, truncated })
   }
 
   /**
@@ -309,7 +309,7 @@ function createReviewer(options) {
             if (parsed.ok && context && context.plan) {
               const assessment = assessPlan(context.plan, parsed.items, snapshot, context, Boolean(built.changesTruncated || (run.finish && run.finish.truncated)))
               body.planAssessment = assessment
-              const against = assessment.usable ? FeaturePlan.contradictions(context.plan, assessment) : []
+              const against = assessment.usable ? PlanAssessment.contradictions(context.plan, assessment) : []
               if (against.length && body.outcome === 'pass') { body.outcome = 'fail'; body.reason = 'plan-item-unmet'; body.modelVerdict = 'pass'; body.findings = [...against.map((id) => ({ class: 'requirement', severity: 'high', path: '', message: ('plan item ' + id + ' is not met: ' + context.plan.items.find((i) => i.id === id).text).slice(0, 300) })), ...body.findings].slice(0, MAX_FINDINGS) }
             }
             if (parsed.ok && settledIncomplete && run.settled.issues && run.settled.issues.includes('model-identity-mismatch')) body = { outcome: 'invalid', reason: 'review-answered-by-unauthorized-model', independent: false, reviewer: identity }
