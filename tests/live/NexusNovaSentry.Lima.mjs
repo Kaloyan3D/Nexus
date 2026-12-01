@@ -46,6 +46,12 @@ const sh = (script) => { const r = spawnSync('limactl', ['shell', '--workdir', '
 const sha = (v) => createHash('sha256').update(v).digest('hex')
 
 function operatorSnapshot() {
+  // Primary isolation evidence (same probe as NexusNovaSentry.P2.Lima.mjs): a read-only digest of the operator's own Sentry runtime database inside the guest
+  // and of its directory listing. The host CLI snapshot below is the fallback when OPERATOR_SENTRY names a host tree.
+  try {
+    const out = sh('d=$HOME/.local/share/sentry/demo-data; if [ -f "$d/sentry.db" ]; then sha256sum "$d/sentry.db"; ls -la --time-style=+%s "$d" | sed "s/^total.*//"; fi')
+    if (out.trim()) return { count: out.trim().split('\n').length, digest: sha(out).slice(0, 16), via: 'guest-operator-db-and-listing' }
+  } catch { /* fall through to the CLI snapshot */ }
   if (!OPERATOR_SENTRY) return undefined
   const run = (args) => { const r = spawnSync(join(OPERATOR_SENTRY, 'sentry'), ['cli', ...args, '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); try { return JSON.parse(r.stdout) } catch { return undefined } }
   const list = run(['project', 'list']); if (!list?.ok) return undefined

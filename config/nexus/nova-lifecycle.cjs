@@ -175,7 +175,7 @@ function createLifecycleManager(options) {
       case 'reviewing_or_exempt': case 'ready_to_complete': {
         const accepted = ledger.view(fid).tasks.find((x) => x.taskId === taskId).accepted
         if (!accepted) {
-          const v = await shadow.verifyTask({ taskId, featureId: fid })
+          const v = await shadow.verifyTask({ taskId, featureId: fid, classifiedStandalone: rec.kind === 'standalone' })
           if (!v.ok) return stopFor(v)
           if (!v.data.usable || v.data.acceptedIntoFeature !== true) return { stop: 'blocked', code: 'EVIDENCE_NOT_USABLE', message: 'the verification of the candidate concluded without usable evidence (' + clip(v.data.disposition, 60) + ')' }
           return { progress: true }

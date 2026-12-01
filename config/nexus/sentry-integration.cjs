@@ -197,15 +197,16 @@ function createSentryShadow(options) {
     registerTask(featureId, taskId) { return verifier.registerTask(featureId, taskId) },
     featureOf,
     /** Sentry verification of one task's frozen candidate: plan (policy), bind a revision, run, ingest, conclude, and accept into the feature baseline. Evidence only. */
-    async verifyTask({ taskId, featureId }) {
+    async verifyTask({ taskId, featureId, classifiedStandalone = false }) {
       const f = taskFacts(taskId); if (f.error) return f.error
       let fid = featureId || featureOf(taskId)
       if (!fid) { const r = verifier.registerFeature({ multiTask: false, principal: { kind: 'controller' } }); if (!r.ok) return r; fid = r.data.featureId; const t = verifier.registerTask(fid, taskId); if (!t.ok) return t }
       else if (!ledger.view(fid).tasks.some((t) => t.taskId === taskId)) { const t = verifier.registerTask(fid, taskId); if (!t.ok) return t }
       const candidate = { candidateId: f.attempt.candidate.candidateId, snapshotDigest: f.attempt.candidate.identity.snapshotDigest, manifestDigest: f.attempt.candidate.identity.baseDigest || null }
-      // a STANDALONE unit (R1) is planned against the workspace before the task (its first attempt's captured baseline), so the policy sees the real diff;
-      // an unavailable baseline leaves the diff unknown and the policy escalates (never the reverse)
-      const base = verifier.isStandalone(fid) ? baselineOf(f.task) : null
+      // a unit the CONTROLLER classified standalone (R1; the lifecycle says so and the ledger agrees) is planned against the workspace before the task (its first
+      // attempt's captured baseline), so the policy sees the real diff; an unavailable baseline leaves the diff unknown and the policy escalates (never the reverse).
+      // A unit registered here by default (no classification) is planned exactly as in P1: no baseline, so the diff is unknown.
+      const base = classifiedStandalone === true && verifier.isStandalone(fid) ? baselineOf(f.task) : null
       const r = await verifier.verify({ featureId: fid, taskId, attemptId: f.attempt.attemptId, candidate, prompt: String(f.task.request && f.task.request.prompt || ''), ...(base ? { baseCandidate: base } : {}) })
       if (!r.ok) return { ...r, featureId: fid }
       let accepted = null
