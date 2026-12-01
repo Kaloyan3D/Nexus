@@ -444,6 +444,8 @@ function createNovaFoundation(options) {
   // ── run: one controlled execution step ──
   async function run(actor, input) {
     const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    // a later attempt never runs without its repair brief, under any strategy
+    if (loc.view.state === 'executing' && N03Repair.briefMissing(loc.view)) return fail('N03_REPAIR_INCOMPLETE', 'The repair attempt has no recorded brief (its opening was interrupted); the Controller must recover it first.', { reason: 'n03-brief-missing' })
     if (adaptive) return exclusive(input.taskId, () => runAdaptive(actor, input))
     const gate = executorGate(); if (gate) return gate
     if (config.executorKind === EMV2_KIND) return exclusive(input.taskId, () => runEmv2(actor, input))
@@ -786,7 +788,6 @@ function createNovaFoundation(options) {
     if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
     const facts = N03Repair.repairFacts(view, { maxAttempts: config.n03Repair && config.n03Repair.maxAttempts })
     if (!facts.actionable) return fail(facts.refusal === 'repair-limit-reached' ? 'N03_REPAIR_LIMIT' : 'N03_NOT_REPAIRABLE', 'no N03 repair: ' + facts.refusal, { facts: { refusal: facts.refusal, kinds: facts.kinds, attemptsUsed: facts.attemptsUsed, limit: facts.limit } })
-    const { brief, digest } = N03Repair.repairBrief(facts)
     const fromAttemptId = view.currentAttemptId || (view.attempts.slice(-1)[0] || {}).attemptId
     // Budget: the new attempt runs inside the task's OWN budget. The worker continues on its existing scope (it must have requests left); the new
     // independent review needs one more reviewer scope, sized like the routed reviewer allocation and carved from the task's root budget. If the root
@@ -801,15 +802,37 @@ function createNovaFoundation(options) {
     let carved
     try { carved = parts.admission.allocate(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'n03-budget-reviewer-' + (facts.attemptsUsed + 1), parentBudgetId: root.budgetId, ownerAgentId: agents.reviewer.agentId, limits: { requests: shape.requests, tokens: shape.tokens } }) } catch (error) { return mapError(error) }
     if (!carved || (carved.decision !== 'admitted' && !carved.budgetId)) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task\'s root budget has no room for another independent review (' + clip(carved && carved.reason, 80) + ')')
+    faultPoint('n03-repair:after-allocate')
     view = viewOf(input.taskId)
     try {
       parts.store.openAttempt(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'n03-repair-attempt-' + (facts.attemptsUsed + 1) })
+      faultPoint('n03-repair:after-attempt')
       view = viewOf(input.taskId)
-      const payload = { schema: N03Repair.SCHEMA, fromAttemptId, fromPlanId: facts.planId, repair: facts.attemptsUsed + 1, limit: facts.limit, kinds: facts.kinds, failedChecks: facts.failedChecks.map((c) => ({ checkId: c.checkId, exitCode: c.exitCode, reason: c.reason })), findings: facts.findings.map((f) => ({ class: f.class, severity: f.severity, path: f.path })), brief, briefDigest: digest }
-      parts.store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, kind: N03Repair.BRIEF_KIND, opKey: 'n03-repair-brief-' + (facts.attemptsUsed + 1), subjectDigest: digest, payload })
+      parts.store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, ...N03Repair.briefRecord(facts, fromAttemptId) })
     } catch (error) { return mapError(error) }
+    faultPoint('n03-repair:after-brief')
     view = viewOf(input.taskId)
     return ok({ taskId: input.taskId, attemptId: view.currentAttemptId, revision: String(view.revision), state: view.state, repair: facts.attemptsUsed + 1, limit: facts.limit, kinds: facts.kinds })
+  }
+
+  /**
+   * Finish an N03 repair opening that a crash interrupted after the attempt was opened and before its brief was recorded. Idempotent (the same operation key and
+   * the same content as the interrupted opening: the brief is a pure function of older journal evidence), opens nothing, spends nothing and never raises a limit.
+   */
+  function recoverN03Repair(principal, input) {
+    if (!principal || principal.kind !== 'internal') return fail('UNAUTHORIZED', 'an N03 repair attempt is recovered by the Controller only')
+    const ready = ensure(); if (!ready.ok) return ready
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    const view = loc.view
+    const stale = revisionOk(view, input.expectedRevision); if (stale) return stale
+    if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+    const past = N03Repair.recoverableView(view)
+    if (!past) return fail('N03_REPAIR_NOT_RECOVERABLE', 'the current attempt is not an N03 repair attempt whose brief was lost before it did anything')
+    const facts = N03Repair.repairFacts(past, { maxAttempts: config.n03Repair && config.n03Repair.maxAttempts })
+    if (!facts.actionable) return fail('N03_REPAIR_NOT_RECOVERABLE', 'the repair brief cannot be rebuilt: ' + facts.refusal)
+    try { parts.store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, ...N03Repair.briefRecord(facts, past.currentAttemptId) }) } catch (error) { return mapError(error) }
+    faultPoint('n03-repair:after-recovery')
+    return ok({ taskId: input.taskId, attemptId: view.currentAttemptId, repair: facts.attemptsUsed + 1, limit: facts.limit, kinds: facts.kinds })
   }
 
   const STATUS_OF = Object.freeze({ prepared: 'queued', executing: 'running', candidate_frozen: 'verifying', verifying: 'verifying', reviewing_or_exempt: 'verifying', ready_to_complete: 'verifying', complete: 'completed', repair_pending: 'failed', held: 'held', cancelling: 'cancelling', interrupted: 'interrupted' })
@@ -890,7 +913,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, recoverN03Repair, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

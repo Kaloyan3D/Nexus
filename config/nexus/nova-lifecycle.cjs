@@ -26,6 +26,7 @@ const taskApiModule = require('./task-api.cjs')
 const { createFoundationNovaFacade, createSnapshotCandidateSource } = require('./sentry-integration.cjs')
 const { FEATURE_ID, OPEN_FINDING } = require('./sentry-ledger.cjs')
 const Classification = require('./nova-work-classification.cjs')
+const N03Repair = require('./n03-repair.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const SCHEMA = 'nexus.nova-lifecycle/1'
@@ -159,6 +160,13 @@ function createLifecycleManager(options) {
     const rev = String(t.revision)
     switch (t.state) {
       case 'prepared': case 'executing': {
+        // a crash between opening an N03 repair attempt and recording its brief: rebuild the brief (idempotent) before anything runs
+        if (N03Repair.briefMissing(t)) {
+          const r = core.nova.recoverN03Repair(INTERNAL, { taskId, expectedRevision: rev })
+          if (!r.ok) return { stop: 'blocked', code: r.code || (r.error && r.error.code), message: r.message || (r.error && r.error.message) }
+          appendLog(fid, 'n03_repair_recovered', { taskId, attemptId: r.data.attemptId, repair: r.data.repair, limit: r.data.limit })
+          return { progress: true }
+        }
         // a run leaves the task `executing` with a SETTLED executor session; the capture and the N03 verification (novaVerify) freeze the candidate
         const sessions = t.effects.filter((e) => ['agent-session', 'workspace-execution'].includes(e.kind) && e.attemptId === t.currentAttemptId)   // this attempt's (an N03 repair attempt runs again)
         if (sessions.some((e) => e.state !== 'succeeded' && e.state !== 'failed')) return { stop: 'held', code: 'RUN_INTERRUPTED', message: 'an executor session of the task has no recorded outcome: it is never run a second time automatically; inspect the hold' }

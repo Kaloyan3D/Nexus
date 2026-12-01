@@ -83,6 +83,27 @@ function repairFacts(view, options = {}) {
   return { ...base, actionable: true }
 }
 
+/**
+ * The crash window of opening a repair attempt: the attempt is durable but its brief is not (the Controller died in between). True only for a later attempt
+ * that has done NOTHING yet (no brief, no effect, no candidate). Everything the brief is made of is older, immutable journal evidence, so it can be rebuilt.
+ */
+function briefMissing(view) {
+  const cur = view && (view.attempts || []).find((a) => a.attemptId === view.currentAttemptId)
+  return Boolean(cur && cur.ordinal > 1 && !briefOf(view, cur.attemptId))
+}
+function recoverableView(view) {
+  const cur = briefMissing(view) ? view.attempts.find((a) => a.attemptId === view.currentAttemptId) : null
+  const prev = cur && view.attempts.find((a) => a.ordinal === cur.ordinal - 1)
+  if (!prev || view.state !== 'executing' || cur.candidate || (view.effects || []).some((e) => e.attemptId === cur.attemptId)) return null
+  // the task exactly as the Controller decided on it: the failed attempt current, nothing of the new attempt recorded
+  return { ...view, state: 'repair_pending', currentAttemptId: prev.attemptId, evidence: (view.evidence || []).filter((e) => e.attemptId !== cur.attemptId), attempts: view.attempts.filter((a) => a.ordinal < cur.ordinal) }
+}
+/** The trusted brief record of the next attempt: one definition, so a recovery writes exactly what the interrupted opening would have written. */
+function briefRecord(facts, fromAttemptId) {
+  const { brief, digest } = repairBrief(facts); const repair = facts.attemptsUsed + 1
+  return { kind: BRIEF_KIND, opKey: 'n03-repair-brief-' + repair, subjectDigest: digest, payload: { schema: SCHEMA, fromAttemptId, fromPlanId: facts.planId, repair, limit: facts.limit, kinds: facts.kinds, failedChecks: facts.failedChecks.map((c) => ({ checkId: c.checkId, exitCode: c.exitCode, reason: c.reason })), findings: facts.findings.map((f) => ({ class: f.class, severity: f.severity, path: f.path })), brief, briefDigest: digest } }
+}
+
 /** The bounded brief for the next attempt (never contains the request itself: the request is already the worker's text). */
 function repairBrief(facts, options = {}) {
   const max = options.maxBriefChars || DEFAULTS.maxBriefChars
@@ -120,4 +141,4 @@ function attemptOpKey(view, key, attemptId) {
   return !id || id === first ? key : key + '.' + id
 }
 
-module.exports = { BRIEF_KIND, SCHEMA, DEFAULTS, briefOf, attemptsUsed, taskTextOf, repairFacts, repairBrief, attemptOpKey }
+module.exports = { BRIEF_KIND, SCHEMA, DEFAULTS, briefOf, attemptsUsed, taskTextOf, repairFacts, repairBrief, briefMissing, recoverableView, briefRecord, attemptOpKey }
