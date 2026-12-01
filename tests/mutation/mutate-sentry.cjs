@@ -15,6 +15,8 @@ const SB = 'config/nexus/sentry-budget.cjs'; const QUAL = ['tests/NexusNovaSentr
 const SRV = 'config/nexus/sentry-revalidation.cjs'; const REVT = 'tests/NexusNovaSentryRevalidation.Tests.cjs'
 const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests/NexusNovaRealLedgerReplay.Tests.cjs'; const NTL = 'config/nexus/nova-timeline.cjs'; const SLC = 'config/nexus/nova-lifecycle.cjs'; const EVT = 'tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; const SPK = 'config/nexus/dev/security-regression-pack.cjs'; const SECT = 'tests/NexusSecurityRegression.Tests.cjs'
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
+const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
+const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'
 const M = [
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
@@ -192,8 +194,8 @@ const M = [
   ['RV11 revalidation: the budget check keeps no reserve for the final QA or the remaining cycles', SR, "v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans", "v.repair.scans + 1 > lim.maxScans", [REVT]],
   ['RV12 revalidation: the reserve forgets the final QA scan', SR, "v.repair.scans + 1 + 2 * needCycles + 1 > lim.maxScans", "v.repair.scans + 1 + 2 * needCycles > lim.maxScans", [REVT]],
   ['RV8 revalidation: asked even when the cycle\'s own retest was inconclusive', SR, "&& !base.findingKeys.some((k) => view(featureId).findings[k].state === 'retest-inconclusive')", "", [REVT]],
-  ['RV9 revalidation: nothing is changed => everything is asked', SRV, "if (!changed.length) return empty", "", [REVT]],
-  ['RV10 revalidation: the controller never issues it', SR, "out.revalidation = await revalidate({", "out.revalidation = { skipped: 'merged-mutant' }; void ({", [REVT]],
+  ['RV9 revalidation: nothing is changed => everything is asked', SRV, "if (!perFinding && !changed.length) return empty", "", [REVT]],
+  ['RV10 revalidation: the controller never issues it', SR, "inCycleRevalidation === false ? { skipped: 'disabled' } : await revalidate({", "{ skipped: 'merged-mutant' }; void ({", [REVT]],
   ['X6 integration: acceptance proceeds without the final verification', SI, "if (!v.finalDone) return fail('FINAL_QA_NOT_ACCEPTED'", "if (false) return fail('FINAL_QA_NOT_ACCEPTED'", [P2F]],
   ['X7 integration: the owner completes on other workspace content', SI, "if (Snapshot.workspaceDigest(root, { git: false }) !== v.completed.headCandidate.snapshotDigest)", "if (false)", [P2F]],
   ['X8 integration: blockers do not stop the owner from completing', SI, "if (blockers.length) return fail('ACCEPTANCE_BLOCKED'", "if (false) return fail('ACCEPTANCE_BLOCKED'", [P2F]],
@@ -323,6 +325,42 @@ const M = [
   ["OG14 runner: the gate is skipped when blockers remain", RN, "if (gateBase && blocking.length && fin.ok && fin.data.usable)", "if (false)", QPOL],
   ["OG15 runner: decisions are applied without validation of this run's blockers", RN, "blockers: pub.doc, decisions: waited.doc })", "blockers: { ...pub.doc, gateNonce: waited.doc.gateNonce }, decisions: waited.doc })", QPOL],
   ["OG16 runner: S3 accepts a fixture that is not in the plan", RN, "if (!allowedFx.includes(fx)) throw new Error('S3 fixture '", "if (false) throw new Error('S3 fixture '", QPOL],
+  // ── R1-R5 (2026-12): N03 repair, work units, feature completion, desktop connector ──
+  ['N1 n03: a review without a verdict is repairable', N3, "if (!kinds.size) return", "if (!kinds.size && !noVerdict) return", [N3T]],
+  ['N2 n03: pre-existing findings are repairable', N3, "new Set(['regression', 'requirement'])", "new Set(['regression', 'requirement', 'pre-existing'])", [N3T]],
+  ['N3 n03: low-severity findings are repairable', N3, "new Set(['high', 'medium'])", "new Set(['high', 'medium', 'low'])", [N3T]],
+  ['N4 n03: an integrity failure is repairable', N3, "if (integrity) return", "if (false) return", [N3T]],
+  ['N5 n03: the attempt limit is not enforced', N3, "if (used >= limit) return", "if (false) return", [N3T]],
+  ['N6 n03: the worker does not receive the brief', N3, "return b && b.brief ? prompt + '\\n\\n' + b.brief : prompt", "return prompt", [N3T]],
+  ['N7 n03: a later attempt reuses the first attempt\'s journal keys', N3, "return !id || id === first ? key : key + '.' + id", "return key", [N3T]],
+  ['N8 n03: any principal opens a repair attempt', F, "if (!principal || principal.kind !== 'internal') return fail('UNAUTHORIZED', 'an N03 repair attempt", "if (false) return fail('UNAUTHORIZED', 'an N03 repair attempt", [N3T]],
+  ['N9 n03: an exhausted worker budget still opens a repair', F, "if (!view.budgets.some((b) => b.ownerAgentId === agents.engineer.agentId && left(b)))", "if (false)", [N3T]],
+  ['N10 router: a repair attempt is not tied to its original decision', RT, "if (!b || !b.fromAttemptId) break; attemptId = b.fromAttemptId", "break", [N3T]],
+  ['N11 review: an N03 repair is judged against its own attempt baseline', RC, "const baseAttemptId = n03 && (v.attempts || []).length ? v.attempts[0].attemptId : v.currentAttemptId", "const baseAttemptId = v.currentAttemptId", [N3T]],
+  ['W1 classify: another conversation\'s feature can be joined', WC, "input.conversationId && f.conversationId === input.conversationId && f.workspace", "f.workspace", [WUT]],
+  ['W2 classify: another workspace\'s feature can be joined', WC, "&& f.workspace === input.workspace)", ")", [WUT]],
+  ['W3 classify: a closed feature can be joined', WC, "f && f.open && input.conversationId", "f && input.conversationId", [WUT]],
+  ['W4 classify: sharing a conversation is enough to join', WC, "    if (related) {", "    if (true) {", [WUT]],
+  ['W5 classify: an explicitly unrelated request joins', WC, "const unrelated = UNRELATED.test(text)", "const unrelated = false", [WUT]],
+  ['W6 classify: an uncertain request is standalone', WC, "return done({ kind: 'feature', plan, certainty: 'uncertain' })\n}", "return done({ kind: 'standalone', certainty: 'uncertain' })\n}", [WUT]],
+  ['W7 classify: /standalone overrides a feature plan', WC, "if (featureSignals.length) {", "if (featureSignals.length && dir !== 'standalone') {", [WUT]],
+  ['L-R1 lifecycle: a standalone unit is registered as a feature', SLC, "multiTask: kind === 'feature'", "multiTask: true", [WUT]],
+  ['L-R2 lifecycle: an unfinished task does not block completion', SLC, "if (!all.every((t) => t.accepted && (taskOf(t.taskId) || {}).state === 'complete'))", "if (false)", [WUT]],
+  ['L-R3 lifecycle: open findings do not stop a standalone unit', SLC, "if (ledger.view(fid).blockingFindings.length) return { stop: 'waiting-operator', code: 'STANDALONE_FINDINGS_OPEN'", "if (false) return { stop: 'waiting-operator', code: 'STANDALONE_FINDINGS_OPEN'", [WUT]],
+  ['L-R4 lifecycle: an open-ended feature completes after one submission', SLC, "const openEnded = Boolean(rec.plan && rec.plan.openEnded)", "const openEnded = false", [WUT]],
+  ['L-R5 lifecycle: an idle feature never expires', SLC, "if (idle >= featureIdleTtlMs)", "if (false)", [WUT]],
+  ['L-R6 lifecycle: a finalization request is ignored', SLC, "if (subs.some((s) => s.finalize || s.finalizeOnly))", "if (false)", [WUT]],
+  ['L-R7 lifecycle: a classified standalone unit is planned without its baseline', SLC, "classifiedStandalone: rec.kind === 'standalone'", "classifiedStandalone: false", [WUT]],
+  ['I-R1 integration: an unclassified unit is planned against the pre-task baseline', SI, "classifiedStandalone === true && verifier.isStandalone(fid)", "verifier.isStandalone(fid)", ['tests/NexusNovaSentry.Foundation.Tests.cjs']],
+  ['I-R2 integration: a feature is planned as a classified standalone unit', SI, "classifiedStandalone === true && verifier.isStandalone(fid)", "true", ['tests/NexusNovaSentry.Foundation.Tests.cjs', WUT]],
+  ['V-R1 verifier: a standalone unit accepts any second task', SV, "if (standalone && !v.repair.cycles.some((c) => c.status === 'open' && !c.taskId))", "if (false)", [...SUITES, WUT]],
+  ['V-R2 verifier: a standalone unit refuses its own repair task', SV, "if (standalone && !v.repair.cycles.some((c) => c.status === 'open' && !c.taskId))", "if (standalone)", [WUT]],
+  ['D1 desktop: an unapproved version is ready', DC, "if (!versions.includes(version))", "if (false)", [DCT]],
+  ['D2 desktop: a disconnected runtime is ready', DC, "if (!st.connected)", "if (false)", [DCT]],
+  ['D3 desktop: a running app is started again', DC, "if (!first.running) {", "if (true) {", [DCT]],
+  ['D4 desktop: the app starts although automatic start is off', DC, "if (!autoStart) {", "if (false) {", [DCT]],
+  ['D5 desktop: a call is sent although Sentry is not ready', DC, "if (!r.ok) return { command: name", "if (false) return { command: name", [DCT]],
+  ['D6 desktop: concurrent callers start the app twice', DC, "if (starting) return starting", "", [DCT]],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null
@@ -330,6 +368,15 @@ const restore = () => { if (applied) { try { fs.writeFileSync(applied.path, appl
 process.on('exit', restore); for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { restore(); process.exit(130) }); process.on('uncaughtException', (e) => { restore(); console.error(e); process.exit(1) })
 let escaped = 0; let missing = 0; let caughtCount = 0
 const only = process.argv[2] ? new RegExp(process.argv[2]) : null
+// Soundness: a suite that fails (or times out) on the UNMUTATED sources would "catch" every mutant. Every suite used must be green first.
+const SUITE_TIMEOUT_MS = 600000; let inconclusive = 0
+const runSuite = (s) => cp.spawnSync(process.execPath, [path.join(root, s)], { cwd: root, encoding: 'utf8', timeout: SUITE_TIMEOUT_MS })
+if (process.env.NEXUS_MUTATION_DRY !== '1') {
+  const used = new Set(); for (const [name, , , , so] of M) if (!only || only.test(name)) for (const s of so || SUITES) used.add(s)
+  const red = [...used].filter((s) => runSuite(s).status !== 0)
+  if (red.length) { console.log('BASELINE RED (nothing was mutated): ' + red.join(', ')); process.exit(2) }
+  console.log('baseline green: ' + used.size + ' suites')
+}
 for (const [name, file, from, to, suitesOnly] of M) {
   if (only && !only.test(name)) continue
   const p = path.join(root, file); const original = fs.readFileSync(p, 'utf8')
@@ -337,9 +384,10 @@ for (const [name, file, from, to, suitesOnly] of M) {
   if (process.env.NEXUS_MUTATION_DRY === '1') { console.log('anchor ok  ' + name); continue }
   applied = { path: p, original }
   fs.writeFileSync(p, original.replace(from, to))
-  const caught = []
-  try { for (const s of (suitesOnly || SUITES)) { const r = cp.spawnSync(process.execPath, [path.join(root, s)], { cwd: root, encoding: 'utf8', timeout: 300000 }); if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original); applied = null }
-  if (caught.length) { caughtCount += 1; console.log('CAUGHT  ' + name + '  by ' + caught.join(',')) } else { escaped += 1; console.log('ESCAPED ' + name) }
+  const caught = []; let timedOut = false
+  try { for (const s of (suitesOnly || SUITES)) { const r = runSuite(s); if (r.error || r.status === null) { timedOut = true; break } if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original); applied = null }
+  if (timedOut) { inconclusive += 1; console.log('INCONCLUSIVE ' + name + ' (suite timeout or no exit code)') }
+  else if (caught.length) { caughtCount += 1; console.log('CAUGHT  ' + name + '  by ' + caught.join(',')) } else { escaped += 1; console.log('ESCAPED ' + name) }
 }
-console.log('mutants caught: ' + caughtCount + ', escaped: ' + escaped + ', stale anchors: ' + missing)
-process.exit(escaped === 0 && missing === 0 ? 0 : 1)
+console.log('mutants caught: ' + caughtCount + ', escaped: ' + escaped + ', stale anchors: ' + missing + ', inconclusive: ' + inconclusive)
+process.exit(escaped === 0 && missing === 0 && inconclusive === 0 ? 0 : 1)
