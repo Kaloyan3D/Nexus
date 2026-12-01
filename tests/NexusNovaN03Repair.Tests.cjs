@@ -17,6 +17,7 @@ const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
 const OWNER = localOwnerPrincipal('gui')
 const PROMPT = 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
 const must = (r) => { assert.equal(r.ok, true, JSON.stringify(r.error || r)); return r.data }
+const WORKER_STEPS = 25   // 24 scripted model calls: exactly the worker's request budget
 const COMMENTED = 'exports.add = (a, b) => a + b // the old body was a - b\n'   // passes the unit check, the honest reviewer rejects it (a concrete finding)
 const runsOf = (c) => Object.values(c.fake.state().projects).flatMap((p) => Object.values(p.runs))
 const taskOf = (c, id) => c.core.nova.parts().store.getTask({ kind: 'internal' }, id)
@@ -100,6 +101,27 @@ async function main() {
     assert.equal(runsOf(c).length, 0)
     await c.core.dispose()
     pass('a review without a verdict (identity mismatch): no repair attempt; the task stays held for an explicit operator decision (the existing rule); no Sentry run')
+  }
+
+  // ── authority and budget: Controller-only; never beyond the task's own budget ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true }); let n = 0
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + (++n) + '\n'] }] }]
+    const { s } = await lifecycle(c, 'n03-auth'); const t = taskOf(c, s.taskId); assert.equal(t.state, 'repair_pending')
+    for (const principal of [undefined, OWNER, { kind: 'operator', operatorId: 'x' }, { kind: 'controller' }]) {
+      const r = c.core.nova.openN03Repair(principal, { taskId: s.taskId, expectedRevision: String(t.revision) })
+      assert.equal(r.ok, false); assert.equal((r.error || r).code, 'UNAUTHORIZED', JSON.stringify(principal))
+    }
+    assert.equal(taskOf(c, s.taskId).attempts.length, t.attempts.length); await c.core.dispose()
+    for (const [label, totalRequests, steps] of [['root', 25, 1], ['worker', 120, WORKER_STEPS]]) {
+      const d = await F.boot(F.scratchDir(), { noFeature: true }); let w = 0
+      d.mode.simple = () => { w += 1; return Array.from({ length: steps - 1 }, (_, i) => ({ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '.' + i + '\n'] }] })) .concat(steps === 1 ? [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '\n'] }] }] : []) }
+      const x = must(await d.api.novaLifecycleStart(OWNER, { idempotencyKey: 'n03-bud-' + label, workspace: d.workspace, prompt: PROMPT, budget: { totalRequests, totalTokens: 3000000 } })); await d.lifecycle.idle()
+      const st = must(await d.api.novaLifecycleStatus(OWNER, { featureId: x.featureId })); const bt = taskOf(d, x.taskId)
+      assert.equal(st.reason.code, 'N03_REPAIR_BUDGET', label + ': ' + JSON.stringify(st.reason)); assert.match(st.reason.message, label === 'root' ? /root budget has no room/ : /worker budget of the task is exhausted/)
+      assert.equal(bt.attempts.length, 1, label + ': no attempt is opened'); assert.equal(runsOf(d).length, 0); await d.core.dispose()
+    }
+    pass('authority and budget: only the Controller opens a repair attempt; a full root budget or an exhausted worker budget opens none (N03_REPAIR_BUDGET)')
   }
 
   // ── 5. pure decision rules ──

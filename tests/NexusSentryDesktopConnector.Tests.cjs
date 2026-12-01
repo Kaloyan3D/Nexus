@@ -91,7 +91,10 @@ async function main() {
     await close(srv)
     let connected = false; const state2 = { version: '2.0.4', connected: () => connected, hellos: [] }; const srv2 = await fakeBroker(sock, state2)
     setTimeout(() => { connected = true }, 200)
-    const r2 = await mk({ opener: async () => {} }).ensureReady(); assert.equal(r2.ok, true, JSON.stringify(r2))
+    let opened2 = 0; const r2 = await mk({ opener: async () => { opened2 += 1 } }).ensureReady(); assert.equal(r2.ok, true, JSON.stringify(r2))
+    assert.equal(connected, true, 'ready only once the runtime is connected'); assert.equal(opened2, 0, 'a running app is never started again while its runtime connects')
+    connected = false; const r2b = await mk({ opener: async () => { opened2 += 1 }, timing: { handshakeMs: 400, readyTimeoutMs: 400, pollMs: 50 } }).ensureReady()
+    assert.deepEqual([r2b.ok, r2b.reason, opened2], [false, 'READINESS_TIMEOUT', 0], 'a runtime that never connects is never ready')
     await close(srv2)
     const state3 = { version: '2.0.4', connected: () => true, hellos: [], refuse: true }; const srv3 = await fakeBroker(sock, state3)
     const r3 = await mk({ opener: async () => {} }).ensureReady(); assert.deepEqual([r3.ok, r3.reason], [false, 'HANDSHAKE_REFUSED'])
@@ -144,4 +147,4 @@ async function main() {
   fs.rmSync(tmpRoot, { recursive: true, force: true })
   console.log('NexusSentryDesktopConnector: ' + passed + ' groups passed.')
 }
-main().catch((e) => { console.error('FAIL: ' + (e && e.stack || e)); process.exitCode = 1 })
+main().catch((e) => { console.error('FAIL: ' + (e && e.stack || e)); process.exit(1) })   // exit: an open fake broker must not turn a failure into a hang

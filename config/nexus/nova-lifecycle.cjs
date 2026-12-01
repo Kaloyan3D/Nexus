@@ -359,7 +359,10 @@ function createLifecycleManager(options) {
     const st = statusOf(fid); if (!st) return null
     const escalations = v.escalations.filter((e) => !e.resolved)
     const finalQa = st.state === 'final-qa-passed'
-    const findings = finalQa ? v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort() : []
+    // R1: a standalone unit has no final QA; once its tasks are accepted and complete, its open findings need the same operator decision before it can end
+    const standaloneEnd = st.state === 'tasks-in-progress' && (readIntake(fid) || {}).kind === 'standalone' && !logHas(fid, 'standalone_completed')
+      && v.tasks.filter((t) => !v.abandoned[t.taskId]).every((t) => t.accepted && (taskOf(t.taskId) || {}).state === 'complete')
+    const findings = finalQa || standaloneEnd ? v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort() : []
     if (!findings.length && !escalations.length) return null
     const finalAttempt = Object.values(v.attempts).find((a) => a.positionKind === 'feature-final')
     const gateId = 'gate_' + sha256(canonical({ f: fid, seq: v.seq, a: finalAttempt && finalAttempt.key, findings, esc: escalations.map((e) => e.index) })).slice(0, 32)
@@ -487,7 +490,7 @@ function createLifecycleManager(options) {
       const taskPhase = !s.taskId ? (s.finalizeOnly ? 'finalization' : 'pending') : accepted ? 'accepted' : !tv ? 'unknown' : tv.state === 'held' ? 'held' : tv.state === 'repair_pending' ? (lastFailed ? 'failed' : 'n03-repair') : ['prepared', 'executing', 'candidate_frozen'].includes(tv.state) ? 'running' : 'verifying'
       const last = i === arr.length - 1
       const own = taskPhase === 'accepted' || taskPhase === 'finalization'
-        ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
+        ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
         : taskPhase === 'failed' ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
       return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own }
     })

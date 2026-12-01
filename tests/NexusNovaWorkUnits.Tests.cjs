@@ -140,6 +140,42 @@ async function main() {
     await c.core.dispose()
   }
 
+  // ── a risky standalone task with an actionable Sentry finding: repaired and retested inside its own unit; nothing else can enter the unit ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    const auth = (m) => ({ tools: [{ write: ['auth.js', 'exports.check = (t) => Boolean(t)' + m + '\n'] }, { write: ['add.js', H.GOOD] }] })
+    c.mode.simple = (r) => [auth(/NEXUS REPAIR TASK/.test(r.text) ? '' : MARK)]
+    const s = await submit(c, 'sa-find', 'Make the token check in auth.js reject an empty token.')
+    assert.equal(s.s.kind, 'standalone'); assert.equal(s.st.phase, 'accepted', JSON.stringify(s.st.reason)); assert.equal(s.st.featurePhase, 'none')
+    const v = c.shadow.view(s.s.featureId); assert.equal(v.repair.cycles.length, 1); assert.equal(v.tasks.length, 2, 'its task and its own repair task')
+    const f = Object.values(v.findings); assert.equal(f.length, 1); assert.equal(f[0].state, 'resolved-by-retest')
+    assert.equal(v.retests[v.retestOrder[0]].revisionId, Object.values(v.attempts).find((a) => a.taskId === v.repair.cycles[0].taskId).revisionId, 'retest bound to the repaired revision')
+    assert.deepEqual(profilesOf(c, s.s.featureId), ['standalone/full-fast', 'standalone/full-fast'])
+    const extra = c.shadow.registerTask(s.s.featureId, 'task_' + 'a'.repeat(32)); assert.equal(extra.ok, false); assert.equal(extra.code, 'STANDALONE_FEATURE')
+    await c.core.dispose()
+    pass('risky standalone task with an actionable finding: one bounded repair cycle in its own unit, retest bound to the repaired revision, accepted; any other task is refused')
+  }
+
+  // ── a standalone task with an uncertain finding: never accepted by itself, never a dead end (the existing authenticated operator gate) ──
+  {
+    const scratch = F.scratchDir(); const c = await F.boot(scratch, { noFeature: true, label: 'sg-a' })
+    c.mode.simple = () => [{ tools: [{ write: ['auth.js', 'exports.check = (t) => Boolean(t) // BUG:high:speculative:null-deref\n'] }, { write: ['add.js', H.GOOD] }] }]
+    const s = await submit(c, 'sg', 'Make the token check in auth.js reject an empty token.'); const fid = s.s.featureId
+    assert.equal(s.s.kind, 'standalone'); assert.equal(s.st.phase, 'waiting-operator', JSON.stringify(s.st.reason)); assert.equal(mineOf(s.st, s.s.taskId).phase, 'waiting-operator')
+    assert.ok(!c.lifecycle.readLog(fid).records.some((r) => r.type === 'standalone_completed'), 'not completed while a finding is open')
+    await c.core.dispose()
+    const d = await F.boot(scratch, { noFeature: true, dirs: c.d, fakeDir: c.fakeDir, label: 'sg-b' }); d.lifecycle.recoverAll(); await d.lifecycle.idle()
+    const g = d.lifecycle.gate(fid).data; assert.equal(g.pending, true, 'the gate survives a restart'); assert.equal(g.kind, 'findings'); assert.equal(g.findingKeys.length, 1)
+    const decide = (key, decision, extra) => d.lifecycle.decide({ featureId: fid, gateId: d.lifecycle.gate(fid).data.gateId, idempotencyKey: key, actor: { operatorId: 'op_test', via: 'gui' }, decisions: [{ decision, findingKey: g.findingKeys[0], reason: 'checked against the source: the value can never be null here', ...extra }] })
+    assert.equal(decide('keep', 'keep-open').ok, true); await d.lifecycle.idle()
+    assert.equal(must(d.lifecycle.status(fid)).phase, 'waiting-operator', 'keep-open does not end the unit')
+    const ack = decide('ack', 'acknowledge', { verdict: g.verdicts[0] }); assert.equal(ack.ok, true, JSON.stringify(ack)); assert.equal(ack.data.appliedAll, true); await d.lifecycle.idle()
+    const st = must(await d.api.novaLifecycleStatus(OWNER, { featureId: fid })); assert.equal(st.phase, 'accepted', JSON.stringify(st.reason)); assert.equal(mineOf(st, s.s.taskId).phase, 'accepted'); assert.equal(st.featurePhase, 'none')
+    assert.equal(d.lifecycle.gate(fid).data.pending, false, 'an ended unit has no gate')
+    await d.core.dispose()
+    pass('standalone task with an uncertain finding: waits at the existing operator gate (across a restart); keep-open does not end it; only an operator acknowledgement does')
+  }
+
   // ── an autonomous feature: a complete plan delivered within one submission completes on its own (Full Fast, then Full Full) ──
   {
     const c = await F.boot(F.scratchDir(), { noFeature: true }); worker(c)
@@ -208,6 +244,10 @@ async function main() {
     assert.equal(Classification.classify({ prompt: 'Finalize the feature.', conversationId: 'c1', workspace: '/w', openFeatures: [] }).kind, 'feature', 'finalization without an open feature never completes anything')
     const strat = Classification.classify({ prompt: 'Refactor the parser, the lexer and the printer modules for speed.', conversationId: null, workspace: '/w', openFeatures: [] })
     assert.ok(['standalone', 'feature'].includes(strat.kind) && !('strategy' in strat), 'classification carries no strategy (an independent dimension)')
+    const of = (open) => [{ featureId: 'ft_x', conversationId: 'k', workspace: '/w', open }]
+    const cl = (prompt, openFeatures = [], explicit) => Classification.classify({ prompt, conversationId: 'k', workspace: '/w', openFeatures, explicit })
+    assert.equal(cl('Next: create a.js.', of(true)).kind, 'subsequent'); assert.notEqual(cl('Next: create a.js.', of(false)).kind, 'subsequent', 'a closed feature is never joined')
+    assert.equal(cl('/standalone Do this:\n- create a.js\n- create b.js').kind, 'feature', '/standalone never turns a plan into a standalone task'); assert.equal(cl('- create a.js\n- create b.js', [], 'standalone').kind, 'feature')
     pass('classification rules: positive evidence to join; conversation, workspace and "unrelated" boundaries; directives; uncertain → conservative feature; finalization needs an open feature; no strategy field')
   }
   console.log('NexusNovaWorkUnits: ' + passed + ' groups passed.')
