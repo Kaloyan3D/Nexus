@@ -91,15 +91,16 @@ async function main() {
   {
     const F = require('./lib/NovaUiFixtures.cjs'); const Act = require('../config/nexus/session-activity.cjs'); const R = require('../config/nexus/execution-records.cjs')
     const { localOwnerPrincipal } = require('../config/nexus/task-api.cjs'); const OWNER = localOwnerPrincipal('gui'); const Pf = A.P
-    const run = async (hooks, key, prompt, budget) => {
+    const run = async (hooks, key, prompt, budget, files) => {
       const c = await F.boot(scratch, { hooks, noFeature: true })
+      if (files) c.mode.simple = (r) => (/NEXUS REPAIR TASK/.test(r.text) ? [{ tools: [{ write: ['add.js', c.mode.fix] }] }] : [{ tools: files.map((w) => ({ write: w })) }])
       const s = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: key, workspace: c.workspace, prompt, ...(budget ? { budget } : {}) }); assert.equal(s.ok, true, JSON.stringify(s.error))
       await c.lifecycle.idle()
       const st = (await c.api.novaLifecycleStatus(OWNER, { featureId: s.data.featureId })).data; const tl = (await c.api.novaTimeline(OWNER, { featureId: s.data.featureId })).data
       return { c, s: s.data, st, tl }
     }
     // Complex: routed naturally by the (fixture) classification, one worker session, plan recorded, accepted by the Controller after Sentry verification
-    const cx = await run({ files: A.AMBIGUOUS_FILES, classify: () => ({ text: A.COMPLEX_CLASSIFICATION() }) }, 'rs-cx', A.AMBIGUOUS_PROMPT)
+    const cx = await run({ files: A.AMBIGUOUS_FILES, classify: () => ({ text: A.COMPLEX_CLASSIFICATION() }) }, 'rs-cx', A.AMBIGUOUS_PROMPT, undefined, [['add.js', 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref\n'], ['mul.js', 'exports.mul = (a, b) => a * b\n'], ['index.js', 'module.exports = { ...require(\'./add\'), ...require(\'./mul\') }\n']])   // the plan needs every file the request names
     assert.equal(cx.st.phase, 'accepted'); assert.equal(cx.tl.summary.strategy.strategy, 'complex'); assert.ok(!cx.tl.summary.strategy.forced); assert.equal(cx.tl.summary.decision.authority.kind, 'controller')
     assert.ok(cx.tl.events.some((e) => e.kind === 'orchestration-plan'), 'the recorded Complex plan is on the timeline (only what the driver recorded)'); assert.ok(cx.tl.events.some((e) => e.kind === 'qa-result' && e.detail.accepted))
     const cxLinks = Act.linksFromJournals(Object.fromEntries(R.listTaskIds(cx.c.dataRoot).map((t) => [t, R.readJournal(cx.c.dataRoot, t)]))); assert.ok(cxLinks.some((l) => l.executorKind === 'nova-complex' && l.verified && l.worker.id === 'complex-worker'), 'the Complex worker session has a verified durable identity')

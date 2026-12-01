@@ -99,4 +99,8 @@ function classify(input) {
 /** The task text without a leading Controller directive (the worker never sees `/feature`, `/standalone`, …). */
 function taskTextOf(prompt) { const m = DIRECTIVE.exec(String(prompt)); const rest = m ? String(prompt).slice(m[0].length) : String(prompt); return rest.trim() ? rest : String(prompt) }
 
-module.exports = { VERSION, LIMITS, classify, planOf, taskTextOf }
+/** One sentence: does it only close the feature / does it ask for work? (used by the feature plan, so both modules read the user's words the same way) */
+const isFinalization = (s) => FINALIZE.test(s) && !IMPERATIVE.test(String(s).replace(FINALIZE, ' '))
+const asksForWork = (s) => IMPERATIVE.test(s)
+
+module.exports = { VERSION, LIMITS, classify, planOf, taskTextOf, isFinalization, asksForWork }

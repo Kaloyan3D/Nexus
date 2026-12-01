@@ -312,5 +312,5 @@ function deriveFan(curGraph, prevGraph) {
 
 module.exports = {
   matchImportExclusion, excludedFromImport, treeOf, importedTree, expectedContentHash, modeDigestOf, treeDigestOf, diffTrees, buildGraph, importersOf, transitiveImporters,
-  deriveScope, validateScopePaths, pathProblem, resolveLink, DEFAULTS, GRAPH_LIMITS, IMPORT_EXCLUDED_DIRS, GENERATED_DIRS,
+  deriveScope, validateScopePaths, isBuildConfig: (p) => BUILD_CONFIG.test(p), pathProblem, resolveLink, DEFAULTS, GRAPH_LIMITS, IMPORT_EXCLUDED_DIRS, GENERATED_DIRS,
 }

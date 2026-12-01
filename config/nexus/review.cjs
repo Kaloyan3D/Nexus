@@ -37,6 +37,7 @@ const crypto = require('node:crypto')
 const C = require('./contracts.cjs')
 const snapshots = require('./snapshot.cjs')
 const { createModelCallAdapter } = require('./model-call-adapter.cjs')
+const FeaturePlan = require('./nova-feature-plan.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const MAX_INPUT_CHARS = 16000
@@ -103,7 +104,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   const fs = require('node:fs')
   const path = require('node:path')
   const read = (snap, e) => fs.readFileSync(path.join(snap.dir, 'blobs', e.blob), 'utf8')
-  const parts = []; let used = 0; let truncated = false
+  const parts = []; let used = 0; let truncated = false; let changesTruncated = false
   const push = (text) => { parts.push(text); used += text.length + 1 }
   if (!context) {
     push([
@@ -147,6 +148,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   if (c.scope) push('=== INTENDED SCOPE OF THIS CANDIDATE ===\n' + String(c.scope))
   if (c.conversation) push('=== APPLICABLE CONVERSATION CONTEXT ===\n' + String(c.conversation))
   if (Array.isArray(c.checks) && c.checks.length) push('=== VERIFICATION EVIDENCE (deterministic checks the Controller ran on this exact candidate) ===\n' + c.checks.map((k) => '- ' + k.checkId + ': ' + k.outcome + (k.exitCode !== undefined && k.exitCode !== null ? ' (exit ' + k.exitCode + ')' : '') + (k.reason ? ' — ' + k.reason : '')).join('\n'))
+  if (c.plan) push(FeaturePlan.renderSpec(c.plan))
   const cand = entriesOf(snapshot); const base = c.baseline ? entriesOf(c.baseline) : null
   const live = (m, p) => m.has(p) && !m.get(p).deleted
   const changed = []
@@ -155,7 +157,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
     for (const [p] of base) if (live(base, p) && !cand.has(p)) changed.push({ p, status: 'deleted' })
     push('=== CHANGES (against the workspace before this task) ===\n' + (changed.length ? changed.map((x) => x.status + ' ' + x.p).join('\n') : '(no file changed)'))
     for (const x of changed) {
-      if (used > maxChars - 400) { truncated = true; break }
+      if (used > maxChars - 400) { truncated = true; changesTruncated = true; break }
       if (x.status === 'deleted') { push('--- deleted: ' + x.p); continue }
       const e = cand.get(x.p); if (e.mode === '120000') { push('--- symlink: ' + x.p + ' -> ' + e.target); continue }
       const now = read(snapshot, e); if (!TEXT_OK(now)) { push('--- binary (not shown): ' + x.p); continue }
@@ -164,7 +166,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
       const body = x.status === 'added' ? now : (diff || now)
       const label = x.status === 'added' ? '--- added: ' : diff ? '--- diff: ' : '--- modified (full new content): '
       const room = maxChars - used - 200; const shown = body.length > room ? body.slice(0, Math.max(0, room)) : body
-      if (shown.length < body.length) truncated = true
+      if (shown.length < body.length) { truncated = true; changesTruncated = true }
       push(label + x.p + '\n' + shown)
     }
   } else push('=== CHANGES ===\n(the workspace before this task is not available: every file is shown as it is now)')
@@ -185,7 +187,7 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   }
   if (omitted.length) { truncated = true; push('--- not shown (budget): ' + omitted.slice(0, 200).join(', ')) }
   if (truncated) parts.push('--- NOTE: the input was truncated to fit the review budget; say so in your summary if it limits your review.')
-  return { text: parts.join('\n'), truncated, chars: used, changed: changed.length }
+  return { text: parts.join('\n'), truncated, changesTruncated, chars: used, changed: changed.length }
 }
 
 const CLASSES = ['regression', 'requirement', 'pre-existing', 'out-of-scope']
@@ -221,7 +223,7 @@ function parseReview(text, binding) {
   }
   if (doc.verdict !== 'pass' && doc.verdict !== 'fail') return invalid('verdict-missing-or-unknown')
   const findings = Array.isArray(doc.findings) ? doc.findings.slice(0, MAX_FINDINGS).map((f) => ({ ...(f && CLASSES.includes(f.class) ? { class: f.class } : f && f.class !== undefined ? { class: 'unclassified' } : {}), severity: ['high', 'medium', 'low'].includes(f && f.severity) ? f.severity : 'low', path: String((f && f.path) || '').slice(0, 200), message: String((f && f.message) || '').slice(0, 300) })) : []
-  return { ok: true, verdict: doc.verdict, summary: String(doc.summary || '').slice(0, 300), findings }
+  return { ok: true, verdict: doc.verdict, summary: String(doc.summary || '').slice(0, 300), findings, items: doc.items }
 }
 
 /**
@@ -236,6 +238,16 @@ function createReviewer(options) {
   const { verifier, admission, store, snapshotsDir, transport } = options
   const adapter = createModelCallAdapter({ admission, transport })
   const I = verifier.internals
+
+  /** Validate the reviewer's per-item statements against the captured candidate (never the live workspace) and the workspace before the feature. */
+  function assessPlan(spec, items, snapshot, context, truncated) {
+    const fs = require('node:fs'); const path = require('node:path')
+    const filesOf = (snap) => new Map(snap.manifest.entries.filter((e) => !e.deleted && e.mode !== '120000').map((e) => [e.path, { blob: e.blob, mode: e.mode }]))
+    const files = filesOf(snapshot); let base = null
+    if (context.planBaseDigest) { try { base = filesOf(snapshots.openSnapshot(snapshotsDir, context.planBaseDigest)) } catch { base = null } }
+    const read = (p) => { const t = fs.readFileSync(path.join(snapshot.dir, 'blobs', files.get(p).blob), 'utf8'); return TEXT_OK(t) ? t : null }
+    return FeaturePlan.validateAssessment(spec, items, { files, base, read, checks: context.checks, truncated })
+  }
 
   /**
    * Run the review check of a plan. `reviewer` = { agentId, role, budgetId, provider, model, principalId }.
@@ -292,6 +304,14 @@ function createReviewer(options) {
             body = parsed.ok
               ? { outcome: parsed.verdict === 'pass' ? 'pass' : 'fail', reason: parsed.verdict === 'fail' ? 'reviewer-findings' : null, independent: true, reviewer: identity, summary: parsed.summary, findings: parsed.findings, inputTruncated: built.truncated, usageDisposition: run.settled && run.settled.disposition, diagnostics: run.diagnostics }
               : { outcome: 'invalid', reason: run.finish && run.finish.truncated && parsed.reason === 'no-json-object' ? 'review-reply-truncated' : 'review-reply-' + parsed.reason, ...(parsed.echo ? { echo: parsed.echo } : {}), independent: false, reviewer: identity, diagnostics: run.diagnostics, replyChars: String(run.text || '').length }
+            // the plan assessment (batched into this same review): the model's statements, validated by the Controller against the candidate's own bytes. It never turns a
+            // rejection into a pass; a reviewer that passes the candidate and calls a requirement of it unmet has rejected it.
+            if (parsed.ok && context && context.plan) {
+              const assessment = assessPlan(context.plan, parsed.items, snapshot, context, Boolean(built.changesTruncated || (run.finish && run.finish.truncated)))
+              body.planAssessment = assessment
+              const against = assessment.usable ? FeaturePlan.contradictions(context.plan, assessment) : []
+              if (against.length && body.outcome === 'pass') { body.outcome = 'fail'; body.reason = 'plan-item-unmet'; body.modelVerdict = 'pass'; body.findings = [...against.map((id) => ({ class: 'requirement', severity: 'high', path: '', message: ('plan item ' + id + ' is not met: ' + context.plan.items.find((i) => i.id === id).text).slice(0, 300) })), ...body.findings].slice(0, MAX_FINDINGS) }
+            }
             if (parsed.ok && settledIncomplete && run.settled.issues && run.settled.issues.includes('model-identity-mismatch')) body = { outcome: 'invalid', reason: 'review-answered-by-unauthorized-model', independent: false, reviewer: identity }
           } else if (run.code === 'outcome-uncertain') body = { outcome: 'interrupted', reason: 'review-outcome-uncertain', reviewer: identity, detail: run.detail }
           else if (run.stage === 'begin') body = { outcome: 'unavailable', reason: 'permit:' + run.code, reviewer: identity }

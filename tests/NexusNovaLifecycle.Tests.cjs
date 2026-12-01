@@ -91,10 +91,11 @@ async function main() {
 
   // ── J/K/L. blocking findings stop automatic acceptance; the operator gate resolves exactly what it authorizes ─────────────────────────────────────────────────
   {
-    const c = await F.boot(scratch, { gateTtlMs: 600000 }); c.mode.first = SPECULATIVE
+    const c = await F.boot(scratch, { gateTtlMs: 600000 }); c.mode.first = SPECULATIVE + '\n'.repeat(80) + '// BUG:medium:speculative:style-nit-two\n'
     const s = await start(c, 'gate-1'); await c.lifecycle.idle()
     const st = await status(c, s.featureId)
-    assert.equal(st.phase, 'waiting-operator'); assert.equal(st.decision, null, 'blocking findings stop automatic acceptance (J)'); assert.equal(st.feature.state, 'final-qa-passed')
+    assert.equal(st.phase, 'waiting-operator'); assert.equal(st.decision, null, 'blocking findings stop automatic acceptance (J)')
+    assert.equal(st.feature.state, 'tasks-in-progress', 'an undecided blocking defect stops the feature BEFORE its final verification'); assert.equal(st.completion.code, 'FEATURE_DEFECTS_OPEN'); assert.equal(st.completion.counts.verified, st.completion.counts.required)
     const g = await gate(c, s.featureId)
     assert.equal(g.pending, true); assert.equal(g.kind, 'findings'); assert.equal(g.findingKeys.length, 2); assert.deepEqual(g.allowed.finding, ['acknowledge', 'keep-open']); assert.equal(g.minReason, 60)
     // complete finding with evidence, exact source location and the affected revision
@@ -133,8 +134,11 @@ async function main() {
     const g2 = await gate(c, s.featureId); assert.deepEqual(g2.findingKeys, [k2]); assert.notEqual(g2.gateId, g.gateId)
     const fin = must(await c.api.novaDecide(OWNER, { featureId: s.featureId, gateId: g2.gateId, idempotencyKey: 'dec-3', decisions: [{ findingKey: k2, decision: 'acknowledge', verdict: 'reproduced-outside-contract', reason: REASON }] }))
     assert.equal(fin.appliedAll, true); await c.lifecycle.idle()
+    // the final verification of the final revision reports them again: its own evidence, its own decision (nothing is carried over silently)
+    const mid = await status(c, s.featureId); assert.equal(mid.phase, 'waiting-operator'); assert.equal(mid.feature.state, 'final-qa-passed'); const g3 = await gate(c, s.featureId); assert.equal(g3.findingKeys.length, 2); assert.ok(!g3.findingKeys.includes(k1) && !g3.findingKeys.includes(k2))
+    must(await c.api.novaDecide(OWNER, { featureId: s.featureId, gateId: g3.gateId, idempotencyKey: 'dec-4', decisions: g3.findingKeys.map((findingKey) => ({ findingKey, decision: 'acknowledge', verdict: 'reproduced-outside-contract', reason: REASON })) })); await c.lifecycle.idle()
     const done = await status(c, s.featureId); assert.equal(done.phase, 'accepted'); assert.equal(done.decision.authority.kind, 'controller', 'acceptance is the Controller\'s, not the operator\'s')
-    const tl = await timeline(c, s.featureId); assert.equal(tl.summary.cleanAcceptance, false); assert.equal(tl.summary.operatorAcknowledgements.length, 2); assert.equal(tl.events.filter((e) => e.kind === 'operator-decision').length, 2)
+    const tl = await timeline(c, s.featureId); assert.equal(tl.summary.cleanAcceptance, false); assert.equal(tl.summary.operatorAcknowledgements.length, 4); assert.equal(tl.events.filter((e) => e.kind === 'operator-decision').length, 3)
     assert.ok(tl.events.filter((e) => e.kind === 'operator-decision').every((e) => e.detail.actor.operatorId === 'op_local_owner' && e.detail.gateId.startsWith('gate_') && e.detail.receiptId.startsWith('rcpt_')))
     const none = await gate(c, s.featureId); assert.equal(none.pending, false)
     await c.core.dispose()
@@ -150,7 +154,7 @@ async function main() {
     skew = 60000
     const r = await c.api.novaDecide(OWNER, { featureId: s.featureId, gateId: g.gateId, idempotencyKey: 'late-1', decisions: [{ findingKey: g.findingKeys[0], decision: 'keep-open' }] })
     assert.equal(r.ok, false); assert.equal(r.error.code, 'GATE_EXPIRED'); assert.equal((await gate(c, s.featureId)).expired, true)
-    assert.equal(c.shadow.view(s.featureId).blockingFindings.length, 2)
+    assert.equal(c.shadow.view(s.featureId).blockingFindings.length, 1)
     await c.core.dispose()
     pass('an expired gate refuses every decision and changes nothing; the gate itself reports expired')
   }
@@ -242,7 +246,7 @@ async function main() {
   {
     const c = await F.boot(scratch); c.mode.first = SPECULATIVE
     const s = await start(c, 'fnd-1'); await c.lifecycle.idle()
-    const all = must(await c.api.novaFindings(OWNER, { featureId: s.featureId })); assert.equal(all.findings.length, 2); assert.ok(all.findings.every((f) => !f.source), 'the list carries no source text')
+    const all = must(await c.api.novaFindings(OWNER, { featureId: s.featureId })); assert.equal(all.findings.length, 1); assert.ok(all.findings.every((f) => !f.source), 'the list carries no source text')
     const one = must(await c.api.novaFindings(OWNER, { featureId: s.featureId, findingKey: all.findings[0].key })); assert.equal(one.findings[0].source[0].path, 'add.js'); assert.ok(one.findings[0].source[0].lines.length <= 9)
     assert.equal((await c.api.novaFindings(OWNER, { featureId: s.featureId, findingKey: 'run_X:find_Y' })).error.code, 'NOT_FOUND')
     assert.equal((await c.api.novaFindings(OWNER, { featureId: 'ft_' + 'a'.repeat(12) })).error.code, 'NOT_FOUND')

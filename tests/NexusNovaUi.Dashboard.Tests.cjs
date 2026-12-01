@@ -143,7 +143,7 @@ async function main() {
 
   // ── 9. the operator gate and the four finding groups, drawn from the REAL gate of a real lifecycle ──────────────────────────────────────────────────
   {
-    const c = await F.boot(scratch); c.mode.first = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n'
+    const c = await F.boot(scratch); c.mode.first = 'exports.add = (a, b) => a + b // BUG:medium:speculative:style-nit\n' + '\n'.repeat(80) + '// BUG:medium:speculative:style-nit-two\n'   // the gate opens before the final QA: both findings are the first scan's
     const st = must(await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'ui-gate', workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' })); await c.lifecycle.idle()
     const g = must(await c.api.novaGate(OWNER, { featureId: st.featureId })); const gh = ND.renderGate(g)
     assert.match(gh, /Operator decision required/); assert.match(gh, new RegExp(g.gateId)); assert.match(gh, /does <strong>not<\/strong> accept the feature/)
@@ -181,6 +181,7 @@ async function main() {
     const g = await post('novaGate', { featureId: a.json.data.featureId }); assert.equal(g.json.data.pending, true)
     const bad = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g.json.data.gateId, idempotencyKey: 'http-d', actor: { operatorId: 'op_x' }, decisions: [] }); assert.equal(bad.json.error.code, 'USAGE')
     const d = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g.json.data.gateId, idempotencyKey: 'http-d', decisions: g.json.data.findingKeys.map((k) => ({ findingKey: k, decision: 'acknowledge', verdict: 'reproduced-outside-contract', reason: 'I reviewed the reported behavior against the project and accept it for this synthetic project.' })) }); assert.equal(d.json.ok, true); assert.equal(d.json.data.actor.operatorId, 'op_local_owner', 'derived from the admitted GUI principal')
+    await c.lifecycle.idle(); const g2 = await post('novaGate', { featureId: a.json.data.featureId }); assert.equal(g2.json.data.pending, true, 'the final verification reports it again: its own decision'); const d2 = await post('novaDecide', { featureId: a.json.data.featureId, gateId: g2.json.data.gateId, idempotencyKey: 'http-d2', decisions: g2.json.data.findingKeys.map((k) => ({ findingKey: k, decision: 'acknowledge', verdict: 'reproduced-outside-contract', reason: 'I reviewed the reported behavior against the project and accept it for this synthetic project.' })) }); assert.equal(d2.json.ok, true)
     await c.lifecycle.idle(); const t = await post('novaTimeline', { featureId: a.json.data.featureId }); assert.equal(t.json.data.summary.outcome, 'accepted'); assert.equal(t.json.data.summary.cleanAcceptance, false)
     assert.equal(c.core.nova.parts().store.list({ kind: 'internal' }).filter((x) => /first/.test('')).length, 0)
     server.close(); await c.core.dispose()

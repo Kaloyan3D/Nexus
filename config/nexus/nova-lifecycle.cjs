@@ -27,6 +27,8 @@ const { createFoundationNovaFacade, createSnapshotCandidateSource } = require('.
 const { FEATURE_ID, OPEN_FINDING } = require('./sentry-ledger.cjs')
 const Classification = require('./nova-work-classification.cjs')
 const N03Repair = require('./n03-repair.cjs')
+const Plan = require('./nova-feature-plan.cjs')
+const Scope = require('./sentry-scope.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const SCHEMA = 'nexus.nova-lifecycle/1'
@@ -56,7 +58,8 @@ function createLifecycleManager(options) {
   const principal = taskApiModule.localOwnerPrincipal('lifecycle')
   const api = () => core.tasks
   const candidates = createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir })
-  const flights = new Map(); const again = new Set(); const repairs = new Map(); const timers = new Map()
+  const flights = new Map(); const again = new Set(); const repairs = new Map()
+  // an idle feature becomes DORMANT (a reported fact): it stays open and joinable, and time alone never completes it
   const featureIdleTtlMs = Number.isInteger(options.featureIdleTtlMs) && options.featureIdleTtlMs > 0 ? options.featureIdleTtlMs : 24 * 3600 * 1000
   let closed = false
 
@@ -144,7 +147,7 @@ function createLifecycleManager(options) {
     const r = shadow.createRepair(facade, options.repairConfig, options.repairOptions); repairs.set(fid, r); return r
   }
   // progress = a change of the authoritative STATUS (state, reasons, counts) or of a task's state; appending diagnostic records to the ledger is not progress
-  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened, Boolean(v.owner), Boolean(v.finalDone), Object.values(v.retests || {}).filter((t) => t.conclusion).length] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null })]) }
+  const signature = (fid) => { const v = ledger.view(fid); return JSON.stringify([v.exists ? statusOf(fid) : null, v.exists ? [Boolean(v.completed), v.reopened, Boolean(v.owner), Boolean(v.finalDone), Object.values(v.retests || {}).filter((t) => t.conclusion).length] : null, v.tasks.map((t) => { const x = taskOf(t.taskId); return x ? [x.state, x.revision] : null }), assessmentsOf(fid).map((a) => [a.n, a.taskId, a.done && a.done.outcome])]) }   // a finished plan assessment is progress
 
   /** The settings the lifecycle took at its start, pinned to a task before it is routed (idempotent; repeated after a restart). */
   const pinSettings = (taskId, rec) => (rec.settings && typeof core.nova.pinSettings === 'function' ? core.nova.pinSettings(taskId, rec.settings) : { ok: true })
@@ -232,25 +235,143 @@ function createLifecycleManager(options) {
     return { progress: true }
   }
 
+  // ── the feature plan and the completion gate (nova-feature-plan.cjs) ───────────────────────────────────────────────────────────────────────────────
+  const ASSESSMENT_PROMPT = 'NEXUS FEATURE PLAN ASSESSMENT of feature '
+  const MAX_ASSESSMENTS = 8
+  const isFeature = (rec) => Boolean(rec) && rec.kind !== 'standalone'
+  const scopeOf = (rec) => (rec.classification && rec.classification.certainty === 'uncertain' ? 'unresolved' : rec.plan && rec.plan.openEnded ? 'open' : 'closed')
+  const submissionPrompt = (sub, rec) => { const r = sub.submissionId ? readSubmission(sub.submissionId) : null; return r ? r.prompt : sub.submissionId ? null : rec.prompt }
+  const submissionKey = (sub) => sub.submissionId || 'first'
   /**
-   * R2: is the feature's AUTHORITATIVE plan complete? The plan is the Controller's record of the request that created the feature:
-   *   - a plan delivered within its submission (not open-ended): complete once every task of the feature is accepted (autonomous completion);
-   *   - an open-ended feature ("over several requests"): complete only on an explicit finalization request, or after it stayed idle for the TTL
-   *     (never kept open indefinitely). Every case still needs every task accepted and complete (the ledger enforces it again at completion).
+   * The authoritative plan of a feature. Every submission that asks for work has exactly one plan record in the hash-chained log; a record a crash prevented is rebuilt
+   * from the submission's durable words (the same record: the extraction is deterministic); only the stepper and a submission write it, a read never does. A log, a submission or a record that cannot be read makes the plan unusable.
    */
-  function completionDue(fid, rec) {
-    const subs = submissionsOf(fid)
-    if (subs.some((s) => s.finalize || s.finalizeOnly)) return { due: true, reason: 'finalization-requested' }
-    const openEnded = Boolean(rec.plan && rec.plan.openEnded)
-    if (!openEnded) return { due: true, reason: 'plan-delivered' }
-    const idle = Date.parse(now()) - Date.parse(lastActivityOf(fid))
-    if (idle >= featureIdleTtlMs) return { due: true, reason: 'idle-expiry' }
-    return { due: false, why: 'the feature is open: its plan spans several requests; it completes on an explicit finalization request or after ' + Math.round(featureIdleTtlMs / 3600000) + ' h without new work' }
+  function ensurePlan(fid, rec, write = false) {
+    const l = readLog(fid); if (!l.ok) return { ...Plan.empty(), ok: false, problem: 'lifecycle-log-' + l.health }
+    let plan = Plan.fold(l.records); if (!plan.ok) return plan
+    for (const sub of submissionsOf(fid)) {
+      if (sub.finalizeOnly || plan.submissions.includes(submissionKey(sub))) continue
+      const prompt = submissionPrompt(sub, rec); if (prompt === null) return { ...plan, ok: false, problem: 'submission-unreadable' }
+      const next = Plan.nextVersion(plan, { submissionId: submissionKey(sub), prompt, scope: scopeOf(rec) }); if (!next.ok) return { ...plan, ok: false, problem: next.code }
+      if (write) { const w = appendLog(fid, 'plan_version', next.record); if (!w.ok) return { ...plan, ok: false, problem: w.code } }
+      plan = Plan.next(plan, next.record); if (!plan.ok) return plan
+    }
+    return plan
   }
-  function scheduleExpiry(fid) {
-    if (options.timers === false || timers.has(fid) || closed) return
-    const left = Math.max(1000, featureIdleTtlMs - (Date.parse(now()) - Date.parse(lastActivityOf(fid))))
-    const h = setTimeout(() => { timers.delete(fid); void kick(fid) }, Math.min(left, 2 ** 31 - 1)); if (h.unref) h.unref(); timers.set(fid, h)
+  const finalizations = (fid) => submissionsOf(fid).filter((x) => x.finalize || x.finalizeOnly)
+  /** The scope is closed by the request itself, or by the user's explicit finalization (which closes the scope; it verifies nothing). */
+  const effectiveScope = (fid, plan) => (finalizations(fid).length ? 'closed' : plan.scope)
+  const snapshotOf = (digest) => { try { const m = verifier.inspectCandidate({ candidateId: 'snapshot_' + digest.slice(0, 24), snapshotDigest: digest }); return { snapshotDigest: digest, files: m.tree.files, graph: m.graph } } catch { return null } }
+  const baseOf = (fid) => { const first = submissionsOf(fid).find((x) => x.taskId); const b = first && shadow.baselineOf(first.taskId); return b ? b.snapshotDigest : null }
+  const assessmentsOf = (fid) => { const l = readLog(fid); const by = new Map(); if (l.ok) for (const r of l.records) { if (r.type === 'plan_assessment_planned') by.set(r.n, { n: r.n, snapshotDigest: r.snapshotDigest, planDigest: r.planDigest, verified: r.verified, afterAccepted: r.afterAccepted, finalizations: r.finalizations, taskId: null, done: null }); const a = by.get(r.n); if (a && r.type === 'plan_assessment_task') a.taskId = r.taskId; if (a && r.type === 'plan_assessment_done') a.done = { outcome: r.outcome, reason: r.reason } } return [...by.values()] }
+  /** One N03 verification of a task as the plan sees it: only trusted Controller records, never anything the worker said. */
+  function verificationOf(taskId, candidate) {
+    const t = taskOf(taskId); if (!t || t.health !== 'ok') return null
+    const a = t.attempts.find((x) => x.candidate && x.candidate.identity.snapshotDigest === candidate.snapshotDigest && (!candidate.candidateId || x.candidate.candidateId === candidate.candidateId)); if (!a) return null
+    const p = t.verifications.filter((x) => x.candidateId === a.candidate.candidateId && x.verdict).pop(); if (!p) return null
+    const results = t.evidence.filter((e) => e.trusted && e.kind === 'check-result' && e.payload && e.payload.planId === p.planId && e.payload.snapshotDigest === candidate.snapshotDigest).map((e) => e.payload)
+    const review = results.find((r) => r.kind === 'review') || null
+    return { candidate: { candidateId: a.candidate.candidateId, snapshotDigest: candidate.snapshotDigest }, planId: p.planId, passed: p.verdict.outcome === 'passed', independent: Boolean(review && review.independent === true && review.outcome === 'pass'), checks: results.filter((r) => r.kind !== 'review').map((r) => ({ checkId: r.checkId, outcome: r.outcome })), assessment: review && review.planAssessment || null }
+  }
+  /** Every verification of the feature's ACCEPTED candidates, in order (an abandoned or rejected candidate contributes nothing), and the batched assessments of them. */
+  function sourcesOf(fid) {
+    const v = ledger.view(fid); const bySub = new Map(submissionsOf(fid).filter((x) => x.taskId).map((x) => [x.taskId, submissionKey(x)])); const out = []
+    v.accepted.forEach((a, i) => { if (v.abandoned[a.taskId]) return; const n = verificationOf(a.taskId, a.candidate); if (n) out.push({ ...n, order: i, role: bySub.has(a.taskId) ? 'work' : 'repair', taskId: a.taskId, submissionId: bySub.get(a.taskId) || null, accepted: true }) })
+    for (const a of assessmentsOf(fid)) { if (!a.taskId || !a.done || a.done.outcome !== 'passed') continue; if (!v.accepted.some((x) => x.candidate.snapshotDigest === a.snapshotDigest)) continue; const n = verificationOf(a.taskId, { snapshotDigest: a.snapshotDigest }); if (n) out.push({ ...n, order: a.afterAccepted - 0.5 + a.n / 1000, role: 'assessment', taskId: a.taskId, submissionId: null, accepted: true }) }
+    return out.sort((x, y) => x.order - y.order)
+  }
+  const evaluatePlan = (fid, plan, head, extra) => Plan.evaluate({ plan, sources: sourcesOf(fid), head, snapshot: snapshotOf, base: baseOf(fid), buildConfig: Scope.isBuildConfig, ...extra })
+  /** Open blocking defects. A finding whose evidence is STALE (a later revision may have fixed it) is not a known defect: the existing P2 revalidation asks Sentry about it. */
+  function openDefects(fid, rec) {
+    const v = ledger.view(fid); const keys = v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)); if (!keys.length) return []
+    const rp = repairFor(fid, rec).revalidationPlan({ featureId: fid }); const stale = new Set(rp.ok && rp.wanted ? rp.stale.map((x) => x.findingKey) : [])
+    return keys.filter((k) => !stale.has(k))
+  }
+  /**
+   * THE feature completion gate. Eligible only when the plan is readable and its scope settled, EVERY required item is verified on the head candidate, every task is accepted
+   * and complete and no known defect is open. Used by the stepper, by a finalization request (which asks this same question) and, through the verifier, by every completion and
+   * acceptance, so no caller can go around it. Null = not a feature with a plan (a standalone unit, or one no lifecycle owns).
+   */
+  function completionGate(fid, stage = 'complete') {
+    const rec = readIntake(fid); if (!isFeature(rec)) return null
+    const refuse = (code, message, extra = {}) => ({ ok: false, code, message, details: { stage, ...extra } })
+    const plan = ensurePlan(fid, rec); if (!plan.ok) return refuse('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + plan.problem)
+    const v = ledger.view(fid); if (!v.exists || v.health !== 'ok') return refuse('FEATURE_LEDGER_UNHEALTHY', 'the feature ledger is not readable')
+    const head = stage === 'accept' ? v.completed && v.completed.headCandidate : v.baseline && v.baseline.candidate
+    const scope = effectiveScope(fid, plan); const ev = evaluatePlan(fid, plan, head || null); const extra = { scope, evaluation: ev }
+    const live = v.tasks.filter((t) => !v.abandoned[t.taskId])
+    if (!live.length || !live.every((t) => t.accepted && ['ready_to_complete', 'complete'].includes((taskOf(t.taskId) || {}).state))) return refuse('FEATURE_TASKS_OPEN', 'a task of the feature is neither accepted nor complete', extra)
+    if (!ev.allVerified) { const open = ev.items.filter((i) => i.required && i.state !== 'verified'); return refuse('FEATURE_PLAN_INCOMPLETE', open.length + ' of ' + ev.counts.required + ' required item(s) are not verified: ' + open.slice(0, 4).map((i) => i.id + ' ' + i.state + (i.reasons[0] ? ' (' + clip(i.reasons[0], 60) + ')' : '')).join(', '), extra) }
+    if (scope === 'unresolved') return refuse('FEATURE_PLAN_UNRESOLVED', 'the request did not make clear whether it is the whole feature: continue it, or finalize it to confirm that nothing else is wanted', extra)
+    if (scope === 'open') return refuse('FEATURE_SCOPE_OPEN', 'every requirement so far is verified; the feature was announced as spanning several requests and completes when it is finalized', extra)
+    const defects = openDefects(fid, rec); if (defects.length) return refuse('FEATURE_DEFECTS_OPEN', defects.length + ' finding(s) are neither resolved by a retest nor acknowledged', { ...extra, defects })
+    return { ok: true, data: { planVersion: ev.planVersion, planDigest: ev.planDigest, evaluationDigest: ev.digest, candidate: { candidateId: head.candidateId, snapshotDigest: head.snapshotDigest }, verified: ev.counts.verified, required: ev.counts.required }, details: extra }
+  }
+  /** What the review of a feature's candidate is asked to assess: every requirement without current evidence, the task's own first (batched, bounded). */
+  function reviewPlanOf({ taskId, candidate, checks: results }) {
+    const t = taskOf(taskId); const m = t && new RegExp('^' + ASSESSMENT_PROMPT + '(ft_[0-9a-f]{12,40})$').exec(String(t.request && t.request.prompt || ''))
+    const assessing = m && assessmentsOf(m[1]).some((a) => a.taskId === taskId) ? m[1] : null
+    const fid = assessing || shadow.featureOf(taskId); const rec = fid && readIntake(fid); if (!isFeature(rec) || !candidate) return null
+    const plan = ensurePlan(fid, rec); if (!plan.ok) throw new Error('the feature plan cannot be used: ' + plan.problem)
+    const head = { candidateId: candidate.candidateId, snapshotDigest: candidate.identity.snapshotDigest }; const v = ledger.view(fid)
+    const ev = evaluatePlan(fid, plan, head, { headChecks: (results || []).map((c) => ({ checkId: c.checkId, outcome: c.outcome })) })
+    const before = v.baseline ? evaluatePlan(fid, plan, v.baseline.candidate) : null
+    const own = new Set(submissionsOf(fid).filter((x) => x.taskId === taskId).map(submissionKey))
+    const mine = (i) => own.has(i.submissionId); const was = (id) => Boolean(before && before.items.some((i) => i.id === id && i.state === 'verified'))
+    const ask = ev.items.filter((i) => i.required && i.state !== 'verified').sort((a, b) => Number(mine(b)) - Number(mine(a)))
+    if (!ask.length) return null
+    // this candidate has to satisfy its own request, and must not lose what was verified before it; an item a later request will deliver is only observed
+    const mustHold = new Set(assessing ? [] : ask.filter((i) => i.kind !== 'residual' && (mine(i) || was(i.id))).map((i) => i.id))   // background can keep a feature incomplete; it never rejects a candidate
+    const spec = Plan.assessmentSpec(plan, ask, mustHold)
+    return { spec, baseDigest: baseOf(fid), ...(assessing ? { request: submissionsOf(fid).filter((x) => !x.finalizeOnly).map((x) => submissionPrompt(x, rec)).filter(Boolean).join('\n\n'), scope: 'This is the accepted candidate of a whole feature; this task changed nothing. Judge the complete change (the diff is against the workspace before the feature) and assess the plan items.' } : {}) }
+  }
+  core.nova.attachFeaturePlan(reviewPlanOf)
+  shadow.attachCompletionGate(completionGate)
+
+  /**
+   * May one batched review close the gap? Only evidence can be missing (nothing undelivered, no failed check) and the question must be new: a candidate or plan not assessed yet, or the last
+   * assessment made progress (more items than one review holds), or the user asked again by finalizing. Bounded per feature. Otherwise the feature stays explicitly incomplete.
+   */
+  function assessmentDue(fid, gate) {
+    if (!gate || gate.ok || gate.code !== 'FEATURE_PLAN_INCOMPLETE' || gate.details.scope !== 'closed') return false
+    const ev = gate.details.evaluation; const open = ev.items.filter((i) => i.required && i.state !== 'verified'); const done = assessmentsOf(fid)
+    if (!ev.head || done.length >= MAX_ASSESSMENTS || open.some((i) => i.reasons.some((r) => /^file-missing|^deterministic-checks/.test(r)))) return false
+    const last = done.filter((a) => a.snapshotDigest === ev.head.snapshotDigest && a.planDigest === ev.planDigest).pop(); const asked = finalizations(fid).length
+    const again = Boolean(last) && asked > last.finalizations
+    if (open.some((i) => i.state === 'blocked') && !again) return false        // a requirement the review calls unmet is work, not missing evidence
+    return !last || again || ev.counts.verified > last.verified
+  }
+  async function planAssessment(fid, rec, gate) {
+    const stop = (code, message) => ({ stop: 'blocked', code, message }); let a = assessmentsOf(fid).find((x) => !x.done)
+    if (!a) {
+      const ev = gate.details.evaluation
+      const w = appendLog(fid, 'plan_assessment_planned', { n: assessmentsOf(fid).length + 1, snapshotDigest: ev.head.snapshotDigest, planVersion: ev.planVersion, planDigest: ev.planDigest, verified: ev.counts.verified, afterAccepted: ledger.view(fid).accepted.length, finalizations: finalizations(fid).length }); if (!w.ok) return stop(w.code, w.message)
+      a = assessmentsOf(fid).find((x) => !x.done)
+    }
+    const head = ledger.view(fid).baseline
+    const finish = (outcome, reason) => { const w = appendLog(fid, 'plan_assessment_done', { n: a.n, outcome, reason: reason ? clip(reason, 160) : null }); return w.ok ? { progress: true } : stop(w.code, w.message) }
+    if (!head || head.candidate.snapshotDigest !== a.snapshotDigest) return finish('superseded', 'the head candidate moved')
+    if (!a.taskId) {
+      const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-assess-' + fid.slice(3) + '-' + a.n, workspace: rec.workspace, prompt: ASSESSMENT_PROMPT + fid }); if (!s.ok) return stop(s.error.code, s.error.message)
+      const w = appendLog(fid, 'plan_assessment_task', { n: a.n, taskId: s.data.taskId }); if (!w.ok) return stop(w.code, w.message)
+      a.taskId = s.data.taskId
+    }
+    const pinned = pinSettings(a.taskId, rec); if (!pinned.ok) return stop(pinned.error.code, pinned.error.message)
+    const r = await core.nova.runPlanAssessment(INTERNAL, { taskId: a.taskId, snapshotDigest: a.snapshotDigest, checks: rec.checks || checks })
+    if (!r.ok) { const e = r.error || r; return finish('refused', e.code + ': ' + e.message) }
+    if (r.data.state === 'reviewing_or_exempt') { const c = await api().novaComplete(principal, { taskId: a.taskId, expectedRevision: r.data.revision }); if (!c.ok) return stop(c.error.code, c.error.message) }
+    return finish(r.data.outcome, r.data.reason)
+  }
+  /** Complete the feature if the gate allows it, or get the missing evidence if a batched review can, or stop with the precise, explicit incomplete state. */
+  async function completeThroughGate(fid, rec) {
+    if (assessmentsOf(fid).some((x) => !x.done)) return planAssessment(fid, rec, null)
+    const gate = completionGate(fid, 'complete')
+    if (!gate.ok) {
+      if (assessmentDue(fid, gate)) return planAssessment(fid, rec, gate)
+      return { stop: gate.code === 'FEATURE_DEFECTS_OPEN' ? 'waiting-operator' : ['FEATURE_PLAN_INCOMPLETE', 'FEATURE_PLAN_UNRESOLVED', 'FEATURE_SCOPE_OPEN'].includes(gate.code) ? 'feature-open' : 'blocked', code: gate.code, message: gate.message }
+    }
+    const l = appendLog(fid, 'feature_completion_decided', { reason: 'plan-verified', requested: finalizations(fid).length > 0, ...gate.data }); if (!l.ok) return { stop: 'blocked', code: l.code, message: l.message }
+    const r = shadow.completeFeature({ featureId: fid, authority: { kind: 'controller' } }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message }
   }
   /** Submit one recorded submission as its own task (independent admission and budget) and register it in the unit. Idempotent by the submission's key. */
   async function submitSubmission(fid, rec, sub) {
@@ -270,6 +391,7 @@ function createLifecycleManager(options) {
     const v = ledger.view(fid)
     if (v.featureAccepted || v.featureRejected) return { stop: 'terminal' }
     if (rec.kind === 'standalone' && logHas(fid, 'standalone_completed')) return { stop: 'terminal' }
+    if (isFeature(rec)) { const p = ensurePlan(fid, rec, true); if (!p.ok) return { stop: 'blocked', code: 'FEATURE_PLAN_UNREADABLE', message: 'the feature plan cannot be used: ' + p.problem } }
     // a submission recorded before a crash but never submitted: submit it now (idempotent by its key)
     const pending = submissionsOf(fid).find((s) => !s.taskId && !s.finalizeOnly && s.submissionId)
     if (pending) { const r = await submitSubmission(fid, rec, readSubmission(pending.submissionId)); return r.ok ? { progress: true } : { stop: 'refused', code: r.code, message: r.message } }
@@ -308,7 +430,7 @@ function createLifecycleManager(options) {
           const r = repair.reopenForRepair({ featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message }
         }
         const settled = await repair.settle({ featureId: fid })
-        if (settled.ok && settled.data.steps.some((x) => x && x.stopped === 'revalidate')) { const c = shadow.completeFeature({ featureId: fid, authority: { kind: 'controller' } }); return c.ok ? { progress: true } : { stop: 'blocked', code: c.code, message: c.message } }
+        if (settled.ok && settled.data.steps.some((x) => x && x.stopped === 'revalidate')) return completeThroughGate(fid, rec)
         return repairResult(settled)
       }
       case 'tasks-in-progress': {
@@ -319,11 +441,8 @@ function createLifecycleManager(options) {
           if (ledger.view(fid).blockingFindings.length) return { stop: 'waiting-operator', code: 'STANDALONE_FINDINGS_OPEN', message: 'the standalone task has Sentry findings that are neither resolved by a retest nor acknowledged' }
           const l = appendLog(fid, 'standalone_completed', { tasks: all.map((x) => x.taskId) }); return l.ok ? { stop: 'terminal' } : { stop: 'blocked', code: l.code, message: l.message }
         }
-        // R2: a feature completes only when the Controller decides it is DUE (its plan delivered, or finalization requested, or an idle open-ended feature)
-        const due = completionDue(fid, rec)
-        if (!due.due) { scheduleExpiry(fid); return { stop: 'feature-open', code: 'FEATURE_OPEN', message: due.why } }
-        appendLog(fid, 'feature_completion_decided', { reason: due.reason })
-        const r = shadow.completeFeature({ featureId: fid, authority: { kind: 'controller' } }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message }
+        // R2: a feature completes only through the completion gate: every required plan item verified on the head candidate (or it stays explicitly incomplete)
+        return completeThroughGate(fid, rec)
       }
       case 'implementation-completed': {
         const o = await shadow.createOwner({ featureId: fid, workspace: rec.workspace, api: api(), principal }); if (!o.ok) return { stop: 'blocked', code: o.code, message: o.message }
@@ -333,6 +452,7 @@ function createLifecycleManager(options) {
       case 'final-qa-passed': {
         const blockers = verifier.acceptanceBlockers(fid)
         if (blockers.length && blockers.every((b) => /^findings-not-resolved-or-acknowledged/.test(b))) return { stop: 'waiting-operator' }
+        const gate = completionGate(fid, 'accept'); if (gate && !gate.ok) return { stop: gate.code === 'FEATURE_DEFECTS_OPEN' ? 'waiting-operator' : 'blocked', code: gate.code, message: gate.message }
         const a = await shadow.acceptFeature({ featureId: fid, api: api(), principal })
         return a.ok ? { progress: true } : { stop: 'blocked', code: a.code, message: a.message }
       }
@@ -370,7 +490,10 @@ function createLifecycleManager(options) {
     // R1: a standalone unit has no final QA; once its tasks are accepted and complete, its open findings need the same operator decision before it can end
     const standaloneEnd = st.state === 'tasks-in-progress' && (readIntake(fid) || {}).kind === 'standalone' && !logHas(fid, 'standalone_completed')
       && v.tasks.filter((t) => !v.abandoned[t.taskId]).every((t) => t.accepted && (taskOf(t.taskId) || {}).state === 'complete')
-    const findings = finalQa || standaloneEnd ? v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort() : []
+    // a feature whose plan is otherwise complete waits for the same decision BEFORE its final verification: no known blocking defect enters the final QA undecided
+    const g0 = st.state === 'tasks-in-progress' && v.blockingFindings.length ? completionGate(fid, 'complete') : null
+    const defectsOnly = Boolean(g0 && !g0.ok && g0.code === 'FEATURE_DEFECTS_OPEN')
+    const findings = defectsOnly ? g0.details.defects.slice().sort() : finalQa || standaloneEnd ? v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort() : []
     if (!findings.length && !escalations.length) return null
     const finalAttempt = Object.values(v.attempts).find((a) => a.positionKind === 'feature-final')
     const gateId = 'gate_' + sha256(canonical({ f: fid, seq: v.seq, a: finalAttempt && finalAttempt.key, findings, esc: escalations.map((e) => e.index) })).slice(0, 32)
@@ -431,10 +554,15 @@ function createLifecycleManager(options) {
     if (classification.kind === 'subsequent') {
       const fid = classification.featureId; const rec = readIntake(fid)
       if (!rec) return fail('LIFECYCLE_STORE_FAILED', 'the open feature has no intake')
+      if (!classification.finalizeOnly) {
+        const plan = ensurePlan(fid, rec); if (!plan.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + plan.problem, { featureId: fid })
+        const next = Plan.nextVersion(plan, { submissionId: subId, prompt: taskPrompt, scope: plan.scope || scopeOf(rec) }); if (!next.ok) return fail(next.code, next.message, { featureId: fid })
+      }
       const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: classification.finalizeOnly, createdAt: now() }
       let wrote; try { wrote = writeSubmission(sub) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the submission could not be recorded: ' + clip(error && error.message, 120)) }
       if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind })
       appendLog(fid, 'submission_added', { submissionId: subId, promptDigest, finalize: classification.finalize, finalizeOnly: classification.finalizeOnly, classification: summary })
+      if (!classification.finalizeOnly) { const p = ensurePlan(fid, rec, true); if (!p.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + p.problem, { featureId: fid }) }
       if (classification.finalizeOnly) { void kick(fid); return ok({ featureId: fid, taskId: null, submissionId: subId, kind: 'subsequent', finalizeOnly: true, replayed: false }) }
       const s = await submitSubmission(fid, rec, sub)
       if (!s.ok) { note(fid, 'start', 'refused', s.code, s.message); return fail(s.code, s.message, { featureId: fid }) }
@@ -452,12 +580,14 @@ function createLifecycleManager(options) {
     }
     const kind = classification.kind === 'standalone' ? 'standalone' : 'feature'
     const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), kind, conversationId: conv, classification: summary, ...(kind === 'feature' ? { plan: classification.plan } : {}), createdAt: now() }
+    if (kind === 'feature') { const first = Plan.nextVersion(Plan.empty(), { submissionId: subId, prompt: taskPrompt, scope: scopeOf(rec) }); if (!first.ok) return fail(first.code, first.message) }
     let wrote; try { wrote = writeIntake(rec) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the lifecycle intake could not be written: ' + clip(error && error.message, 120)) }
     if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind })
     const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: rec.keyHash, workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: false, first: true, createdAt: rec.createdAt }
     try { writeSubmission(sub) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the submission could not be recorded: ' + clip(error && error.message, 120)) }
     appendLog(fid, 'lifecycle_started', { keyHash: rec.keyHash, promptDigest, workspace: path.basename(workspace), kind, classification: summary })
     appendLog(fid, 'submission_added', { submissionId: subId, promptDigest, finalize: classification.finalize, finalizeOnly: false, first: true, classification: summary })
+    if (kind === 'feature') { const p = ensurePlan(fid, rec, true); if (!p.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + p.problem, { featureId: fid }) }
     // register the unit (a feature is multi-task; a standalone unit is the adaptive policy's standalone position) and submit the first task NOW
     const reg = verifier.registerFeature({ multiTask: kind === 'feature', principal: { kind: 'controller' }, featureId: fid }); if (!reg.ok) { note(fid, 'start', 'blocked', reg.code, reg.message); return fail(reg.code, reg.message) }
     const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt: taskPrompt, ...(budget ? { budget } : {}) })
@@ -498,11 +628,17 @@ function createLifecycleManager(options) {
       const taskPhase = !s.taskId ? (s.finalizeOnly ? 'finalization' : 'pending') : accepted ? 'accepted' : !tv ? 'unknown' : tv.state === 'held' ? 'held' : tv.state === 'repair_pending' ? (lastFailed ? 'failed' : 'n03-repair') : ['prepared', 'executing', 'candidate_frozen'].includes(tv.state) ? 'running' : 'verifying'
       const last = i === arr.length - 1
       const own = taskPhase === 'accepted' || taskPhase === 'finalization'
-        ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
+        ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly || (last && phase === 'waiting-operator') ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
         : taskPhase === 'failed' ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
       return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own }
     })
-    return ok({ featureId: fid, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : null })
+    // the explicit completion state of a feature: what is required, what is verified and by what evidence, and why it is not complete
+    let completion = null
+    if (isFeature(rec) && v.exists) {
+      const g = completionGate(fid, v.completed ? 'accept' : 'complete'); const ev = g && g.details && g.details.evaluation; const idle = Date.parse(now()) - Date.parse(lastActivityOf(fid))
+      completion = { eligible: Boolean(g && g.ok), code: g && !g.ok ? g.code : null, message: g && !g.ok ? g.message : null, scope: g && g.details ? g.details.scope || null : null, planVersion: ev ? ev.planVersion : null, planDigest: ev ? ev.planDigest : null, counts: ev ? ev.counts : null, dormant: !v.completed && !v.featureAccepted && !v.featureRejected && idle >= featureIdleTtlMs, items: ev ? ev.items : [], assessments: assessmentsOf(fid).map((a) => ({ n: a.n, taskId: a.taskId, outcome: a.done && a.done.outcome })) }
+    }
+    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : null })
   }
 
   function gate(fid) {

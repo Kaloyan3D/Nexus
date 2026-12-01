@@ -340,7 +340,70 @@ function createNovaFoundation(options) {
     // a repair's request is its feature's: the origin task named by the role-pin evidence
     const requestOfTask = (id) => { const o = locateTask(id); return o.error ? null : String(o.view.request && o.view.request.prompt || '') || null }
     // no renderConversation: this build has no Conversation Continuity, so a request never carries a brief
-    return ReviewContext.buildReviewContext(viewOf(taskId), planId, { requestOfTask })
+    const view = viewOf(taskId); const context = ReviewContext.buildReviewContext(view, planId, { requestOfTask })
+    // a feature's reviews also assess its plan (batched); a plan that cannot be read yields no assessment, so nothing is verified by it (fail closed)
+    let plan = null
+    if (planProvider) { try { plan = planProvider({ taskId, candidate: attemptOf(view) && attemptOf(view).candidate, checks: context.checks }) } catch (error) { log({ event: 'nova-feature-plan-unavailable', taskId, error: clip(error && error.message, 160) }) } }
+    return plan ? { ...context, plan: plan.spec, planBaseDigest: plan.baseDigest, ...(plan.request ? { request: plan.request, instructions: null, scope: plan.scope, baselineDigest: plan.baseDigest } : {}) } : context
+  }
+  let planProvider = null
+  /** The Controller-owned lifecycle attaches the feature plan's source once (trusted composition code; never reachable from a request). */
+  function attachFeaturePlan(provider) { if (planProvider) throw new Error('a feature plan provider is already attached'); if (typeof provider !== 'function') throw new Error('a feature plan provider is a function'); planProvider = provider }
+
+  /**
+   * One batched, review-only N03 verification of a feature's accepted head candidate (no executor, no change): the existing checks and ONE independent review that
+   * assesses every requirement that still lacks evidence. Controller-internal, idempotent, resumable; a check that started without a result is never repeated.
+   */
+  async function runPlanAssessment(principal, input) {
+    if (!principal || principal.kind !== 'internal') return fail('UNAUTHORIZED', 'a plan assessment is run by the Controller only')
+    const loc = locateTask(input.taskId); if (loc.error) return loc.error
+    return exclusive(input.taskId, async () => {
+      const { store, verifier, reviewer, admission } = parts
+      if (!reviewer) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'a plan assessment needs the independent reviewer')
+      const move = (to, opKey) => { const t = viewOf(input.taskId); store.transition(INTERNAL, { taskId: t.taskId, expectedRevision: t.revision, attemptId: t.currentAttemptId, expectedAttemptRevision: attemptOf(t).revision, opKey, to, ...(to === 'held' ? { reason: 'plan-assessment-interrupted' } : {}) }) }
+      let view = viewOf(input.taskId)
+      if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
+      if (view.state === 'prepared') { move('executing', 'plan-assess-executing'); view = viewOf(input.taskId) }
+      if (view.state === 'executing') {
+        if (snapshots.workspaceDigest(view.workspace.root, { git: false }) !== input.snapshotDigest) return fail('WORKSPACE_NOT_HEAD_CANDIDATE', 'the workspace is not the feature\'s accepted head candidate')
+        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, git: false }); if (!cap.ok) return refusal('CAPTURE_REFUSED', 'The candidate could not be captured.', cap)
+        view = viewOf(input.taskId)
+      }
+      if (attemptOf(view).candidate.identity.snapshotDigest !== input.snapshotDigest) return fail('WORKSPACE_NOT_HEAD_CANDIDATE', 'the captured content is not the feature\'s accepted head candidate')
+      if (view.state === 'candidate_frozen') { move('verifying', 'plan-assess-verifying'); view = viewOf(input.taskId) }
+      const candidate = attemptOf(view).candidate
+      let plan = view.verifications.filter((v) => v.candidateId === candidate.candidateId).pop()
+      if (view.state === 'verifying') {
+        if (!plan) {
+          const pl = verifier.plan(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, implementerAgentId: agents.engineer.agentId, idempotencyKey: 'plan-assess-' + candidate.candidateId, checks: [...(input.checks || []).map((checkId) => ({ checkId: String(checkId), required: true })), { checkId: REVIEW_CHECK_ID, kind: 'review', required: true, overridable: true }] })
+          if (!pl.ok) return refusal('PLAN_REFUSED', 'The verification plan was refused.', pl)
+          view = viewOf(input.taskId); plan = view.verifications.find((v) => v.planId === pl.planId)
+        }
+        if (!plan.verdict) {
+          const missing = (checkId) => { const s = verifier.checkStates(INTERNAL, input.taskId, plan.planId).find((x) => x.checkId === checkId); return !s || s.state === 'missing' }
+          for (const check of plan.checks) if (check.kind !== 'review' && missing(check.checkId)) await verifier.runCheck(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: check.checkId })
+          faultPoint('plan-assess:before-review')
+          if (missing(REVIEW_CHECK_ID)) {
+            view = viewOf(input.taskId); const root = view.budgets.find((b) => b.parentBudgetId === null)
+            let scope = view.budgets.find((b) => b.ownerAgentId === agents.reviewer.agentId)
+            if (!scope) {
+              const a = root && admission.allocate(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'plan-assess-budget-reviewer', parentBudgetId: root.budgetId, ownerAgentId: agents.reviewer.agentId, limits: { requests: 1, tokens: 40000 } })
+              if (!a || (a.decision !== 'admitted' && !a.budgetId)) return fail('PLAN_ASSESSMENT_BUDGET', 'the task has no budget for the review')
+              scope = { budgetId: a.budgetId }
+            }
+            const target = taskTarget(viewOf(input.taskId), 'reviewer', agents.reviewer); const policy = reviewerPolicyOf(target)
+            await reviewer.runReview(INTERNAL, { taskId: input.taskId, planId: plan.planId, checkId: REVIEW_CHECK_ID, reviewContext: reviewContextOf(input.taskId, plan.planId), reviewer: { agentId: agents.reviewer.agentId, role: 'reviewer', budgetId: scope.budgetId, provider: target.provider, model: target.model }, maxOutputTokens: (policy && policy.maxOutputTokens) || config.reviewerMaxOutputTokens, ...(policy ? { responseFormat: policy.responseFormat || undefined, reasoningEffort: policy.reasoningEffort || undefined, timeoutMs: policy.timeoutMs || undefined, fitInputToBudget: policy.fitInputToBudget === true } : {}) })
+          }
+          faultPoint('plan-assess:after-review')
+          const res = viewOf(input.taskId).evidence.find((e) => e.trusted && e.kind === C.EVIDENCE_KINDS.result && e.payload.planId === plan.planId && e.payload.checkId === REVIEW_CHECK_ID)
+          if (!res || REVIEW_OVERRIDABLE_OUTCOMES.has(res.payload.outcome)) return ok({ taskId: input.taskId, outcome: res ? res.payload.outcome : 'interrupted', reason: res ? res.payload.reason || null : 'review-without-a-result' })
+          const fin = verifier.finalize(INTERNAL, { taskId: input.taskId, planId: plan.planId }); if (!fin.ok) return refusal('VERDICT_NOT_READY', 'The verification verdict could not be recorded yet.', fin)
+        }
+        plan = viewOf(input.taskId).verifications.find((v) => v.planId === plan.planId)
+        move(plan.verdict.outcome === 'passed' ? 'reviewing_or_exempt' : plan.verdict.outcome === 'interrupted' ? 'held' : 'repair_pending', 'plan-assess-verdict-' + plan.planId)
+      }
+      return ok({ taskId: input.taskId, outcome: plan && plan.verdict ? plan.verdict.outcome : 'none', planId: plan && plan.planId, revision: String(viewOf(input.taskId).revision), state: viewOf(input.taskId).state })
+    })
   }
 
   // ── submit ──
@@ -913,7 +976,7 @@ function createNovaFoundation(options) {
   }
   function close() { if (parts) { try { parts.store.close() } catch { /* already closed */ } } }
 
-  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, recoverN03Repair, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, recoverN03Repair, attachFeaturePlan, runPlanAssessment, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

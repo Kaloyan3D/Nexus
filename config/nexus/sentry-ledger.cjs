@@ -205,7 +205,9 @@ function reduce(s, r) {
       need(!s.escalations.some((e) => !e.resolved), 'an escalation awaits an operator')
       for (const t of live) need(s.accepted.some((x) => x.taskId === t), 'task ' + t + ' has no accepted candidate')
       need(Array.isArray(r.taskStates) && r.taskStates.length === live.length && r.taskStates.every((x) => ['ready_to_complete', 'complete'].includes(x.state)), 'every task must be authoritatively ready or complete in its own journal')
-      s.completed = { seq: r.seq, authority: r.authority, taskStates: r.taskStates, headCandidate: s.accepted[s.accepted.length - 1].candidate }
+      // a completion decided by the feature plan gate is bound to the exact candidate it was decided on
+      if (r.gate) need(SHA.test(String(r.gate.planDigest)) && SHA.test(String(r.gate.evaluationDigest)) && sameCandidate(r.gate.candidate, s.accepted[s.accepted.length - 1].candidate), 'the completion gate was decided on another candidate')
+      s.completed = { seq: r.seq, authority: r.authority, taskStates: r.taskStates, headCandidate: s.accepted[s.accepted.length - 1].candidate, gate: r.gate || null }
       break
     }
     // ── P2: findings, triage, retest, repair, ownership, feature acceptance ─────────────────────────────────────────────────────────
@@ -352,6 +354,7 @@ function reduce(s, r) {
       need(r.finalTreeDigest && r.finalTreeDigest === fin.treeDigest && r.ownerTreeDigest === fin.treeDigest, 'the owner task\'s candidate content is not the final candidate\'s')
       need(unresolved(s).length === 0, 'an unresolved Sentry effect blocks acceptance'); need(s.holds.every((h) => h.cleared || (h.reason.startsWith('uncertain-sentry-effect:') && unresolved(s).length === 0)), 'an open hold blocks acceptance'); need(!s.escalations.some((e) => !e.resolved), 'an escalation awaits an operator'); need(!s.repair.cycles.some((c) => c.status === 'open'), 'a repair cycle is still open')
       const blocking = Object.values(s.findings).filter((f) => !findingClear(s, f)); need(blocking.length === 0, blocking.length + ' finding(s) are neither resolved by a retest nor acknowledged by an operator')
+      if (s.completed.gate) need(r.gate && sameCandidate(r.gate.candidate, s.completed.headCandidate), 'a feature completed through its plan gate is accepted through it, on the same candidate')
       s.featureAccepted = { seq: r.seq, authority: r.authority, finalAttemptKey: fin.key, candidate: fin.candidate, revisionId: fin.revisionId, ownerTaskId: s.owner.taskId, retestsUsed: s.retestOrder.length }
       break
     }

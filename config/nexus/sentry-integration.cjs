@@ -168,9 +168,10 @@ function createSentryShadow(options) {
   ledger.open()
   const cli = options.cli && typeof options.cli.capabilities === 'function' ? options.cli : Cli.createSentryCli(options.cli)
   const journal = createTaskJournalFacade({ parts })
-  const verifier = Verifier.createSentryVerifier({ cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, triage: options.triage, agents: options.agents, agentsFor: options.agentsFor, allowFakeEvidence: options.allowFakeEvidence, skipAgentReadiness: options.skipAgentReadiness, retestWho: options.retestWho, resourceGuard: options.resourceGuard, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
+  const verifier = Verifier.createSentryVerifier({ completionGate: (featureId, stage) => (completionGate ? completionGate(featureId, stage) : null), cli, ledger, candidates: createSnapshotCandidateSource({ snapshotsDir: parts.snapshotsDir }), journal, importRoot: options.importRoot, runtimeProbe: options.runtimeProbe, policy: options.policy, triage: options.triage, agents: options.agents, agentsFor: options.agentsFor, allowFakeEvidence: options.allowFakeEvidence, skipAgentReadiness: options.skipAgentReadiness, retestWho: options.retestWho, resourceGuard: options.resourceGuard, timing: options.timing, sleep: options.sleep, faultPoint: options.faultPoint, holder: options.holder, runNote: options.runNote })
   if (options.holdBridge) options.holdBridge.bind(verifier)
 
+  let completionGate = null   // attached once by the Controller-owned lifecycle (the feature plan); without it a feature completes as in P1/P2
   const featureOf = (taskId) => { for (const id of ledger.listFeatures()) if (ledger.view(id).tasks.some((t) => t.taskId === taskId)) return id; return null }
   /** The workspace before a task: the baseline its FIRST attempt recorded (Simple/Complex session effect, or the Parallel baseline evidence), or null. */
   function baselineOf(task) {
@@ -196,6 +197,9 @@ function createSentryShadow(options) {
     registerFeature(args) { return verifier.registerFeature(args) },
     registerTask(featureId, taskId) { return verifier.registerTask(featureId, taskId) },
     featureOf,
+    /** The workspace before a task (its first attempt's captured baseline), or null. */
+    baselineOf(taskId) { try { return baselineOf(store.getTask(INTERNAL, taskId)) } catch { return null } },
+    attachCompletionGate(fn) { if (completionGate) throw new Error('a completion gate is already attached'); completionGate = fn },
     /** Sentry verification of one task's frozen candidate: plan (policy), bind a revision, run, ingest, conclude, and accept into the feature baseline. Evidence only. */
     async verifyTask({ taskId, featureId, classifiedStandalone = false }) {
       const f = taskFacts(taskId); if (f.error) return f.error

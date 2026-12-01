@@ -128,7 +128,7 @@ async function main() {
     assert.equal(final.length, 1); assert.equal(final[0].profile, 'full-full')
     assert.equal(final[0].revisionId, c.shadow.view(fid).currentRevisionId)
     assert.equal(Object.keys(c.fake.state().projects[project].revisions || {}).length, revisionsBefore, 'the final QA reused the existing final revision')
-    const lc = c.lifecycle.readLog(fid).records.find((r) => r.type === 'feature_completion_decided'); assert.equal(lc.reason, 'finalization-requested')
+    const lc = c.lifecycle.readLog(fid).records.find((r) => r.type === 'feature_completion_decided'); assert.equal(lc.reason, 'plan-verified')
     assert.deepEqual(s8.st.submissions.map((x) => x.phase), ['accepted', 'accepted', 'accepted', 'accepted', 'accepted'])
     pass('8. explicit finalization: the Controller completed the feature (every task accepted), Full Full on the existing final revision, feature accepted')
 
@@ -185,7 +185,7 @@ async function main() {
     const s = await submit(c, 'auto', 'Implement the library pieces:\n- fix add.js so add(2, 3) returns 5\n- create mul.js exporting mul(a, b)')
     assert.equal(s.s.kind, 'feature'); assert.equal(s.st.plan.openEnded, false)
     assert.equal(s.st.phase, 'accepted', JSON.stringify(s.st.reason)); assert.deepEqual(profilesOf(c, s.s.featureId), ['feature-first/full-fast', 'feature-final/full-full'])
-    assert.equal(c.lifecycle.readLog(s.s.featureId).records.find((r) => r.type === 'feature_completion_decided').reason, 'plan-delivered')
+    const decided = c.lifecycle.readLog(s.s.featureId).records.find((r) => r.type === 'feature_completion_decided'); assert.equal(decided.reason, 'plan-verified'); assert.equal(decided.requested, false); assert.equal(decided.verified, decided.required); assert.deepEqual(s.st.completion.items.map((i) => i.state), ['verified', 'verified'])
     // an idle open-ended feature is completed after its TTL (never kept open indefinitely)
     await c.core.dispose()
     pass('autonomous completion: a feature whose plan is delivered within one submission completes on its own (Full Fast, then Full Full)')
@@ -197,10 +197,12 @@ async function main() {
     assert.equal(s.st.featurePhase, 'open')
     skew = 2 * 60 * 60 * 1000; c.lifecycle.recoverAll(); await c.lifecycle.idle()
     const st = must(await c.api.novaLifecycleStatus(OWNER, { featureId: s.s.featureId }))
-    assert.equal(st.featurePhase, 'accepted', JSON.stringify(st.reason))
-    assert.equal(c.lifecycle.readLog(s.s.featureId).records.find((r) => r.type === 'feature_completion_decided').reason, 'idle-expiry')
+    assert.equal(st.featurePhase, 'open', 'time alone never completes a feature'); assert.equal(st.completion.dormant, true); assert.equal(st.completion.code, 'FEATURE_SCOPE_OPEN')
+    assert.ok(!c.lifecycle.readLog(s.s.featureId).records.some((r) => r.type === 'feature_completion_decided')); assert.ok(!profilesOf(c, s.s.featureId).includes('feature-final/full-full'))
+    const again = await submit(c, 'idle-2', 'Next: create sub.js exporting sub(a, b).'); assert.equal(again.s.featureId, s.s.featureId, 'a dormant feature is still joinable'); assert.equal(again.st.completion.dormant, false)
+    const fin = await submit(c, 'idle-3', 'Finalize the feature.'); assert.equal(fin.st.featurePhase, 'accepted', JSON.stringify(fin.st.reason))
     await c.core.dispose()
-    pass('an open-ended feature idle beyond its TTL is completed by the Controller (every task accepted) with its Full Full: never open indefinitely')
+    pass('an idle open-ended feature becomes dormant: it is never completed by time, stays joinable, and completes only through the gate when it is finalized')
   }
 
   // ── 10. restart recovery across submissions of an open feature ──

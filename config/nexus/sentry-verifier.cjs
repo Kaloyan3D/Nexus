@@ -669,8 +669,11 @@ function createSentryVerifier(options) {
     if (!journal || typeof journal.taskState !== 'function') return fail('NO_TASK_AUTHORITY', 'completion needs the task journal to confirm every task\'s state')
     const v = ledger.view(featureId)
     if (!v.exists) return fail('UNKNOWN_FEATURE', 'no such feature')
+    // the Controller's feature plan (when the feature has one): completion needs every requirement verified on the head candidate, whoever asks for it
+    const gate = typeof options.completionGate === 'function' ? options.completionGate(featureId, 'complete') : null
+    if (gate && !gate.ok) return fail(gate.code, gate.message, gate.details)
     const taskStates = v.tasks.filter((t) => !v.abandoned[t.taskId]).map((t) => ({ taskId: t.taskId, state: journal.taskState(t.taskId) }))
-    try { ledger.append(featureId, 'feature_completed', { authority: { kind: authority.kind, ...(authority.operatorId ? { operatorId: String(authority.operatorId) } : {}) }, taskStates }, 'feature-completed-' + v.reopened) } catch (error) { return fail('COMPLETION_REFUSED', clip(error.message, 200), { taskStates }) }
+    try { ledger.append(featureId, 'feature_completed', { authority: { kind: authority.kind, ...(authority.operatorId ? { operatorId: String(authority.operatorId) } : {}) }, taskStates, ...(gate ? { gate: gate.data } : {}) }, 'feature-completed-' + v.reopened) } catch (error) { return fail('COMPLETION_REFUSED', clip(error.message, 200), { taskStates }) }
     return ok({ featureId, finalRequired: true })
   }
 
@@ -963,9 +966,11 @@ function createSentryVerifier(options) {
     if (!v.completed) return fail('FEATURE_NOT_COMPLETED', 'the feature is not completed')
     const final = Object.values(v.attempts).filter((x) => x.positionKind === 'feature-final' && x.conclusion && x.conclusion.disposition === 'evidence-accepted' && Ledger.sameCandidate(x.candidate, v.completed.headCandidate)).pop()
     if (!final) return fail('FINAL_QA_NOT_ACCEPTED', 'the final Full-depth verification of the final candidate has no accepted evidence')
+    const gate = typeof options.completionGate === 'function' ? options.completionGate(featureId, 'accept') : null
+    if (gate && !gate.ok) return fail(gate.code, gate.message, gate.details)
     let ownerTree
     try { ownerTree = materialOf(candidateOf(ownerCandidate)).treeDigest } catch (error) { return fail('OWNER_CANDIDATE_UNREADABLE', 'the owner task\'s candidate cannot be opened: ' + clip(error && error.message, 120)) }
-    return safeAppend(featureId, 'feature_accepted', { authority: authorityOf(authority), owner: { taskId: v.owner.taskId, state: journal.taskState(v.owner.taskId) }, finalAttemptKey: final.key, finalTreeDigest: final.treeDigest, ownerTreeDigest: ownerTree }, 'feature-accepted', 'ACCEPTANCE_REFUSED')
+    return safeAppend(featureId, 'feature_accepted', { authority: authorityOf(authority), owner: { taskId: v.owner.taskId, state: journal.taskState(v.owner.taskId) }, finalAttemptKey: final.key, finalTreeDigest: final.treeDigest, ownerTreeDigest: ownerTree, ...(gate ? { gate: gate.data } : {}) }, 'feature-accepted', 'ACCEPTANCE_REFUSED')
   }
   const openHoldsOf = (v) => v.holds.filter((h) => !h.cleared && !(h.reason.startsWith('uncertain-sentry-effect:') && v.unresolvedEffects.length === 0))
   /** Everything that stands between the feature and acceptance (read-only): the same facts the ledger enforces, listed so a caller checks BEFORE it completes the owner task. */
