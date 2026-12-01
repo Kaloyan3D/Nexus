@@ -386,8 +386,8 @@ for (const [name, file, from, to, suitesOnly] of M) {
   applied = { path: p, original }
   fs.writeFileSync(p, original.replace(from, to))
   const caught = []; let timedOut = false
-  try { for (const s of (suitesOnly || SUITES)) { const r = runSuite(s); if (r.error || r.status === null) { timedOut = true; break } if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original); applied = null }
-  if (timedOut) { inconclusive += 1; console.log('INCONCLUSIVE ' + name + ' (suite timeout or no exit code)') }
+  try { for (const s of (suitesOnly || SUITES)) { const r = runSuite(s); if (r.error || r.status === null) { timedOut = [path.basename(s), r.signal, r.error && r.error.code].join('/'); break } if (r.status !== 0) { caught.push(path.basename(s)); break } } } finally { fs.writeFileSync(p, original); applied = null }
+  if (timedOut) { inconclusive += 1; console.log('INCONCLUSIVE ' + name + ' (no exit code: ' + timedOut + ')') }
   else if (caught.length) { caughtCount += 1; console.log('CAUGHT  ' + name + '  by ' + caught.join(',')) } else { escaped += 1; console.log('ESCAPED ' + name) }
 }
 console.log('mutants caught: ' + caughtCount + ', escaped: ' + escaped + ', stale anchors: ' + missing + ', inconclusive: ' + inconclusive)

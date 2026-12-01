@@ -48,6 +48,10 @@ const graphOf = (imports) => ({ imports: new Map(Object.entries(imports).map(([k
   assert.deepEqual(keys(sel({ findings: [fnd('x:1', { locations: [{ path: 'src/x.js' }] })], changedPaths: ['src/y.js'], graph: cyc })), ['x:1'], 'an import cycle terminates')
   // 4. a finding with no usable location cannot be excluded: asked only when something changed
   assert.deepEqual(sel({ findings: [fnd('n:1', { locations: [] }), fnd('n:2', { locations: undefined })] }).selected.map((x) => x.reasons[0]), ['no-location', 'no-location'])
+  // 4b. per-finding change lists: a finding with nothing changed since its own evidence is never asked again, even without a usable location
+  { const nl = { key: 'k-noloc', state: 'outstanding', severity: 'high', locations: [], runId: Object.keys(RUNS)[0] }
+    assert.deepEqual(R.selectRevalidation({ findings: [nl], runs: {}, headRevisionId: 'rev_head', changedSince: () => [], exclude: [] }).selected, [])
+    assert.equal(R.selectRevalidation({ findings: [nl], runs: {}, headRevisionId: 'rev_head', changedSince: () => ['src/a.js'], exclude: [] }).selected.length, 1) }
   // 5. exclusions: own findings, resolved, acknowledged, and findings already evidenced on the head revision (stale-revision rule)
   const all = [fnd('own:1'), fnd('res:1', { state: 'resolved-by-retest' }), fnd('ack:1', { state: 'acknowledged' }), fnd('cur:1', { runId: 'run_head' }), fnd('cur:2', { retest: { revisionId: 'rev_head' } }), fnd('ok:1')]
   const e = sel({ findings: all, exclude: ['own:1'] })

@@ -158,10 +158,12 @@ async function main() {
 
   // ── a standalone task with an uncertain finding: never accepted by itself, never a dead end (the existing authenticated operator gate) ──
   {
-    const scratch = F.scratchDir(); const c = await F.boot(scratch, { noFeature: true, label: 'sg-a' })
+    let early = 0; let c = null
+    const scratch = F.scratchDir(); c = await F.boot(scratch, { noFeature: true, label: 'sg-a', lifecycleOptions: { beforeStep: (fid) => { if (!c) return; const g = c.lifecycle.gate(fid); if (!g.ok || !g.data.pending) return; const all = c.shadow.view(fid).tasks; if (!all.every((t) => t.accepted && c.core.nova.parts().store.getTask({ kind: 'internal' }, t.taskId).state === 'complete')) early += 1 } } })
     c.mode.simple = () => [{ tools: [{ write: ['auth.js', 'exports.check = (t) => Boolean(t) // BUG:high:speculative:null-deref\n'] }, { write: ['add.js', H.GOOD] }] }]
     const s = await submit(c, 'sg', 'Make the token check in auth.js reject an empty token.'); const fid = s.s.featureId
     assert.equal(s.s.kind, 'standalone'); assert.equal(s.st.phase, 'waiting-operator', JSON.stringify(s.st.reason)); assert.equal(mineOf(s.st, s.s.taskId).phase, 'waiting-operator')
+    assert.equal(early, 0, 'the gate is never published before the task is accepted and complete')
     assert.ok(!c.lifecycle.readLog(fid).records.some((r) => r.type === 'standalone_completed'), 'not completed while a finding is open')
     await c.core.dispose()
     const d = await F.boot(scratch, { noFeature: true, dirs: c.d, fakeDir: c.fakeDir, label: 'sg-b' }); d.lifecycle.recoverAll(); await d.lifecycle.idle()
