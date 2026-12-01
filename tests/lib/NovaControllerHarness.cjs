@@ -65,7 +65,7 @@ function makeTransport(state) {
       const shown = String(request.input).includes('=== FILES OF THE CANDIDATE') ? String(request.input).slice(String(request.input).indexOf('=== FILES OF THE CANDIDATE')) : String(request.input)   // the candidate, not the removed lines of its diff
       const bad = /a - b/.test(shown) || /reviewer-only defect/.test(shown)
       const items = assessItems(String(request.input), state)   // once per reply (a stateful double must see one call)
-      const reply = (o) => ({ ok: true, text: JSON.stringify({ reviewNonce, summary: 's', findings: [], ...(items !== undefined ? { items } : {}), ...o }), usage, reportedModel: request.model })
+      const reply = (o) => ({ ok: true, text: JSON.stringify({ reviewNonce, summary: 's', findings: [], ...(items !== undefined ? { items } : {}), ...o }), usage, reportedModel: request.model, ...(state.finish ? { finish: state.finish } : {}) })
       const mode = state.reviewMode || 'honest'
       if (mode === 'drop') throw new Error('socket hang up')
       if (mode === 'prose') return { ok: true, text: 'looks fine to me', usage, reportedModel: request.model }

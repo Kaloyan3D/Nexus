@@ -280,7 +280,13 @@ function createLifecycleManager(options) {
     for (const a of assessmentsOf(fid)) { if (!a.taskId || !a.done || a.done.outcome !== 'passed') continue; if (!v.accepted.some((x) => x.candidate.snapshotDigest === a.snapshotDigest)) continue; const n = verificationOf(a.taskId, { snapshotDigest: a.snapshotDigest }); if (n) out.push({ ...n, order: a.afterAccepted - 0.5 + a.n / 1000, role: 'assessment', taskId: a.taskId, submissionId: null, accepted: true }) }
     return out.sort((x, y) => x.order - y.order)
   }
-  const evaluatePlan = (fid, plan, head, extra) => Plan.evaluate({ plan, sources: sourcesOf(fid), head, snapshot: snapshotOf, base: baseOf(fid), buildConfig: Scope.isBuildConfig, ...extra })
+  /** The Sentry evidence of the head candidate, as the ledger accepted it (a final Full Full when there is one). `not-required` is the adaptive policy's own decision. */
+  function sentryOf(fid, head) {
+    const v = ledger.view(fid); if (!head) return null
+    const a = Object.values(v.attempts).filter((x) => x.candidate && x.candidate.snapshotDigest === head.snapshotDigest && x.conclusion && ['evidence-accepted', 'not-required'].includes(x.conclusion.disposition)).pop()
+    return a ? { basis: 'feature-ledger', attemptKey: a.key, profile: a.profile, disposition: a.conclusion.disposition, revisionId: a.revisionId || null, evidenceClass: a.evidence ? a.evidence.evidenceClass : null } : null
+  }
+  const evaluatePlan = (fid, plan, head, extra) => Plan.evaluate({ plan, sources: sourcesOf(fid), head, snapshot: snapshotOf, base: baseOf(fid), buildConfig: Scope.isBuildConfig, sentry: sentryOf(fid, head), ...extra })
   /** Open blocking defects. A finding whose evidence is STALE (a later revision may have fixed it) is not a known defect: the existing P2 revalidation asks Sentry about it. */
   function openDefects(fid, rec) {
     const v = ledger.view(fid); const keys = v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)); if (!keys.length) return []
@@ -304,8 +310,9 @@ function createLifecycleManager(options) {
     if (!ev.allVerified) { const open = ev.items.filter((i) => i.required && i.state !== 'verified'); return refuse('FEATURE_PLAN_INCOMPLETE', open.length + ' of ' + ev.counts.required + ' required item(s) are not verified: ' + open.slice(0, 4).map((i) => i.id + ' ' + i.state + (i.reasons[0] ? ' (' + clip(i.reasons[0], 60) + ')' : '')).join(', '), extra) }
     if (scope === 'unresolved') return refuse('FEATURE_PLAN_UNRESOLVED', 'the request did not make clear whether it is the whole feature: continue it, or finalize it to confirm that nothing else is wanted', extra)
     if (scope === 'open') return refuse('FEATURE_SCOPE_OPEN', 'every requirement so far is verified; the feature was announced as spanning several requests and completes when it is finalized', extra)
+    if (!sentryOf(fid, head)) return refuse('FEATURE_SENTRY_EVIDENCE_MISSING', 'the head candidate has no accepted Sentry evidence and no recorded exemption', extra)
     const defects = openDefects(fid, rec); if (defects.length) return refuse('FEATURE_DEFECTS_OPEN', defects.length + ' finding(s) are neither resolved by a retest nor acknowledged', { ...extra, defects })
-    return { ok: true, data: { planVersion: ev.planVersion, planDigest: ev.planDigest, evaluationDigest: ev.digest, candidate: { candidateId: head.candidateId, snapshotDigest: head.snapshotDigest }, verified: ev.counts.verified, required: ev.counts.required }, details: extra }
+    return { ok: true, data: { planVersion: ev.planVersion, planDigest: ev.planDigest, evaluationDigest: ev.digest, candidate: { candidateId: head.candidateId, snapshotDigest: head.snapshotDigest }, verified: ev.counts.verified, required: ev.counts.required, sentry: sentryOf(fid, head) }, details: extra }
   }
   /** What the review of a feature's candidate is asked to assess: every requirement without current evidence, the task's own first (batched, bounded). */
   function reviewPlanOf({ taskId, candidate, checks: results }) {

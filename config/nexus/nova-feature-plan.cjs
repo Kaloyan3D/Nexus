@@ -237,15 +237,16 @@ function missingArtifacts(item, m, base) {
  * @param {object} x
  * @param x.plan the folded plan; x.sources: the feature's verifications in order, each { order, role, taskId, submissionId, candidate, planId, passed, independent,
  *   checks:[{checkId,outcome}], assessment|null, accepted }; x.head the candidate judged { candidateId, snapshotDigest }; x.snapshot(digest) -> { files, graph, snapshotDigest } or null
+ * @param x.sentry what the feature ledger holds for the head candidate (profile, disposition, revision): recorded with every item, decided by the adaptive policy alone
  * @param x.base the snapshot digest before the feature; x.buildConfig(path)
  */
-function evaluate({ plan, sources, head, snapshot, base, buildConfig = () => false, headChecks = null }) {
+function evaluate({ plan, sources, head, snapshot, base, buildConfig = () => false, headChecks = null, sentry = null }) {
   const headSnap = head ? snapshot(head.snapshotDigest) : null; const baseSnap = base ? snapshot(base) : null
   const headSource = head ? [...sources].reverse().find((s) => s.candidate.snapshotDigest === head.snapshotDigest && s.accepted && s.passed) : null
   const deterministic = headChecks || (headSource ? headSource.checks : [])   // `headChecks`: the candidate under review right now (its results are recorded, its verdict is not)
   const checksPass = Boolean(headChecks || headSource) && deterministic.length > 0 && deterministic.every((c) => c.outcome === 'pass')
   const items = openItems(plan).map((item) => {
-    const out = { id: item.id, text: item.text, criteria: item.criteria, kind: item.kind, required: item.required, submissionId: item.submissionId, digest: item.digest, state: 'pending', reasons: [], candidate: null, evidence: { deterministic: [], model: null } }
+    const out = { id: item.id, text: item.text, criteria: item.criteria, kind: item.kind, required: item.required, submissionId: item.submissionId, digest: item.digest, state: 'pending', reasons: [], candidate: null, evidence: { deterministic: [], model: null, sentry } }
     const delivered = sources.some((s) => s.accepted && s.passed && s.submissionId === item.submissionId)
     const last = [...sources].reverse().map((s) => ({ s, e: s.accepted && s.passed && s.independent && s.assessment ? s.assessment.entries.find((e) => e.id === item.id && e.itemDigest === item.digest) : null })).filter((x) => x.e)
     const problem = (x) => (!x.s.assessment.usable ? 'assessment-' + x.s.assessment.problems[0] : x.e.problem)
