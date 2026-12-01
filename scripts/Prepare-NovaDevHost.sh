@@ -71,9 +71,11 @@ elif [ "\${1:-}" = "--nova-intercept" ]; then
   export OPENCODE_API_KEY="nx-intercept-placeholder-opencode" ZAI_API_KEY="nx-intercept-placeholder-zai"
   export NODE_OPTIONS="--require \$NOVA_INTERCEPT_SCRIPT"
   echo "Nova development activation: intercepted mode (no provider is reached; expires in 24 h)"
-elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ] || [ "\${1:-}" = "--nova-simulated-sentry" ]; then
+elif [ "\${1:-}" = "--nova-provider" ] || [ "\${1:-}" = "--nova-real" ] || [ "\${1:-}" = "--nova-simulated-sentry" ] || [ "\${1:-}" = "--nova-desktop" ]; then
   MODE=provider; EXTRA=""
   [ "\${1:-}" = "--nova-simulated-sentry" ] && MODE=simulated-sentry
+  # --nova-desktop: the INSTALLED Sentry desktop app (R4/R5); the connector needs the operator's own HOME and per-user temp directory (this host runs with isolated ones)
+  if [ "\${1:-}" = "--nova-desktop" ]; then MODE=desktop; export NEXUS_SENTRY_DESKTOP_HOME="\$REAL_HOME" NEXUS_SENTRY_DESKTOP_TMPDIR="\$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)"; fi
   if [ "\${1:-}" = "--nova-real" ]; then MODE=real; EXTRA="--broker=\${NOVA_DEV_BROKER_DESCRIPTOR:?--nova-real needs NOVA_DEV_BROKER_DESCRIPTOR (the descriptor tests/live/NovaSentryLimaBroker.mjs wrote)}"; export LIMA_HOME="\${LIMA_HOME:-\$REAL_HOME/.lima}"; fi
   KEYFILE="\${NOVA_DEV_KEY_ENV_FILE:-\$REAL_HOME/Projects/Nexus/.env}"
   KEY=\$(sed -n 's/^OPENCODE_API_KEY=//p' "\$KEYFILE" 2>/dev/null | head -n 1); KEY=\${KEY#\"}; KEY=\${KEY%\"}

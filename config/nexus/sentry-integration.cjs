@@ -305,11 +305,12 @@ function createRuntimeProbe({ readEnvironment, via = 'runtime' }) {
  * DEVELOPMENT-ONLY adapter for the previous (Lima) backend, kept so the P1 conformance harness keeps working. It is NOT part of the backend-independent
  * integration: nothing in the verifier, ledger, repair or acceptance code calls it, and the Native VZ backend supplies its own `readEnvironment`.
  */
-function createLimaRuntimeProbe({ instance, limactl = 'limactl', run, timeoutMs = 20000 }) {
+/** `limactl`/`limaHome`/`home`: the Lima installation that RUNS the instance (the desktop app's bundled limactl and its own Lima home, R4); defaults: PATH's limactl, the process's LIMA_HOME and HOME. */
+function createLimaRuntimeProbe({ instance, limactl = 'limactl', limaHome, home, run, timeoutMs = 20000 }) {
   if (typeof instance !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(instance)) throw new Error('invalid Lima instance name')
   const argv = ['shell', '--workdir', '/tmp', instance, 'sh', '-c', 'if [ -n "${SENTRY_IMPORT_INCLUDE_ALL+x}" ]; then printf "set:%s" "$SENTRY_IMPORT_INCLUDE_ALL"; else printf unset; fi']
   const exec = run || ((cmd, args) => new Promise((resolve) => {
-    let child; try { child = require('node:child_process').spawn(cmd, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: process.env.HOME, LIMA_HOME: process.env.LIMA_HOME } }) } catch { resolve({ code: null, out: '' }); return }
+    let child; try { child = require('node:child_process').spawn(cmd, args, { shell: false, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: home || process.env.HOME, LIMA_HOME: limaHome || process.env.LIMA_HOME } }) } catch { resolve({ code: null, out: '' }); return }
     let out = ''; const timer = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* gone */ } }, timeoutMs)
     child.stdout.on('data', (d) => { if (out.length < 200) out += d })
     child.on('error', () => { clearTimeout(timer); resolve({ code: null, out: '' }) })

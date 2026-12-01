@@ -18,7 +18,9 @@ const CONTRACT_ID = 'nexus-sentry-revision/1'
 const REQUIRED = Object.freeze({
   cliContractVersion: 1,
   ipcProtocolVersion: 1,
-  productVersions: Object.freeze(['2.0.1']),
+  // 2.0.4: added after the source audit of 2.0.1 → 2.0.4 (docs/architecture/NEXUS-SENTRY-2.0.4-CONTRACT-AUDIT.md): capabilities a superset, flags a superset,
+  // exit codes identical, import filters and hashing byte-identical, evidence/lifecycle schemas unchanged, the correlation-nonce path intact
+  productVersions: Object.freeze(['2.0.1', '2.0.4']),
   hashVersion: 2,
   // `features` as the real `capabilities` document lists them; `asyncRunStart` and `runResultExport` are TOP-LEVEL fields there (checked separately)
   features: Object.freeze(['projectLifecycle', 'targetedExecution', 'runDepth', 'runCancellation', 'realAgentExecution']),

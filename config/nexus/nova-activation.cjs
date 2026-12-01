@@ -24,7 +24,7 @@ const ENV_VAR = 'NEXUS_NOVA_DEV_ACTIVATION'
 const ACKNOWLEDGEMENT = 'DEVELOPMENT-ONLY-NOT-FOR-PRODUCTION'
 const COMPOSITION_REL = Object.freeze(['config', 'nexus', 'dev', 'nova-dev-composition.cjs'])
 // scripted: everything doubled. provider: real worker + reviewer, doubled classifier and QA runtime. real: real worker, router/classifier, reviewer AND the real audited Sentry runtime (a broker the operator started) — the record then also names that broker's descriptor file.
-const MODES = Object.freeze(['scripted', 'provider', 'real', 'intercepted', 'simulated-sentry'])
+const MODES = Object.freeze(['scripted', 'provider', 'real', 'intercepted', 'simulated-sentry', 'desktop'])
 // force-complex / force-parallel: REAL mode only — the router's documented trusted-composition evaluation seam (`force`, recorded as `forced: true`, every hard constraint still enforced); never a request field
 const SCENARIOS = Object.freeze(['clean', 'defect', 'speculative', 'tools', 'force-complex', 'force-parallel', 'bench-force-simple', 'bench-force-complex'])
 const MAX_LIFETIME_MS = 14 * 24 * 60 * 60 * 1000

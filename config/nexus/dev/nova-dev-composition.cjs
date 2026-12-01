@@ -172,7 +172,10 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const intercepted = activation.summary.mode === 'intercepted'
   // `simulated-sentry`: the real mode composition with real inference, and the same fake `sentry` in place of the Lima runtime
   const simulatedQA = activation.summary.mode === 'simulated-sentry'
-  const realMode = liveMode || intercepted || simulatedQA
+  // `desktop` (R4/R5): real inference and the INSTALLED Sentry desktop app (its own runtime and Lima VM) through the desktop connector; the benchmark
+  // modes above stay as they are
+  const desktopMode = activation.summary.mode === 'desktop'
+  const realMode = liveMode || intercepted || simulatedQA || desktopMode
   const providerMode = activation.summary.mode === 'provider' || realMode
   if (providerMode && !process.env.OPENCODE_API_KEY) throw new Error('provider mode: the host environment has no OPENCODE_API_KEY')   // intercepted mode runs with a placeholder
   const broker = liveMode ? readBrokerDescriptor(activation.brokerDescriptor) : null
@@ -381,7 +384,20 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
         cliLog.push = function (...entries) { fs.appendFileSync(logFile, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 }); return Array.prototype.push.apply(this, entries) }
         return S3E.recordingCli(rawCli, cliLog, undefined, { guard: pinnedAgentGuard(offered, pinnedForProject) })
       }
-      if (liveMode) {
+      if (desktopMode) {
+        // the installed desktop app: discovered from the OPERATOR's home and temp directory (the host process runs with isolated ones), the packaged
+        // 2.0.4 CLI launcher (digest-pinned by its build record), started in the background when needed, the guest probe on the app's own Lima
+        const Desktop = require('../sentry-desktop-connector.cjs')
+        const launcher = process.env.NEXUS_SENTRY_CLI_LAUNCHER || path.join(installRoot, 'runtime', 'sentry-cli', '2.0.4', 'sentry')
+        let pinned = null; try { pinned = JSON.parse(fs.readFileSync(path.join(path.dirname(launcher), 'BUILD.json'), 'utf8')).launcherSha256 } catch { throw new Error('desktop mode: the packaged Sentry CLI has no build record next to ' + launcher + ' (scripts/Build-SentryCli.mjs)') }
+        const home = process.env.NEXUS_SENTRY_DESKTOP_HOME; const tmp = process.env.NEXUS_SENTRY_DESKTOP_TMPDIR || Desktop.operatorTmpdir()
+        if (!home || !tmp) throw new Error('desktop mode: the operator HOME and TMPDIR are required (NEXUS_SENTRY_DESKTOP_HOME / NEXUS_SENTRY_DESKTOP_TMPDIR)')
+        const connector = Desktop.createDesktopConnector({ home, tmpdir: tmp, launcher, allowedSha256: [pinned], log })
+        sentryCli = connector.cli
+        const probe = async () => { const r = await connector.ensureReady(); if (!r.ok) return { includeAllImport: 'unknown', via: 'desktop-not-ready' }; const o = await connector.observe(); return createLimaRuntimeProbe({ instance: o.instance || 'sentry-linux', limactl: connector.lima.limactl, limaHome: connector.lima.limaHome, home })() }
+        shadow = createSentryShadow({ core, holdBridge, cli: guarded(sentryCli, () => SentryContract.AGENTS), importRoot: path.join(dataRoot, 'nexus', 'nova', 'desktop-sentry-import'), runtimeProbe: probe, agentsFor, allowFakeEvidence: false,
+          timing: { pollMs: 3000, monitorDeadlineMs: 1500000, settleMs: 3000, runTimeoutMs: 1200000, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4 } })
+      } else if (liveMode) {
         // the REAL Sentry runtime (Lima) through the real launcher
         sentryCli = createSentryCli({ executable: broker.executable, baseEnv: { PATH: process.env.PATH, LIMA_HOME: process.env.LIMA_HOME }, env: { HOME: broker.cliEnv.HOME, TMPDIR: broker.cliEnv.TMPDIR } })
         shadow = createSentryShadow({ core, holdBridge, cli: guarded(sentryCli, () => broker.agents), importRoot: broker.importRoot, runtimeProbe: createLimaRuntimeProbe({ instance: broker.instance }), agents: [...AUTHORIZED_QA_AGENTS], agentsFor, retestWho: 'all', triage: REAL_REPAIR, allowFakeEvidence: false, skipAgentReadiness: false,
