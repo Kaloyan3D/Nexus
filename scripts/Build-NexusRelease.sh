@@ -21,6 +21,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/src" "$OUT/home" "$OUT/bin" "$OUT/tmp"
 OUT=$(cd "$OUT" && pwd)
 git -C "$SRC" archive "$REV" | tar -x -C "$OUT/src"
 git -C "$SRC" rev-parse "$REV" > "$OUT/REVISION"
+# the closure tool admits tracked files only: the extracted revision becomes a throwaway repository of exactly that tree
+( cd "$OUT/src" && git init -q && git add -A && git -c user.name=release -c user.email=release@localhost commit -qm "release $(cat "$OUT/REVISION")" )
 ROOT="$OUT/root"; mkdir -p "$ROOT"
 # provisioned runtimes and DSH modules (APFS clones: fast, no extra space)
 cp -c -R "$DONOR/runtime" "$ROOT/runtime"; cp -c -R "$DONOR/app" "$ROOT/app"
