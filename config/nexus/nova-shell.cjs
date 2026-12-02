@@ -118,7 +118,8 @@ function createNovaShell(options = {}) {
   // every signal goes through here: a test qualifies containment with a recorder and never signals a host process (incident 2026-12-02)
   const signal = typeof options.signal === 'function' ? options.signal : (pid, sig) => process.kill(pid, sig)
   const exists = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return Boolean(error && error.code === 'EPERM') } }
-  const probe = platform === 'darwin' ? (options.sandboxProbe !== undefined ? options.sandboxProbe : loadSandboxProbe([options.appRoot, process.env.AIH_HOST_APP, process.env.NEXUS_RUNTIME_ROOT && path.join(process.env.NEXUS_RUNTIME_ROOT, 'app'), path.resolve(real(process.execPath), '..', '..', '..', '..', 'app')].filter(Boolean))   // last: the runtime this Node belongs to (<root>/runtime/node/bin/node -> <root>/app)) : null
+  // probe roots, in order: explicit, the host app, the runtime root, and last the runtime this Node belongs to (<root>/runtime/node/bin/node -> <root>/app)
+  const probe = platform === 'darwin' ? (options.sandboxProbe !== undefined ? options.sandboxProbe : loadSandboxProbe([options.appRoot, process.env.AIH_HOST_APP, process.env.NEXUS_RUNTIME_ROOT && path.join(process.env.NEXUS_RUNTIME_ROOT, 'app'), path.resolve(real(process.execPath), '..', '..', '..', '..', 'app')].filter(Boolean))) : null
   if (platform === 'darwin' && !problems.length && !probe) problems.push('process-membership-probe-unavailable (koffi not found in the runtime)')
   const canary = real(os.homedir())
 
