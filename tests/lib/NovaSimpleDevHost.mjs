@@ -63,7 +63,9 @@ if (!LIVE) ctx.on('llm/stream', function scripted(options) {
     if (step.delayMs) await sleep(step.delayMs)
     if (step.fail) { yield { type: 'finish', reason: { kind: 'error', failure: { code: step.fail, message: step.fail + ' (scripted)' } } }; return }
     if (step.tool) {
-      const id = 'call_' + crypto.randomBytes(6).toString('hex'); const args = JSON.stringify(step.tool.args || {})
+      // `$LAST_JOB` in a scripted argument is the id of the most recent background job the conversation was told about (DSH: "started background job <id>" / "moved to background job <id>")
+      const jobs = [...JSON.stringify(messages).matchAll(/background job ([A-Za-z0-9_.:-]+)/g)].map((m) => m[1])
+      const id = 'call_' + crypto.randomBytes(6).toString('hex'); const args = JSON.stringify(step.tool.args || {}).split('$LAST_JOB').join(jobs.length ? jobs[jobs.length - 1] : 'no-job-seen')
       yield { type: 'block-start', index: 0, blockType: 'tool-call' }
       yield { type: 'tool-call-delta', index: 0, id, name: step.tool.name, argumentsDelta: args }
       yield { type: 'block-end', index: 0, block: { type: 'tool-call', id, name: step.tool.name, arguments: args } }
@@ -92,6 +94,7 @@ const { createNovaSimple, classifyTurnEnd } = nodeRequire(path.join(root, 'confi
 const { createNovaShell } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-shell.cjs'))
 // D7: N03 checks run confined (the real Seatbelt shell over this host's data root); unavailable off macOS => checks refuse
 let checkShell = null
+let workerShell = null   // NX-08: the worker's confined shell of the last `configure` (its process records survive a host restart)
 const checkSandbox = () => (checkShell || (checkShell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] })))
 let foundation = null
 let adaptiveRouter = null
@@ -210,7 +213,7 @@ async function handle(msg) {
         config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, checkSandbox: checkSandbox(), executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy && typeof msg.reviewerPolicy === 'object' ? { reviewerPolicy: msg.reviewerPolicy } : {}) }
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
-      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model, reasoningEffort: msg.reasoningEffort || 'medium', maxOutputTokens: msg.workerMaxOutputTokens || 32768 }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
+      simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model, reasoningEffort: msg.reasoningEffort || 'medium', maxOutputTokens: msg.workerMaxOutputTokens || 32768 }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? (workerShell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] })) : undefined, ...(msg.jobs ? { jobs: msg.jobs } : {}) })
       emv2.simple = simple
       emv2.attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'test-development-host: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
       detach = simple.attach(ctx)
@@ -417,7 +420,10 @@ async function handle(msg) {
     case 'agentErrors': return { errors: agentErrors.slice(-10) }
     case 'holdTask': { const v = foundation.parts().store.getTask({ kind: 'internal' }, msg.taskId); const a = v.attempts.find((x) => x.attemptId === v.currentAttemptId); foundation.parts().store.transition({ kind: 'internal' }, { taskId: msg.taskId, expectedRevision: v.revision, attemptId: a.attemptId, expectedAttemptRevision: a.revision, opKey: 'test-hold', to: 'held', reason: 'test-revocation' }); return { held: true } }
     case 'cancelSession': { ctx.get('sessionController').cancel({ sessionId: msg.sessionId }); return { cancelled: true } }
-    case 'shellStatus': return { available: simple.shellAvailable() }
+    case 'shellStatus': return { available: simple.shellAvailable(), jobsEnabled: typeof simple.jobsEnabled === 'function' ? simple.jobsEnabled() : false }
+    case 'liveJobs': return { live: simple.liveJobs(msg.sessionId) }
+    case 'processesOf': return { processes: workerShell ? workerShell.processesOf(msg.taskKey) : [] }
+    case 'sweep': { if (!workerShell) return { error: 'no shell' }; const r = await workerShell.sweep(); return { killed: r.killed, confirmed: r.confirmed, survivors: r.survivors || [] } }
     case 'unbind': simple.unbindSession(msg.sessionId); return { ok: true }
     case 'auxiliary': return { requests: (llm.auxiliaryRoutes || []).filter((r) => !msg.sessionId || r.sessionId === msg.sessionId) }
     case 'conversationCalls': return { count: llm.conversation[msg.sessionId] || 0, observed: llm.observed[msg.sessionId] || [] }
