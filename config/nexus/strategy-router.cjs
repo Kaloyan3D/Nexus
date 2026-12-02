@@ -150,7 +150,7 @@ function createStrategyRouter(options) {
     const d = decisionOf(view)
     const refusals = evidenceOf(view, REFUSAL_KIND, attemptId)
     const cls = classificationOf(view, attemptId)
-    return { state: d ? 'routed' : refusals.length ? 'refused' : 'unrouted', decision: summarize(d), consistent: consistent(view, d), refusal: !d && refusals.length ? { code: refusals[refusals.length - 1].payload.code, reasons: refusals[refusals.length - 1].payload.reasons } : null, classification: cls ? { outcome: cls.outcome, reason: cls.reason || null, permitId: cls.permitId || null, model: cls.model || null, usage: cls.usage || null, recommendedStrategy: cls.classification ? cls.classification.recommendedStrategy : null } : null, policyVersion: cfg.version }
+    return { state: d ? 'routed' : refusals.length ? 'refused' : 'unrouted', decision: summarize(d), consistent: consistent(view, d), refusal: !d && refusals.length ? { code: refusals[refusals.length - 1].payload.code, reasons: refusals[refusals.length - 1].payload.reasons } : null, classification: cls ? { outcome: cls.outcome, reason: cls.reason || null, reasonDetail: cls.reasonDetail || null, pathNotes: cls.classification && cls.classification.pathNotes ? cls.classification.pathNotes : [], permitId: cls.permitId || null, model: cls.model || null, usage: cls.usage || null, recommendedStrategy: cls.classification ? cls.classification.recommendedStrategy : null } : null, policyVersion: cfg.version }
   }
 
   /**

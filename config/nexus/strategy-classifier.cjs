@@ -36,13 +36,33 @@ const text = (v, max) => String(v === undefined || v === null ? '' : v).slice(0,
 const oneOf = (v, list) => (list.includes(v) ? v : null)
 
 /**
- * WHY a path was refused, for the audit trail (the validation itself is unchanged and strict): the kind of fault and a short plain-text sample of what the model wrote. The sample is
+ * A component path in the form a model writes it, normalized ONLY where the meaning is unambiguous (NX-07): a leading `./` and a trailing `/`
+ * (a directory) are formatting, and `.` alone names the whole workspace, which is no path at all (dropped, and noted). Everything that could
+ * point elsewhere stays refused after normalization: absolute, drive, `~` (home), `..`, `.` or empty segments inside the path, backslash, NUL.
+ * The paths never select a strategy (the policy reads only sizes and dependencies); they are hint text for Parallel workers.
+ * @returns {{ path: string|null, note: string|null } | null} null: unsafe
+ */
+function normalizePath(p) {
+  if (typeof p !== 'string') return null
+  let s = p.trim(); let note = null
+  while (s.startsWith('./')) { s = s.slice(2); note = 'dot-prefix-removed' }
+  if (s === '.' || s === '') return p.trim() === '' ? null : { path: null, note: 'workspace-root-dropped' }
+  let dir = false
+  while (s.length > 1 && s.endsWith('/')) { s = s.slice(0, -1); dir = true }
+  if (s.startsWith('~')) return null
+  if (!safeRelPath(s)) return null
+  return { path: dir ? s + '/' : s, note: dir ? (note ? note + '+directory' : 'directory') : note }
+}
+
+/**
+ * WHY a path was refused, for the audit trail: the kind of fault and a short plain-text sample of what the model wrote. The sample is
  * untrusted model text, clipped and stripped of control characters; it is recorded, never executed or used as a path.
  */
 function pathFault(p) {
   const raw = typeof p === 'string' ? p : null
-  const kind = raw === null ? 'not-a-string' : raw.length === 0 ? 'empty' : raw.length > LIMITS.path ? 'too-long' : raw.includes('\0') ? 'nul-character' : raw.includes('\\') ? 'backslash' : raw.startsWith('/') ? 'absolute' : /^[A-Za-z]:/.test(raw) ? 'drive-letter'
-    : raw.split('/').some((x) => x === '..') ? 'parent-segment' : raw.split('/').some((x) => x === '.') ? 'dot-segment' : raw.endsWith('/') ? 'trailing-slash (a directory, not a file)' : raw.split('/').some((x) => x === '') ? 'empty-segment' : 'other'
+  const s = raw === null ? null : raw.trim().replace(/^(\.\/)+/, '').replace(/\/+$/, '')
+  const kind = raw === null ? 'not-a-string' : raw.trim().length === 0 ? 'empty' : s.length > LIMITS.path ? 'too-long' : s.includes('\0') ? 'nul-character' : s.includes('\\') ? 'backslash' : s.startsWith('/') ? 'absolute' : /^[A-Za-z]:/.test(s) ? 'drive-letter' : s.startsWith('~') ? 'home-relative'
+    : s.split('/').some((x) => x === '..') ? 'parent-segment' : s.split('/').some((x) => x === '.') ? 'dot-segment' : s.split('/').some((x) => x === '') ? 'empty-segment' : 'other'
   return { kind, sample: raw === null ? String(typeof p) : raw.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 60) }
 }
 const safeRelPath = (p) => typeof p === 'string' && p.length > 0 && p.length <= LIMITS.path && !p.includes('\0') && !p.includes('\\') && !p.startsWith('/') && !/^[A-Za-z]:/.test(p) && !p.split('/').some((s) => s === '' || s === '.' || s === '..')
@@ -67,13 +87,17 @@ function parseClassification(reply) {
   const couplingRisk = oneOf(doc.couplingRisk, LEVELS3); if (!couplingRisk) return { ok: false, reason: 'coupling-risk-missing-or-unknown' }
   if (typeof doc.rationale !== 'string' || doc.rationale.trim() === '') return { ok: false, reason: 'rationale-missing' }
   if (!Array.isArray(doc.components) || doc.components.length === 0 || doc.components.length > LIMITS.components) return { ok: false, reason: 'components-invalid' }
-  const components = []; const ids = new Set()
+  const components = []; const ids = new Set(); const pathNotes = []
   for (const c of doc.components) {
     if (!c || typeof c !== 'object' || !ID.test(String(c.id)) || ids.has(c.id)) return { ok: false, reason: 'component-id-invalid-or-duplicate' }
     const size = oneOf(c.size, SIZES); if (!size) return { ok: false, reason: 'component-size-invalid' }
     if (typeof c.title !== 'string' || c.title.trim() === '') return { ok: false, reason: 'component-title-missing' }
-    const paths = Array.isArray(c.paths) ? c.paths.slice(0, LIMITS.paths).filter(safeRelPath) : []
-    if (Array.isArray(c.paths) && c.paths.slice(0, LIMITS.paths).some((p) => !safeRelPath(p))) return { ok: false, reason: 'component-path-unsafe', detail: { rejected: c.paths.slice(0, LIMITS.paths).filter((p) => !safeRelPath(p)).slice(0, 3).map(pathFault) } }
+    if (c.paths !== undefined && !Array.isArray(c.paths)) return { ok: false, reason: 'component-paths-invalid' }
+    const given = Array.isArray(c.paths) ? c.paths.slice(0, LIMITS.paths) : []
+    const normalized = given.map(normalizePath)
+    if (normalized.some((n) => n === null)) return { ok: false, reason: 'component-path-unsafe', detail: { rejected: given.filter((p, i) => normalized[i] === null).slice(0, 3).map(pathFault) } }
+    const paths = [...new Set(normalized.map((n) => n.path).filter(Boolean))]
+    for (const n of normalized) if (n.note) pathNotes.push({ component: c.id, note: n.note })
     if (c.dependsOn !== undefined && !Array.isArray(c.dependsOn)) return { ok: false, reason: 'component-dependencies-invalid' }
     ids.add(c.id); components.push({ id: c.id, title: text(c.title, LIMITS.title), paths, size, dependsOn: Array.isArray(c.dependsOn) ? [...new Set(c.dependsOn.map(String))] : [] })
   }
@@ -100,6 +124,7 @@ function parseClassification(reply) {
     recommendedStrategy: strategy, rationale: text(doc.rationale, LIMITS.rationale), difficulty, planningNeed, couplingRisk, components, parallelOpportunities: groups, uncertainties,
     resourceImplications: { verificationWorkload: oneOf(ri.verificationWorkload, ['light', 'moderate', 'heavy']) || 'unknown', notes: text(ri.notes, LIMITS.notes) },
     selfReportedConfidence: oneOf(doc.selfReportedConfidence, LEVELS3) || 'unreported',   // recorded for the audit; never a probability
+    pathNotes: pathNotes.slice(0, 16),   // which paths were normalized (formatting only), for the audit
   } }
 }
 

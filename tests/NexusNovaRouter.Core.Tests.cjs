@@ -182,7 +182,7 @@ function main() {
     const withComp = (c) => valid({ components: [{ id: 'a', title: 'A', size: 'l' }, c] })
     refuse(withComp({ id: 'a', title: 'dup', size: 's' }), 'component-id-invalid-or-duplicate'); refuse(withComp({ id: 'b b', title: 't', size: 's' }), 'component-id-invalid-or-duplicate')
     refuse(withComp({ id: 'b', title: 't', size: 'huge' }), 'component-size-invalid'); refuse(withComp({ id: 'b', title: '', size: 's' }), 'component-title-missing')
-    for (const bad of ['../etc/passwd', '/abs', 'C:/x', 'a\\b', 'a/./b', 'a//b', 'a\0b']) refuse(withComp({ id: 'b', title: 't', size: 's', paths: [bad] }), 'component-path-unsafe')
+    for (const bad of ['../etc/passwd', '/abs', 'C:/x', 'a\\b', 'a/./b', 'a//b', 'a\0b', '~/x', './../x']) refuse(withComp({ id: 'b', title: 't', size: 's', paths: [bad] }), 'component-path-unsafe')
     refuse(withComp({ id: 'b', title: 't', size: 's', dependsOn: ['ghost'] }), 'dependency-names-unknown-component'); refuse(withComp({ id: 'b', title: 't', size: 's', dependsOn: ['b'] }), 'component-depends-on-itself')
     refuse(valid({ components: [{ id: 'a', title: 'A', size: 's', dependsOn: ['b'] }, { id: 'b', title: 'B', size: 's', dependsOn: ['a'] }] }), 'dependency-cycle')
     refuse(valid({ parallelOpportunities: [['a', 'ghost']] }), 'parallel-opportunity-names-unknown-component')

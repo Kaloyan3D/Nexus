@@ -52,23 +52,34 @@ async function main() {
     pass('routing: with the real classifier\'s recorded classifications the real router chooses Complex for the stated-planning migration, Simple where Complex/Parallel do not pay (the policy overrules a classifier recommendation of Parallel for medium modules) and Parallel for five extra-large independent modules — never forced')
   }
 
-  // ── 2. the classifier path investigation: validation unchanged, the evidence says WHY, the fallback stays conservative ──
+  // ── 2. classifier paths (NX-07): formatting is normalized, anything that could point elsewhere stays refused, the evidence says why ──
   {
     const mk = (paths) => cls({ components: [{ id: 'c1', title: 't', paths, size: 'xs', dependsOn: [] }] })
-    const cases = { 'src/a.js': null, 'test/': 'trailing-slash (a directory, not a file)', './src/a.js': 'dot-segment', '/etc/x': 'absolute', 'a/../b': 'parent-segment', 'a//b': 'empty-segment', 'C:\\x': 'backslash', 'x\\y': 'backslash' }
-    for (const [p, kind] of Object.entries(cases)) {
-      const r = C.parseClassification(mk([p]))
-      if (kind === null) assert.equal(r.ok, true, p); else { assert.equal(r.ok, false, p + ' stays refused'); assert.equal(r.reason, 'component-path-unsafe'); assert.equal(r.detail.rejected[0].kind, kind); assert.ok(r.detail.rejected[0].sample.length <= 60) }
+    const accepted = { 'src/a.js': ['src/a.js', null], 'test/': ['test/', 'directory'], 'internal/config//': ['internal/config/', 'directory'], './src/a.js': ['src/a.js', 'dot-prefix-removed'], './src/': ['src/', 'dot-prefix-removed+directory'], '.': [null, 'workspace-root-dropped'], './': [null, 'workspace-root-dropped'] }
+    for (const [p, [norm, note]] of Object.entries(accepted)) {
+      const r = C.parseClassification(mk([p])); assert.equal(r.ok, true, p)
+      assert.deepEqual(r.classification.components[0].paths, norm ? [norm] : [], p); assert.deepEqual(r.classification.pathNotes, note ? [{ component: 'c1', note }] : [], p)
     }
-    assert.equal(C.parseClassification(mk(['ok.js', 'test/', '../x', '/y'])).detail.rejected.length, 3, 'at most three refused paths are described')
-    // through the real router: the model answers with a directory path -> invalid -> the conservative fallback (Simple), recorded with the reason AND the shape of the offending path
-    const fb = await decide('fb', UI.CX, () => ({ text: mk(['src/pipeline/', 'pipeline.test.js']).replace('"recommendedStrategy":"simple"', '"recommendedStrategy":"complex"') }))
-    assert.equal(fb.classification.outcome, 'invalid'); assert.equal(fb.classification.reason, 'component-path-unsafe'); assert.equal(fb.classification.reasonDetail.rejected[0].kind, 'trailing-slash (a directory, not a file)')
+    const refused = { '/etc/x': 'absolute', 'a/../b': 'parent-segment', '../x': 'parent-segment', './../x': 'parent-segment', 'a/./b': 'dot-segment', 'a//b': 'empty-segment', 'C:\\x': 'backslash', 'C:/x': 'drive-letter', 'x\\y': 'backslash', '~/.ssh/id': 'home-relative', '~': 'home-relative', '': 'empty', '  ': 'empty', 'a\0b': 'nul-character' }
+    for (const [p, kind] of Object.entries(refused)) {
+      const r = C.parseClassification(mk([p])); assert.equal(r.ok, false, JSON.stringify(p) + ' stays refused'); assert.equal(r.reason, 'component-path-unsafe'); assert.equal(r.detail.rejected[0].kind, kind, JSON.stringify(p)); assert.ok(r.detail.rejected[0].sample.length <= 60)
+    }
+    assert.equal(C.parseClassification(mk(['ok.js', 'test/', '../x', '/y', '~/z'])).detail.rejected.length, 3, 'at most three refused paths are described')
+    assert.equal(C.parseClassification(mk('src/')).reason, 'component-paths-invalid', 'paths must be a list')
+    // through the real router: a directory path is a valid classification now (Stage B), recorded with what was normalized
+    const ok = await decide('dir', UI.CX, () => ({ text: mk(['src/pipeline/', 'pipeline.test.js']).replace('"recommendedStrategy":"simple"', '"recommendedStrategy":"complex"') }))
+    assert.equal(ok.classification.outcome, 'valid'); assert.equal(ok.decision.stage, 'B'); assert.deepEqual(ok.classification.classification.pathNotes, [{ component: 'c1', note: 'directory' }])
+    const rv = ok.b.core.nova.status(ok.view.taskId).data.routing; assert.deepEqual(rv.classification.pathNotes, [{ component: 'c1', note: 'directory' }], 'the routing view shows what was normalized')
+    await ok.b.core.dispose()
+    // an unsafe path still makes the classification invalid: the conservative fallback, with the kind of the offending path in the routing view
+    const fb = await decide('fb', UI.CX, () => ({ text: mk(['../outside/', 'pipeline.test.js']).replace('"recommendedStrategy":"simple"', '"recommendedStrategy":"complex"') }))
+    assert.equal(fb.classification.outcome, 'invalid'); assert.equal(fb.classification.reason, 'component-path-unsafe'); assert.equal(fb.classification.reasonDetail.rejected[0].kind, 'parent-segment')
+    assert.equal(fb.b.core.nova.status(fb.view.taskId).data.routing.classification.reasonDetail.rejected[0].kind, 'parent-segment', 'the routing view carries the refusal detail (it was journaled but not shown)')
     assert.notEqual(fb.decision.strategy, 'parallel', 'the conservative fallback never picks Parallel (it needs a confirmed structure)'); assert.equal(fb.decision.stage, 'A-fallback'); assert.ok(fb.decision.rationale.some((r) => /classification was invalid \(component-path-unsafe\)/.test(r)))
     await fb.b.core.dispose()
-    // the model's reply is never re-asked or repaired: exactly one classifier call was charged
-    pass('classifier paths: every unsafe shape (directory with a trailing slash, ./ prefix, absolute, .., empty segment, backslash) is still refused; the evidence now records the kind and a clipped sample of what was refused; the router falls back conservatively (Parallel excluded without a confirmed structure) and never retries')
+    pass('classifier paths: a directory, a ./ prefix and the workspace root are normalized (and noted); absolute, drive, home, .., inner . or empty segments, backslash and NUL stay refused; the routing view carries the refusal detail and the notes; the fallback stays conservative')
   }
+
 
   // ── 3. the gateway's billing-route statement is captured per response (the only billing evidence an API key can read) ──
   {
