@@ -18,6 +18,15 @@
  *   network  denied (all of it, including loopback and unix sockets)
  *   env      the executor's environment is replaced (`env -i`): no host credential, token or variable reaches
  *            the command; HOME and TMPDIR point at the private temp directory
+ * TOOLCHAINS (NX-06). Three things, none of which opens a credential or another workspace:
+ *   discovery  system toolchain directories that this profile ALREADY lets a command read (outside the denied user-data trees, e.g.
+ *              /opt/homebrew/bin, /usr/local/go/bin) are put on PATH, so `go`, `python3` or `tsc` are found by name. Nothing new is readable.
+ *   explicit   `toolchains.roots` (read-only, e.g. an SDK installed under the user's home) and `toolchains.caches` (read-only, e.g. a Go
+ *              module cache) widen the read set. They must be named in configuration, absolute, not the home directory or an ancestor of
+ *              it, not inside or around a protected root, and never a credential location (.ssh, .aws, .gnupg, .config, Library, Keychains).
+ *   offline    the environment tells every common toolchain that there is no network, so it fails at once instead of hanging on a lookup
+ *              the sandbox blocks (GOPROXY=off, npm offline, pip no-index, cargo offline), and puts writable build caches in the task's
+ *              private temp directory (GOCACHE, GOPATH, npm cache, pip cache).
  * Not enforced by this profile (stated, not hidden): CPU/memory limits, process counts, existence/metadata of
  * paths outside the roots (a path's existence can be probed; its content cannot be read), reads of system
  * locations that are not user data (/usr, /System, /Library other than Keychains, /etc).
@@ -36,6 +45,13 @@ const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 const DENY_READ_TREES = ['/Users', '/private/tmp', '/private/var/tmp', '/private/var/folders', '/Volumes', '/Library/Keychains', '/private/var/root']
 const SYSTEM_PATH = ['/usr/bin', '/bin', '/usr/sbin', '/sbin']
 
+const DISCOVERABLE = ['/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '/usr/local/go/bin', '/opt/local/bin']
+const CREDENTIAL_SEGMENTS = new Set(['.ssh', '.aws', '.gnupg', '.config', '.kube', '.docker', '.netrc', '.npmrc', '.pypirc', 'Library', 'Keychains'])
+const CACHE_ENV = Object.freeze({ go: 'GOMODCACHE', npm: 'npm_config_cache', pip: 'PIP_FIND_LINKS' })
+/** Offline defaults: a blocked lookup must fail at once, not hang until the command's timeout (B1: `npx tsc` hung 60 s). */
+const offlineEnv = (tempDir) => ['GOPROXY=off', 'GOSUMDB=off', 'GOTOOLCHAIN=local', 'GOCACHE=' + path.join(tempDir, 'go-build'), 'GOPATH=' + path.join(tempDir, 'go'),
+  'npm_config_offline=true', 'npm_config_update_notifier=false', 'npm_config_cache=' + path.join(tempDir, 'npm-cache'), 'NO_UPDATE_NOTIFIER=1', 'NEXT_TELEMETRY_DISABLED=1',
+  'PIP_NO_INDEX=1', 'PIP_DISABLE_PIP_VERSION_CHECK=1', 'PIP_CACHE_DIR=' + path.join(tempDir, 'pip-cache'), 'CARGO_NET_OFFLINE=true', 'PYTHONUSERBASE=' + path.join(tempDir, 'py-user')]
 const real = (p) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
 const sb = (p) => '"' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
@@ -47,8 +63,13 @@ const sb = (p) => '"' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + 
  * @param {string} [options.tempBase] where per-task private temp directories are created (mode 0700)
  */
 function createNovaShell(options = {}) {
-  const readRoots = (options.readRoots || []).map(real)
   const protectedRoots = (options.protectedRoots || []).map(real)
+  const tc = options.toolchains || {}
+  const explicitRoots = (tc.roots || []).map(real)
+  const caches = Object.entries(tc.caches || {}).map(([kind, dir]) => ({ kind, dir: real(dir) }))
+  const readRoots = [...(options.readRoots || []).map(real), ...explicitRoots, ...caches.map((c) => c.dir)]
+  const discovered = tc.discover === false ? [] : (tc.discoverable || DISCOVERABLE).filter((d) => { try { return fs.statSync(d).isDirectory() } catch { return false } }).map(real)
+    .filter((d) => !DENY_READ_TREES.some((t) => inside(d, real(t)) || inside(d, t)) && !protectedRoots.some((p) => inside(d, p) || inside(p, d)))
   const tempBase = real(options.tempBase || os.tmpdir())
   const problems = []
   const platform = options.platform || process.platform   // injectable ONLY so the fail-closed path is testable
@@ -57,7 +78,10 @@ function createNovaShell(options = {}) {
   for (const root of readRoots) {
     if (protectedRoots.some((p) => inside(p, root) || inside(root, p))) problems.push('read-root-overlaps-protected-root:' + root)
     if (!path.isAbsolute(root) || root === '/' || root === '/Users' || root === os.homedir()) problems.push('read-root-too-broad:' + root)
+    else if (inside(real(os.homedir()), root)) problems.push('read-root-too-broad:' + root)
+    if (root.split(path.sep).some((s) => CREDENTIAL_SEGMENTS.has(s))) problems.push('read-root-credential-location:' + root)
   }
+  for (const c of caches) if (!Object.prototype.hasOwnProperty.call(CACHE_ENV, c.kind)) problems.push('cache-kind-unknown:' + c.kind)
   const tempDirs = new Map()   // taskKey -> private temp dir
 
   function privateTemp(key) {
@@ -83,8 +107,11 @@ function createNovaShell(options = {}) {
   function confineArgv(argv, { workspaceRoot, taskKey, mode }) {
     if (problems.length) throw Object.assign(new Error('nova shell unavailable: ' + problems[0]), { code: 'SANDBOX_UNAVAILABLE' })
     const tempDir = privateTemp(taskKey)
-    const toolPath = [...new Set([...readRoots.map((r) => path.join(r, 'bin')).filter((p) => fs.existsSync(p)), ...SYSTEM_PATH])].join(':')
-    return ['/usr/bin/env', '-i', 'PATH=' + toolPath, 'HOME=' + tempDir, 'TMPDIR=' + tempDir, 'LANG=C.UTF-8', 'NOVA_SANDBOX=1', SANDBOX_EXEC, '-p', profile({ workspaceRoot, tempDir, mode: mode || 'workspace-write' }), '--', ...argv]
+    const toolPath = [...new Set([...readRoots.map((r) => path.join(r, 'bin')).filter((p) => fs.existsSync(p)), ...discovered, ...SYSTEM_PATH])].join(':')
+    const cacheEnv = caches.filter((c) => c.kind !== 'npm').map((c) => CACHE_ENV[c.kind] + '=' + c.dir)
+    // an explicitly configured read-only npm cache replaces the private one (npm reads it offline)
+    const env = offlineEnv(tempDir).map((e) => (e.startsWith('npm_config_cache=') && caches.some((c) => c.kind === 'npm') ? 'npm_config_cache=' + caches.find((c) => c.kind === 'npm').dir : e))
+    return ['/usr/bin/env', '-i', 'PATH=' + toolPath, 'HOME=' + tempDir, 'TMPDIR=' + tempDir, 'LANG=C.UTF-8', 'NOVA_SANDBOX=1', ...env, ...cacheEnv, SANDBOX_EXEC, '-p', profile({ workspaceRoot, tempDir, mode: mode || 'workspace-write' }), '--', ...argv]
   }
 
   /**
@@ -108,7 +135,7 @@ function createNovaShell(options = {}) {
 
   function cleanup() { for (const dir of tempDirs.values()) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* best effort */ } } tempDirs.clear() }
 
-  return Object.freeze({ available: () => problems.length === 0, problems: () => [...problems], profile, confineArgv, install, privateTemp, cleanup })
+  return Object.freeze({ available: () => problems.length === 0, problems: () => [...problems], toolchains: () => ({ discovered: [...discovered], roots: [...explicitRoots], caches: caches.map((c) => ({ ...c })) }), profile, confineArgv, install, privateTemp, cleanup })
 }
 
-module.exports = { createNovaShell, DENY_READ_TREES }
+module.exports = { createNovaShell, DENY_READ_TREES, DISCOVERABLE, offlineEnv }
