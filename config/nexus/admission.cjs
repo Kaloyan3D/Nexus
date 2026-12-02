@@ -210,6 +210,13 @@ function createAdmission(options) {
       if (reserve[dim] > remaining) return decide('budget-exhausted', dim + '-exhausted', { details: { dim, requested: reserve[dim], remaining } })
     }
     const attemptNo = req.attempt || 0
+    // D5: every pooled class limit on the way to the root must hold the request's upper bound (the task's class limits are one pool)
+    for (const ancestor of B.chain(state, req.budgetId)) {
+      for (const dim of B.POOLED) {
+        const remaining = ancestor.remaining[dim]
+        if (remaining !== undefined && remaining !== null && reserve[dim] > remaining) return decide('budget-exhausted', dim + '-exhausted', { details: { dim, budgetId: ancestor.budgetId, requested: reserve[dim], remaining } })
+      }
+    }
     for (const ancestor of B.chain(state, req.budgetId)) {
       if (ancestor.limits.concurrent !== null && ancestor.remaining.concurrent < 1) return decide('concurrency-limit', 'concurrent-limit-reached', { details: { budgetId: ancestor.budgetId, limit: ancestor.limits.concurrent } })
       if (attemptNo > 0 && ancestor.limits.retries !== null && ancestor.remaining.retries < 1) return decide('budget-exhausted', 'retries-exhausted', { details: { budgetId: ancestor.budgetId } })
@@ -246,9 +253,7 @@ function createAdmission(options) {
       const parentId = input.parentBudgetId === undefined ? null : input.parentBudgetId
       if (parentId !== null) {
         const state = B.project(task)
-        // D5: a child of a budget with finite token-class limits gets its share of each class (in proportion to its tokens), unless given
-        const parentLimits = (state.budgets[parentId] || {}).limits
-        if (parentLimits) limits = B.withClassShares(parentLimits, limits)
+        // D5 token classes are pooled, not carved: a child draws on its ancestors' class limits at request time (B.POOLED)
         if (state.problems.length) return decide('admission-unavailable', 'budget-state-inconsistent')
         const parent = state.budgets[parentId]
         if (!parent) return decide('budget-exhausted', 'parent-budget-unknown')

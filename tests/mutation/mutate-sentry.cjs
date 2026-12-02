@@ -71,7 +71,8 @@ const M = [
   ["B5-1 budget: cached input is free", BUD, "cachedInputTokens: d ? (d.cacheRead || 0) : 0,", "cachedInputTokens: 0,", [BCT]],
   ["B5-2 budget: input without a split is charged as cached (not uncached)", BUD, "uncachedInputTokens: d ? d.uncachedInput : usage.tokens.input,", "uncachedInputTokens: d ? d.uncachedInput : 0,", [BCT]],
   ["B5-3 admission: a request reserves no token classes", ADM, "uncachedInputTokens: req.expected.inputTokensUpperBound, cachedInputTokens: req.expected.inputTokensUpperBound, cacheWriteTokens: req.expected.inputTokensUpperBound, outputTokens: req.expected.maxOutputTokens,", "", [BCT]],
-  ["B5-4 budget: a child receives the parent's whole class limit", BUD, "out[k] = Math.floor(parentLimits[k] * Math.min(1, share))", "out[k] = parentLimits[k]", [BCT]],
+  ["B5-4 budget: a pooled class ignores the descendants' usage", BUD, "for (const k of POOLED) acc[k] += entry.committed[k] + entry.reserved[k]", "", [BCT]],
+  ["B5-4b admission: an ancestor's pooled class limit is not checked", 'config/nexus/admission.cjs', "if (remaining !== undefined && remaining !== null && reserve[dim] > remaining) return decide('budget-exhausted', dim + '-exhausted'", "if (false) return decide('budget-exhausted', dim + '-exhausted'", [BCT]],
   ["B5-5 budget: unknown usage charges no class", BUD, "const full = { requests: reserve.requests, tokens: reserve.tokens, costMicros: reserve.costMicros === null ? 0 : reserve.costMicros, ...classesOf(reserve),", "const full = { requests: reserve.requests, tokens: reserve.tokens, costMicros: reserve.costMicros === null ? 0 : reserve.costMicros, ...classesOf({}),", [BCT]],
   // ── containment safety (incident 2026-12-02) ──
   ["CS1 shell: an ambiguous process is signalled as a member", NSH, "    return a === 0 && c === 1 && h === 1 ? 'member' : 'not'", "    return a === 0 && h === 1 ? 'member' : 'not'", [CSF]],

@@ -43,33 +43,58 @@ async function main() {
     pass('without a class split all input counts as uncached (never cached); unknown or uncertain usage is charged in full in every class; old reservations and budgets replay unchanged')
   }
   {
-    // child shares: proportional to the child's tokens, floored; the children never exceed the parent; a class the parent leaves unlimited stays so
-    const parent = { requests: 100, tokens: 1000000, uncachedInputTokens: 400000, cachedInputTokens: 9000000, cacheWriteTokens: null, outputTokens: 120000, costMicros: null, concurrent: null, retries: null }
-    const w = B.withClassShares(parent, B.validateLimits({ requests: 80, tokens: 750000 })); const r = B.withClassShares(parent, B.validateLimits({ requests: 20, tokens: 250000 }))
-    assert.deepEqual([w.uncachedInputTokens, w.cachedInputTokens, w.cacheWriteTokens, w.outputTokens], [300000, 6750000, undefined, 90000]); assert.deepEqual([r.uncachedInputTokens, r.outputTokens], [100000, 30000])
-    assert.doesNotThrow(() => B.checkCarveOut(parent, [w], r)); assert.equal(B.withClassShares(parent, B.validateLimits({ requests: 1, tokens: 10, outputTokens: 5 })).outputTokens, 5, 'an explicit class limit is kept')
-    pass('a child scope receives its proportional, floored share of each class limit (the carve-out rule holds); an explicit class limit is kept; an unlimited class stays unlimited')
+    // pooled (NX-12): class limits bound the whole subtree and are not carved; children draw on the parent's pool
+    const lim = (l) => B.validateLimits(l)
+    const childPermit = (opId, budgetId, result) => ({ kind: 'model-permit', opId, state: 'succeeded', params: { budgetId, reserve: RES, attempt: 0, maxTotalTokens: null, agentId: budgetId }, outcome: { result } })
+    const inflight = (opId, budgetId) => ({ kind: 'model-permit', opId, state: 'intended', params: { budgetId, reserve: RES, attempt: 0, maxTotalTokens: null, agentId: budgetId } })
+    const v = { budgets: [
+      { budgetId: 'root', parentBudgetId: null, ownerAgentId: 'controller', limits: lim({ requests: 100, tokens: 1000000, uncachedInputTokens: 400000, cachedInputTokens: 900000, outputTokens: 50000 }) },
+      { budgetId: 'w', parentBudgetId: 'root', ownerAgentId: 'w', limits: lim({ requests: 80, tokens: 900000 }) },
+      { budgetId: 'r', parentBudgetId: 'root', ownerAgentId: 'r', limits: lim({ requests: 1, tokens: 60000 }) },
+      { budgetId: 'own', parentBudgetId: 'root', ownerAgentId: 'own', limits: lim({ requests: 5, tokens: 30000, outputTokens: 12000 }) },
+    ], effects: [childPermit('p1', 'w', { disposition: 'settled-trusted', usage: usage(2000, 25000, 0, 3000) }), inflight('p2', 'r'), childPermit('p3', 'own', { disposition: 'settled-trusted', usage: usage(100, 0, 0, 4000) })], evidence: [] }
+    const st = B.project(v)
+    assert.deepEqual(st.problems, [], 'children without class limits are valid under a class-limited parent (nothing is carved)')
+    const root = st.budgets.root
+    assert.equal(root.remaining.uncachedInputTokens, 400000 - 2000 - 30000 - 100, 'the pool counts every descendant: settled usage and in-flight reservations')
+    assert.equal(root.remaining.outputTokens, 50000 - 3000 - 10000 - 4000)
+    assert.equal(root.remaining.cachedInputTokens, 900000 - 25000 - 30000 - 0)
+    assert.equal(st.budgets.w.remaining.outputTokens, undefined, 'a child without its own class limit reports none (it is bounded by the pool)')
+    assert.equal(st.budgets.own.remaining.outputTokens, 12000 - 4000, 'a child with its own class limit is bounded over its own subtree too')
+    assert.equal(root.remaining.tokens, 1000000 - 900000 - 60000 - 30000, 'requests and tokens are still carved')
+    assert.equal(B.CARVED.includes('outputTokens'), false); assert.deepEqual([...B.POOLED], [...B.TOKEN_CLASSES])
+    pass('pooled classes: a class limit bounds its whole subtree (settled usage and in-flight reservations of every descendant); children need no class share; requests and tokens stay carved')
   }
-  // ── the real Controller: class limits configured, the router's role scopes carved, a request refused by the exhausted class ──
+  // ── the real Controller: class limits configured on the task; the role scopes draw on that pool ──
   {
     const A = require('./lib/NovaAdaptiveHarness.cjs'); const H = require('./lib/NovaControllerHarness.cjs'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path')
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-d5-'))
-    const b = A.boot(scratch, 'd5', { defaultBudget: { requests: 150, tokens: 3000000, uncachedInputTokens: 2000000, cachedInputTokens: 2000000, cacheWriteTokens: 2000000, outputTokens: 600000 } })
+    // an output class far below what proportional shares would need: the reviewer's proportional share would be ~1% of 120k, less than one reservation (the NX-12 defect)
+    const b = A.boot(scratch, 'd5', { defaultBudget: { requests: 150, tokens: 3000000, uncachedInputTokens: 2000000, cachedInputTokens: 2000000, cacheWriteTokens: 2000000, outputTokens: 120000 } })
     const s = await H.submitTask(b.api, H.principals.ipc, b.d, 'd5', 'Fix add.js so add(2, 3) returns 5.')
-    await b.api.novaRun(H.principals.ipc, { taskId: s.taskId, expectedRevision: s.revision }).catch(() => {})
+    const ran = await b.api.novaRun(H.principals.ipc, { taskId: s.taskId, expectedRevision: s.revision })
+    assert.equal(ran.ok, true, JSON.stringify(ran.error))
+    const ver = await b.api.novaVerify(H.principals.ipc, { taskId: s.taskId, expectedRevision: ran.data.revision, checks: ['unit'] })
+    assert.equal(ver.ok, true, JSON.stringify(ver.error))
     const v = b.core.nova.parts().store.getTask({ kind: 'internal' }, s.taskId)
     const root = v.budgets.find((x) => x.parentBudgetId === null); const kids = v.budgets.filter((x) => x.parentBudgetId === root.budgetId)
-    assert.equal(root.limits.cachedInputTokens, 2000000); assert.ok(kids.length >= 2 && kids.every((k) => Number.isSafeInteger(k.limits.cachedInputTokens) && k.limits.cachedInputTokens <= 2000000), 'every role scope has its class shares')
-    assert.ok(kids.reduce((n, k) => n + k.limits.outputTokens, 0) <= 600000, 'the role scopes never exceed the task')
+    assert.equal(root.limits.outputTokens, 120000); assert.ok(kids.length >= 2 && kids.every((k) => k.limits.outputTokens === undefined), 'role scopes carry no carved class share')
+    const permits = v.effects.filter((e) => e.kind === 'model-permit')
+    const reviewer = permits.filter((e) => e.params.role === 'reviewer')
+    assert.ok(reviewer.length >= 1 && reviewer.every((e) => e.state === 'succeeded'), 'the independent reviewer was admitted from the pool and answered: ' + JSON.stringify(permits.map((e) => [e.params.role, e.state])))
+    assert.equal(ver.data.verdict, 'passed', 'verification passed with class limits active: ' + JSON.stringify(ver.data.verdict))
+    const pool = b.core.nova.parts().admission.status({ kind: 'internal' }, s.taskId).budgets[root.budgetId].remaining
+    const spent = permits.reduce((n, e) => n + (e.outcome && e.outcome.result && e.outcome.result.usage && e.outcome.result.usage.tokens.output || 0), 0)
+    assert.ok(pool.outputTokens <= 120000 - spent, 'the task pool is charged by every role: ' + JSON.stringify({ pool: pool.outputTokens, spent }))
     // a class too small for one request's reservation: admission refuses the request before any provider contact
-    const small = A.boot(scratch, 'd5small', { defaultBudget: { requests: 150, tokens: 3000000, cachedInputTokens: 1000 } })
+    const small = A.boot(scratch, 'd5small', { defaultBudget: { requests: 150, tokens: 3000000, cachedInputTokens: 1 } })
     const s2 = await H.submitTask(small.api, H.principals.ipc, small.d, 'd5s', 'Fix add.js so add(2, 3) returns 5.')
     await small.api.novaRun(H.principals.ipc, { taskId: s2.taskId, expectedRevision: s2.revision }).catch(() => {})
     const v2 = small.core.nova.parts().store.getTask({ kind: 'internal' }, s2.taskId)
     assert.equal(v2.effects.filter((e) => e.kind === 'model-permit' && /eng/.test(String(e.params && e.params.agentId))).length, 0, 'no worker permit was issued')
     await small.core.dispose()
     await b.core.dispose(); fs.rmSync(scratch, { recursive: true, force: true })
-    pass('real Controller: a task with configured class limits carves every role scope its share (never more than the task); without them, budgets are as before')
+    pass('real Controller: with class limits on the task, the worker and the independent reviewer draw on one pool (the reviewer is admitted even where a proportional share would be below one reservation), verification passes, every role is charged to the pool; a class below one reservation refuses before any provider contact')
   }
   console.log('NexusNovaBudgetClasses: ' + passed + ' assertion groups passed.')
 }

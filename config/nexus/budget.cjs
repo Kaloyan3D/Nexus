@@ -9,12 +9,16 @@
  *   requests   number of authorized model calls            carved from the parent
  *   tokens     UPPER-BOUND token units the executor must enforce  carved
  *   costMicros UPPER-BOUND micro-USD, only when pricing is reliable  carved
- *   uncachedInputTokens, cachedInputTokens, cacheWriteTokens, outputTokens   carved (D5): the provider's physical token classes,
+ *   uncachedInputTokens, cachedInputTokens, cacheWriteTokens, outputTokens   POOLED (D5): the provider's physical token classes,
  *              each bounded on its own (a cached token is neither free nor unlimited). A request reserves its upper bound in EVERY class
  *              (any input token may arrive in any input class); settlement charges the provider-reported counts per class. A report that
  *              does not split its input charges all of it as UNCACHED (never as cached); an unknown report charges every reservation in full.
  *              Reasoning tokens are part of the output and are also recorded on their own. Absent class limits (null) are unlimited, so
  *              existing journals and budgets replay unchanged.
+ *              Pooled, not carved (NX-12 finding): a class limit bounds everything spent in the scope's SUBTREE and is checked at the scope and
+ *              every ancestor, so the task's class limits are one pool its role scopes draw from. Carving them (proportional shares) starved the
+ *              one-request roles: a request reserves its full upper bound in every class, and a reviewer's share of a task's output class was
+ *              smaller than one reservation. A child may still carry its own class limit; it is then checked over its own subtree too.
  *   concurrent in-flight (reserved or running) operations in the subtree  shared
  *   retries    admitted re-attempts of a logical operation in the subtree shared
  *
@@ -38,7 +42,9 @@ const { NovaError } = C
 
 const TOKEN_CLASSES = Object.freeze(['uncachedInputTokens', 'cachedInputTokens', 'cacheWriteTokens', 'outputTokens'])
 const DIMENSIONS = Object.freeze(['requests', 'concurrent', 'retries', 'tokens', 'costMicros', ...TOKEN_CLASSES])
-const CARVED = Object.freeze(['requests', 'tokens', 'costMicros', ...TOKEN_CLASSES])
+const CARVED = Object.freeze(['requests', 'tokens', 'costMicros'])
+const POOLED = TOKEN_CLASSES
+const ACCOUNTED = Object.freeze([...CARVED, ...TOKEN_CLASSES])
 const SHARED = Object.freeze(['concurrent', 'retries'])
 const MAX = Number.MAX_SAFE_INTEGER
 
@@ -64,21 +70,6 @@ function validateLimits(limits) {
   return out
 }
 
-/**
- * D5: a child's token-class limits derived from its parent's, in proportion to the child's share of the parent's tokens (floored, so the
- * children of one parent never exceed it). A class the caller set is kept; a class the parent leaves unlimited stays unlimited.
- */
-function withClassShares(parentLimits, childLimits) {
-  const out = { ...childLimits }
-  for (const k of TOKEN_CLASSES) {
-    if (out[k] !== null && out[k] !== undefined) continue
-    delete out[k]
-    if (parentLimits[k] === null || parentLimits[k] === undefined) { delete out[k]; continue }
-    const share = parentLimits.tokens && childLimits.tokens !== null ? childLimits.tokens / parentLimits.tokens : 0
-    out[k] = Math.floor(parentLimits[k] * Math.min(1, share))
-  }
-  return out
-}
 /** Structural carve-out rule, shared by the journal reducer and admission. */
 function checkCarveOut(parentLimits, siblingLimits, childLimits) {
   for (const dim of CARVED) {
@@ -174,7 +165,7 @@ function project(view) {
   for (const budget of view.budgets || []) {
     budgets.set(budget.budgetId, {
       budgetId: budget.budgetId, parentBudgetId: budget.parentBudgetId, ownerAgentId: budget.ownerAgentId, limits: budget.limits, children: [],
-      committed: Object.fromEntries(CARVED.map((d) => [d, 0])), reserved: Object.fromEntries(CARVED.map((d) => [d, 0])),
+      committed: Object.fromEntries(ACCOUNTED.map((d) => [d, 0])), reserved: Object.fromEntries(ACCOUNTED.map((d) => [d, 0])),
       direct: { inflight: 0, retries: 0 }, ledger: { authorizedCalls: 0, reportedTokens: 0, reportedReasoningTokens: 0, splitUnreportedCalls: 0, estimatedTokens: 0, unknownTokenCalls: 0, billedCostMicros: 0, estimatedCostMicros: 0, unknownCostCalls: 0, overruns: 0 },
       states: { reserved: 0, running: 0, settledTrusted: 0, settledIncomplete: 0, cancelled: 0, interrupted: 0, uncertain: 0, providerError: 0 },
     })
@@ -221,7 +212,7 @@ function project(view) {
     const inflight = state === 'reserved' || state === 'running'
     const charge = inflight ? chargeOf(p.reserve, 'reserved') : chargeOf(p.reserve, state === 'settled' ? 'settled' : state === 'cancelled' ? 'cancelled' : 'charged', settlement)
     const bucket = inflight ? b.reserved : b.committed
-    for (const d of CARVED) bucket[d] += charge[d] || 0
+    for (const d of ACCOUNTED) bucket[d] += charge[d] || 0
     if (inflight) b.direct.inflight += 1
     if (p.attempt > 0 && state !== 'cancelled') b.direct.retries += 1
     if (state !== 'cancelled') {
@@ -237,8 +228,9 @@ function project(view) {
     b.states[key] += 1
     operations.push({ opId: effect.opId, budgetId: p.budgetId, agentId: p.agentId, state, charge })
   }
-  const subtree = (entry, acc = { inflight: 0, retries: 0 }) => {
+  const subtree = (entry, acc = { inflight: 0, retries: 0, ...Object.fromEntries(POOLED.map((k) => [k, 0])) }) => {
     acc.inflight += entry.direct.inflight; acc.retries += entry.direct.retries
+    for (const k of POOLED) acc[k] += entry.committed[k] + entry.reserved[k]
     for (const child of entry.children) subtree(child, acc)
     return acc
   }
@@ -247,11 +239,12 @@ function project(view) {
     const sub = subtree(entry)
     const remaining = {}
     for (const dim of CARVED) {
-      if (TOKEN_CLASSES.includes(dim) && entry.limits[dim] === undefined) continue   // a class the budget does not bound: not reported (unlimited)
       const limit = entry.limits[dim] === undefined ? null : entry.limits[dim]
       const carved = entry.children.reduce((sum, child) => sum + (child.limits[dim] || 0), 0)
       remaining[dim] = limit === null ? null : limit - carved - entry.committed[dim] - entry.reserved[dim]
     }
+    // pooled classes: what the whole subtree has committed and reserved; a class the budget does not bound is not reported (unlimited)
+    for (const dim of POOLED) if (entry.limits[dim] !== undefined && entry.limits[dim] !== null) remaining[dim] = entry.limits[dim] - sub[dim]
     for (const dim of SHARED) remaining[dim] = entry.limits[dim] === null ? null : entry.limits[dim] - (dim === 'concurrent' ? sub.inflight : sub.retries)
     out[entry.budgetId] = {
       budgetId: entry.budgetId, parentBudgetId: entry.parentBudgetId, ownerAgentId: entry.ownerAgentId, limits: entry.limits,
@@ -271,6 +264,6 @@ function chain(state, budgetId) {
 }
 
 module.exports = {
-  DIMENSIONS, CARVED, SHARED, TOKEN_CLASSES, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
-  validateLimits, withClassShares, checkCarveOut, normalizeUsage, usageFromDsh, chargeOf, project, chain, isCount,
+  DIMENSIONS, CARVED, POOLED, SHARED, TOKEN_CLASSES, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
+  validateLimits, checkCarveOut, normalizeUsage, usageFromDsh, chargeOf, project, chain, isCount,
 }
