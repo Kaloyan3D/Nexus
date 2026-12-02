@@ -154,7 +154,10 @@ async function main() {
     assert.equal(await call(transport([{ type: 'finish', reason: { kind: 'error', failure: { code: 'NETWORK', message: 'hung up' } } }])), 'failed')
     assert.equal(await call(transport([{ type: 'text-delta', text: 'half' }])), 'failed')
     assert.equal(await call(transport([], Object.assign(new Error('no key'), { code: 'MISSING_CREDENTIAL' }))), 'failed')
-    assert.deepEqual(records.map((r) => [r.kind, r.finish, r.usage && r.usage.cacheRead]), [['controller', 'stop', 5000], ['controller', 'error', null], ['controller', 'none', null]])
+    const usageRecords = records.filter((r) => r.event === 'nova-request-usage')
+    assert.deepEqual(usageRecords.map((r) => [r.kind, r.finish, r.usage && r.usage.cacheRead]), [['controller', 'stop', 5000], ['controller', 'error', null], ['controller', 'none', null]])
+    // an unsent request leaves no usage record, only the diagnostic of WHY it was not sent (its code; never the prompt)
+    assert.deepEqual(records.filter((r) => r.event === 'nova-request-not-sent').map((r) => r.code), ['MISSING_CREDENTIAL'])
     assert.ok(!JSON.stringify(records).includes('SECRET-PROMPT-TEXT'))
     pass('controller calls record one line per request that may have reached a provider, with unknown usage as null and no content')
   }
