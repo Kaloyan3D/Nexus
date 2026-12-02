@@ -39,10 +39,16 @@ try {
   const dir = path.join(outRoot, version); fs.mkdirSync(dir, { recursive: true })
   const bundle = path.join(dir, 'sentry-cli.mjs')
   await build({ entryPoints: [path.join(src, 'apps', 'cli', 'src', 'index.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node22', outfile: bundle, alias, nodePaths, logLevel: 'silent', legalComments: 'none', banner: { js: "import { createRequire as __nexusCreateRequire } from 'node:module'; const require = __nexusCreateRequire(import.meta.url);" } })
+  // no build-machine path in the shipped bundle (esbuild's module comments name the temporary source directory)
+  const tmpName = path.basename(tmp).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  fs.writeFileSync(bundle, fs.readFileSync(bundle, 'utf8').replace(new RegExp('(?:\\.\\./)*[^"\'\\s]*' + tmpName + '/src', 'g'), 'sentry-src'))
+  // --relocatable: the launcher runs the installation's own pinned Node (<root>/runtime/node, two levels above <root>/runtime/sentry-cli/<version>)
+  const relocatable = process.argv.includes('--relocatable')
+  const nodeRef = relocatable ? '"$(dirname "$0")/../../node/bin/node"' : JSON.stringify(node)
   const launcher = path.join(dir, 'sentry')
-  fs.writeFileSync(launcher, '#!/bin/sh\n# sentry — Nexus-packaged Sentry CLI client ' + version + ' (' + full.slice(0, 12) + '): `sentry cli <command> … --json`\n[ "$1" = cli ] && shift\nexec ' + JSON.stringify(node) + ' "$(dirname "$0")/sentry-cli.mjs" "$@"\n', { mode: 0o755 })
+  fs.writeFileSync(launcher, '#!/bin/sh\n# sentry — Nexus-packaged Sentry CLI client ' + version + ' (' + full.slice(0, 12) + '): `sentry cli <command> … --json`\n[ "$1" = cli ] && shift\nexec ' + nodeRef + ' "$(dirname "$0")/sentry-cli.mjs" "$@"\n', { mode: 0o755 })
   const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
-  const record = { schema: 'nexus.sentry-cli-build/1', product: 'Sentry', version, sourceCommit: full, builtAt: new Date().toISOString(), node, bundleSha256: sha(bundle), launcherSha256: sha(launcher), thirdPartyModules: 'resolved read-only from the source checkout\'s installed node_modules' }
+  const record = { schema: 'nexus.sentry-cli-build/1', product: 'Sentry', version, sourceCommit: full, builtAt: new Date().toISOString(), node: relocatable ? 'runtime/node/bin/node (relative to the installation)' : node, bundleSha256: sha(bundle), launcherSha256: sha(launcher), thirdPartyModules: 'resolved read-only from the source checkout\'s installed node_modules' }
   fs.writeFileSync(path.join(dir, 'BUILD.json'), JSON.stringify(record, null, 1) + '\n')
   const v = execFileSync(launcher, ['cli', '--version'], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', HOME: os.homedir() } }).trim()
   if (v !== 'qa ' + version) throw new Error('the packaged CLI reports "' + v + '"')

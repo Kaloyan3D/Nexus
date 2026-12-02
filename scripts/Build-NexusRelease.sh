@@ -37,7 +37,7 @@ pwsh_bin="$ROOT/runtime/pwsh/pwsh"
 "$pwsh_bin" -NoLogo -NoProfile -File "$ROOT/scripts/Install-NexusPresets.ps1" -InstallRoot "$ROOT" >> "$OUT/setup.log" 2>&1
 # the Sentry CLI client the desktop connector drives (read-only build from the Sentry checkout)
 if [ -d "$SENTRY_SRC/.git" ]; then
-  node "$ROOT/scripts/Build-SentryCli.mjs" --source "$SENTRY_SRC" --commit 536591fb --version 2.0.4 --out "$ROOT/runtime/sentry-cli" --node "$ROOT/runtime/node/bin/node" >> "$OUT/setup.log" 2>&1
+  node "$ROOT/scripts/Build-SentryCli.mjs" --source "$SENTRY_SRC" --commit 536591fb --version 2.0.4 --out "$ROOT/runtime/sentry-cli" --node "$ROOT/runtime/node/bin/node" --relocatable >> "$OUT/setup.log" 2>&1
 fi
 # nothing user-specific, nothing from the build machine in the release
 rm -rf "$ROOT/data/sessions" "$ROOT/data/logs" "$ROOT/logs" "$ROOT/data/tmp" "$ROOT/data/.credentials.yaml" "$ROOT/data/.anonymous-user-id" "$ROOT/data/install-source-root" 2>/dev/null || true
