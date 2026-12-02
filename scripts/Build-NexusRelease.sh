@@ -25,7 +25,7 @@ ROOT="$OUT/root"; mkdir -p "$ROOT"
 # provisioned runtimes and DSH modules (APFS clones: fast, no extra space)
 cp -c -R "$DONOR/runtime" "$ROOT/runtime"; cp -c -R "$DONOR/app" "$ROOT/app"
 rm -rf "$ROOT/runtime/sentry-cli"
-export HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH="$ROOT/runtime/node/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH="$ROOT/runtime/node/bin:/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin"
 unset AIH_INSTALL_ROOT DSH_HOME AIH_HOST_APP NEXUS_NOVA_DEV_ACTIVATION OPENCODE_API_KEY || true
 git config --global user.name nexus >/dev/null 2>&1 || true
 ( cd "$OUT/src" && sh ./setup.sh --install-root "$ROOT" --skip-dependency-install --skip-deepseek-login --skip-openai-login --skip-local-checks --skip-path-check --user-bin "$OUT/bin" ) > "$OUT/setup.log" 2>&1 || { tail -30 "$OUT/setup.log" >&2; exit 1; }
