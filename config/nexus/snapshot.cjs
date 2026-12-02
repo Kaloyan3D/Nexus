@@ -31,6 +31,19 @@
  *   not captured empty directories (no manifest representation), extended
  *                attributes, ownership, timestamps.
  *
+ * BASELINE BINDING (NX-05). A capture taken with `baseline` (the attempt's pre-execution snapshot) uses the BASELINE's mode, and in git mode:
+ *   - every path the baseline captured stays in the candidate while it exists, whatever git says now, so untracking a file, editing a
+ *     `.gitignore`, `.git/info/exclude` or `core.excludesFile`, or changing the index can never hide a change;
+ *   - the repository must still be the same kind of thing: the workspace is its top level and `.git` a real directory
+ *     (SNAPSHOT_REPOSITORY_CHANGED otherwise);
+ *   - every IGNORED file is compared with the baseline's ignored index (size, mode, mtime, ctime, inode; links by target). Unchanged ignored
+ *     files (a prebuilt binary, dependencies) are outside the candidate, as git says. A created, changed or removed ignored path is recorded
+ *     in the provenance (path, change, category, size; never its content). A recognizable build or cache artifact (node_modules, dist,
+ *     __pycache__, *.pyc, binaries, …) is allowed; a credential-like name, or anything that may be source or configuration, refuses the
+ *     capture (SNAPSHOT_IGNORED_CHANGE_UNASSESSABLE): it cannot be assessed safely, so it is never silently left out.
+ * A capture WITHOUT a baseline (the baseline itself) chooses the mode (git at a repository's top level, directory elsewhere) and writes the
+ * ignored index next to the store (`ignored/<digest>.json`), returned as `ignoredIndexDigest`.
+ *
  * CONSISTENCY. The tree is read twice. Pass 1 stats and hashes every file
  * (stat before and after the read must agree) while writing its blob; pass 2
  * re-enumerates and re-hashes everything and must reproduce pass 1 exactly
@@ -75,42 +88,147 @@ function git(root, args) {
   return result.error || result.status !== 0 ? null : result.stdout
 }
 
-/** Enumerate candidate paths + provenance. */
-function enumerate(realRoot, useGit) {
+const IGNORED_LIMIT = 500000
+const ARTIFACT_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.venv', 'venv', '.gradle', '.next', '.nuxt', '.turbo', '.cache', '.parcel-cache', '.nyc_output', 'bin', 'obj', '.svelte-kit', '.angular', '.dart_tool', '.eggs'])
+const ARTIFACT_EXT = /\.(?:pyc|pyo|o|obj|a|so|dylib|dll|exe|class|jar|war|log|tmp|tsbuildinfo|lcov|test|prof|out|wasm)$/i
+const SENSITIVE_NAME = /^(?:\.env(?:\..*)?|.*\.(?:pem|key|p12|pfx|keystore|jks|kdbx|crt|cer)|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|\.npmrc|\.pypirc|\.netrc|\.git-credentials|credentials(?:\..*)?|secrets?(?:\..*)?|.*token.*|.*secret.*)$/i
+const lexists = (p) => { try { fs.lstatSync(p); return true } catch { return false } }
+
+/** Fingerprint of one ignored entry: enough to see any content change (ctime moves on every write and cannot be set back). */
+function fingerprint(realRoot, rel) {
+  const st = fs.lstatSync(path.join(realRoot, rel))
+  if (st.isSymbolicLink()) return ['l', fs.readlinkSync(path.join(realRoot, rel))]
+  return [st.isFile() ? 'f' : 's', st.size, st.mode & 0o7777, st.mtimeMs, st.ctimeMs, st.ino]
+}
+/** What a created/changed ignored path is: an artifact git is right to leave out, or something that cannot be assessed safely. */
+function classifyIgnored(realRoot, rel, fp) {
+  const parts = rel.split('/'); const base = parts[parts.length - 1]
+  if (SENSITIVE_NAME.test(base)) return 'sensitive'
+  if (parts.slice(0, -1).some((s) => ARTIFACT_DIRS.has(s) || s.endsWith('.egg-info'))) return 'artifact'
+  if (!fp || fp[0] === 'l') return 'unassessable'
+  if (ARTIFACT_EXT.test(base)) return 'artifact'
+  if (fp[0] === 'f') {
+    if (fp[2] & 0o111) return 'artifact'                                   // an executable build output (the navidrome binary)
+    try {                                                                  // binary content is an artifact; text in an ignored path may be source or configuration
+      const fd = fs.openSync(path.join(realRoot, rel), fs.constants.O_RDONLY | O_NOFOLLOW)
+      try { const buf = Buffer.alloc(Math.min(8192, fp[1])); fs.readSync(fd, buf, 0, buf.length, 0); if (buf.includes(0)) return 'artifact' } finally { fs.closeSync(fd) }
+    } catch { return 'unassessable' }
+  }
+  return 'unassessable'
+}
+
+function listGit(realRoot) {
+  const top = git(realRoot, ['rev-parse', '--show-toplevel'])
+  if (!top || fs.realpathSync(top.toString('utf8').trim()) !== realRoot) return null
+  const tracked = git(realRoot, ['ls-files', '-z', '--cached'])
+  const others = git(realRoot, ['ls-files', '-z', '--others', '--exclude-standard'])
+  if (!tracked || !others) return null
+  const gone = git(realRoot, ['ls-files', '-z', '--deleted'])
+  const head = git(realRoot, ['rev-parse', '--verify', 'HEAD^{tree}'])
+  const headCommit = git(realRoot, ['rev-parse', '--verify', 'HEAD'])
+  const status = git(realRoot, ['status', '--porcelain', '-z', '--untracked-files=all'])
+  const split = (b) => b.toString('utf8').split('\0').filter(Boolean)
+  return { tracked: new Set(split(tracked)), others: new Set(split(others)), deleted: gone ? split(gone) : [],
+    provenance: { source: 'git', gitTree: head ? head.toString('utf8').trim() : null, gitHead: headCommit ? headCommit.toString('utf8').trim() : null, gitDirty: status ? status.length > 0 : null } }
+}
+function walkAll(realRoot, limit) {
+  const files = new Set()
+  const walk = (dirRel) => {
+    for (const entry of fs.readdirSync(path.join(realRoot, dirRel), { withFileTypes: true })) {
+      const rel = dirRel ? dirRel + '/' + entry.name : entry.name
+      if (isExcluded(rel)) continue
+      if (entry.isDirectory()) walk(rel); else { files.add(rel); if (limit && files.size > limit) throw new NovaError('SNAPSHOT_TOO_LARGE', 'more than ' + limit + ' files in the workspace (ignored files included) to assess') }
+    }
+  }
+  walk('')
+  return files
+}
+
+/**
+ * Enumerate candidate paths + provenance. `baseline` (optional): { mode: 'git'|'directory', visible: Set<string>, ignored: Map<string, fingerprint>|null }.
+ * Returns also `ignoredIndex` (a Map) for a git-mode capture without a baseline, so the caller can store it.
+ */
+function enumerate(realRoot, useGit, baseline) {
   const provenance = { source: 'directory', gitHead: null, gitTree: null, gitDirty: null }
-  let files = null
-  let deleted = []
+  if (baseline && baseline.mode === 'directory') useGit = false
   if (useGit !== false) {
-    const top = git(realRoot, ['rev-parse', '--show-toplevel'])
-    if (top && fs.realpathSync(top.toString('utf8').trim()) === realRoot) {
-      const listed = git(realRoot, ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
-      const gone = git(realRoot, ['ls-files', '-z', '--deleted'])
-      if (listed) {
-        files = new Set(listed.toString('utf8').split('\0').filter(Boolean))
-        deleted = gone ? gone.toString('utf8').split('\0').filter(Boolean) : []
-        const head = git(realRoot, ['rev-parse', '--verify', 'HEAD^{tree}'])
-        const headCommit = git(realRoot, ['rev-parse', '--verify', 'HEAD'])
-        const status = git(realRoot, ['status', '--porcelain', '-z', '--untracked-files=all'])
-        provenance.source = 'git'
-        provenance.gitTree = head ? head.toString('utf8').trim() : null
-        provenance.gitHead = headCommit ? headCommit.toString('utf8').trim() : null
-        provenance.gitDirty = status ? status.length > 0 : null
-        for (const rel of [...files]) { if (deleted.includes(rel)) files.delete(rel) }
-      }
+    const g = listGit(realRoot)
+    if (!g && baseline && baseline.mode === 'git') throw new NovaError('SNAPSHOT_REPOSITORY_CHANGED', 'the workspace was captured as a git repository at its top level and no longer is one')
+    if (g) {
+      if (baseline && baseline.mode === 'git') { let st = null; try { st = fs.lstatSync(path.join(realRoot, '.git')) } catch { st = null } if (!st || !st.isDirectory()) throw new NovaError('SNAPSHOT_REPOSITORY_CHANGED', 'the repository metadata (.git) is no longer a real directory') }
+      const deleted = new Set(g.deleted)
+      const files = new Set()
+      for (const rel of g.tracked) { if (deleted.has(rel)) continue; if (lexists(path.join(realRoot, rel))) files.add(rel); else deleted.add(rel) }
+      for (const rel of g.others) if (lexists(path.join(realRoot, rel))) files.add(rel)
+      // baseline binding: what the baseline captured stays captured while it exists (no .gitignore, exclude or index change can hide it)
+      let retained = 0
+      if (baseline && baseline.visible) for (const rel of baseline.visible) if (!files.has(rel) && !isExcluded(rel) && lexists(path.join(realRoot, rel))) { files.add(rel); retained += 1 }
+      const all = walkAll(realRoot, IGNORED_LIMIT)
+      const ignoredNow = [...all].filter((rel) => !files.has(rel))
+      const index = new Map(ignoredNow.map((rel) => [rel, fingerprint(realRoot, rel)]))
+      const out = { files: [...files].filter((rel) => !isExcluded(rel)), deleted: [...deleted].filter((rel) => !isExcluded(rel)), provenance: { ...provenance, ...g.provenance } }
+      if (!baseline) { out.ignoredIndex = index; out.provenance.ignored = { count: index.size }; return out }
+      // compare the ignored files with the baseline's
+      const changes = []
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+      for (const [rel, fp] of index) { const before = baseline.ignored ? baseline.ignored.get(rel) : undefined; if (before === undefined || !same(before, fp)) changes.push({ path: rel, change: before === undefined ? 'created' : 'modified', category: classifyIgnored(realRoot, rel, fp), size: fp[0] === 'f' ? fp[1] : null }) }
+      if (baseline.ignored) for (const rel of baseline.ignored.keys()) if (!index.has(rel) && !files.has(rel)) changes.push({ path: rel, change: 'removed', category: 'removed', size: null })
+      changes.sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0))
+      const bad = changes.filter((c) => c.category === 'sensitive' || c.category === 'unassessable')
+      if (bad.length) throw Object.assign(new NovaError('SNAPSHOT_IGNORED_CHANGE_UNASSESSABLE', bad.length + ' ignored path(s) created or changed during the attempt cannot be assessed safely (credential-like name, or possibly source or configuration): ' + bad.slice(0, 5).map((c) => JSON.stringify(c.path) + ' (' + c.category + ')').join(', ')), { paths: bad.slice(0, 20).map((c) => ({ path: c.path, category: c.category, change: c.change })) })
+      out.provenance.ignored = { count: index.size, retained, changeCount: changes.length, changes: changes.slice(0, 200), changesDigest: sha256(Buffer.from(JSON.stringify(changes))) }
+      return out
     }
   }
-  if (files === null) {
-    files = new Set()
-    const walk = (dirRel) => {
-      for (const entry of fs.readdirSync(path.join(realRoot, dirRel), { withFileTypes: true })) {
-        const rel = dirRel ? dirRel + '/' + entry.name : entry.name
-        if (isExcluded(rel)) continue
-        if (entry.isDirectory()) walk(rel); else files.add(rel)
-      }
-    }
-    walk('')
-  }
-  return { files: [...files].filter((rel) => !isExcluded(rel)), deleted: deleted.filter((rel) => !isExcluded(rel)), provenance }
+  const files = walkAll(realRoot, 0)
+  return { files: [...files].filter((rel) => !isExcluded(rel)), deleted: [], provenance }
+}
+
+/** The baseline a capture is bound to: its mode, the paths it captured and its ignored index (fail closed when any of it is unreadable). */
+function loadBaseline(baseline) {
+  if (!baseline) return null
+  if (!baseline.digest || !baseline.storeDir) throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'the attempt baseline is incomplete')
+  let snap
+  try { snap = openSnapshot(baseline.storeDir, baseline.digest) } catch (error) { throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'the attempt baseline cannot be opened: ' + error.message) }
+  const visible = new Set(snap.manifest.entries.filter((e) => !e.deleted).map((e) => e.path))
+  if (!baseline.ignoredIndexDigest) return { mode: 'directory', visible, ignored: null }
+  return { mode: 'git', visible, ignored: readIgnoredIndex(baseline.storeDir, baseline.ignoredIndexDigest) }
+}
+const indexDigest = (index) => sha256(Buffer.from(JSON.stringify([...index.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)))))
+function writeIgnoredIndex(storeDir, index) {
+  const digest = indexDigest(index)
+  const dir = path.join(fs.realpathSync(storeDir), 'ignored'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = path.join(dir, digest + '.json')
+  if (!fs.existsSync(file)) { const tmp = file + '.tmp-' + crypto.randomBytes(6).toString('hex'); writeFileDurable(tmp, JSON.stringify({ schema: 'nexus.snapshot-ignored-index/1', entries: [...index.entries()] })); fs.renameSync(tmp, file); fs.chmodSync(file, 0o400) }
+  return digest
+}
+function writePolicy(storeDir, snapshotDigest, policy) {
+  const dir = path.join(storeDir, 'policy'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = path.join(dir, snapshotDigest + '.json')
+  if (fs.existsSync(file)) return   // first writer wins: any policy that produced this exact manifest recomputes it
+  const tmp = file + '.tmp-' + crypto.randomBytes(6).toString('hex'); writeFileDurable(tmp, JSON.stringify({ schema: 'nexus.snapshot-policy-record/1', snapshotDigest, ...policy })); fs.renameSync(tmp, file); fs.chmodSync(file, 0o400)
+}
+/**
+ * The capture policy of a stored snapshot (a baseline or a candidate), as the `baseline` option of captureSnapshot/workspaceDigest, or null
+ * when the snapshot was captured in directory mode (also every snapshot taken before NX-05): then `{ git: false }` reproduces it.
+ */
+function policyFor(storeDir, snapshotDigest) {
+  if (!storeDir || !C.SHA256_HEX.test(String(snapshotDigest))) return null
+  let rec = null
+  try { rec = JSON.parse(fs.readFileSync(path.join(path.resolve(storeDir), 'policy', snapshotDigest + '.json'), 'utf8')) } catch { return null }
+  if (!rec || rec.schema !== 'nexus.snapshot-policy-record/1' || rec.snapshotDigest !== snapshotDigest || rec.mode !== 'git' || !C.SHA256_HEX.test(String(rec.baselineDigest)) || !C.SHA256_HEX.test(String(rec.ignoredIndexDigest))) throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'the capture policy of the snapshot is unreadable')
+  return { digest: rec.baselineDigest, ignoredIndexDigest: rec.ignoredIndexDigest, storeDir: path.resolve(storeDir) }
+}
+/** Options that recompute a stored snapshot's digest from the live workspace with the policy that produced it. */
+const optionsFor = (storeDir, snapshotDigest) => { const b = policyFor(storeDir, snapshotDigest); return b ? { baseline: b } : { git: false } }
+
+function readIgnoredIndex(storeDir, digest) {
+  if (!C.SHA256_HEX.test(String(digest))) throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'invalid ignored index digest')
+  let doc
+  try { doc = JSON.parse(fs.readFileSync(path.join(path.resolve(storeDir), 'ignored', digest + '.json'), 'utf8')) } catch { throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'the baseline ignored index is missing or unreadable') }
+  const index = new Map(Array.isArray(doc && doc.entries) ? doc.entries : [])
+  if (doc.schema !== 'nexus.snapshot-ignored-index/1' || indexDigest(index) !== digest) throw new NovaError('SNAPSHOT_BASELINE_UNAVAILABLE', 'the baseline ignored index does not match its digest')
+  return index
 }
 
 function checkParents(realRoot, rel) {
@@ -200,13 +318,16 @@ function captureSnapshot(options) {
   const tmp = path.join(realStore, '.tmp-' + crypto.randomBytes(8).toString('hex'))
   fs.mkdirSync(path.join(tmp, 'blobs'), { recursive: true, mode: 0o700 })
   try {
-    const listing = enumerate(realRoot, options.git)
+    const bound = loadBaseline(options.baseline)
+    const listing = enumerate(realRoot, options.git, bound)
     const first = pass(realRoot, listing, limits, path.join(tmp, 'blobs'), fault)
     fault('between-passes', {})
-    const listing2 = enumerate(realRoot, options.git)
+    const listing2 = enumerate(realRoot, options.git, bound)
     if (JSON.stringify([...listing2.files].sort()) !== JSON.stringify([...listing.files].sort()) || JSON.stringify([...listing2.deleted].sort()) !== JSON.stringify([...listing.deleted].sort())) throw new NovaError('SNAPSHOT_UNSTABLE', 'the set of files changed while capturing')
     const second = pass(realRoot, listing2, limits, null, null)
     if (JSON.stringify(first) !== JSON.stringify(second)) throw new NovaError('SNAPSHOT_UNSTABLE', 'the workspace changed while capturing (the two read passes disagree)')
+    if (JSON.stringify(listing.provenance.ignored || null) !== JSON.stringify(listing2.provenance.ignored || null) || (listing.ignoredIndex && indexDigest(listing.ignoredIndex) !== indexDigest(listing2.ignoredIndex))) throw new NovaError('SNAPSHOT_UNSTABLE', 'ignored files changed while capturing')
+    const ignoredIndexDigest = listing.ignoredIndex ? writeIgnoredIndex(realStore, listing.ignoredIndex) : (bound && bound.mode === 'git' ? options.baseline.ignoredIndexDigest : null)
     const base = listing.provenance.gitTree ? { kind: 'git-tree', digest: sha256(Buffer.from('git-tree:' + listing.provenance.gitTree)) } : { kind: 'empty', digest: null }
     const manifest = { schema: 'nexus.snapshot-manifest/1', base, entries: first }
     const snapshotDigest = C.snapshotDigest(manifest)   // N01's strict manifest validation
@@ -228,7 +349,9 @@ function captureSnapshot(options) {
       for (const name of fs.readdirSync(path.join(dir, 'blobs'))) fs.chmodSync(path.join(dir, 'blobs', name), 0o400)
       fs.chmodSync(path.join(dir, 'manifest.json'), 0o400); fs.chmodSync(path.join(dir, 'meta.json'), 0o400)
     }
-    return { snapshotDigest, manifest, provenance: meta.provenance, dir, created }
+    // the policy that produced this candidate, so any later freshness check recomputes it the same way (git mode only; none = directory mode)
+    if (listing.provenance.source === 'git') writePolicy(realStore, snapshotDigest, { mode: 'git', baselineDigest: bound ? options.baseline.digest : snapshotDigest, ignoredIndexDigest })
+    return { snapshotDigest, manifest, provenance: meta.provenance, dir, created, ignoredIndexDigest, mode: listing.provenance.source }
   } catch (error) {
     fs.rmSync(tmp, { recursive: true, force: true })
     throw error
@@ -245,7 +368,7 @@ function workspaceDigest(root, options = {}) {
   const limits = { ...DEFAULT_LIMITS, ...(options.limits || {}) }
   let realRoot
   try { realRoot = fs.realpathSync(root); if (!fs.statSync(realRoot).isDirectory()) throw new Error('x') } catch { throw new NovaError('SNAPSHOT_ROOT_INVALID', 'the workspace root does not exist') }
-  const listing = enumerate(realRoot, options.git)
+  const listing = enumerate(realRoot, options.git, loadBaseline(options.baseline))
   const entries = pass(realRoot, listing, limits, null, null)
   const base = listing.provenance.gitTree ? { kind: 'git-tree', digest: sha256(Buffer.from('git-tree:' + listing.provenance.gitTree)) } : { kind: 'empty', digest: null }
   return C.snapshotDigest({ schema: 'nexus.snapshot-manifest/1', base, entries })
@@ -326,4 +449,4 @@ function captureFailure(error) {
   return { message: 'The workspace cannot be captured (' + cause + '): ' + detail, details: { cause, detail } }
 }
 
-module.exports = { captureFailure, captureSnapshot, workspaceDigest, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }
+module.exports = { policyFor, optionsFor, classifyIgnored, captureFailure, captureSnapshot, workspaceDigest, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }

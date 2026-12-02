@@ -143,8 +143,8 @@ function createVerifier(options) {
       const attempt = task.attempts.find((a) => a.attemptId === input.attemptId)
       if (!attempt || task.currentAttemptId !== input.attemptId || !attempt.open) return res(false, 'stale-attempt')
       let captured
-      try { captured = snapshots.captureSnapshot({ root: task.workspace.root, storeDir: snapshotsDir, git: input.git, limits: input.limits, faultPoint: (n, c) => fault('snapshot:' + n, c) }) } catch (error) {
-        if (error instanceof NovaError) return res(false, String(error.code).toLowerCase().replace(/_/g, '-'), { message: error.message })
+      try { captured = snapshots.captureSnapshot({ root: task.workspace.root, storeDir: snapshotsDir, git: input.git, baseline: input.baseline, limits: input.limits, faultPoint: (n, c) => fault('snapshot:' + n, c) }) } catch (error) {
+        if (error instanceof NovaError) return res(false, String(error.code).toLowerCase().replace(/_/g, '-'), { message: error.message, ...(error.paths ? { paths: error.paths } : {}) })
         throw error
       }
       fault('after-capture', { snapshotDigest: captured.snapshotDigest })

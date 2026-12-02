@@ -295,7 +295,7 @@ function createNovaFoundation(options) {
   const live = new Map()   // taskId -> { sessionId, cancelRequested, cancelOutcome }
   const strategyConfig = (kind = config.executorKind) => { const c = scopedConfig(kind); return c ? (kind === COMPLEX_KIND ? c.complex : kind === PARALLEL_KIND ? c.parallel : null) : null }
   const sessionPorts = (kind = config.executorKind) => { const c = scopedConfig(kind); return STRATEGY_KINDS.has(kind) ? strategyConfig(kind) && strategyConfig(kind).ports : c && c.emv2 && c.emv2.ports }
-  const complexHost = (kind = config.executorKind) => ({ captureBaseline: (root) => captureBaseline(root), taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
+  const complexHost = (kind = config.executorKind) => ({ captureBaseline: (root) => captureBaseline(root), baselineOf: (root) => baselineOf(root), captureOptions, taskTarget, INTERNAL, dataRoot, parts: () => parts, viewOf, attemptOf, revisionOk, agents, config: scopedConfig(kind) || config, faultPoint, live, metrics, ok, fail })
 
   // ── adaptive routing: the facade the strategy router sees (it can read, record and carve scopes; it cannot run, verify or complete) ──
   function availabilityOf(registries) {
@@ -330,10 +330,26 @@ function createNovaFoundation(options) {
     } }
   }
 
-  /** Best effort: store the workspace as it is before a task runs, under its digest, so the reviewer can see what the candidate changed. */
-  function captureBaseline(root) {
-    try { if (parts && parts.snapshotsDir) return snapshots.captureSnapshot({ root, storeDir: parts.snapshotsDir, git: false }).snapshotDigest } catch { /* the review then shows the candidate without a diff */ }
-    return null
+  /**
+   * NX-05: capture the attempt baseline (git-aware at a repository's top level, with its ignored index; directory mode elsewhere), stored under its
+   * digest: the reviewer diffs against it and every later capture of the attempt is bound to its policy. Throws a snapshot error (the caller refuses).
+   */
+  function baselineOf(root) {
+    if (parts && parts.snapshotsDir) return snapshots.captureSnapshot({ root, storeDir: parts.snapshotsDir }).snapshotDigest
+    return snapshots.workspaceDigest(root, { git: false })
+  }
+  /** NX-05: a capture refusal names its cause (`snapshot-too-large`, `snapshot-ignored-change-unassessable`, …) and the snapshot's own message. */
+  const captureRefusalMessage = (cap) => 'The candidate could not be captured' + (cap && (cap.code || cap.reason) ? ' (' + String(cap.code || cap.reason).slice(0, 60) + ')' : '') + (cap && cap.message ? ': ' + String(cap.message).replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 300) : '.')
+  /** Kept for callers that only want the stored baseline (best effort). */
+  function captureBaseline(root) { try { return baselineOf(root) } catch { return null } }
+  /** Options that capture or recompute a snapshot with the policy of `digest` (a baseline or a candidate); directory mode when it has none. */
+  const captureOptions = (digest) => (parts && parts.snapshotsDir && digest ? snapshots.optionsFor(parts.snapshotsDir, digest) : { git: false })
+  /** The baseline digest an attempt was run against (session or publish intent, or the Parallel baseline evidence). */
+  function baselineDigestOf(view, attemptId) {
+    const eff = (view.effects || []).filter((e) => e.attemptId === attemptId && e.params && e.params.baselineDigest).slice(-1)[0]
+    if (eff) return eff.params.baselineDigest
+    const par = (view.evidence || []).filter((e) => e.trusted && e.attemptId === attemptId && e.payload && e.payload.snapshotDigest && e.payload.treeDigest).slice(-1)[0]
+    return par ? par.payload.snapshotDigest : null
   }
   /** The context every Nova reviewer receives (nexus/review-context.cjs), from the Controller's own records only. */
   function reviewContextOf(taskId, planId) {
@@ -365,8 +381,9 @@ function createNovaFoundation(options) {
       if (view.health !== 'ok') return fail('TASK_UNHEALTHY', 'The task journal is ' + view.health + '.')
       if (view.state === 'prepared') { move('executing', 'plan-assess-executing'); view = viewOf(input.taskId) }
       if (view.state === 'executing') {
-        if (snapshots.workspaceDigest(view.workspace.root, { git: false }) !== input.snapshotDigest) return fail('WORKSPACE_NOT_HEAD_CANDIDATE', 'the workspace is not the feature\'s accepted head candidate')
-        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, git: false }); if (!cap.ok) return refusal('CAPTURE_REFUSED', 'The candidate could not be captured.', cap)
+        let liveHead = null; try { liveHead = snapshots.workspaceDigest(view.workspace.root, captureOptions(input.snapshotDigest)) } catch { liveHead = null }
+        if (liveHead !== input.snapshotDigest) return fail('WORKSPACE_NOT_HEAD_CANDIDATE', 'the workspace is not the feature\'s accepted head candidate')
+        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, ...captureOptions(input.snapshotDigest) }); if (!cap.ok) return refusal('CAPTURE_REFUSED', captureRefusalMessage(cap), cap)
         view = viewOf(input.taskId)
       }
       if (attemptOf(view).candidate.identity.snapshotDigest !== input.snapshotDigest) return fail('WORKSPACE_NOT_HEAD_CANDIDATE', 'the captured content is not the feature\'s accepted head candidate')
@@ -572,8 +589,7 @@ function createNovaFoundation(options) {
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null
-    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch (error) { const f = snapshots.captureFailure(error); return fail('WORKSPACE_INVALID', f.message, f.details) }
-    captureBaseline(view.workspace.root)   // the reviewer diffs the candidate against it (content-addressed: same digest as baselineDigest)
+    try { baselineDigest = baselineOf(view.workspace.root) } catch (error) { const f = snapshots.captureFailure(error); return fail('WORKSPACE_INVALID', f.message, f.details) }   // stored: the reviewer diffs against it, later captures are bound to it
     // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
     const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: N03Repair.attemptOpKey(view, 'n05-session-intent'), kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })
     faultPoint('run:after-intent')
@@ -700,11 +716,11 @@ function createNovaFoundation(options) {
         if (execEffect.kind === 'agent-session' || execEffect.kind === 'workspace-publish') {
           // A final message is not proof of work: the real executor must have changed the workspace.
           let live2 = null
-          try { live2 = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { live2 = null }
+          try { live2 = snapshots.workspaceDigest(view.workspace.root, captureOptions(execEffect.params && execEffect.params.baselineDigest)) } catch { live2 = null }
           if (live2 && execEffect.params && live2 === execEffect.params.baselineDigest) return fail('NO_WORKSPACE_CHANGE', 'The session finished without changing the workspace; there is no candidate to verify.', { reason: 'workspace-unchanged' })
         }
-        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, git: false })
-        if (!cap.ok) return refusal('CAPTURE_REFUSED', 'The candidate could not be captured.', cap)
+        const cap = verifier.captureCandidate(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, ...captureOptions(baselineDigestOf(view, attempt.attemptId)) })
+        if (!cap.ok) return refusal('CAPTURE_REFUSED', captureRefusalMessage(cap), cap)
         faultPoint('verify:after-capture')
         view = viewOf(input.taskId)
       }
@@ -801,7 +817,7 @@ function createNovaFoundation(options) {
         const digest = attempt.candidate.identity.snapshotDigest
         try { snapshots.openSnapshot(parts.snapshotsDir, digest) } catch { return deny(['snapshot-store-corrupt-or-missing']) }
         let live
-        try { live = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return deny(['workspace-not-capturable']) }
+        try { live = snapshots.workspaceDigest(view.workspace.root, captureOptions(digest)) } catch { return deny(['workspace-not-capturable']) }
         if (live !== digest) return deny(['workspace-changed-since-capture'])
       }
       if (view.state === 'reviewing_or_exempt') {

@@ -17,7 +17,20 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
+const SN = 'config/nexus/snapshot.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
+  // ── NX-05: git-aware capture bound to the attempt baseline ──
+  ["N5-1 snapshot: a path the baseline captured can be hidden by ignoring it", SN, "if (baseline && baseline.visible) for (const rel of baseline.visible)", "if (false) for (const rel of baseline.visible)", [WST]],
+  ["N5-2 snapshot: .git may be replaced by a gitdir file", SN, "if (!st || !st.isDirectory()) throw new NovaError('SNAPSHOT_REPOSITORY_CHANGED'", "if (false) throw new NovaError('SNAPSHOT_REPOSITORY_CHANGED'", [WST]],
+  ["N5-3 snapshot: an unassessable ignored change is left out silently", SN, "if (bad.length) throw Object.assign(", "if (false) throw Object.assign(", [WST]],
+  ["N5-4 snapshot: a credential-like ignored file is an artifact", SN, "if (SENSITIVE_NAME.test(base)) return 'sensitive'", "if (false) return 'sensitive'", [WST]],
+  ["N5-5 snapshot: text in an ignored path is an artifact", SN, "  return 'unassessable'\n}\n\nfunction listGit", "  return 'artifact'\n}\n\nfunction listGit", [WST]],
+  ["N5-6 snapshot: a change that keeps size and mtime is not seen", SN, "st.mtimeMs, st.ctimeMs, st.ino]", "st.mtimeMs]", [WST]],
+  ["N5-7 snapshot: a directory-mode baseline switches to git mode", SN, "if (baseline && baseline.mode === 'directory') useGit = false", "", [WST]],
+  ["N5-8 snapshot: a tampered ignored index is accepted", SN, " || indexDigest(index) !== digest) throw", ") throw", [WST]],
+  ["N5-9 snapshot: a removed repository falls back to directory mode", SN, "if (!g && baseline && baseline.mode === 'git') throw", "if (false) throw", [WST]],
+  ["N5-10 foundation: the candidate is captured without the attempt baseline", F, "...captureOptions(baselineDigestOf(view, attempt.attemptId)) })", "git: undefined })", [WST]],
+  ["N5-11 snapshot: the capture policy record is ignored", SN, "const optionsFor = (storeDir, snapshotDigest) => { const b = policyFor(storeDir, snapshotDigest); return b ? { baseline: b } : { git: false } }", "const optionsFor = () => ({ git: false })", [WST]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
   ['C2 contract: a timeout of a mutating call is not uncertain', SC, "if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }", "if (run.timedOut) return { kind: 'failed', cause: 'timeout' }"],

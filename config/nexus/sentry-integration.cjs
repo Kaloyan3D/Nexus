@@ -128,7 +128,8 @@ function createFoundationNovaFacade({ core, api, principal, workspace, checks = 
       const headTree = Scope.treeOf(open.manifest, open.sizeOf)
       const tmp = fs.mkdtempSync(path.join(scratchDir || require('node:os').tmpdir(), 'nx-restore-'))
       try {
-        const cap = Snapshot.captureSnapshot({ root: workspace, storeDir: tmp, git: false })
+        const opts = Snapshot.optionsFor(parts.snapshotsDir, headCandidate.snapshotDigest)   // NX-05: the head candidate's own capture policy
+        const cap = Snapshot.captureSnapshot({ root: workspace, storeDir: tmp, ...opts })
         const curTree = Scope.treeOf(cap.manifest, (blob) => fs.statSync(path.join(cap.dir, 'blobs', blob)).size)
         const diff = Scope.diffTrees(headTree, curTree)
         const drop = [...diff.added, ...diff.renamed.map((r) => r.to)]
@@ -139,7 +140,7 @@ function createFoundationNovaFacade({ core, api, principal, workspace, checks = 
           fs.mkdirSync(path.dirname(full), { recursive: true }); fs.rmSync(full, { force: true })
           if (e.type === 'symlink') fs.symlinkSync(e.target, full); else { fs.writeFileSync(full, open.readBlob(e.blob)); fs.chmodSync(full, e.mode === '100755' ? 0o755 : 0o644) }
         }
-        const digest = Snapshot.workspaceDigest(workspace, { git: false })
+        const digest = Snapshot.workspaceDigest(workspace, opts)
         return digest === headCandidate.snapshotDigest ? { ok: true, restored: drop.length + write.length } : { ok: false, reason: 'workspace-digest-differs-from-the-head-candidate' }
       } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
     },
@@ -245,11 +246,11 @@ function createSentryShadow(options) {
       // nothing is driven (the owner is never completed) while anything still blocks acceptance, and only on the exact final candidate content
       const blockers = verifier.acceptanceBlockers(featureId)
       if (blockers.length) return fail('ACCEPTANCE_BLOCKED', 'the feature cannot be accepted yet: ' + blockers.join(', '), { blockers })
-      try { const root = store.getTask(INTERNAL, v.owner.taskId).workspace.root; if (Snapshot.workspaceDigest(root, { git: false }) !== v.completed.headCandidate.snapshotDigest) return fail('WORKSPACE_NOT_FINAL_CANDIDATE', 'the workspace is not the final candidate: the owner would complete on other content') } catch (error) { return fail('WORKSPACE_NOT_CAPTURABLE', 'the workspace could not be digested: ' + String(error && error.message).slice(0, 100)) }
+      try { const root = store.getTask(INTERNAL, v.owner.taskId).workspace.root; if (Snapshot.workspaceDigest(root, Snapshot.optionsFor(core.nova.parts().snapshotsDir, v.completed.headCandidate.snapshotDigest)) !== v.completed.headCandidate.snapshotDigest) return fail('WORKSPACE_NOT_FINAL_CANDIDATE', 'the workspace is not the final candidate: the owner would complete on other content') } catch (error) { return fail('WORKSPACE_NOT_CAPTURABLE', 'the workspace could not be digested: ' + String(error && error.message).slice(0, 100)) }
       // the owner changes nothing, so the implementer identity is the one the feature's own tasks were verified under (read from their journals)
       let agentId = implementerAgentId
       if (!agentId) for (const t of v.tasks) { try { const pl = store.getTask(INTERNAL, t.taskId).verifications.find((x) => x.implementerAgentId); if (pl) { agentId = pl.implementerAgentId; break } } catch { /* next */ } }
-      const driven = await driveOwner({ core: c, taskId: v.owner.taskId, implementerAgentId: agentId, api, principal })
+      const driven = await driveOwner({ core: c, taskId: v.owner.taskId, implementerAgentId: agentId, api, principal, headDigest: v.completed.headCandidate.snapshotDigest })
       if (!driven.ok) return driven
       return verifier.acceptFeature({ featureId, authority: authority || { kind: 'controller' }, ownerCandidate: driven.data.candidate })
     },
@@ -258,13 +259,13 @@ function createSentryShadow(options) {
 }
 
 /** N03 → N04 for the owner task with the trusted calls the Foundation itself uses (no executor, no review: nothing was executed or changed). Idempotent. */
-async function driveOwner({ core, taskId, implementerAgentId, api, principal }) {
+async function driveOwner({ core, taskId, implementerAgentId, api, principal, headDigest }) {
   const { store, verifier } = core.nova.parts()
   const view = () => store.getTask(INTERNAL, taskId)
   const attemptOf = (t) => t.attempts.find((a) => a.attemptId === t.currentAttemptId)
   let t = view()
   if (t.state === 'complete') return ok({ candidate: { candidateId: attemptOf(t).candidate.candidateId, snapshotDigest: attemptOf(t).candidate.identity.snapshotDigest, manifestDigest: attemptOf(t).candidate.manifestDigest || null } })
-  if (t.state === 'executing') { const cap = verifier.captureCandidate(INTERNAL, { taskId, attemptId: t.currentAttemptId, git: false }); if (!cap.ok) return fail('OWNER_CAPTURE_REFUSED', String(cap.reason || cap.message || 'capture refused')); t = view() }
+  if (t.state === 'executing') { const cap = verifier.captureCandidate(INTERNAL, { taskId, attemptId: t.currentAttemptId, ...(headDigest ? Snapshot.optionsFor(core.nova.parts().snapshotsDir, headDigest) : { git: false }) }); if (!cap.ok) return fail('OWNER_CAPTURE_REFUSED', String(cap.reason || cap.message || 'capture refused')); t = view() }
   if (t.state === 'candidate_frozen') { store.transition(INTERNAL, { taskId, expectedRevision: t.revision, attemptId: t.currentAttemptId, expectedAttemptRevision: attemptOf(t).revision, opKey: 'owner-to-verifying', to: 'verifying' }); t = view() }
   if (t.state === 'verifying') {
     const cand = attemptOf(t).candidate
