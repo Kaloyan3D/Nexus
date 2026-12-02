@@ -58,7 +58,8 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {}, deps 
   if (!shell || typeof shell.available !== 'function' || !shell.available()) throw new Error('the platform sandbox is unavailable on this host: production Nova stays off')
 
   // ── routing: the Model Registry, verification required ──
-  const doc = JSON.parse(fs.readFileSync(path.join(__dirname, 'nova-models.json'), 'utf8'))
+  // the installation's own registry (the host runs this module from its prepared closure copy, which carries code, not data files)
+  const doc = JSON.parse(fs.readFileSync(path.join(installRoot, 'config', 'nexus', 'nova-models.json'), 'utf8'))
   const regs = Object.fromEntries(['simple', 'complex', 'parallel'].map((strategy) => [strategy, loadModelRoles(doc, { strategy, verification: MODEL_VERIFICATION })]))
   if (!regs.simple.ok) throw new Error('the production composition needs a valid model role registry: ' + regs.simple.problems.join('; '))
   const roles = regs.parallel.ok ? regs.parallel : regs.simple
