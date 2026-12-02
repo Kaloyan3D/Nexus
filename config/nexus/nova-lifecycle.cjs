@@ -173,8 +173,26 @@ function createLifecycleManager(options) {
         // a run leaves the task `executing` with a SETTLED executor session; the capture and the N03 verification (novaVerify) freeze the candidate
         const sessions = t.effects.filter((e) => ['agent-session', 'workspace-execution'].includes(e.kind) && e.attemptId === t.currentAttemptId)   // this attempt's (an N03 repair attempt runs again)
         if (sessions.some((e) => e.state !== 'succeeded' && e.state !== 'failed')) return { stop: 'held', code: 'RUN_INTERRUPTED', message: 'an executor session of the task has no recorded outcome: it is never run a second time automatically; inspect the hold' }
+        // NX-09: a single worker session that ended by a provider stream timeout: ONE Controller-authorized verification of what it left behind
+        // (never a replay of the session, never a success by itself; the review is never waived on this path)
+        const s0 = sessions.length === 1 ? sessions[0] : null
+        if (s0 && s0.state === 'failed' && s0.outcome && s0.outcome.result && s0.outcome.result.streamTimeout === true) {
+          const logged = (readLog(fid).records || []).some((x) => x.type === 'stream_timeout_recovery' && x.taskId === taskId && x.attemptId === t.currentAttemptId)
+          if (!logged) { const w = appendLog(fid, 'stream_timeout_recovery', { taskId, attemptId: t.currentAttemptId, sessionOpId: s0.opId }); if (!w.ok) return { stop: 'blocked', code: w.code, message: w.message } }
+          const r = await core.nova.verify(INTERNAL, { taskId, expectedRevision: rev, checks: rec.checks || checks, recovery: 'stream-timeout' })
+          if (r.ok) return { progress: true }
+          const code = r.code || (r.error && r.error.code); const message = r.message || (r.error && r.error.message) || ''
+          if (code === 'NO_WORKSPACE_CHANGE') return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE', message: 'the provider stream timed out before the session changed the workspace: there is nothing to verify' }
+          return { stop: 'failed', code: 'EXECUTION_FAILED', message: 'the executor session timed out and its work could not be verified (' + code + '): ' + clip(message, 160) }
+        }
         if (sessions.length && sessions.every((e) => e.state === 'failed')) return { stop: 'failed', code: 'EXECUTION_FAILED', message: 'the executor session of the task failed' }
-        if (!sessions.length) { const r = await api().novaRun(principal, { taskId, expectedRevision: rev }); return r.ok ? { progress: true } : { stop: 'refused', code: r.error.code, message: r.error.message } }
+        if (!sessions.length) {
+          const r = await api().novaRun(principal, { taskId, expectedRevision: rev }); if (r.ok) return { progress: true }
+          // NX-09: a session the journal shows SETTLED by a provider stream timeout goes on to the one recovery verification (next step)
+          const after = taskOf(taskId); const settled = after && after.effects.filter((e) => e.kind === 'agent-session' && e.attemptId === after.currentAttemptId)
+          if (settled && settled.length === 1 && settled[0].state === 'failed' && settled[0].outcome && settled[0].outcome.result && settled[0].outcome.result.streamTimeout === true) return { progress: true }
+          return { stop: 'refused', code: r.error.code, message: r.error.message }
+        }
         const r = await api().novaVerify(principal, { taskId, expectedRevision: rev, checks: rec.checks || checks, ...(rec.review ? { review: rec.review } : {}) })
         if (!r.ok && r.error.code === 'NO_WORKSPACE_CHANGE' && t.attempts.length > 1) return { stop: 'failed', code: 'N03_REPAIR_NO_CHANGE', message: 'the N03 repair attempt did not change the workspace: the verification failure of the previous candidate stands' }
         return r.ok ? { progress: true } : { stop: r.error.code === 'NO_WORKSPACE_CHANGE' ? 'failed' : 'blocked', code: r.error.code, message: r.error.message }

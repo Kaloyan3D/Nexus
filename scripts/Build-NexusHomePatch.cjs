@@ -92,6 +92,7 @@ const HOST_CONTROLLER_ROW = Object.freeze({ id: 'nexus-controller-host', closure
 const BEGIN = '# ---- BEGIN NEXUS GENERATED (scripts/Build-NexusHomePatch.cjs; do not edit) ----'
 const END = '# ---- END NEXUS GENERATED ----'
 
+const STREAM_IDLE_TIMEOUT_BOUNDS = Object.freeze({ minMs: 30000, maxMs: 1800000 })
 function fail(code, detail) { throw new Error(`nexus-home-patch-${code}: ${detail}`) }
 
 function readMetadata(file) {
@@ -260,6 +261,13 @@ function build(installRoot, options = {}) {
   if (!defaultModel || !defaultModel.provider || !defaultModel.model) fail('default-model', 'agent-default-model needs provider and model')
   const piAi = settings['llm-pi-ai']
   if (!piAi || typeof piAi.providers !== 'object') fail('providers', 'llm-pi-ai.providers is required')
+  // NX-09: a per-provider stream idle timeout is optional (absent = DSH's own default, 300 s); when set it must be a whole number of
+  // milliseconds within the Nexus bounds, so one slow provider can be given more room without raising every provider's timeout
+  for (const [id, p] of Object.entries(piAi.providers)) {
+    if (!p || p.streamIdleTimeoutMs === undefined) continue
+    const v = p.streamIdleTimeoutMs
+    if (!Number.isInteger(v) || v < STREAM_IDLE_TIMEOUT_BOUNDS.minMs || v > STREAM_IDLE_TIMEOUT_BOUNDS.maxMs) fail('stream-idle-timeout', `llm-pi-ai.providers.${id}.streamIdleTimeoutMs must be an integer between ${STREAM_IDLE_TIMEOUT_BOUNDS.minMs} and ${STREAM_IDLE_TIMEOUT_BOUNDS.maxMs} (got ${JSON.stringify(v)})`)
+  }
 
   const standardFile = path.join(path.dirname(requireFromApp.resolve('@deepseek-ai/dsh-web-app/package.json')), 'presets', 'standard.patch.yml')
   if (!fs.existsSync(standardFile)) fail('standard-preset-missing', standardFile)
@@ -296,7 +304,7 @@ function build(installRoot, options = {}) {
   return { output, planes: Object.keys(PLANES), defaultPreset, settingsPath }
 }
 
-module.exports = { build, standardPluginItems, NOVA_OMITTED_ROWS, NOVA_ROW_CONFIG, PLANES, DEFAULT_PLANES, RETIRED_DEFAULTS, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
+module.exports = { STREAM_IDLE_TIMEOUT_BOUNDS, build, standardPluginItems, NOVA_OMITTED_ROWS, NOVA_ROW_CONFIG, PLANES, DEFAULT_PLANES, RETIRED_DEFAULTS, STOCK_PRESET_ROWS, HOST_CONTROLLER_ROW, BEGIN, END }
 
 if (require.main === module) {
   try {

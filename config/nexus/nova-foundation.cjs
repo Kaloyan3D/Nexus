@@ -72,6 +72,9 @@ const SYNTHETIC_ENV_VALUE = 'isolated-test'
 // and it needs trusted-composition objects (adapter + DSH session ports + a protection attestation)
 // that no client request can supply.
 const EMV2_KIND = 'emv2-muse'
+/** NX-09: a provider stream that stopped producing tokens (DSH's per-provider `streamIdleTimeoutMs`), as the session's turn-end error reports it. */
+const STREAM_TIMEOUT = /stream idle timeout|LLM_STREAM_IDLE_TIMEOUT/i
+const RECOVERY_KIND = 'execution-recovery'
 // Nova Complex (orchestrator + one worker): a separate trusted-composition kind. The worker is the same EMv2 session path as
 // emv2-muse; the orchestrator is a Controller-side planner whose calls are N02-admitted (see nova-complex.cjs).
 const COMPLEX_KIND = 'nova-complex'
@@ -620,12 +623,14 @@ function createNovaFoundation(options) {
     // Only a confirmed turn end proves the agent stopped. Anything else leaves the effect UNCERTAIN (held, never re-run).
     const confirmed = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted')
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
-    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(viewOf(input.taskId), 'n05-session-outcome'), outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
+    // NX-09: a CONFIRMED end by a provider stream timeout (not a cancellation) is recorded as such, permanently; it stays a failure, never a success
+    const streamTimeout = outcome === 'failed' && end.reason === 'error' && !entry.cancelRequested && STREAM_TIMEOUT.test(String(end.error || '') + ' ' + String(end.code || ''))
+    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(viewOf(input.taskId), 'n05-session-outcome'), outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested, ...(streamTimeout ? { streamTimeout: true } : {}) }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
     entry.cancelOutcome = entry.cancelRequested ? (confirmed ? 'confirmed-stopped' : 'outcome-unknown') : null
     view = viewOf(input.taskId)
     const permits = view.effects.filter((x) => x.kind === 'model-permit').length
     if (outcome === 'uncertain') return fail('OUTCOME_UNCERTAIN', 'The session outcome is unconfirmed; the task is held and nothing is retried.', { turnEnd: end.reason, cancel: entry.cancelOutcome, sessionId })
-    if (outcome === 'failed') return fail('SESSION_FAILED', 'The agent session ended without completing its turn (' + end.reason + ')' + (workerRoute ? ' on ' + workerRoute.provider + '/' + workerRoute.model : '') + (end.error ? ': ' + String(end.error).slice(0, 200) : '') + '.', { turnEnd: end.reason, cancel: entry.cancelOutcome, modelRequests: permits, sessionId })
+    if (outcome === 'failed') return fail('SESSION_FAILED', (streamTimeout ? 'The provider stream timed out; ' : '') + 'The agent session ended without completing its turn (' + end.reason + ')' + (workerRoute ? ' on ' + workerRoute.provider + '/' + workerRoute.model : '') + (end.error ? ': ' + String(end.error).slice(0, 200) : '') + '.', { turnEnd: end.reason, cancel: entry.cancelOutcome, modelRequests: permits, sessionId })
     return ok({ taskId: input.taskId, revision: String(view.revision), state: view.state, sessionId, modelRequests: permits, turnEnd: end.reason })
   }
 
@@ -708,9 +713,30 @@ function createNovaFoundation(options) {
         // Nova Parallel: a worker node's own success is NOT an execution to verify. Only the integrated candidate PUBLISHED to the task
         // workspace is (a succeeded `workspace-publish` effect), so a task whose workers all succeeded but whose integration did not
         // finish has nothing to verify.
-        const execEffect = kind === PARALLEL_KIND
+        let execEffect = kind === PARALLEL_KIND
           ? view.effects.find((e) => e.kind === 'workspace-publish' && e.state === 'succeeded' && e.attemptId === view.currentAttemptId)
           : view.effects.find((e) => (e.kind === 'workspace-execution' || e.kind === 'agent-session') && e.state === 'succeeded' && e.attemptId === view.currentAttemptId)
+        // NX-09: ONE Controller-authorized verification of what a session left behind when the provider stream timed out. The timeout is not a
+        // success: the candidate goes through the normal capture, N03 checks, independent review and Sentry policy, and fails like any other.
+        let recovery = null
+        if (!execEffect && input.recovery === 'stream-timeout') {
+          if (!actor || actor.kind !== 'internal') return fail('UNAUTHORIZED', 'A stream-timeout recovery is authorized by the Controller only.')
+          const sessions = view.effects.filter((e) => e.kind === 'agent-session' && e.attemptId === view.currentAttemptId)
+          const s = sessions.length === 1 ? sessions[0] : null
+          const why = kind !== EMV2_KIND ? 'only a Simple worker session is recovered (Complex and Parallel keep failing closed)'
+            : !s ? 'the attempt has no single worker session'
+              : s.state !== 'failed' || !(s.outcome && s.outcome.result && s.outcome.result.streamTimeout === true) ? 'the session did not end by a confirmed provider stream timeout'
+                : live.has(input.taskId) ? 'a session of the task is still live in this host'
+                  : view.effects.some((e) => e.attemptId === view.currentAttemptId && (e.state === 'intended' || e.state === 'held')) ? 'an operation of the attempt is unsettled'
+                    : (() => { const e2 = (scopedConfig(kind) || config).emv2 || {}; return typeof (e2.simple || {}).liveJobs === 'function' && e2.simple.liveJobs(s.params && s.params.sessionId) > 0 })() ? 'a background job of the session is still running'
+                      : null
+          if (why) return fail('RECOVERY_NOT_ELIGIBLE', 'The timed-out session cannot be verified: ' + why + '.', { reason: why })
+          const payload = { schema: 'nexus.execution-recovery/1', cause: 'stream-timeout', sessionOpId: s.opId, baselineDigest: (s.params && s.params.baselineDigest) || null }
+          try { store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, kind: RECOVERY_KIND, operationId: s.opId, opKey: 'n09-recovery-' + view.currentAttemptId, subjectDigest: sha256(C.canonicalize(payload)), payload }) } catch (error) { return mapError(error) }
+          faultPoint('verify:after-recovery-record')
+          view = viewOf(input.taskId)
+          execEffect = s; recovery = payload
+        }
         const executed = Boolean(execEffect)
         if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
         if (execEffect.kind === 'agent-session' || execEffect.kind === 'workspace-publish') {

@@ -17,7 +17,7 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
-const SN = 'config/nexus/snapshot.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
+const SN = 'config/nexus/snapshot.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
   // ── NX-05: git-aware capture bound to the attempt baseline ──
   ["N5-1 snapshot: a path the baseline captured can be hidden by ignoring it", SN, "if (baseline && baseline.visible) for (const rel of baseline.visible)", "if (false) for (const rel of baseline.visible)", [WST]],
@@ -31,6 +31,16 @@ const M = [
   ["N5-9 snapshot: a removed repository falls back to directory mode", SN, "if (!g && baseline && baseline.mode === 'git') throw", "if (false) throw", [WST]],
   ["N5-10 foundation: the candidate is captured without the attempt baseline", F, "...captureOptions(baselineDigestOf(view, attempt.attemptId)) })", "git: undefined })", [WST]],
   ["N5-11 snapshot: the capture policy record is ignored", SN, "const optionsFor = (storeDir, snapshotDigest) => { const b = policyFor(storeDir, snapshotDigest); return b ? { baseline: b } : { git: false } }", "const optionsFor = () => ({ git: false })", [WST]],
+  // ── NX-09: stream timeout recovery ──
+  ["N9-1 run: a cancelled session is marked a stream timeout", F, "end.reason === 'error' && !entry.cancelRequested && STREAM_TIMEOUT.test(", "end.reason === 'error' && STREAM_TIMEOUT.test(", [STT]],
+  ["N9-2 run: any provider error is a stream timeout", F, "&& STREAM_TIMEOUT.test(String(end.error || '') + ' ' + String(end.code || ''))", "&& true", [STT]],
+  ["N9-3 verify: a non-Controller principal may recover", F, "if (!actor || actor.kind !== 'internal') return fail('UNAUTHORIZED', 'A stream-timeout recovery", "if (false) return fail('UNAUTHORIZED', 'A stream-timeout recovery", [STT]],
+  ["N9-4 verify: a failed session without a timeout is recovered", F, "s.state !== 'failed' || !(s.outcome && s.outcome.result && s.outcome.result.streamTimeout === true) ?", "s.state !== 'failed' ?", [STT]],
+  ["N9-5 verify: the recovery is not recorded", F, "try { store.recordObservation(INTERNAL, { taskId: input.taskId, attemptId: view.currentAttemptId, kind: RECOVERY_KIND,", "try { void ({ taskId: input.taskId, attemptId: view.currentAttemptId, kind: RECOVERY_KIND,", [STT]],
+  ["N9-6 lifecycle: the recovery waives the review", SLC, "recovery: 'stream-timeout' })", "recovery: 'stream-timeout', review: 'none' })", [STT]],
+  ["N9-7 lifecycle: any failed run goes on to recovery", SLC, "settled[0].outcome.result.streamTimeout === true) return { progress: true }", "true) return { progress: true }", [STT]],
+  ["N9-8 settings: a stream idle timeout below the minimum is accepted", BHP, "v < STREAM_IDLE_TIMEOUT_BOUNDS.minMs || ", "", [STT]],
+  ["N9-9 verify: the recovery verifies without capturing (no change check)", SLC, "if (code === 'NO_WORKSPACE_CHANGE') return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", "if (false) return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", [STT]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
   ['C2 contract: a timeout of a mutating call is not uncertain', SC, "if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }", "if (run.timedOut) return { kind: 'failed', cause: 'timeout' }"],
