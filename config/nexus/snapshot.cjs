@@ -315,4 +315,15 @@ function materialize(snapshot, dest) {
   return { root, entries: expected.length }
 }
 
-module.exports = { captureSnapshot, workspaceDigest, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }
+/**
+ * Why a workspace could not be captured, for the caller's refusal (NX-05): the snapshot code (SNAPSHOT_TOO_LARGE, SNAPSHOT_UNSAFE_SYMLINK, …) and
+ * its message, clipped. The message names workspace-relative paths and limits only; anything else is reported as SNAPSHOT_FAILED.
+ */
+function captureFailure(error) {
+  const known = error && typeof error.code === 'string' && /^(SNAPSHOT_|STATE_INSIDE_WORKSPACE)/.test(error.code)
+  const cause = known ? error.code : 'SNAPSHOT_FAILED'
+  const detail = known ? String(error.message || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 240) : 'the workspace could not be read'
+  return { message: 'The workspace cannot be captured (' + cause + '): ' + detail, details: { cause, detail } }
+}
+
+module.exports = { captureFailure, captureSnapshot, workspaceDigest, openSnapshot, materialize, treeEntries, verifyStoreDir, DEFAULT_LIMITS }

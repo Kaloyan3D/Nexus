@@ -572,7 +572,7 @@ function createNovaFoundation(options) {
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null
-    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch (error) { const f = snapshots.captureFailure(error); return fail('WORKSPACE_INVALID', f.message, f.details) }
     captureBaseline(view.workspace.root)   // the reviewer diffs the candidate against it (content-addressed: same digest as baselineDigest)
     // Durable intent BEFORE any session exists; an intent without an outcome becomes uncertain/held on restart.
     const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: N03Repair.attemptOpKey(view, 'n05-session-intent'), kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(prompt), baselineDigest, executorKind: EMV2_KIND }, replay: { policy: 'never' } })

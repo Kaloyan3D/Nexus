@@ -241,7 +241,7 @@ function createNovaParallel(options) {
     if (baseEv && !published && W.treeDigest(destTree) !== baseEv.payload.treeDigest) return fail('DESTINATION_CHANGED', 'The task workspace changed since the run started; nothing was run or published.', { changed: IN.diffTrees(destTree, W.treeOfManifest(rc.artifacts.getJson('manifests', baseEv.payload.manifestDigest))).slice(0, 20) })
     if (!baseEv) {
       let snapshotDigest
-      try { snapshotDigest = snapshots.workspaceDigest(destRoot, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+      try { snapshotDigest = snapshots.workspaceDigest(destRoot, { git: false }) } catch (error) { const f = snapshots.captureFailure(error); return fail('WORKSPACE_INVALID', f.message, f.details) }
       if (typeof host.captureBaseline === 'function') host.captureBaseline(destRoot)   // for the reviewer's diff
       rc.artifacts.ingestTree(destRoot, destTree)
       const manifestDigest = rc.artifacts.putJson('manifests', W.manifestOf(destTree))
@@ -601,7 +601,7 @@ function createNovaParallel(options) {
     if (prior.some((e) => e.state === 'intended' || e.state === 'held')) return { ok: false, code: 'OUTCOME_UNCERTAIN', message: 'An earlier publish was never settled; the task is held and nothing is retried.' }
     if (prior.length >= 2) return { ok: false, code: 'PUBLISH_FAILED', message: 'Publishing failed twice; nothing more is attempted.', details: { attempts: prior.length } }
     let snapshotDigest
-    try { snapshotDigest = snapshots.workspaceDigest(rc.destRoot, { git: false }) } catch { return { ok: false, code: 'WORKSPACE_INVALID', message: 'The workspace cannot be read.' } }
+    try { snapshotDigest = snapshots.workspaceDigest(rc.destRoot, { git: false }) } catch (error) { const f = snapshots.captureFailure(error); return { ok: false, code: 'WORKSPACE_INVALID', message: f.message, details: f.details } }
     const view = host.viewOf(taskId)
     const k = prior.length + 1
     fp('parallel:before-publish')

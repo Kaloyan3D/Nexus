@@ -250,7 +250,7 @@ function createNovaComplex(options) {
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = host.taskTarget(view, 'primaryWorker', typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest
-    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch { return fail('WORKSPACE_INVALID', 'The workspace cannot be read.') }
+    try { baselineDigest = snapshots.workspaceDigest(view.workspace.root, { git: false }) } catch (error) { const f = snapshots.captureFailure(error); return fail('WORKSPACE_INVALID', f.message, f.details) }
     if (typeof host.captureBaseline === 'function') host.captureBaseline(view.workspace.root)   // for the reviewer's diff
     const baseline = listTree(view.workspace.root)
     const intent = store.beginEffect(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, attemptId: attempt.attemptId, expectedAttemptRevision: attempt.revision, opKey: N03Repair.attemptOpKey(view, 'nc-session-intent'), kind: 'agent-session', params: { sessionId, preset: NOVA_WORKER_PRESET, ...(workerRoute ? { target: sessionRoute(workerRoute) } : {}), promptDigest: sha256(brief), baselineDigest, planDigest: planEvidence.planDigest, executorKind: 'nova-complex' }, replay: { policy: 'never' } })
