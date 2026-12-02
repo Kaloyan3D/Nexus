@@ -8,21 +8,26 @@ registry and subscription UI (`work/nova-model-settings`, `work/nova-subscriptio
 Status vocabulary: **DONE (offline)**: implemented and regression-tested with deterministic tests and scripted doubles; live qualification
 is a separate approval. **PARTIAL**: part fixed, rest open. **DECISION**: audited; blocked on an owner decision. **OPEN**: not started.
 
-## Owner decisions
+## Owner decisions and state (2026-12-02)
+
+Vocabulary: **implemented**; **offline-qualified** (deterministic tests and scripted doubles, real processes and the real macOS sandbox where
+stated); **native-platform-qualified** (run on the target platform's real runtime); **production-ready** (all of that plus live
+qualification and owner approval). Nothing below is production-ready yet.
 
 | # | Item | State |
 |---|---|---|
-| D1 | NX-05 git-aware capture | **Approved 2026-12-02, implemented** (`857bef01`) |
-| D2 | NX-09 stream timeout recovery | **Approved, implemented** (`71713fd5`) |
-| D3 | NX-08 background jobs | **Approved, implemented** (`e10a1ec1`); real-DSH and Windows qualification open |
-| D4 | NX-03 production activation, NX-04 public CLI | direction approved; **concrete proposal ready** (`docs/architecture/NEXUS-PRODUCTION-PROPOSALS.md`), awaiting approval |
-| D5 | NX-12 cached-input accounting | **proposal ready**, awaiting decision |
-| D6 | NX-06 Windows worker confinement | **proposal ready**: DSH's Windows backend restricts writes only |
-| D7 | NX-14 deterministic checks run unsandboxed | **P0 proposal ready** |
-| NX-01A | failed feature task recovery | **design ready**, awaiting approval (new ledger transition) |
+| D1 | NX-05 git-aware capture | implemented, offline-qualified (`857bef01`); reviewer integration `8bd68d62` |
+| D2 | NX-09 stream timeout recovery | implemented, offline-qualified (`71713fd5`); Complex/Parallel audit recorded |
+| D3 | NX-08 background jobs | implemented, offline-qualified on macOS (`e10a1ec1`, containment `e0a5080f`..`7cff4f5c`); **kept off by default**; real-DSH job tools not yet qualified |
+| D7 | sandboxed N03 checks [P0] | implemented, offline-qualified on macOS (`090d7ef1` git hardening, `e0a5080f`..`1b3915ad`); no sandbox => checks refused |
+| P2 | process lifecycle containment [P0] | implemented, offline-qualified on macOS: kernel-checked sandbox membership ends `posix_spawn` SETSID escapees |
+| NX-01A | failed task recovery | implemented, offline-qualified (`ed19eb67`..`05b6a018`) |
+| D5 | token-class budgets | implemented, offline-qualified (`ccb38795`, `53dce78a`); **numerical defaults proposed, not active** |
+| D4 | production activation, `nexus.nova-cli/1`, Windows named pipe | approved; **not started** |
+| D6 | Windows confinement (AppContainer + Job Object) | approved (Windows stays a full target); **not started**; Windows shell stays fail-closed |
 
-Platforms for this release: macOS Apple Silicon and Windows x64. Linux deferred (existing code preserved, fail closed).
-Real inference (NX-11, NX-13 live, NX-18 live) needs separate approval each.
+Regression: `e90b6d46` checkout 89/92 (3 install-dependent, pass in the lane), lane 11/11, Lima 40/40 + 61/61 (its mutation stage was
+interrupted by the session end and is superseded by the campaign on the final commit). Full regression of the current head: pending.
 
 ## B1 defect inventory (benchmark `ee1810d0`, inventory commit `860f0ea` in the benchmark repository, read-only)
 
@@ -48,9 +53,9 @@ The benchmark evidence was only read; nothing in it was changed.
   finding may be decided twice.
 - Next: none offline. Live: with NX-11.
 
-### NX-01A Failed feature task recovery [P0] — DESIGN READY
-- A failed task keeps `FEATURE_TASKS_OPEN` for ever today. Design (linked recovery task, new `superseded-by-recovery` ledger cause, bounds) in
-  `NEXUS-PRODUCTION-PROPOSALS.md`; no new task-state transition until approved.
+### NX-01A Failed feature task recovery [P0] — implemented, offline-qualified
+- `ed19eb67`..`05b6a018`: one linked recovery task per recoverable failure (two per feature, no chains), freshly verified; only when accepted
+  does the Controller record `superseded-by-recovery` (ledger-checked). `NexusNovaRecovery` 6 groups (incl. real SIGKILL); 5/5 mutants.
 
 ### NX-02 Repair crash recovery [P0] — DONE (offline)
 - `d68d200a`: reproduced with a real SIGKILL, idempotent brief recovery, refusal of an attempt without a brief. `NexusNovaN03Crash` 7 groups.
@@ -68,7 +73,8 @@ The benchmark evidence was only read; nothing in it was changed.
   equal to the candidate in all four; the materialized Sentry import carries the edits; a `.gitignore` hiding attempt is refused in all four;
   6–8 s per capture (durable blob writes, unchanged by this work).
 - Limits: the ignored-change classification is heuristic (artifact directories and extensions, binary or executable content); unknown text
-  in an ignored path refuses the capture rather than guessing. The reviewer is not yet shown the ignored-change list.
+  in an ignored path refuses the capture rather than guessing.
+- `8bd68d62`: the reviewer receives the bounded, sanitized list of ignored artifacts the attempt changed (never their content).
 
 ### NX-06 Sandbox and toolchain compatibility [P0] — macOS DONE (offline); Windows D6
 - `77d06559`, `6835d58c`, `52656c24`: toolchain discovery onto PATH (no new read access), explicit read-only roots and caches (home,
@@ -120,15 +126,21 @@ The benchmark evidence was only read; nothing in it was changed.
 - Complex `assess` can still declare a candidate ready without a successful type check; it only starts verification (N03 checks and the
   reviewer decide), but D7 matters for what those checks may run. Not yet changed.
 
-### NX-12 Budget and admission calibration [P0] — AUDITED; D5
-- Measured basis and per-role allocations in the audits document. Cached input is charged at full weight; a production budget policy waits for D5.
+### NX-12 Budget and admission calibration [P0] — D5 implemented; defaults proposed
+- Token-class dimensions enforced; B1 replay: proposed defaults admit 21/21, a flat 3M per class refuses 9/21. Numbers await approval.
 
 ### NX-13 Sentry connector qualification [P0] — OPEN
 - Offline P1/P2 and R1–R5 suites green on this branch; NX-05 keeps the Sentry import consistent (materialized candidate). Live: needs approval.
 
-### NX-14 Security audit [P0] — AUDITED; D7 (P0), D6
-- Boundary table in the audits document. P0: deterministic checks run candidate code with host privileges (D7). External (Sentry-side):
-  broker without peer authentication, provider-key writes in its allowlist.
+### NX-14 Security audit [P0] — AUDITED; two P0 holes closed (offline, macOS)
+- `090d7ef1`: the Controller's `git` calls ran a worker-configured `core.fsmonitor`/clean filter on the host (reproduced, 7 executions in
+  one capture); now plumbing only, hooks off, no system/global config.
+- D7 (`e0a5080f`..`1b3915ad`): every N03 check runs in the worker sandbox on a disposable copy of the exact candidate, process-bounded, its
+  processes confirmed ended before the result counts; no sandbox => unavailable. `NexusNovaCheckSandbox` 8 groups: home files, environment
+  credentials, the Controller data root, unix sockets / loopback / internet, background children, process floods, posix_spawn escapes.
+- Process containment: membership by sandbox_check (per-task canary rule, same user only); a first, too-loose version matched system daemons
+  during testing (found and fixed; it may have signalled a few user-owned macOS agents, which launchd restarts).
+- External (Sentry-side): broker without peer authentication; provider-key writes in its allowlist.
 
 ### NX-15 Conversation continuity [P1] — OPEN
 - Existing: `work/nova-conversation-continuity` `7bdfeeb0` (5 commits not in this branch), not activated.
