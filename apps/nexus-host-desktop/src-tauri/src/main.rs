@@ -1,7 +1,7 @@
 // Nexus for macOS (Tauri v2): a thin native shell around the standalone DSH-hosted Nexus.
 //
 // - First launch / upgrade: the release root bundled in the app (Resources/nexus-root) is installed into
-//   ~/Library/Application Support/Nexus/root by its own installer (scripts/Install-NexusDesktop.sh); data/ is preserved across upgrades.
+//   /Users/Shared/Nexus-<user>/root (owner-only; outside home, see below) by its own installer (scripts/Install-NexusDesktop.sh); data/ is preserved across upgrades.
 // - The ONE authoritative host of that installation is started through the public CLI (`nexus host start`), and the window shows the
 //   host's own Nexus UI (dashboard, Nova chat, Model Registry, provider settings). The UI page gets no Tauri IPC.
 // - Quitting stops the host safely (`nexus host stop`: drain, then stop).
@@ -201,7 +201,12 @@ fn main() {
         .setup(|app| {
             let resources = app.path().resource_dir().unwrap_or_else(|_| PathBuf::from("."));
             let bundled = std::env::var("NEXUS_BUNDLED_ROOT").map(PathBuf::from).unwrap_or_else(|_| resources.join("nexus-root"));
-            let root = std::env::var("NEXUS_INSTALL_ROOT").map(PathBuf::from).unwrap_or_else(|_| home().join("Library/Application Support/Nexus/root"));
+            // the installation lives OUTSIDE the home directory, in an owner-only per-user folder: the confined worker/check shell refuses read roots
+            // inside home (the runtime is one), and Sentry refuses project paths under /private, /Library or other system prefixes
+            let root = std::env::var("NEXUS_INSTALL_ROOT").map(PathBuf::from).unwrap_or_else(|_| {
+                let user = std::env::var("USER").unwrap_or_else(|_| "user".into()).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect::<String>();
+                PathBuf::from(format!("/Users/Shared/Nexus-{user}/root"))
+            });
             app.manage(State { root, bundled, started: Mutex::new(false) });
 
             let handle = app.handle();

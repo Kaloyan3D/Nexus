@@ -12,7 +12,7 @@ set -eu
 SRC=$1; DST=$2
 [ -f "$SRC/REVISION" ] || { echo "not a Nexus release root: $SRC" >&2; exit 1; }
 if [ -f "$DST/REVISION" ] && cmp -s "$SRC/REVISION" "$DST/REVISION"; then echo "installed: $(cat "$DST/REVISION")"; exit 0; fi
-mkdir -p "$(dirname "$DST")"; rm -rf "$DST.new"
+mkdir -p "$(dirname "$DST")"; chmod 700 "$(dirname "$DST")"; rm -rf "$DST.new"   # the per-user installation folder is owner-only
 cp -c -R "$SRC" "$DST.new" 2>/dev/null || cp -R "$SRC" "$DST.new"
 if [ -d "$DST/data" ]; then
   # the user's state is carried over; the release-managed files that live in data/ (prepared closures, host plugins) come from the new release
