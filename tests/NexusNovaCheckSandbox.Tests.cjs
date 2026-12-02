@@ -124,6 +124,19 @@ async function main() {
       pass('5b. a check whose descendant left its group and session (posix_spawn SETSID) cannot leave it running: found by its sandbox profile and ended before the result is recorded')
     }
   }
+  // ── 5c. a check whose processes cannot be confirmed ended gives no result (never a pass) ──
+  {
+    const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
+    let calls = 0
+    const stubbornFor = (dataRoot) => { const real = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot] }); return { ...real, killTask: async (k, g) => { const r = await real.killTask(k, g); calls += 1; return calls % 2 === 0 ? { ...r, confirmed: false, survivors: [999999] } : r } } }
+    const d = H.dirs(scratch, 'stubborn'); const core = H.bootCore(d, { calls: [] }, { checkSandbox: stubbornFor(d.dataRoot) }); const api = createTaskApi({ core })
+    const s = await H.must(api, 'novaSubmit', P, { idempotencyKey: 'st', workspace: d.workspace, prompt: 'write add' }); const r = await H.must(api, 'novaRun', P, { taskId: s.taskId, expectedRevision: s.revision })
+    await api.novaVerify(P, { taskId: s.taskId, expectedRevision: r.revision, checks: ['unit'] })
+    const res = core.nova.parts().store.getTask({ kind: 'internal' }, s.taskId).evidence.find((e) => e.kind === 'check-result' && e.payload.checkId === 'unit').payload
+    assert.equal(res.outcome, 'unavailable'); assert.equal(res.reason, 'check-processes-not-confirmed-ended', 'an honest check whose end cannot be confirmed is not accepted')
+    await core.dispose()
+    pass('5c. when the end of a check\'s processes cannot be confirmed, the check has no result (unavailable), even for an honest passing check')
+  }
   // ── 6. the confinement is recorded with the result; the candidate is the exact captured one ──
   {
     const r = await verifyWith('bound', { evil: check('done', `console.log('cand:' + process.env.NEXUS_SNAPSHOT_DIGEST); console.log('cwd-has-add:' + require('fs').existsSync('add.js')); console.log('done')`) })

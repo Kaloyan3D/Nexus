@@ -55,10 +55,10 @@ const M = [
   ["D7-3 checks: the process bound is not enforced", VER, "if (watch() > MAX_CHECK_PROCESSES) { overLimit = true; kill() }", "if (false) { overLimit = true; kill() }", [CST]],
   ["D7-4 checks: the command runs unconfined (argv not wrapped)", VER, "const run = await spawnBounded({ ...entry, argv }, workdir,", "const run = await spawnBounded(entry, workdir,", [CST]],
   ["D7-5 snapshot: git status is used again (runs configured filters/fsmonitor)", SN, "const lsTree = head ? git(realRoot, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']) : null", "git(realRoot, ['-c', 'core.fsmonitor=', 'status', '--porcelain']); const lsTree = head ? git(realRoot, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']) : null", [WST]],
-  ["D7-6 snapshot: git reads worker-configurable fsmonitor", SN, "const GIT_SAFE = ['-c', 'core.fsmonitor=false',", "const GIT_SAFE = ['-c', 'core.fsmonitor=/bin/sh -c true',", [WST]],
+  // not mutated: the git -c hardening flags (fsmonitor/hooks/untracked cache off): defence in depth; the plumbing in use (ls-files, rev-parse, ls-tree) never runs them, so a mutant is equivalent (D7-5 covers the command choice)
   ["P2-1 shell: escapees outside the recorded groups are not ended", NSH, "let escaped = profileMembers(dir); const escapedSeen = escaped.length", "let escaped = []; const escapedSeen = 0", [JBT]],
   ["P2-2 shell: membership ignores the per-task canary (system daemons look like members)", NSH, " && !probe.allowsRead(pid, membershipCanary(dir)) && ", " && ", [JBT]],
-  ["P2-3 shell: a leaderless recorded group is not the task's", NSH, "    if (leader) return sameProcess(r.pid, r.recordedAt)\n    return members.every(", "    if (leader) return sameProcess(r.pid, r.recordedAt)\n    return false && members.every(", [CST]],
+  // not mutated: ownedGroup's leaderless-group rule: a second line behind the kernel membership probe, which finds the same processes (P2-1, P2-2)
   ["P2-4 shell: available without the kernel membership probe", NSH, "if (platform === 'darwin' && !problems.length && !probe) problems.push(", "if (false) problems.push(", [JBT]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
