@@ -14,7 +14,13 @@ SRC=$1; DST=$2
 if [ -f "$DST/REVISION" ] && cmp -s "$SRC/REVISION" "$DST/REVISION"; then echo "installed: $(cat "$DST/REVISION")"; exit 0; fi
 mkdir -p "$(dirname "$DST")"; rm -rf "$DST.new"
 cp -c -R "$SRC" "$DST.new" 2>/dev/null || cp -R "$SRC" "$DST.new"
-if [ -d "$DST/data" ]; then rm -rf "$DST.new/data"; cp -c -R "$DST/data" "$DST.new/data" 2>/dev/null || cp -R "$DST/data" "$DST.new/data"; fi
+if [ -d "$DST/data" ]; then
+  # the user's state is carried over; the release-managed files that live in data/ (prepared closures, host plugins) come from the new release
+  rm -rf "$DST.new/data.release"; mv "$DST.new/data" "$DST.new/data.release"
+  cp -c -R "$DST/data" "$DST.new/data" 2>/dev/null || cp -R "$DST/data" "$DST.new/data"
+  for m in .agent-presets Routing-Integrity.cjs OpenCode-SessionHeader.cjs; do rm -rf "$DST.new/data/$m"; [ -e "$DST.new/data.release/$m" ] && cp -c -R "$DST.new/data.release/$m" "$DST.new/data/$m" 2>/dev/null || { [ -e "$DST.new/data.release/$m" ] && cp -R "$DST.new/data.release/$m" "$DST.new/data/$m"; }; done
+  rm -rf "$DST.new/data.release"
+fi
 mkdir -p "$DST.new/logs" "$DST.new/data/logs"
 chmod 700 "$DST.new/data"
 rm -rf "$DST.previous"; [ -d "$DST" ] && mv "$DST" "$DST.previous"; mv "$DST.new" "$DST"
