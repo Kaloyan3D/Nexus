@@ -56,3 +56,15 @@ A production budget policy needs D5 first; the numbers above are the measured ba
 
 Not qualified: no Windows machine was available. On Windows today the Nova worker has file tools only (shell and PowerShell denied), the IPC
 transport reports unavailable, and DSH's Windows sandbox does not restrict reads or network. See D6.
+
+## NX-09 — Can Complex and Parallel reuse the stream-timeout recovery? (audit, 2026-12-02)
+
+The implemented recovery is **Simple-only**, operator-confirmed (the timed-out request holds the task) and unchanged.
+
+| Strategy | What a worker stream timeout does today | Reuse of the Simple recovery authority |
+|---|---|---|
+| Simple | settled `failed` + `streamTimeout`; held until the operator confirms the request; one Controller-only verification | implemented (NX-09) |
+| Complex | the worker session settles `failed`; the run returns `SESSION_FAILED` before any orchestrator `assess` | **not safe as is**: `verify` requires the orchestrator's readiness decision for Complex. A recovery would need either one extra `assess` request (a new model request, budgeted) or a rule that a timeout skips readiness. Readiness only lets verification start (N03 and the reviewer still decide), so a design is possible, but it changes the Complex contract: **owner decision, not implemented** |
+| Parallel | a node session that fails is retried by the orchestrator within `maxNodeAttempts` (default 2); only an integrated candidate published to the task workspace is ever verified | **not applicable**: node failures are already bounded node retries; the task-level candidate exists only after integration. A node that timed out on its last attempt fails the task, which stays fail-closed |
+
+No change was made: uncertain executions are never recovered, as required.
