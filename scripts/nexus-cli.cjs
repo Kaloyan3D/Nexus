@@ -193,7 +193,6 @@ async function hostStart(io, json, requestId, flags) {
     const tail = (launched.stderr || launched.stdout || '').trim().split('\n').slice(-3).join(' | ').slice(0, 400)
     throw new CliError('HOST_UNAVAILABLE', 'the Nexus launcher failed (exit ' + launched.code + ')' + (tail ? ': ' + tail : ''))
   }
-  const url = tokenizedUrl(launched.stdout) || tokenizedUrlFromState(io) || (launched.stdout.match(/https?:\/\/127\.0\.0\.1:\d+\S*/g) || []).pop() || null
   const deadline = Date.now() + (flags['--timeout'] ? parseDuration(flags['--timeout']) : 60000)
   let hello = null
   let lastError = null
@@ -203,6 +202,8 @@ async function hostStart(io, json, requestId, flags) {
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
   if (!hello || !hello.ok || !hello.data.ready) throw new CliError('HOST_NOT_READY', 'the host started but the Nexus Controller did not become ready' + (lastError ? ': ' + lastError.message : ''))
+  // read AFTER readiness: a freshly started host prints its login URL only once it serves (reading earlier returned the bare, unauthenticated URL)
+  const url = tokenizedUrl(launched.stdout) || tokenizedUrlFromState(io) || (launched.stdout.match(/https?:\/\/127\.0\.0\.1:\d+\S*/g) || []).pop() || null
   if (flags['--open'] && url) (io.openUrl || openInBrowser)(url)
   const data = { started: true, url, ready: true, controllerBuild: hello.data.controllerBuild, ownership: hello.data.ownership.state, managedAdmission: hello.data.managedAdmission, operations: hello.data.operations }
   render(io, json, { schemaVersion: 1, ok: true, requestId, data }, (d) => `Nexus host READY · ${d.url || 'url unknown'} · managed tasks ${d.managedAdmission}`)

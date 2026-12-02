@@ -99,10 +99,18 @@ fn show_status(app: &AppHandle, text: &str) {
     }
 }
 
+/// The host UI opens in its OWN top-level window loading the login URL directly: the host's login cookie is SameSite=Strict, and a navigation
+/// started from the local loading page (another origin) would not carry it across the login redirect. The loading window is then closed.
 fn open_ui(app: &AppHandle, url: &str) {
-    if let (Some(w), Ok(u)) = (app.get_webview_window("main"), Url::parse(url)) {
-        let _ = w.navigate(u);
-    }
+    let Ok(u) = Url::parse(url) else { show_status(app, "the host reported an invalid URL"); return };
+    let app2 = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(old) = app2.get_webview_window("ui") { let _ = old.destroy(); }
+        match WebviewWindowBuilder::new(&app2, "ui", WebviewUrl::External(u)).title("Nexus").inner_size(1360.0, 900.0).min_inner_size(900.0, 600.0).build() {
+            Ok(_) => { if let Some(w) = app2.get_webview_window("main") { let _ = w.hide(); } }
+            Err(e) => show_status(&app2, &format!("cannot open the Nexus window: {e}")),
+        }
+    });
 }
 
 /// Native confirmation (Cancel is the default button). true only when the owner pressed the confirm button.
@@ -127,6 +135,7 @@ fn restart(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         let state = app.state::<State>();
+        if let Some(w) = app.get_webview_window("main") { let _ = w.show(); }
         show_status(&app, "Restarting the Nexus host…");
         stop_host(&state);
         match start_host(&state) {
@@ -183,6 +192,12 @@ fn disable_nova(app: &AppHandle) {
 
 fn main() {
     let app = tauri::Builder::default()
+        // closing the Nexus window quits the app (and the Exit handler stops the host safely)
+        .on_window_event(|window, event| {
+            if window.label() == "ui" {
+                if let tauri::WindowEvent::CloseRequested { .. } = event { window.app_handle().exit(0); }
+            }
+        })
         .setup(|app| {
             let resources = app.path().resource_dir().unwrap_or_else(|_| PathBuf::from("."));
             let bundled = std::env::var("NEXUS_BUNDLED_ROOT").map(PathBuf::from).unwrap_or_else(|_| resources.join("nexus-root"));
