@@ -205,7 +205,7 @@ try {
     await waitFor(async () => pgrep(sleeper(11)).length > 0 && pgrep(sleeper(12)).length > 0, 'the job and both descendants run', 60000)
     fs.writeFileSync(gate, 'go')
     const r = await turnEnd(sid)
-    assert.match(String(r.toolResultBodies[1]), /cancellation-requested|killed|already-finished/, 'job_kill answered: ' + String(r.toolResultBodies[1]).slice(0, 200))
+    assert.match(String(r.toolResultBodies[1]), /requested cancellation|cancellation-requested|killed|already-finished/, 'job_kill answered: ' + String(r.toolResultBodies[1]).slice(0, 200))
     await gone([sleeper(11), sleeper(12)], 'the job and its descendants ended')
     assert.ok(pgrep(MARK + '99').length === 1, 'an unrelated process of the same user is untouched')
     pass('2. cancellation: job_kill ends the background job and every descendant it started; an unrelated process of the same user keeps running')

@@ -135,6 +135,7 @@ $suites = @(
     [ordered]@{ name='NexusNovaSimpleRealHost'; script='tests/NexusNovaSimple.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaSandboxRealHost'; script='tests/NexusNovaSandbox.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaShellRealHost'; script='tests/NexusNovaShell.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaJobsRealHost'; script='tests/NexusNovaJobs.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
     # P5 (first package) Nova Complex: provider-neutral model/role registry, orchestrator + one worker (deterministic + real DSH host).
     [ordered]@{ name='NexusNovaModelRoles'; script='tests/NexusNovaModelRoles.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaComplex'; script='tests/NexusNovaComplex.Tests.cjs'; executable=$layout.Node; kind='node' },
