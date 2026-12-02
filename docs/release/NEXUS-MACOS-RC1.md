@@ -1,6 +1,6 @@
 # Nexus for macOS — release candidate 1 (Apple Silicon)
 
-Status: DRAFT, being finalized during the delivery sprint (2026-12-02). Branch `work/nexus-production-p5` (local).
+Status: release candidate, 2026-12-02. Branch `work/nexus-production-p5` (local, not pushed). DMG: `Nexus-1.0.0-rc.1-arm64.dmg`, sha256 `5c217a750d8cb367f1dcc69a737c8123ea8800c9c7b27da149d2f7829eaa8d50`.
 
 ## What ships
 
@@ -61,3 +61,23 @@ Found by integration, packaging and the live smoke; each fixed with a focused te
 13. Installation location: the confined shell refuses read roots in home and Sentry refuses `/private` and `/Library` paths — installs go to an owner-only `/Users/Shared/Nexus-<user>`.
 
 Known, not changed: the ChatGPT subscription OAuth helper is a shared user-level service the launcher reuses; stopping one host does not stop it.
+
+## Final consolidated regression (one run, no mutation campaign)
+
+- Checkout suites: 95/99 at 9c9a7c15. The three install-dependent suites (ControllerPanel, Profiles, Skills.Runtime) pass in the installed lane.
+  NexusNovaPhase0 failed on the new not-sent diagnostic; the test was restated (fca67c95) and passes 9/9.
+- Installed RealHost lane: 12/12, including NexusNovaJobs.RealHost 7/7.
+- Lima: P1 40/40, P2 61/61.
+- The release-report document was committed while the checkout stage ran (documentation only).
+
+## Installation verified from the final DMG
+
+Mounted, copied, launched: the bundled root installed into an owner-only `/Users/Shared` folder, the host started, the window showed the
+authenticated Nexus UI, the production configuration was seeded with the approved budget (Nova off until the owner enables it), and quitting
+stopped the host.
+
+## Not done
+
+- Developer ID signing and notarization (needs the owner's certificate); the DMG is ad-hoc signed.
+- A live Sentry retest with the corrected form (see above).
+- Windows and Linux (deferred by the owner).
