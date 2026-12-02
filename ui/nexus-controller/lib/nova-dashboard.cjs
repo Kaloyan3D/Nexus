@@ -172,7 +172,7 @@ const APP_JS = `(function () {
       if (token !== S.token) return
       if (rs[0].ok) showActivation(rs[0].data)
       var nova = rs[0].ok && rs[0].data.nova ? rs[0].data.nova : { enabled: false, reason: rs[0].ok ? 'hello reports no Nova Foundation on this host.' : 'hello failed: ' + (rs[0].error && rs[0].error.message) }
-      if (rs[0].ok && rs[0].data.novaActivation && !rs[0].data.novaActivation.active) nova = { enabled: false, reason: 'A development activation was requested on this host but refused (' + rs[0].data.novaActivation.reason + '). Nothing was enabled.' }
+      if (rs[0].ok && rs[0].data.novaActivation && !rs[0].data.novaActivation.active) nova = { enabled: false, reason: (rs[0].data.novaActivation.kind === 'production-activation' ? 'Production activation' : 'A development activation') + ' was requested on this host but refused (' + rs[0].data.novaActivation.reason + '). Nothing was enabled.' }
       if (!rs[1].ok) { say((rs[1].error && rs[1].error.code) + ': ' + (rs[1].error && rs[1].error.message)); return schedule(8000) }
       var sig = JSON.stringify([rs[1].data, nova]); if (sig !== S.sig) { S.sig = sig; draw(ND.renderIndex(rs[1].data, { nova: nova })); var w = new URLSearchParams(location.search).get('workspace'), wi = main.querySelector('[name=workspace]'); if (w && wi && !wi.value) wi.value = w }   // redraw only when the data changed: a half-typed form is never thrown away
       say(''); setLive('live', 'Updated ' + new Date().toLocaleTimeString()); schedule(5000)

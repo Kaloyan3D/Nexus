@@ -33,13 +33,14 @@ const { createStrategyRouter } = require('../strategy-router.cjs')
 const { createSentryHoldBridge, createSentryShadow, createLimaRuntimeProbe } = require('../sentry-integration.cjs')
 const { createSentryCli } = require('../sentry-cli.cjs')
 const { createLifecycleManager } = require('../nova-lifecycle.cjs')
-const sessionOrigin = require('../session-origin.cjs')
 const { createOperatorPresence, osDialogProvider } = require('../operator-presence.cjs')
 const { createNovaShell } = require('../nova-shell.cjs')
 const { createNovaSettings, ORCHESTRATOR_OUTPUT_CAP } = require('../nova-settings.cjs')
 const { discoverCatalog, findModel } = require('../model-catalog.cjs')
-const { createDshModelTransport, scrub } = require('../dsh-model-transport.cjs')
+const { createDshModelTransport } = require('../dsh-model-transport.cjs')
 const SentryContract = require('../sentry-contract.cjs')
+const { createDshWorkerSessions } = require('../nova-dsh-sessions.cjs')
+const { pinnedAgentGuard, guardedCli } = require('../sentry-cli-evidence.cjs')
 
 const GOOD = 'exports.add = (a, b) => a + b\n'
 const SEEDED = {
@@ -84,32 +85,7 @@ const BENCH_STAGE1 = Object.freeze({
   policy: { ceiling: { requests: 1000, tokens: 150000000 }, shapes: { reviewer: { requests: 1, tokens: 2000000 }, simple: { worker: { preferred: { requests: 1000, tokens: 150000000 } } }, complex: { orchestrator: { preferred: { requests: 40, tokens: 4000000 } }, worker: { preferred: { requests: 1000, tokens: 150000000 } } } } },
   repair: { repair: { ...REAL_REPAIR.repair, maxRequests: 1000, maxTokens: 100000000, timeMs: 60 * 60 * 1000 } },
 })
-/**
- * The guard in front of every mutating Sentry call of real and intercepted mode: a run or retest may name ONLY the agents pinned to the
- * feature that owns the Sentry project, all of them for a start, and only agents the connected runtime was set up to offer.
- */
-function pinnedAgentGuard(offered, pinnedForProject) {
-  const sameSet = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && [...a].sort().join() === [...b].sort().join()
-  return (method, args) => {
-    if (method !== 'runStart' && method !== 'runRetest') return null
-    const o = (args && args[0]) || {}
-    const pinned = pinnedForProject(o.projectId)
-    if (!pinned) return 'no pinned Sentry agent selection is known for project ' + String(o.projectId)
-    const outside = pinned.filter((a) => !offered().includes(a))
-    if (outside.length) return 'the pinned agent(s) ' + JSON.stringify(outside) + ' are not offered by the connected Sentry runtime'
-    if (method === 'runStart' && !sameSet(o.agents, pinned)) return 'a Sentry start must name exactly the pinned agents ' + JSON.stringify(pinned) + ', not ' + JSON.stringify(o.agents === undefined ? null : o.agents)
-    if (method === 'runRetest' && !(o.who === 'all' && sameSet(o.agents, pinned))) return 'a Sentry retest must use the explicit form (who all) naming exactly the pinned agents ' + JSON.stringify(pinned) + ', not who ' + JSON.stringify(o.who) + ' agents ' + JSON.stringify(o.agents === undefined ? null : o.agents)
-    return null
-  }
-}
 const FAKE_TIMING = { pollMs: 50, monitorDeadlineMs: 15000, settleMs: 50, settleAttempts: 4, readRetries: 3, cancelWaitMs: 500, maxStatusErrors: 5 }
-
-/** Why DSH says a turn failed (the provider's or adapter's own words), bounded and with anything key-shaped removed; null when it says nothing. */
-function turnFailure(reason) {
-  const f = reason && (reason.failure || reason.error)
-  const said = typeof f === 'string' ? f : f && (f.message || f.code)
-  return said ? scrub((f && f.status ? 'HTTP ' + f.status + ': ' : '') + said) : null
-}
 
 /** The descriptor a broker wrote: owner-only regular file, schema, a live broker process, the single authorized provider/agent, names and paths only (no credential). */
 function readBrokerDescriptor(file) {
@@ -249,56 +225,14 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     async problems(snapshot) { const [c, a] = await Promise.all([catalog(), sentryAgents()]); return settings.snapshotProblems(snapshot, c, a) },
   })
 
-  // ── worker sessions: real DSH sessions whose model turns are scripted; only sessions THIS composition created are intercepted ──
-  const owned = new Map()   // sessionId -> { workspaceRoot }
-  const turnEnds = new Map()
-  const armTurn = (sessionId) => { const entry = { done: false, promise: null, resolve: null }; entry.promise = new Promise((resolve) => { entry.resolve = (v) => { entry.done = true; resolve(v) } }); turnEnds.set(sessionId, entry) }
-  const eventsOf = async (sessionId) => {
-    const live = (() => { try { const s = service('sessions'); return s && s.get(sessionId) } catch { return undefined } })()
-    if (live) { try { return require('../../Dsh-SessionEvents.cjs').sessionEvents(live) } catch { /* fall through to the durable record */ } }
-    const persistence = service('sessionPersistence'); if (!persistence) return null
-    const handle = await persistence.open(sessionId, 'read')
-    try { const result = await handle.read(0); return Array.isArray(result) ? result : (result && Array.isArray(result.events) ? result.events : null) } finally { await handle.close() }
-  }
-  const ports = {
-    async createSession(r) {
-      // The durable execution-origin classification is written BEFORE the first turn, by the party that knows: this composition answers the session's model turns itself.
-      // It is never relabelled; the session keeps its real transport identity (route, record) and the classification is added beside it.
-      sessionOrigin.writeOrigin(dataRoot, { sessionId: r.sessionId, origin: providerMode && !intercepted ? 'provider' : 'scripted-test-double', basis: intercepted ? 'development activation (intercepted mode): the worker turns run on the configured DSH route and a test interceptor answers the provider requests' : providerMode ? 'development activation (provider mode): the worker turns run on the configured DSH provider route; this composition does not intercept them' : 'development activation: worker model answers are produced by the composition test double (llm/stream listener)', activationId: activation.summary.activationId, scenario })
-      armTurn(r.sessionId); owned.set(r.sessionId, { workspaceRoot: r.workspaceRoot })
-      const registry = service('workspaceRegistry'); const controller = service('sessionController')
-      if (!registry || !controller) throw new Error('DSH services unavailable')
-      let workspace
-      if (r.nodeId) {
-        // a Parallel worker's isolated directory is its OWN DSH workspace: the real tool executor and sandbox resolve paths against it (the directory was allocated by the Controller)
-        const wc = service('workspaceController'); if (!wc) throw new Error('the DSH workspace controller is unavailable')
-        const registered = await wc.create({ path: r.workspaceRoot }); workspace = registered && registered.workspace
-      } else workspace = await registry.resolveByPath(r.workspaceRoot)
-      if (!workspace) throw new Error('the task workspace is not registered with DSH')
-      const created = await controller.create({ sessionId: r.sessionId, workspaceId: workspace.id ?? workspace.workspaceId, agentPreset: r.agentPreset })
-      return created && created.sessionId
-    },
-    async prepare() {},
-    async prompt(r) {
-      // declared BEFORE it is sent: the native chat guard drops every other input a worker session receives
-      if (core && typeof core.authorizeWorkerPrompt === 'function') core.authorizeWorkerPrompt(r.sessionId, r.requestId)
-      const prior = turnEnds.get(r.sessionId); if (prior && prior.done) armTurn(r.sessionId)
-      await service('sessionController').prompt({ requestId: r.requestId, sessionId: r.sessionId, mode: 'queue', content: [{ type: 'text', text: r.text }] }, new AbortController().signal)
-    },
-    async awaitTurnEnd(sessionId, o) { const t = turnEnds.get(sessionId); const timeout = new Promise((res) => setTimeout(() => res('unknown'), o.timeoutMs)); const reason = await Promise.race([t ? t.promise : timeout, timeout]); return reason === 'error' && t && t.detail ? { reason, error: t.detail } : { reason } },
-    async cancelTurn(sessionId) { service('sessionController').cancel({ sessionId }) },
-    async inspectSession(sessionId) {
-      const events = await eventsOf(sessionId).catch(() => null)
-      if (!Array.isArray(events) || !events.length) return Array.isArray(events) ? { status: 'absent' } : null
-      const ends = events.filter((e) => e.type === 'turn/end'); if (ends.length) { const kind = String(ends[ends.length - 1].data && ends[ends.length - 1].data.reason && ends[ends.length - 1].data.reason.kind || '').toLowerCase(); return { status: 'ended', turnEnd: ['completed', 'end', 'done'].includes(kind) ? 'completed' : kind || 'unknown' } }
-      return null
-    },
-    async progressDigest(sessionId) {
-      const events = (await eventsOf(sessionId).catch(() => null)) || []
-      const calls = events.filter((e) => e.type === 'assistant/message').flatMap((e) => ((e.data.message && e.data.message.content) || []).filter((b) => b.type === 'tool-call'))
-      return { toolCalls: calls.map((b) => b.name).slice(-30), bashCommands: [], lastMessage: '', turnsEnded: events.filter((e) => e.type === 'turn/end').length }
-    },
-  }
+  // ── worker sessions: real DSH sessions (nova-dsh-sessions.cjs, shared with the production composition) whose model turns are scripted here; only sessions THIS composition created are intercepted ──
+  // The durable execution-origin classification is written BEFORE the first turn, by the party that knows: this composition answers the session's model turns itself.
+  // It is never relabelled; the session keeps its real transport identity (route, record) and the classification is added beside it.
+  const sessions = createDshWorkerSessions({
+    service, dataRoot, classifyTurnEnd, core: () => core,
+    origin: () => ({ origin: providerMode && !intercepted ? 'provider' : 'scripted-test-double', basis: intercepted ? 'development activation (intercepted mode): the worker turns run on the configured DSH route and a test interceptor answers the provider requests' : providerMode ? 'development activation (provider mode): the worker turns run on the configured DSH provider route; this composition does not intercept them' : 'development activation: worker model answers are produced by the composition test double (llm/stream listener)', activationId: activation.summary.activationId, scenario }),
+  })
+  const { ports, owned } = sessions
   const modelListener = function scriptedWorker(options, next) {
     const sessionId = String(options && options.sessionId || '')
     const info = owned.get(sessionId)
@@ -327,12 +261,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
     return stream([{ type: 'block-start', index: 0, blockType: 'text' }, { type: 'text-delta', index: 0, text: 'Done (development scripted worker).' }, { type: 'block-end', index: 0, block: { type: 'text', text: 'Done (development scripted worker).' } }, usage, { type: 'finish', reason: { kind: 'stop' } }])
   }
   if (!providerMode) ctx.on('llm/stream', modelListener, { prepend: true })   // provider mode: no interception, the session keeps its real route
-  ctx.on('session/event', (session, event) => {
-    if (!event || event.type !== 'turn/end' || !owned.has(session.id) || !turnEnds.has(session.id)) return
-    const turn = turnEnds.get(session.id); const reason = (event.data && event.data.reason) || {}
-    turn.detail = turnFailure(reason)
-    turn.resolve(classifyTurnEnd(reason.kind))
-  })
+  sessions.listen(ctx)
 
   // ── the Nova composition: router + the Simple strategy over the ports above ──
   // the OS-confined shell (macOS Seatbelt; fails closed elsewhere): bash is available to the worker only where it can be confined, exactly as on the live hosts
@@ -383,12 +312,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
       }
       // real and intercepted mode: every start/retest is checked against the feature's pinned agents BEFORE it is sent, and every mutating CLI call and
       // run-status change is appended to a durable evidence log (request summaries and response envelopes, no credential: the CLI never sees one)
-      const guarded = (rawCli, offered) => {
-        const S3E = require(path.join(installRoot, 'tests', 'lib', 'S3Evidence.cjs'))
-        const cliLog = []; const logFile = path.join(dataRoot, 'nexus', 'nova', 'sentry-cli-evidence.jsonl'); fs.mkdirSync(path.dirname(logFile), { recursive: true })
-        cliLog.push = function (...entries) { fs.appendFileSync(logFile, entries.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 }); return Array.prototype.push.apply(this, entries) }
-        return S3E.recordingCli(rawCli, cliLog, undefined, { guard: pinnedAgentGuard(offered, pinnedForProject) })
-      }
+      const guarded = (rawCli, offered) => guardedCli(rawCli, { file: path.join(dataRoot, 'nexus', 'nova', 'sentry-cli-evidence.jsonl'), guard: pinnedAgentGuard(offered, pinnedForProject) })
       if (desktopMode) {
         // the installed desktop app: discovered from the OPERATOR's home and temp directory (the host process runs with isolated ones), the packaged
         // 2.0.4 CLI launcher (digest-pinned by its build record), started in the background when needed, the guest probe on the app's own Lima

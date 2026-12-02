@@ -22,43 +22,8 @@ const sha1 = (v) => crypto.createHash('sha1').update(v).digest('hex')
 const clip = (v, n = 300) => (v === undefined || v === null ? null : String(v).slice(0, n))
 const json = (v, n = 1800) => { try { return JSON.stringify(v).slice(0, n) } catch { return null } }
 
-const RECORDED = ['runStart', 'runRetest', 'runResult', 'runShow', 'runCancel', 'projectAdd', 'projectUpdate']
-
-/** Summarize a call's request without any prompt text or credential. */
-function summarizeArgs(method, args) {
-  const o = args && args[0]
-  if (method === 'runRetest' && o) return { projectId: clip(o.projectId, 60), items: (o.findings || []).map((f) => ({ runId: f.runId, findingId: f.findingId })), who: o.who, timeoutMs: o.timeoutMs, agents: o.agents || null }
-  if (method === 'runStart' && o) return { projectId: clip(o.projectId, 60), mode: o.mode, depth: o.depth || null, revisionId: clip(o.revisionId, 60), paths: Array.isArray(o.paths) ? o.paths.length : null, agents: o.agents || null, timeoutMs: o.timeoutMs || null, instructionsDigest: o.instructions ? sha256(String(o.instructions)).slice(0, 16) : null }
-  if (typeof o === 'string') return { id: clip(o, 80) }
-  return {}
-}
-/** Operation and run identifiers found anywhere in a response, so they are explicit evidence and not buried in a clipped copy. */
-function extractIds(data) { const t = json(data, 200000) || ''; return { operationIds: [...new Set(t.match(/dop_[0-9A-Za-z]{10,40}/g) || [])], runIds: [...new Set(t.match(/run_[0-9A-Z]{26}/g) || [])] } }
-const summarizeResult = (r) => ({ kind: r && r.kind, code: clip(r && r.code, 60), cause: clip(r && r.cause, 80), message: clip(r && (r.message || (r.error && r.error.message)), 240), ...extractIds(r && (r.data !== undefined ? r.data : r.envelope)), dataClip: json(r && (r.data !== undefined ? r.data : r.envelope), 1800) })
-
-/** Wrap the CLI adapter: mutating/identity calls and status CHANGES are logged in `log`; everything else (stats, capabilities, ...) passes through untouched. */
-function recordingCli(cli, log, now = () => new Date().toISOString(), opts = {}) {
-  const out = {}
-  const lastStatus = new Map()
-  for (const key of Object.keys(cli)) {
-    const fn = cli[key]
-    if (typeof fn !== 'function') { out[key] = fn; continue }
-    if (RECORDED.includes(key)) {
-      out[key] = async (...args) => {
-        // a policy guard refuses BEFORE anything is sent: the call never reaches Sentry, and the refusal is recorded as such
-        const why = opts.guard && (key === 'runStart' || key === 'runRetest') ? opts.guard(key, args) : null
-        if (why) { const r0 = { kind: 'refused', code: 'NEXUS_POLICY_REFUSED', cause: 'policy', message: why }; log.push({ seq: log.length + 1, at: now(), method: key, request: summarizeArgs(key, args), ms: 0, policyRefused: true, response: summarizeResult(r0) }); return r0 }
-        const t0 = Date.now(); const r = await fn(...args); log.push({ seq: log.length + 1, at: now(), method: key, request: summarizeArgs(key, args), ms: Date.now() - t0, response: summarizeResult(r) }); return r }
-    } else if (key === 'runStatus') {
-      out[key] = async (...args) => {
-        const r = await fn(...args); const id = String(args[0]); const d = r && r.data; const st = d && (d.run && d.run.status || d.status); const sig = String(st) + '|' + Boolean(d && d.tokens)
-        if (lastStatus.get(id) !== sig) { lastStatus.set(id, sig); log.push({ seq: log.length + 1, at: now(), method: 'runStatus', request: { id: clip(id, 80) }, response: { kind: r && r.kind, status: clip(st, 40), tokensPresent: Boolean(d && d.tokens), dataClip: json(d, 700) } }) }
-        return r
-      }
-    } else out[key] = fn
-  }
-  return Object.freeze(out)
-}
+// moved to config/nexus/sentry-cli-evidence.cjs (the production composition records the same CLI evidence); re-exported here unchanged
+const { RECORDED, summarizeArgs, extractIds, summarizeResult, recordingCli } = require('../../config/nexus/sentry-cli-evidence.cjs')
 
 /** Read-only queries of the Sentry side for the given runs: the parent and the agent-level states as Sentry itself reports them. */
 async function sentryRunStates(cli, runIds) {

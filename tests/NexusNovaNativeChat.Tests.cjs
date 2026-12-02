@@ -253,8 +253,9 @@ async function main() {
     r = await submit(adapter, worker, [steer], { turn: 2, step: 3 }); assert.equal(r.decision.kind, 'enter'); assert.deepEqual(r.decision.messages, [])
     r = await submit(adapter, worker, [driver, steer], { turn: 3 }); assert.deepEqual(r.decision.messages, [driver])
     r = await submit(adapter, worker, [{ id: 'ctx', role: 'user', content: [], source: { kind: 'runtime-context' } }], { turn: 3, step: 2 }); assert.equal(r.decision.kind, 'enter', 'tool-loop steps are untouched')
-    const composition = read('config/nexus/dev/nova-dev-composition.cjs'); const prompt = composition.slice(composition.indexOf('async prompt(r) {'), composition.indexOf('async awaitTurnEnd'))
-    assert.ok(prompt.indexOf('core.authorizeWorkerPrompt(r.sessionId, r.requestId)') > 0 && prompt.indexOf('authorizeWorkerPrompt') < prompt.indexOf("service('sessionController').prompt"), 'the composition declares each driver prompt BEFORE sending it')
+    // the worker-session ports (shared by the production and the development composition since NX-03)
+    const composition = read('config/nexus/nova-dsh-sessions.cjs'); const prompt = composition.slice(composition.indexOf('async prompt(r) {'), composition.indexOf('async awaitTurnEnd'))
+    assert.ok(prompt.indexOf('c.authorizeWorkerPrompt(r.sessionId, r.requestId)') > 0 && prompt.indexOf('authorizeWorkerPrompt') < prompt.indexOf("service('sessionController').prompt"), 'the composition declares each driver prompt BEFORE sending it')
     await c.core.dispose()
     pass('worker sessions: only prompts the driver declared run; typed or injected input is dropped before a model call, even mid-turn')
   }

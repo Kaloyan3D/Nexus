@@ -767,22 +767,34 @@ function apply(ctx) {
     },
     log,
   })
-  // Nexus Nova stays OFF unless an explicit, expiring, host-bound DEVELOPMENT activation is accepted (nova-activation.cjs). The shipped host has none.
+  // Nexus Nova stays OFF unless EITHER the owner's production record (nova-production-activation.cjs, NX-03) OR an explicit, expiring, host-bound
+  // DEVELOPMENT activation (nova-activation.cjs) is accepted — never both: with a production record present the development activation is refused, and
+  // a production record with a development activation requested refuses itself. The shipped host has neither.
   const novaActivationModule = require('./nova-activation.cjs')
-  const activation = novaActivationModule.resolveActivation({ installRoot, dataRoot })
-  let novaActivationNote = novaActivationModule.describe(activation)
+  const novaProductionModule = require('./nova-production-activation.cjs')
+  const production = novaProductionModule.resolveProductionActivation({ installRoot, dataRoot })
+  const activation = production.requested
+    ? Object.freeze({ active: false, requested: Boolean(process.env[novaActivationModule.ENV_VAR]), reason: 'production-record-present' })
+    : novaActivationModule.resolveActivation({ installRoot, dataRoot })
+  let novaActivationNote = production.requested ? novaProductionModule.describe(production) : novaActivationModule.describe(activation)
   let composition = null
-  if (activation.active) {
+  if (production.active) {
+    try { composition = require('./nova-production-composition.cjs').compose({ ctx, installRoot, dataRoot, activation: production, log }) } catch (error) {
+      novaActivationNote = novaProductionModule.describe({ active: false, requested: true, reason: 'production-composition-failed' })
+      log({ event: 'nova-production-composition-failed', error: String(error && error.message ? error.message : error).slice(0, 300) })
+    }
+  } else if (activation.active) {
     try { composition = novaActivationModule.loadComposition(activation).compose({ ctx, installRoot, dataRoot, activation, log }) } catch (error) {
       novaActivationNote = novaActivationModule.describe({ active: false, requested: true, reason: 'development-composition-failed' })
       log({ event: 'nova-activation-composition-failed', error: String(error && error.message ? error.message : error).slice(0, 300) })
     }
   }
-  if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
+  if (production.requested) log({ event: 'nova-production-activation', active: Boolean(composition), ...novaActivationNote, ...(activation.requested ? { developmentActivation: 'refused: production-record-present' } : {}) })
+  else if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
   const core = createControllerCore({
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
     ...(composition ? { nova: composition.nova, ...(composition.settings ? { novaSettings: composition.settings } : {}), ...(composition.operatorPresence ? { operatorPresence: composition.operatorPresence } : {}) } : {}),
-    ...(activation.requested ? { novaActivation: novaActivationNote } : {}),
+    ...(activation.requested || production.requested ? { novaActivation: novaActivationNote } : {}),
     sessionRecords: () => { try { return ctx.get('sessionPersistence') } catch { return undefined } },
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },
     // DSH's credentials controller (the Models page service); values pass
@@ -825,7 +837,7 @@ function apply(ctx) {
       servicesCtx.effect(() => () => { if (!core.closed) core.setManagedGate('dshServicesReady', false) }, 'nexus-controller: managed DSH services')
     })
   }
-  // Nova (development activation only): the DSH services its worker sessions run on. Their loss never attaches anything twice; it only delays the first attach.
+  // Nova (production or development activation): the DSH services its worker sessions run on. Their loss never attaches anything twice; it only delays the first attach.
   let markNovaServices
   const novaServicesReady = new Promise((resolve) => { markNovaServices = resolve })
   if (composition) ctx.inject(['sessionController', 'sessionPersistence', 'sessions', 'workspaceRegistry'], () => { markNovaServices(true) })

@@ -17,6 +17,7 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
+const CLIE = 'config/nexus/sentry-cli-evidence.cjs'; const PRA = 'config/nexus/nova-production-activation.cjs'; const PC = 'config/nexus/nova-production-composition.cjs'; const PAT = 'tests/NexusNovaProductionActivation.Tests.cjs'; const CTRL = 'config/nexus/controller.cjs'; const DSS = 'config/nexus/nova-dsh-sessions.cjs'
 const SN = 'config/nexus/snapshot.cjs'; const JBT = 'tests/NexusNovaJobs.Tests.cjs'; const RCT = 'tests/NexusNovaRecovery.Tests.cjs'; const CSF = 'tests/NexusNovaContainmentSafety.Tests.cjs'; const BCT = 'tests/NexusNovaBudgetClasses.Tests.cjs'; const BUD = 'config/nexus/budget.cjs'; const ADM = 'config/nexus/admission.cjs'; const CST = 'tests/NexusNovaCheckSandbox.Tests.cjs'; const VER = 'config/nexus/verification.cjs'; const NSH = 'config/nexus/nova-shell.cjs'; const NSM = 'config/nexus/nova-simple.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
   // ── NX-05: git-aware capture bound to the attempt baseline ──
@@ -43,7 +44,7 @@ const M = [
   ["N9-9 verify: the recovery verifies without capturing (no change check)", SLC, "if (code === 'NO_WORKSPACE_CHANGE') return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", "if (false) return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", [STT]],
   // ── NX-08: background jobs and process ownership ──
   ["J1 shell: a command may leave its process group (setsid allowed)", NSH, "      '(deny syscall-unix (syscall-number SYS_setsid SYS_setpgid))']", "      ]", [JBT]],
-  ["J2 shell: a reused PID is treated as the task's process", NSH, "if (alive(r.pid) && sameProcess(r.pid, r.recordedAt)) out.push(", "if (alive(r.pid)) out.push(", [JBT]],
+  ["J2 shell: a reused PID is treated as the task's process", NSH, "if (leader) return sameProcess(r.pid, r.recordedAt)", "if (leader) return true", [JBT, CSF]],
   ["J3 foundation: the turn end does not wait for the processes' end", F, "&& processesEnded.confirmed !== false && leftover === 0", "", [JBT]],
   ["J4 gate: job tools without jobs enabled", NSM, "if (!(shellEnabled && jobsEnabled)) return 'tool-not-available-in-nova-simple:'", "if (false) return 'tool-not-available-in-nova-simple:'", [JBT]],
   ["J5 gate: background starts without jobs enabled", NSM, "if (parsed.run_in_background === true && !jobsEnabled) return 'shell-background-denied'", "if (false) return 'shell-background-denied'", [JBT]],
@@ -56,8 +57,8 @@ const M = [
   ["D7-4 checks: the command runs unconfined (argv not wrapped)", VER, "const run = await spawnBounded({ ...entry, argv }, workdir,", "const run = await spawnBounded(entry, workdir,", [CST]],
   ["D7-5 snapshot: git status is used again (runs configured filters/fsmonitor)", SN, "const lsTree = head ? git(realRoot, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']) : null", "git(realRoot, ['-c', 'core.fsmonitor=', 'status', '--porcelain']); const lsTree = head ? git(realRoot, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']) : null", [WST]],
   // not mutated: the git -c hardening flags (fsmonitor/hooks/untracked cache off): defence in depth; the plumbing in use (ls-files, rev-parse, ls-tree) never runs them, so a mutant is equivalent (D7-5 covers the command choice)
-  ["P2-1 shell: escapees outside the recorded groups are not ended", NSH, "let escaped = profileMembers(dir); const escapedSeen = escaped.length", "let escaped = []; const escapedSeen = 0", [JBT]],
-  ["P2-2 shell: membership ignores the per-task canary (system daemons look like members)", NSH, " && !probe.allowsRead(pid, membershipCanary(dir)) && ", " && ", [JBT]],
+  ["P2-1 shell: escapees outside the recorded groups are not ended", NSH, "let scan = profileScan(dir); let escaped = scan.members; const escapedSeen = escaped.length", "let scan = profileScan(dir); let escaped = []; const escapedSeen = 0", [JBT]],
+  ["P2-2 shell: membership ignores the per-task canary (system daemons look like members)", NSH, "return a === 0 && c === 1 && h === 1 ? 'member' : 'not'", "return a === 0 && h === 1 ? 'member' : 'not'", [JBT, CSF]],
   // not mutated: ownedGroup's leaderless-group rule: a second line behind the kernel membership probe, which finds the same processes (P2-1, P2-2)
   ["P2-4 shell: available without the kernel membership probe", NSH, "if (platform === 'darwin' && !problems.length && !probe) problems.push(", "if (false) problems.push(", [JBT]],
   // ── NX-01A: failed feature task recovery ──
@@ -257,7 +258,7 @@ const M = [
   ['RV9 revalidation: nothing is changed => everything is asked', SRV, "if (!mine.length) continue", "", [REVT]],
   ['RV10 revalidation: the controller never issues it', SR, "inCycleRevalidation === false ? { skipped: 'disabled' } : await revalidate({", "{ skipped: 'merged-mutant' }; void ({", [REVT]],
   ['X6 integration: acceptance proceeds without the final verification', SI, "if (!v.finalDone) return fail('FINAL_QA_NOT_ACCEPTED'", "if (false) return fail('FINAL_QA_NOT_ACCEPTED'", [P2F]],
-  ['X7 integration: the owner completes on other workspace content', SI, "if (Snapshot.workspaceDigest(root, { git: false }) !== v.completed.headCandidate.snapshotDigest)", "if (false)", [P2F]],
+  ['X7 integration: the owner completes on other workspace content', SI, "if (Snapshot.workspaceDigest(root, Snapshot.optionsFor(core.nova.parts().snapshotsDir, v.completed.headCandidate.snapshotDigest)) !== v.completed.headCandidate.snapshotDigest)", "if (false)", [P2F]],
   ['X8 integration: blockers do not stop the owner from completing', SI, "if (blockers.length) return fail('ACCEPTANCE_BLOCKED'", "if (false) return fail('ACCEPTANCE_BLOCKED'", [P2F]],
   ['X9 integration: an over-budget refusal is not recognized', SI, "(codeOf(r) === 'STRATEGY_REFUSED' && /authorized resources/i.test(msgOf(r)))", "false", [P2F]],
   ["B1 budget: an unknown token figure is accounted as zero", SB, "tokens: r.tokens === null ? L.maxRunTokens : r.tokens", "tokens: r.tokens === null ? 0 : r.tokens", QUAL],
@@ -326,9 +327,9 @@ const M = [
   ["A1 host: a live Nexus host lets auxiliary requests reach a provider", NDH, "if (LIVE) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", "if (false) ctx.on('llm/stream', function auxiliaryGuard(options, next) {", QPOL],
   ["A2 host: the auxiliary guard also swallows conversational requests", NDH, "options && options.purpose) { llm.auxiliary += 1; llm.auxiliaryBlocked", "options) { llm.auxiliary += 1; llm.auxiliaryBlocked", QPOL],
   ["R13 gate: a null reconciliation is accepted without the explicit unavailable flag", RN, "const unavailable = r.providerReportedUsd === null && r.unavailable === true;", "const unavailable = r.providerReportedUsd === null;", QPOL],
-  ["EV1 evidence: the prompt text is recorded in a request summary", S3E, "instructionsDigest: o.instructions ? sha256(String(o.instructions)).slice(0, 16) : null", "instructionsDigest: o.instructions ? String(o.instructions) : null", QEV],
-  ["EV2 evidence: the retest request's items are not recorded", S3E, "items: (o.findings || []).map((f) => ({ runId: f.runId, findingId: f.findingId }))", "items: []", QEV],
-  ["EV3 evidence: every status poll is recorded instead of status changes", S3E, "if (lastStatus.get(id) !== sig) {", "if (true) {", QEV],
+  ["EV1 evidence: the prompt text is recorded in a request summary", CLIE, "instructionsDigest: o.instructions ? sha256(String(o.instructions)).slice(0, 16) : null", "instructionsDigest: o.instructions ? String(o.instructions) : null", QEV],
+  ["EV2 evidence: the retest request's items are not recorded", CLIE, "items: (o.findings || []).map((f) => ({ runId: f.runId, findingId: f.findingId }))", "items: []", QEV],
+  ["EV3 evidence: every status poll is recorded instead of status changes", CLIE, "if (lastStatus.get(id) !== sig) {", "if (true) {", QEV],
   ["EV4 evidence: a refused retest start is not given as the reason there is no verdict", S3E, "return cliRetest && cliRetest.response && cliRetest.response.kind !== 'ok' ? 'retest-start-answered-'", "return false ? 'retest-start-answered-'", QEV],
   ["EV5 evidence: an inconclusive verdict is reported as missing", S3E, "(verdicts.some((x) => x.verdict === 'cannot_tell') ? 'inconclusive' : 'missing')", "'missing'", QEV],
   ["EV6 evidence: any finding near the defect is said to concern it", S3E, "const concerns = nearOrNamed && kw >= 2", "const concerns = nearOrNamed", QEV],
@@ -349,14 +350,14 @@ const M = [
   ["RW5 preflight: the start-gate reproduction is not required to be ready", PF, "gateOne.ready ? 'READY' : 'BLOCKED'", "'READY'", QPOL],
   ["EV20 evidence: the guard allows the agent-less reporter retest", S3E, "if (method === 'runRetest' && !(o.who === 'all' && same(o.agents)))", "if (method === 'runRetest' && !(o.who === 'all'))", QEV],
   ["EV21 evidence: the guard allows a start with no agent list", S3E, "if (method === 'runStart' && !same(o.agents))", "if (method === 'runStart' && o.agents && !same(o.agents))", QEV],
-  ["EV22 evidence: the recording CLI never applies the guard", S3E, "const why = opts.guard && (key === 'runStart' || key === 'runRetest') ? opts.guard(key, args) : null", "const why = null", QEV],
-  ["EV23 evidence: a refused call is still sent", S3E, "response: summarizeResult(r0) }); return r0 }", "response: summarizeResult(r0) }) }", QEV],
+  ["EV22 evidence: the recording CLI never applies the guard", CLIE, "const why = opts.guard && (key === 'runStart' || key === 'runRetest') ? opts.guard(key, args) : null", "const why = null", QEV],
+  ["EV23 evidence: a refused call is still sent", CLIE, "response: summarizeResult(r0) }); return r0 }", "response: summarizeResult(r0) }) }", QEV],
   ["EV24 evidence: the manifest file mode is not kept", S3E, "entries.push({ path: e.path, mode: e.mode,", "entries.push({ path: e.path, mode: '100644',", QEV],
   ["EV25 evidence: git tree entries are not ordered as git orders directories", S3E, "const x = a.name + (a.dir ? '/' : '')", "const x = a.name", QEV],
   ["EV26 evidence: persisted evidence is not read back and compared", S3E, "const back = io.readFileSync(file, 'utf8'); const ok = back === text", "const back = io.readFileSync(file, 'utf8'); const ok = true", QEV],
   ["EV27 evidence: the excerpt starts one line late", S3E, "const from = Math.max(1, line - radius)", "const from = Math.max(1, line - radius + 1)", QEV],
   ["EV28 evidence: the original finding loses its triage", S3E, "triage: f.triage ? { class: f.triage.class, reasons: f.triage.reasons, duplicateOf: f.triage.duplicateOf || null, fingerprint: f.triage.fingerprint || null } : null", "triage: null", QEV],
-  ["EV29 evidence: operation ids are not extracted", S3E, "operationIds: [...new Set(t.match(/dop_[0-9A-Za-z]{10,40}/g) || [])]", "operationIds: []", QEV],
+  ["EV29 evidence: operation ids are not extracted", CLIE, "operationIds: [...new Set(t.match(/dop_[0-9A-Za-z]{10,40}/g) || [])]", "operationIds: []", QEV],
   ["H8 host: workspace file-mode changes are not recorded", NH, ".filter((p) => modesBefore[p] !== modesAfter[p])", ".filter(() => false)", QPOL],
   ["EV31 runner: a failed evidence verification does not keep the disposable state", RN, "KEEP_STATE = true; throw new Error('the lifecycle evidence", "throw new Error('the lifecycle evidence", QPOL],
   ["EV32 runner: cleanup ignores the keep-state flag", RN, "if (KEEP_STATE) { results.guestCleanedUp = false", "if (false) { results.guestCleanedUp = false", QPOL],
@@ -495,6 +496,29 @@ const M = [
   ['NC4 n03: an attempt that already did something gets a brief', N3, "|| cur.candidate || (view.effects || []).some((e) => e.attemptId === cur.attemptId)) return null", ") return null", [NCT]],
   ['NC5 n03: the recovered brief is built from the new attempt', N3, "return { ...view, state: 'repair_pending', currentAttemptId: prev.attemptId,", "return { ...view, state: 'repair_pending',", [NCT]],
   ['NC6 n03: a first attempt needs a brief', N3, "cur && cur.ordinal > 1 && !briefOf", "cur && !briefOf", [NCT]],
+  // ── NX-03: production activation and composition ──
+  ['PA1 production: a world-readable record is accepted', PRA, "if ((st.mode & 0o077) !== 0) return { reason: 'permissions-too-open' }", "", [PAT]],
+  ['PA2 production: a record directory others may write is accepted', PRA, "if (!dir.isDirectory() || (uid !== null && dir.uid !== uid) || (dir.mode & 0o022) !== 0) return { reason: 'directory-not-owner-only' }", "", [PAT]],
+  ['PA3 production: a development activation is accepted beside the record', PRA, "if (env && env[DEV_ENV_VAR]) return inactive('development-activation-also-requested'", "if (false) return inactive('development-activation-also-requested'", [PAT]],
+  ['PA4 production: the record is not bound to the install root', PRA, "if (real(record.installRoot) !== installReal) return inactive", "if (false) return inactive", [PAT]],
+  ['PA5 production: the installation id is not checked', PRA, "if (record.installationId !== installationIdOf(installReal, dataReal)) return", "if (false) return", [PAT]],
+  ['PA6 production: the record is not bound to this machine', PRA, "if (record.hostBinding !== machine) return", "if (false) return", [PAT]],
+  ['PA7 production: a configuration edited after enable is accepted', PRA, "if (cfg.digest !== record.configDigest) return", "if (false) return", [PAT]],
+  ['PA8 production: enable needs no interactive owner', PRA, "if (interactive !== true) return { ok: false, code: 'NOT_INTERACTIVE'", "if (false) return { ok: false, code: 'NOT_INTERACTIVE'", [PAT]],
+  ['PA9 production: a configuration without an approved budget is accepted', PRA, "if (b.approvedBy !== 'owner' || !Number.isFinite(Date.parse(b.approvedAt))) problems.push(", "if (false) problems.push(", [PAT]],
+  ['PA10 production: a check may name a relative executable', PRA, "if (typeof exe !== 'string' || !path.isAbsolute(exe)) {", "if (typeof exe !== 'string') {", [PAT]],
+  ['PA11 production: a check executable may live in the data root', PRA, "if (r && exeReal && (exeReal === r || exeReal.startsWith(r + path.sep))) problems.push(", "if (false) problems.push(", [PAT]],
+  ['PA12 production: lifecycle checks may name unknown checks', PRA, "else for (const id of lc) if (!checks || typeof checks !== 'object' || !Object.prototype.hasOwnProperty.call(checks, id)) problems.push(", "else for (const id of lc) if (false) problems.push(", [PAT]],
+  ['PA13 production: the record enabler is not checked', PRA, "if (record.enabledBy !== 'local-owner') return", "if (false) return", [PAT]],
+  ['PC1 composition: production composes without a platform sandbox', PC, "if (!shell || typeof shell.available !== 'function' || !shell.available()) throw", "if (false) throw", [PAT]],
+  ['PC2 composition: the N03 checks run unsandboxed', PC, "checks: config.checks, checkSandbox: shell,", "checks: config.checks,", [PAT]],
+  ['PC3 composition: model verification is optional', PC, "const MODEL_VERIFICATION = 'required'", "const MODEL_VERIFICATION = 'optional'", [PAT]],
+  ['PC4 composition: a strategy the owner did not enable is composed', PC, "...(strategiesOn.has('complex') ?", "...(true ?", [PAT]],
+  ['PC5 composition: the token classes of the owner budget are dropped', PC, "defaultBudget: { ...budget.task }", "defaultBudget: { requests: budget.task.requests, tokens: budget.task.tokens }", [PAT]],
+  ['PC6 composition: a development activation object is composed', PC, "|| activation.summary.kind !== 'production-activation') throw", ") throw", [PAT]],
+  ['PC7 controller: a production record does not exclude the development activation', CTRL, "const activation = production.requested\n    ? Object.freeze({ active: false, requested: Boolean(process.env[novaActivationModule.ENV_VAR]), reason: 'production-record-present' })\n    : novaActivationModule.resolveActivation({ installRoot, dataRoot })", "const activation = novaActivationModule.resolveActivation({ installRoot, dataRoot })", [PAT]],
+  ['PC8 composition: fake Sentry evidence is allowed', PC, "allowFakeEvidence: false, timing: SENTRY_TIMING", "allowFakeEvidence: true, timing: SENTRY_TIMING", [PAT]],
+  ['PC9 sessions: a driver prompt is sent before it is declared', DSS, "const c = core(); if (c && typeof c.authorizeWorkerPrompt === 'function') c.authorizeWorkerPrompt(r.sessionId, r.requestId)", "", ['tests/NexusNovaNativeChat.Tests.cjs']],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null
