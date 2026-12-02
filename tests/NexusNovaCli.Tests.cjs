@@ -249,9 +249,12 @@ const run = async (argv, s) => cli.run(argv, s.io)
         assert.equal(r.ok, true, JSON.stringify(r.error)); assert.deepEqual(r.data.stopRequested, [st.data.taskId], 'the live task was asked to stop'); assert.ok(cancelled.length >= 1 && cancelled.every((sid) => sid === cancelled[0]), 'its session (and only it) was cancelled: ' + cancelled.join(','))
         if (endsOnCancel) { assert.deepEqual(r.data.stillLive, [], 'the stop was confirmed'); assert.equal(r.data.drained, true) }
         else { assert.deepEqual(r.data.stillLive, [st.data.taskId], 'an unconfirmed stop is reported, never assumed'); assert.equal(r.data.drained, false); assert.match(r.data.recovery, /recovers/) }
-        // admission is closed: new work is refused, a second drain is the same drain
+        // admission is closed: new work is refused before anything is recorded, a second drain is the same drain
+        const lifecycleRoot = path.join(c.core.nova.parts().store.root, 'lifecycle')
+        const recorded = () => { try { return fs.readdirSync(lifecycleRoot).length } catch { return 0 } }
+        const before = recorded(); assert.ok(before >= 1, 'the first lifecycle is recorded under ' + lifecycleRoot)
         const again = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'drain-late', workspace: c.workspace, prompt: 'Another change.' })
-        assert.equal(again.ok, false); assert.equal(again.error.code, 'HOST_DRAINING')
+        assert.equal(again.ok, false); assert.equal(again.error.code, 'HOST_DRAINING'); assert.equal(recorded(), before, 'a refused start records no lifecycle')
         const submit = await c.api.novaSubmit(OWNER, { idempotencyKey: 'drain-submit', workspace: c.workspace, prompt: 'Another change.' }); assert.equal(submit.error.code, 'HOST_DRAINING')
         assert.deepEqual((await c.api.hostDrain(OWNER, {})).data.stopRequested, r.data.stopRequested, 'idempotent')
         assert.equal((await c.api.hostDrain({ kind: 'local-owner', via: 'x', capabilities: ['tasks:read'] }, {})).error.code, 'AUTH_REQUIRED', 'host:control is required')
