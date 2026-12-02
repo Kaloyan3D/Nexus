@@ -46,16 +46,10 @@ from the worker's text.
 - **Identity is stable:** the feature ledger, and so the Sentry project and its revision history. A subsequent task is planned against the
   accepted baseline (`feature-subsequent`): changed and impacted paths, Targeted Fast, the existing unsafe-scope Full fallback, and
   revision-bound repair and retest.
-- **Completion happens only when the Controller decides the feature is due.**
-
-  | Reason it is due | Condition |
-  |---|---|
-  | `plan-delivered` | The request is not open-ended and its submission's task is accepted: autonomous completion. **The plan's items are not checked (§9.1)** |
-  | `finalization-requested` | Explicit finalization, for example "Finalize the feature." or `/finalize` |
-  | `idle-expiry` | An open-ended feature idle beyond its TTL (default 24 h): never open indefinitely. **Its plan may be unfinished (§9.1)** |
-
-  Every task must still be accepted and complete; the ledger enforces it again. Then the existing completion → owner → **Full Full on the
-  final (existing) revision** → acceptance. A completed feature is never a join target, so it is not silently reopened.
+- **Completion** was decided here by `plan-delivered` / `finalization-requested` / `idle-expiry`, without checking the plan. **Superseded
+  2026-12-02** by the Controller's completion gate: every required item verified on the current candidate, no completion by time
+  (`NEXUS-NOVA-FEATURE-COMPLETION-GATE.md`). The final order is unchanged: completion → owner → **Full Full on the final (existing)
+  revision** → acceptance. A completed feature is never a join target, so it is not silently reopened.
 - **Distinct states:** each submission has `taskPhase` and its own `phase` (for example `task-accepted`); the unit has `featurePhase`
   (`none` for standalone, `open`, `final-qa`, `accepted`, …). Native chat passes its conversation, records each run's submission and shows
   that submission's phase.
@@ -119,7 +113,7 @@ The ten scenarios run deterministically offline, on the real Controller with the
 | 8 | Authoritative completion → Full Full on the final revision | NexusNovaWorkUnits | pass |
 | 9 | Unrelated submission → its own unit | NexusNovaWorkUnits | pass |
 | 10 | Restart across submissions of an open feature | NexusNovaWorkUnits | pass |
-| — | Autonomous completion; idle expiry; no reopening; classification rules | NexusNovaWorkUnits | pass |
+| — | Autonomous completion; dormancy without completion (idle expiry removed 2026-12-02); no reopening; classification rules | NexusNovaWorkUnits | pass |
 | — | Connector: discovery, reuse, start, every failure, gating, laziness | NexusSentryDesktopConnector | pass |
 | — | Live read-only against the running desktop (autoStart off) | tests/live/NexusSentryDesktop.ReadOnly.mjs | ready 2.0.4, contract accepted, guest probe unset, 0 starts |
 
@@ -135,7 +129,7 @@ three non-credential variables. The rest restate new behaviour.
 - Two expectations moved from a terminal `TASK_VERIFICATION_FAILED` to R3's `N03_REPAIR_NO_CHANGE`. In both, the scripted worker repeats
   itself, so the failure stands. Nothing is accepted, and nothing reaches Sentry.
 
-## 8. Regression (all on `b265cd4d`, sequentially, sources clean and unchanged from start to end)
+## 8. Regression as of 2026-12-01 (all on `b265cd4d`; the current results are in `NEXUS-NOVA-FEATURE-COMPLETION-GATE.md` §7; sequentially, sources clean and unchanged from start to end)
 
 | Run | Result |
 |---|---|
@@ -165,20 +159,16 @@ This is not the full `Test-Harness.ps1` lane; that was not run on this branch.
 
 ## 9. Remaining blockers
 
-1. **REQUIREMENT NOT MET: the Controller does not verify that a feature's plan is complete.** Measured with the scripted doubles: a two-item
-   plan of which the worker delivered one was accepted as `plan-delivered`, and an uncertain one-submission request completed at once. The
-   plan is recorded but never compared with the result, and `idle-expiry` can complete an open-ended feature with undelivered work. The
-   scripted reviewer cannot see a missing requirement; a real reviewer might, but nothing in the Controller does. Owner decision needed.
-2. **N03 repair crash window (from reading the code; not reproduced).** A crash after the new attempt is opened and before its brief is recorded
-   leaves an attempt without a brief: expected to fail closed (no routing decision, so no run) and to strand the task. Simulating it was
-   attempted and failed because the store is frozen.
+1. **CLOSED 2026-12-02** (was: the Controller does not verify that a feature's plan is complete). See
+   `NEXUS-NOVA-FEATURE-COMPLETION-GATE.md`, with its limits (§8).
+2. **CLOSED 2026-12-02** (N03 repair crash window): reproduced with a real SIGKILL, then closed with an idempotent recovery (same document, §4).
 3. **Real Trinity validation not run.** `NEXUS-TRINITY-VALIDATION-PLAN.md` is prepared. It needs approval: Sentry's own agents use real
    providers, which the Nexus egress guard does not cover.
 4. **The 2.0.4 run-level behaviour is unverified live:** import/update read-back, targeted runs, retest, nonce reconciliation and
    `hashVersion` on real results. Background start (`open -g`) was tested only against a fake broker.
 5. **Nova activation is development-only (pre-existing).** The `desktop` mode lives in the development composition, so the production connector
    is not reachable from a production activation.
-6. **The reviewer qualification remains FAILED.** R3's repairs and §9.1's only safeguard both depend on that reviewer.
+6. **The reviewer qualification remains FAILED.** R3's repairs depend on that reviewer, and so do the plan assessments, partly.
 7. **CLI packaging uses the source checkout's installed `node_modules`.** A release build should install 2.0.4's own lockfile.
 8. **Classification is deterministic and text-based.** Joining needs explicit continuation evidence, so a related request without a marker
    becomes its own unit.
