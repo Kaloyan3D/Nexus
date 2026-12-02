@@ -187,6 +187,9 @@ copy_tree() {
 # Registry code and mode manifests are managed runtime assets. Operator-owned
 # staged configurations remain under data/registry/ and are never copied here.
 copy_tree "$AIH_SOURCE_ROOT/config/registry" "$AIH_INSTALL_ROOT/config/registry"
+# the Controller modules are a tree (nexus/ with checks/ and dev/); a file list fell behind them (continuum-settings, nova-models.json, ...)
+copy_tree "$AIH_SOURCE_ROOT/config/nexus" "$AIH_INSTALL_ROOT/config/nexus"
+copy_tree "$AIH_SOURCE_ROOT/config/competition" "$AIH_INSTALL_ROOT/config/competition"
 copy_tree "$AIH_SOURCE_ROOT/docs" "$AIH_INSTALL_ROOT/docs"
 copy_tree "$AIH_SOURCE_ROOT/scripts" "$AIH_INSTALL_ROOT/scripts"
 copy_tree "$AIH_SOURCE_ROOT/tests" "$AIH_INSTALL_ROOT/tests"
