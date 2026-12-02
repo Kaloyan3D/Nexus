@@ -160,7 +160,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {}, deps 
       sentryCli = connector.cli
       const probe = async () => { const r = await connector.ensureReady(); if (!r.ok) return { includeAllImport: 'unknown', via: 'desktop-not-ready' }; const o = await connector.observe(); return createLimaRuntimeProbe({ instance: o.instance || 'sentry-linux', limactl: connector.lima.limactl, limaHome: connector.lima.limaHome, home })() }
       const cli = guardedCli(sentryCli, { file: path.join(dataRoot, 'nexus', 'nova', 'sentry-cli-evidence.jsonl'), guard: pinnedAgentGuard(() => SentryContract.AGENTS, pinnedForProject) })
-      shadow = createSentryShadow({ core, holdBridge, cli, importRoot: path.join(dataRoot, 'nexus', 'nova', 'desktop-sentry-import'), runtimeProbe: probe, agentsFor, allowFakeEvidence: false, timing: SENTRY_TIMING })
+      // retests use the explicit form the pinned-agent guard requires (who all + the pinned agents), and the verifier enforces the SAME repair limits as
+      // the repair controller (the ledger records and enforces `triage.repair`; without it the defaults would apply)
+      shadow = createSentryShadow({ core, holdBridge, cli, importRoot: path.join(dataRoot, 'nexus', 'nova', 'desktop-sentry-import'), runtimeProbe: probe, agents: [...DEFAULT_QA_AGENTS], agentsFor, retestWho: 'all', triage: { repair: { ...config.repair } }, allowFakeEvidence: false, timing: SENTRY_TIMING })
       const scratchDir = path.join(dataRoot, 'nexus', 'nova', 'lifecycle-scratch'); fs.mkdirSync(scratchDir, { recursive: true, mode: 0o700 })
       const manager = createLifecycleManager({ core, shadow, scratchDir, checks: [...config.lifecycleChecks], repairConfig: { repair: { ...config.repair } }, settings: { snapshot: settingsService.snapshot, problems: settingsService.problems }, beforeStep: async () => { await catalog() }, log })
       lifecycleManager = manager

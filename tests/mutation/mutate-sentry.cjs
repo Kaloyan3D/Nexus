@@ -537,6 +537,7 @@ const M = [
   ['CL14 controller: the drain says drained while tasks still run', CTRL, "drained: idle && stillLive.length === 0", "drained: stillLive.length >= 0", [NCLT]],
   ['CL15 ipc: the drain is not dispatched', IPCM, "'novaGate', 'novaDecide', 'hostDrain'])", "'novaGate', 'novaDecide'])", [NCLT]],
   ['CL16 task api: a draining host admits a Foundation submit', TAPI, "    if (core.draining) return drainingRefusal()\n", "", [NCLT]],
+  ['PC10 composition: Sentry retests use the reporter form the guard refuses', PC, "retestWho: 'all', triage:", "retestWho: 'reporter', triage:", [PAT]],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null
