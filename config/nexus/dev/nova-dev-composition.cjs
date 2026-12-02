@@ -324,7 +324,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
         const connector = Desktop.createDesktopConnector({ home, tmpdir: tmp, launcher, allowedSha256: [pinned], log })
         sentryCli = connector.cli
         const probe = async () => { const r = await connector.ensureReady(); if (!r.ok) return { includeAllImport: 'unknown', via: 'desktop-not-ready' }; const o = await connector.observe(); return createLimaRuntimeProbe({ instance: o.instance || 'sentry-linux', limactl: connector.lima.limactl, limaHome: connector.lima.limaHome, home })() }
-        shadow = createSentryShadow({ core, holdBridge, cli: guarded(sentryCli, () => SentryContract.AGENTS), importRoot: path.join(dataRoot, 'nexus', 'nova', 'desktop-sentry-import'), runtimeProbe: probe, agentsFor, allowFakeEvidence: false,
+        shadow = createSentryShadow({ core, holdBridge, cli: guarded(sentryCli, () => SentryContract.AGENTS), importRoot: path.join(dataRoot, 'nexus', 'nova', 'desktop-sentry-import'), runtimeProbe: probe, agentsFor, retestWho: 'all', triage: bench ? bench.repair : REAL_REPAIR, allowFakeEvidence: false,
           timing: { pollMs: 3000, monitorDeadlineMs: 1500000, settleMs: 3000, runTimeoutMs: 1200000, settleAttempts: 5, readRetries: 2, cancelWaitMs: 40000, maxStatusErrors: 4 } })
       } else if (liveMode) {
         // the REAL Sentry runtime (Lima) through the real launcher

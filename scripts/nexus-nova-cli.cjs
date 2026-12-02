@@ -124,7 +124,7 @@ async function runNova(rest, flags, io, h) {
         after = decodeCursor(r.data.cursor)
         const st = await h.call(io, 'novaLifecycleStatus', { featureId })
         const phase = st.ok ? st.data.phase : null
-        const terminal = phase && (Object.prototype.hasOwnProperty.call(PHASE_EXIT, phase) || ['waiting-operator', 'held', 'blocked'].includes(phase))
+        const terminal = phase && (Object.prototype.hasOwnProperty.call(PHASE_EXIT, phase) || ['waiting-operator', 'held', 'blocked', 'task-accepted'].includes(phase))
         if (terminal || Date.now() >= deadline) {
           out(envelope(requestId, { ok: true, data: { featureId, final: true, phase, timedOut: !terminal, cursor: r.data.cursor } }), (d) => `feature ${d.featureId} · ${d.phase}${d.timedOut ? ' (still running; follow again with --since ' + d.cursor + ')' : ''}`)
           return terminal && Object.prototype.hasOwnProperty.call(PHASE_EXIT, phase) ? PHASE_EXIT[phase] : EXIT.incomplete

@@ -119,6 +119,8 @@ const run = async (argv, s) => cli.run(argv, s.io)
     const docs = f.docs(); assert.equal(docs.length, 3, 'two batches with events and a final document'); assert.equal(docs[2].data.final, true); assert.equal(docs[2].data.phase, 'accepted'); assert.equal(docs[2].data.timedOut, false)
     assert.deepEqual(f.sent.filter((x) => x.op === 'novaTimeline').map((x) => x.input.after || null), [null, { 'ledger:ft_1': 1 }, { 'ledger:ft_1': 2 }], 'each poll continues from the previous cursor')
     // a follow that times out says so and exits 6
+    const ta = stubIo((op) => (op === 'novaTimeline' ? ok({ events: [], cursor: {} }) : ok({ phase: 'task-accepted' })))
+    assert.equal(await run(['nova', 'events', FT, '--follow', '--timeout', '30s', '--json'], ta), 6, 'an accepted task of an open feature ends the follow (incomplete feature)'); assert.equal(ta.docs().pop().data.timedOut, false)
     const t = stubIo((op) => (op === 'novaTimeline' ? ok({ events: [], cursor: {} }) : ok({ phase: 'running' })))
     assert.equal(await run(['nova', 'events', FT, '--follow', '--timeout', '50ms', '--json'], t), 6); assert.equal(t.docs().pop().data.timedOut, true)
     pass('4. events: opaque cursor tokens round-trip (invalid ones refused), --follow streams batches from the last cursor and ends with a final document (0 at an outcome, 6 on timeout)')
