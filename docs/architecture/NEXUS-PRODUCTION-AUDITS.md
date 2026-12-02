@@ -68,3 +68,21 @@ The implemented recovery is **Simple-only**, operator-confirmed (the timed-out r
 | Parallel | a node session that fails is retried by the orchestrator within `maxNodeAttempts` (default 2); only an integrated candidate published to the task workspace is ever verified | **not applicable**: node failures are already bounded node retries; the task-level candidate exists only after integration. A node that timed out on its last attempt fails the task, which stays fail-closed |
 
 No change was made: uncertain executions are never recovered, as required.
+
+## Incident 2026-12-02 — the process-containment check signalled unrelated macOS processes (preserved record)
+
+**What happened.** The first version of the kernel ownership check (`nova-shell.cjs`, sandbox_check) treated a process as a task's when it was
+sandboxed, allowed to read the task's record directory and denied the user's home. About 10 system processes match that (their own sandbox
+profiles allow temporary paths and deny the home directory), among them same-user agents such as `cfprefsd`, `sharingd` and
+`CoreDeviceService`. Two test runs of the containment suites called the task kill with that check, so those agents very likely received
+SIGTERM; root-owned ones refuse it. launchd restarts these agents on demand; no lasting effect was observed.
+
+**Why.** The membership test had no property unique to the task's profile, and a non-existent canary path made every sandboxed process look
+alike (sandbox_check answers "denied" for a missing path under any profile).
+
+**Fixed** (`e0a5080f`, then the safety work on `work/nexus-production-p4`):
+- a per-task canary FILE (it must exist) with a deny rule only that task's profile contains; only the same user's processes are considered;
+- ownership is three-valued (member / not / ambiguous); an ambiguous process is never signalled and makes cleanup unconfirmed (the Controller
+  holds the task and accepts nothing); ownership and group identity are re-checked immediately before every signal;
+- every signal goes through one injectable function; the safety suite (`NexusNovaContainmentSafety`) qualifies containment with a recorder and
+  never signals a host process. Further destructive containment qualification runs only against processes the test itself started.

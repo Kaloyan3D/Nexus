@@ -73,9 +73,10 @@ function loadSandboxProbe(appRoots) {
       const koffi = require('node:module').createRequire(path.join(root, 'package.json'))('koffi')
       const fn = koffi.load('/usr/lib/libSystem.B.dylib').func('int sandbox_check(int pid, const char *op, int type, ...)')
       const NO_REPORT = 0x40000000
+      // RAW answers: 1 = sandboxed / denied, 0 = not sandboxed / allowed, anything else = no answer (the caller decides what that means)
       return {
-        sandboxed: (pid) => fn(pid, null, 0) === 1,
-        allowsRead: (pid, p) => fn(pid, 'file-read-data', 1 | NO_REPORT, 'str', p) === 0,
+        sandboxedRaw: (pid) => fn(pid, null, 0),
+        readRaw: (pid, p) => fn(pid, 'file-read-data', 1 | NO_REPORT, 'str', p),
       }
     } catch { /* next root */ }
   }
@@ -114,6 +115,9 @@ function createNovaShell(options = {}) {
   }
   for (const c of caches) if (!Object.prototype.hasOwnProperty.call(CACHE_ENV, c.kind)) problems.push('cache-kind-unknown:' + c.kind)
   const tempDirs = new Map()   // taskKey -> private temp dir
+  // every signal goes through here: a test qualifies containment with a recorder and never signals a host process (incident 2026-12-02)
+  const signal = typeof options.signal === 'function' ? options.signal : (pid, sig) => process.kill(pid, sig)
+  const exists = (pid) => { try { process.kill(pid, 0); return true } catch (error) { return Boolean(error && error.code === 'EPERM') } }
   const probe = platform === 'darwin' ? (options.sandboxProbe !== undefined ? options.sandboxProbe : loadSandboxProbe([options.appRoot, process.env.AIH_HOST_APP, process.env.NEXUS_RUNTIME_ROOT && path.join(process.env.NEXUS_RUNTIME_ROOT, 'app')].filter(Boolean))) : null
   if (platform === 'darwin' && !problems.length && !probe) problems.push('process-membership-probe-unavailable (koffi not found in the runtime)')
   const canary = real(os.homedir())
@@ -180,27 +184,39 @@ function createNovaShell(options = {}) {
     const recs = recordsOf(privateTemp(key)); const g = groupMembers(recs.map((r) => r.pid))
     for (const r of recs) { if (ownedGroup(r, g.get(r.pid) || [])) out.push({ pid: r.pid, recordedAt: r.recordedAt }); else if (!(g.get(r.pid) || []).length) { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } } }
     const grouped = new Set(out.flatMap((r) => (g.get(r.pid) || []).map((m) => m.pid)))
-    for (const pid of profileMembers(privateTemp(key))) if (!grouped.has(pid)) out.push({ pid, recordedAt: null, escaped: true })
+    const scan = profileScan(privateTemp(key))
+    for (const pid of scan.members) if (!grouped.has(pid)) out.push({ pid, recordedAt: null, escaped: true })
+    for (const pid of scan.ambiguous) out.push({ pid, recordedAt: null, ambiguous: true })   // blocks capture like a live process: ownership unknown
     return out
   }
   /**
-   * Is `pid` running under the profile of task directory `dir`? Sandboxed, allowed to read the task's record directory, DENIED the task's
-   * canary (a rule only this profile has) and the user's home. A system daemon with a lenient profile allows the canary and is never a member.
+   * Ownership of `pid` by the profile of task directory `dir`: 'member' (sandboxed, allowed to read the task's record directory, DENIED its
+   * canary, a rule only this profile has, and DENIED the user's home), 'not' (any clear answer that differs), or 'ambiguous' (the process
+   * exists but the kernel gave no clear answer). An ambiguous process is NEVER signalled, and it makes the task's cleanup unconfirmed.
    */
-  const isMember = (pid, dir) => probe.sandboxed(pid) && probe.allowsRead(pid, path.join(dir, 'pids')) && !probe.allowsRead(pid, membershipCanary(dir)) && !probe.allowsRead(pid, canary)
-  /** Every live process running under the profile of the task directory `dir`, wherever its group or session is (sandbox_check). */
-  function profileMembers(dir) {
-    if (!probe) return []
-    const out = []
+  function ownership(pid, dir) {
+    let s; let a; let c; let h
+    try { s = probe.sandboxedRaw(pid) } catch { return exists(pid) ? 'ambiguous' : 'not' }
+    if (s === 0) return 'not'
+    if (s !== 1) return exists(pid) ? 'ambiguous' : 'not'
+    try { a = probe.readRaw(pid, path.join(dir, 'pids')); c = probe.readRaw(pid, membershipCanary(dir)); h = probe.readRaw(pid, canary) } catch { return exists(pid) ? 'ambiguous' : 'not' }
+    if (![a, c, h].every((x) => x === 0 || x === 1)) return exists(pid) ? 'ambiguous' : 'not'
+    return a === 0 && c === 1 && h === 1 ? 'member' : 'not'
+  }
+  /** This user's live processes under the profile of task directory `dir` (wherever their group or session is), and the ambiguous ones. */
+  function profileScan(dir) {
+    const out = { members: [], ambiguous: [] }
+    if (!probe) return out
     const uid = typeof process.getuid === 'function' ? process.getuid() : -1
     const r = childProcess.spawnSync('/bin/ps', ['-axo', 'pid=,uid=,stat='], { encoding: 'utf8', env: { LANG: 'C', LC_ALL: 'C' } })
     for (const line of String(r.stdout || '').split('\n')) {
       const m = /^\s*(\d+)\s+(\d+)\s+(\S+)/.exec(line); if (!m || m[3].startsWith('Z') || Number(m[2]) !== uid) continue   // only this user's processes are ever considered
       const pid = Number(m[1]); if (pid === process.pid || pid <= 1) continue
-      try { if (isMember(pid, dir)) out.push(pid) } catch { /* gone */ }
+      const o = ownership(pid, dir); if (o === 'member') out.members.push(pid); else if (o === 'ambiguous') out.ambiguous.push(pid)
     }
     return out
   }
+  const profileMembers = (dir) => profileScan(dir).members
   // asynchronous waits: the host's own event loop must run to reap the children it spawned (a blocked loop leaves zombies behind)
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   async function waitGone(groups, ms) { const end = Date.now() + ms; for (;;) { const m = liveMembers(groups.map((r) => r.pid)); const left = groups.filter((r) => m.get(r.pid) > 0); if (!left.length || Date.now() >= end) return left; await pause(50) } }
@@ -208,19 +224,22 @@ function createNovaShell(options = {}) {
   async function killGroups(dir, graceMs = 1500) {
     const recs = recordsOf(dir); const g = groupMembers(recs.map((r) => r.pid))
     const live = recs.filter((r) => ownedGroup(r, g.get(r.pid) || []))
-    for (const r of live) { try { process.kill(-r.pid, 'SIGTERM') } catch { /* already gone */ } }
+    // a group is signalled only if it is STILL the task's at that instant (re-read just before: a group that ended and whose id was reused is not)
+    const signalGroup = (r, sig) => { const now = groupMembers([r.pid]).get(r.pid) || []; if (ownedGroup(r, now)) { try { signal(-r.pid, sig) } catch { /* already gone */ } } }
+    for (const r of live) signalGroup(r, 'SIGTERM')
     let left = await waitGone(live, graceMs)
-    for (const r of left) { try { process.kill(-r.pid, 'SIGKILL') } catch { /* gone */ } }
+    for (const r of left) signalGroup(r, 'SIGKILL')
     left = await waitGone(left, 3000)
-    // anything still running under this task's profile left its group or session: end it individually, re-checking membership before each signal
-    let escaped = profileMembers(dir); const escapedSeen = escaped.length
+    // anything still running under this task's profile left its group or session: end it individually, re-checking ownership right before each signal
+    let scan = profileScan(dir); let escaped = scan.members; const escapedSeen = escaped.length
     for (let round = 0; escaped.length && round < 4; round += 1) {
-      for (const pid of escaped) { try { if (isMember(pid, dir)) process.kill(pid, round ? 'SIGKILL' : 'SIGTERM') } catch { /* gone */ } }
-      await pause(round ? 300 : 800); escaped = profileMembers(dir)
+      for (const pid of escaped) { if (ownership(pid, dir) === 'member') { try { signal(pid, round ? 'SIGKILL' : 'SIGTERM') } catch { /* gone */ } } }
+      await pause(round ? 300 : 800); scan = profileScan(dir); escaped = scan.members
     }
     const ended = new Set(live.filter((r) => !left.includes(r)).map((r) => r.file))
     for (const r of recordsOf(dir)) if (ended.has(r.file) || !(liveMembers([r.pid]).get(r.pid) > 0)) { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } }
-    return { confirmed: left.length === 0 && escaped.length === 0, killed: live.length + escapedSeen, escaped: escapedSeen, survivors: [...left.map((r) => r.pid), ...escaped] }
+    // ownership that cannot be established (an ambiguous process) means cleanup is NOT confirmed: the caller holds the task and accepts nothing
+    return { confirmed: left.length === 0 && escaped.length === 0 && scan.ambiguous.length === 0, killed: live.length + escapedSeen, escaped: escapedSeen, survivors: [...left.map((r) => r.pid), ...escaped], ambiguous: scan.ambiguous }
   }
   const killTask = (key, graceMs) => killGroups(privateTemp(key), graceMs)
   /** Live (non-zombie) processes of all of a task's recorded groups: the process-count bound of a running check reads it. */
