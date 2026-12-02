@@ -21,6 +21,7 @@ const { createTaskStore } = require('../config/nexus/task-store.cjs')
 const { createModelPolicy } = require('../config/nexus/model-eligibility.cjs')
 const { createAdmission } = require('../config/nexus/admission.cjs')
 const { createVerifier } = require('../config/nexus/verification.cjs')
+const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-nova-ver-rp-'))
 let passed = 0
@@ -36,7 +37,8 @@ const ROLES = { engineer: { operations: ['model-call'], tools: '*' }, reviewer: 
 
 function catalogFor(marker) {
   return {
-    long: { kind: 'test', version: '1', timeoutMs: 60000, argv: [NODE, '-e', `const fs=require('fs');fs.appendFileSync(${JSON.stringify(marker)}, 'start:'+process.pid+'\\n');setInterval(()=>{},1000);`], expect: { completionMarker: '^never$' } },
+    // a confined check can write only inside its own private temp directory (D7): the marker lives there and the test finds it under the sandbox's temp base
+    long: { kind: 'test', version: '1', timeoutMs: 60000, argv: [NODE, '-e', `const fs=require('fs');fs.appendFileSync(process.env.TMPDIR + '/check-marker.txt', 'start:'+process.pid+'\\n');setInterval(()=>{},1000);`], expect: { completionMarker: '^never$' } },
     quick: { kind: 'test', version: '1', argv: [NODE, '-e', "console.log('TESTS DONE: 1 passed')"], expect: { completionMarker: '^TESTS DONE: \\d+ passed$' } },
   }
 }
@@ -47,6 +49,7 @@ const { createTaskStore } = require(${JSON.stringify(path.join(sourceRoot, 'conf
 const { createModelPolicy } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/model-eligibility.cjs'))})
 const { createAdmission } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/admission.cjs'))})
 const { createVerifier } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/verification.cjs'))})
+const { createNovaShell } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/nova-shell.cjs'))})
 const { createReviewer } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/review.cjs'))})
 const { createResponsesTransport } = require(${JSON.stringify(path.join(sourceRoot, 'tests/lib/ResponsesTransport.cjs'))})
 const path = require('path')
@@ -63,7 +66,7 @@ const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n')
   const models = createModelPolicy({ catalog: cfg.models })
   const admission = createAdmission({ store, fence, models, policy: { roles: cfg.roles } })
   const snapshotsDir = path.join(store.root, 'snapshots')
-  const verifier = createVerifier({ store, fence, snapshotsDir, catalog: cfg.catalog, faultPoint: (name) => { if (cfg.snapshotKill && name === 'snapshot:' + cfg.snapshotKill) kill() } })
+  const verifier = createVerifier({ store, fence, snapshotsDir, catalog: cfg.catalog, sandbox: createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [cfg.dataRoot], tempBase: cfg.sbx }), faultPoint: (name) => { if (cfg.snapshotKill && name === 'snapshot:' + cfg.snapshotKill) kill() } })
   emit({ event: 'opened', writable: store.health().writable })
   if (cfg.scenario === 'contender') {
     const r = verifier.captureCandidate(P, { taskId: cfg.taskId, attemptId: cfg.attemptId, git: false })
@@ -114,15 +117,17 @@ function dirs(label) {
   const dataRoot = path.join(base, 'data'); const workspace = path.join(base, 'ws')
   fs.mkdirSync(dataRoot, { recursive: true }); fs.mkdirSync(workspace, { recursive: true })
   fs.writeFileSync(path.join(workspace, 'a.txt'), 'candidate\n'); fs.writeFileSync(path.join(workspace, 'b.txt'), 'more\n')
-  return { dataRoot, workspace, marker: path.join(base, 'marker.txt') }
+  return { dataRoot, workspace, marker: path.join(base, 'marker.txt'), sbx: path.join(base, 'sbx') }
 }
+/** The check's marker(s), wherever its sandbox's private temp directory is under this case's temp base. */
+function markers(d) { const out = []; const walk = (p) => { let e = []; try { e = fs.readdirSync(p, { withFileTypes: true }) } catch { return } for (const x of e) { const f = path.join(p, x.name); if (x.isDirectory()) walk(f); else if (x.name === 'check-marker.txt') out.push(fs.readFileSync(f, 'utf8')) } }; walk(d.sbx); return out.join('') }
 async function takeOver(dataRoot, catalog) {
   const lock = await ownership.acquireHostOwnership({ dataRoot, appRoot, build: 'parent' })
   assert.equal(lock.state, 'held', 'the dead host\'s lock must be free')
   const fence = { held: () => true, generation: () => lock.generation }
   const store = createTaskStore({ dataRoot, fence }); store.open()
   const admission = createAdmission({ store, fence, models: createModelPolicy({ catalog: MODELS }), policy: { roles: ROLES } })
-  const verifier = createVerifier({ store, fence, snapshotsDir: path.join(store.root, 'snapshots'), catalog })
+  const verifier = createVerifier({ store, fence, snapshotsDir: path.join(store.root, 'snapshots'), catalog, sandbox: createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot], tempBase: path.join(path.dirname(dataRoot), 'sbx') }) })
   return { lock, store, admission, verifier }
 }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
@@ -136,9 +141,9 @@ async function main() {
     assert.equal((await child.next('ownership')).state, 'held')
     const planned = await child.next('planned'); const ids = await child.next('task').catch(() => null); void ids
     const deadline = Date.now() + 20000
-    while (!fs.existsSync(d.marker) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
-    assert.ok(fs.existsSync(d.marker), 'the real check process started')
-    const pid = Number(/start:(\d+)/.exec(fs.readFileSync(d.marker, 'utf8'))[1])
+    while (!markers(d) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50))
+    assert.ok(markers(d), 'the real check process started')
+    const pid = Number(/start:(\d+)/.exec(markers(d))[1])
     child.kill(); assert.equal((await child.exit).signal, 'SIGKILL')
     try { process.kill(-pid, 'SIGKILL') } catch { /* group already gone */ }
     const { lock, store, verifier } = await takeOver(d.dataRoot, catalog)
@@ -151,7 +156,7 @@ async function main() {
     assert.equal(verifier.stateOf(P, task.taskId, planned.candidateId).state, 'interrupted')
     const rerun = await verifier.runCheck(P, { taskId: task.taskId, planId: planned.planId, checkId: 'long' })
     assert.ok(['plan-finalized', 'check-already-started'].includes(rerun.code))
-    assert.equal((fs.readFileSync(d.marker, 'utf8').match(/start:/g) || []).length, 1, 'the check was executed exactly once, never replayed')
+    assert.equal((markers(d).match(/start:/g) || []).length, 1, 'the check was executed exactly once, never replayed')
     await lock.release()
     pass('REAL: SIGKILL while a real check process runs: durable start without result is running (never pass), recovery interrupts the check and plan, the command is never re-run')
   }

@@ -90,6 +90,9 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..',
 const { createNovaFoundation } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-foundation.cjs'))
 const { createNovaSimple, classifyTurnEnd } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-simple.cjs'))
 const { createNovaShell } = nodeRequire(path.join(root, 'config', 'nexus', 'nova-shell.cjs'))
+// D7: N03 checks run confined (the real Seatbelt shell over this host's data root); unavailable off macOS => checks refuse
+let checkShell = null
+const checkSandbox = () => (checkShell || (checkShell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] })))
 let foundation = null
 let adaptiveRouter = null
 let currentDshWorkspace = null
@@ -204,7 +207,7 @@ async function handle(msg) {
           async cancelTurn(sessionId) { ctx.get('sessionController').cancel({ sessionId }) },
           async inspectSession(sessionId) { return recordOfSession(sessionId) },
         }
-        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy && typeof msg.reviewerPolicy === 'object' ? { reviewerPolicy: msg.reviewerPolicy } : {}) }
+        config = { ...base, transport: REVIEW_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, checkSandbox: checkSandbox(), executorKind: 'emv2-muse', emv2, sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy && typeof msg.reviewerPolicy === 'object' ? { reviewerPolicy: msg.reviewerPolicy } : {}) }
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: { provider: msg.provider, model: msg.model, reasoningEffort: msg.reasoningEffort || 'medium', maxOutputTokens: msg.workerMaxOutputTokens || 32768 }, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -246,7 +249,7 @@ async function handle(msg) {
       }
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }),
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, checkSandbox: checkSandbox(), executorKind: 'nova-complex', complex, ...(msg.limits ? { limits: msg.limits } : {}), sessionTimeoutMs: msg.sessionTimeoutMs || 60000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }),
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: worker, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -288,7 +291,7 @@ async function handle(msg) {
       }
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, checkSandbox: checkSandbox(), executorKind: 'nova-parallel', parallel, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 60, maxTokens: 2000000 },
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       simple = createNovaSimple({ foundation, route: worker, perRequestInputTokens: msg.inputBound || 500, perRequestOutputTokens: msg.outputBound || 100, protectedRoots: [core.dataRoot], isolatedRoots: [wsRoot], shell: msg.shell ? createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [core.dataRoot] }) : undefined })
@@ -349,7 +352,7 @@ async function handle(msg) {
       for (const [name, off] of Object.entries(msg.disable || {})) if (off) delete strategies[name]
       const config = {
         models: roles.catalog(), agents: { engineer: { provider: worker.provider, model: worker.model }, reviewer: { provider: reviewer.provider, model: reviewer.model }, orchestrator: { provider: orchestrator.provider, model: orchestrator.model }, classifier: { provider: classifier.provider, model: classifier.model } },
-        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, executorKind: 'nova-adaptive', adaptive: { router, strategies, defaultBudget: msg.defaultBudget || { requests: 150, tokens: 3000000 } }, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 200, maxTokens: 4000000 },
+        transport: ORCH_TRANSPORT, checks: { unit: UNIT_CHECK, ...(msg.extraChecks || {}) }, checkSandbox: checkSandbox(), executorKind: 'nova-adaptive', adaptive: { router, strategies, defaultBudget: msg.defaultBudget || { requests: 150, tokens: 3000000 } }, sessionTimeoutMs: msg.sessionTimeoutMs || 120000, reviewerMaxOutputTokens: msg.reviewerMaxOutputTokens || (LIVE ? 4096 : undefined), ...(msg.reviewerPolicy === false ? {} : { reviewerPolicy: roles.reviewerPolicy(msg.reviewerPolicyOptions) }), limits: msg.limits || { maxRequests: 200, maxTokens: 4000000 },
       }
       foundation = createNovaFoundation({ core, dataRoot: core.dataRoot, config })
       detach = simple.attach(ctx)

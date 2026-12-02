@@ -65,7 +65,7 @@ async function main() {
   {
     const c = await boot({ worker: () => writes(ADD) }); review(c, honestItems)
     const a = await submit(c, 'half', TWO)
-    incomplete(c, a.s.featureId, a.st, 'FEATURE_TASKS_OPEN'); assert.equal(a.st.reason.code, 'N03_REPAIR_NO_CHANGE', 'the reviewer calls an item of this very request unmet: a bounded N03 repair, then the failure stands'); await c.core.dispose()
+    incomplete(c, a.s.featureId, a.st, 'FEATURE_TASKS_OPEN'); assert.equal(a.st.submissions[0].recovery && a.st.submissions[0].recovery.cause, 'N03_REPAIR_NO_CHANGE', 'the reviewer calls an item of this very request unmet: a bounded N03 repair, then the failure stands'); assert.equal(a.st.submissions[0].recovery.resolved, false, 'NX-01A: the recovery task delivers the same half: still incomplete'); await c.core.dispose()
     const d = await boot({ worker: () => writes(ADD) }); review(d, gullible)
     const b = await submit(d, 'half2', TWO)
     incomplete(d, b.s.featureId, b.st, 'FEATURE_PLAN_INCOMPLETE'); assert.deepEqual(states(b.st), { I1: 'verified', I2: 'pending' }); assert.ok(item(b.st, 'I2').reasons.includes('file-missing:mul.js'), 'the Controller itself sees the named file does not exist, whatever the reviewer says')
