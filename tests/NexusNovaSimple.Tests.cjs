@@ -17,7 +17,7 @@ const path = require('node:path')
 const H = require('./lib/NovaControllerHarness.cjs')
 const { createFakeCtx, runTurn } = require('./lib/FakeDshAgent.cjs')
 const { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError } = require('../config/nexus/nova-simple.cjs')
-const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
+const { createNovaShell, offlineEnv } = require('../config/nexus/nova-shell.cjs')
 const controllerModule = require('../config/nexus/controller.cjs')
 const { SimulatedCrash } = require('../config/nexus/task-store.cjs')
 
@@ -389,7 +389,8 @@ async function main() {
     assert.match(profile, /\(deny network\*\)/); assert.ok(profile.trim().split('\n').pop().includes(dataRoot) && profile.trim().split('\n').pop().startsWith('(deny file-read-data file-write*'), 'protected roots are denied after every allow (last match wins)')
     const argv = shell.confineArgv(['/bin/bash', '-c', 'echo x'], { workspaceRoot: root, taskKey: 'argv-test', mode: 'workspace-write' })
     assert.deepEqual(argv.slice(0, 3), ['/usr/bin/env', '-i', argv[2]]); assert.ok(argv.some((a) => /^HOME=/.test(a)) && argv.some((a) => /^TMPDIR=/.test(a))); assert.equal(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a) && /KEY|TOKEN|SECRET|PASSWORD|CRED/i.test(a.split('=')[0])).length, 0, 'no credential-looking variable is passed')
-    assert.deepEqual(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)).map((a) => a.split('=')[0]).sort(), ['HOME', 'LANG', 'NOVA_SANDBOX', 'PATH', 'TMPDIR'], 'the environment is exactly this closed list')
+    assert.deepEqual(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)).map((a) => a.split('=')[0]).sort(), ['HOME', 'LANG', 'NOVA_SANDBOX', 'PATH', 'TMPDIR', ...offlineEnv('/x').map((e) => e.split('=')[0])].sort(), 'the environment is exactly this closed list (the offline toolchain settings included, NX-06)')
+    assert.ok(argv.filter((a) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(a)).every((a) => !/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(a.split('=')[0])), 'no credential-like variable')
     assert.deepEqual(argv.slice(-3), ['/bin/bash', '-c', 'echo x']); assert.ok(argv.includes('--'))
     // the wrapper leaves every non-Nova session on DSH's own confinement and never allows an unconfined mode for a bound one
     const calls = []; const fakeSandbox = { async confine(argvIn, policy) { calls.push(policy.sessionId); return { argv: ['dsh-own', ...argvIn], enforcement: 'full', denialSignatures: [], runnerFailureRules: [] } } }
