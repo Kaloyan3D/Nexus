@@ -199,6 +199,8 @@ function createAdmission(options) {
       requests: 1,
       tokens: req.expected.inputTokensUpperBound + req.expected.maxOutputTokens,
       costMicros: entry.pricing ? Math.ceil((req.expected.inputTokensUpperBound * entry.pricing.inputMicrosPerMTok + req.expected.maxOutputTokens * entry.pricing.outputMicrosPerMTok) / 1e6) : null,
+      // D5: the upper bound in every physical token class (any input token may be uncached, read from cache or written to it)
+      uncachedInputTokens: req.expected.inputTokensUpperBound, cachedInputTokens: req.expected.inputTokensUpperBound, cacheWriteTokens: req.expected.inputTokensUpperBound, outputTokens: req.expected.maxOutputTokens,
     }
     if (scope.limits.costMicros !== null && reserve.costMicros === null) return decide('budget-unenforceable', 'monetary-bound-unavailable', { details: { provider: entry.provider, model: entry.model, billing: entry.billing } })
     for (const dim of B.CARVED) {
@@ -244,6 +246,9 @@ function createAdmission(options) {
       const parentId = input.parentBudgetId === undefined ? null : input.parentBudgetId
       if (parentId !== null) {
         const state = B.project(task)
+        // D5: a child of a budget with finite token-class limits gets its share of each class (in proportion to its tokens), unless given
+        const parentLimits = (state.budgets[parentId] || {}).limits
+        if (parentLimits) limits = B.withClassShares(parentLimits, limits)
         if (state.problems.length) return decide('admission-unavailable', 'budget-state-inconsistent')
         const parent = state.budgets[parentId]
         if (!parent) return decide('budget-exhausted', 'parent-budget-unknown')

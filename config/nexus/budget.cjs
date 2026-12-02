@@ -9,6 +9,12 @@
  *   requests   number of authorized model calls            carved from the parent
  *   tokens     UPPER-BOUND token units the executor must enforce  carved
  *   costMicros UPPER-BOUND micro-USD, only when pricing is reliable  carved
+ *   uncachedInputTokens, cachedInputTokens, cacheWriteTokens, outputTokens   carved (D5): the provider's physical token classes,
+ *              each bounded on its own (a cached token is neither free nor unlimited). A request reserves its upper bound in EVERY class
+ *              (any input token may arrive in any input class); settlement charges the provider-reported counts per class. A report that
+ *              does not split its input charges all of it as UNCACHED (never as cached); an unknown report charges every reservation in full.
+ *              Reasoning tokens are part of the output and are also recorded on their own. Absent class limits (null) are unlimited, so
+ *              existing journals and budgets replay unchanged.
  *   concurrent in-flight (reserved or running) operations in the subtree  shared
  *   retries    admitted re-attempts of a logical operation in the subtree shared
  *
@@ -30,8 +36,9 @@
 const C = require('./contracts.cjs')
 const { NovaError } = C
 
-const DIMENSIONS = Object.freeze(['requests', 'concurrent', 'retries', 'tokens', 'costMicros'])
-const CARVED = Object.freeze(['requests', 'tokens', 'costMicros'])
+const TOKEN_CLASSES = Object.freeze(['uncachedInputTokens', 'cachedInputTokens', 'cacheWriteTokens', 'outputTokens'])
+const DIMENSIONS = Object.freeze(['requests', 'concurrent', 'retries', 'tokens', 'costMicros', ...TOKEN_CLASSES])
+const CARVED = Object.freeze(['requests', 'tokens', 'costMicros', ...TOKEN_CLASSES])
 const SHARED = Object.freeze(['concurrent', 'retries'])
 const MAX = Number.MAX_SAFE_INTEGER
 
@@ -55,6 +62,20 @@ function validateLimits(limits) {
   return out
 }
 
+/**
+ * D5: a child's token-class limits derived from its parent's, in proportion to the child's share of the parent's tokens (floored, so the
+ * children of one parent never exceed it). A class the caller set is kept; a class the parent leaves unlimited stays unlimited.
+ */
+function withClassShares(parentLimits, childLimits) {
+  const out = { ...childLimits }
+  for (const k of TOKEN_CLASSES) {
+    if (out[k] !== null && out[k] !== undefined) continue
+    if (parentLimits[k] === null || parentLimits[k] === undefined) { out[k] = null; continue }
+    const share = parentLimits.tokens && childLimits.tokens !== null ? childLimits.tokens / parentLimits.tokens : 0
+    out[k] = Math.floor(parentLimits[k] * Math.min(1, share))
+  }
+  return out
+}
 /** Structural carve-out rule, shared by the journal reducer and admission. */
 function checkCarveOut(parentLimits, siblingLimits, childLimits) {
   for (const dim of CARVED) {
@@ -119,13 +140,22 @@ function normalizeUsage(usage, bounds = {}) {
 
 /** The deterministic charge of one operation, given its reservation and (optional) settlement. */
 function chargeOf(reserve, state, settlement) {
-  const zero = { requests: 0, tokens: 0, costMicros: 0, costKnown: true, tokensKnown: true, overrun: false }
+  const classesOf = (r) => Object.fromEntries(TOKEN_CLASSES.map((k) => [k, isCount(r[k]) ? r[k] : 0]))   // a reservation made before D5 carries none
+  const zero = { requests: 0, tokens: 0, costMicros: 0, ...Object.fromEntries(TOKEN_CLASSES.map((k) => [k, 0])), costKnown: true, tokensKnown: true, overrun: false }
   if (state === 'cancelled') return zero
-  const full = { requests: reserve.requests, tokens: reserve.tokens, costMicros: reserve.costMicros === null ? 0 : reserve.costMicros, costKnown: reserve.costMicros !== null, tokensKnown: false, overrun: false }
+  const full = { requests: reserve.requests, tokens: reserve.tokens, costMicros: reserve.costMicros === null ? 0 : reserve.costMicros, ...classesOf(reserve), costKnown: reserve.costMicros !== null, tokensKnown: false, overrun: false }
   if (state !== 'settled' || !settlement) return full
   const usage = settlement.usage
   const charge = { ...full }
-  if (usage.tokens.source === 'provider') { charge.tokens = usage.tokens.total; charge.tokensKnown = true; charge.overrun = usage.tokens.total > reserve.tokens }
+  if (usage.tokens.source === 'provider') {
+    charge.tokens = usage.tokens.total; charge.tokensKnown = true; charge.overrun = usage.tokens.total > reserve.tokens
+    if (TOKEN_CLASSES.some((k) => isCount(reserve[k]))) {
+      const d = usage.tokens.detail
+      // no split reported: all input is charged as UNCACHED (conservative), never as cached
+      const actual = { uncachedInputTokens: d ? d.uncachedInput : usage.tokens.input, cachedInputTokens: d ? (d.cacheRead || 0) : 0, cacheWriteTokens: d ? (d.cacheWrite || 0) : 0, outputTokens: usage.tokens.output }
+      for (const k of TOKEN_CLASSES) { charge[k] = actual[k]; if (isCount(reserve[k]) && actual[k] > reserve[k]) charge.overrun = true }
+    }
+  }
   if (usage.cost.source === 'provider-billed') { charge.costMicros = usage.cost.micros; charge.costKnown = true; if (reserve.costMicros !== null && usage.cost.micros > reserve.costMicros) charge.overrun = true }
   return charge
 }
@@ -141,8 +171,8 @@ function project(view) {
   for (const budget of view.budgets || []) {
     budgets.set(budget.budgetId, {
       budgetId: budget.budgetId, parentBudgetId: budget.parentBudgetId, ownerAgentId: budget.ownerAgentId, limits: budget.limits, children: [],
-      committed: { requests: 0, tokens: 0, costMicros: 0 }, reserved: { requests: 0, tokens: 0, costMicros: 0 },
-      direct: { inflight: 0, retries: 0 }, ledger: { authorizedCalls: 0, reportedTokens: 0, estimatedTokens: 0, unknownTokenCalls: 0, billedCostMicros: 0, estimatedCostMicros: 0, unknownCostCalls: 0, overruns: 0 },
+      committed: Object.fromEntries(CARVED.map((d) => [d, 0])), reserved: Object.fromEntries(CARVED.map((d) => [d, 0])),
+      direct: { inflight: 0, retries: 0 }, ledger: { authorizedCalls: 0, reportedTokens: 0, reportedReasoningTokens: 0, splitUnreportedCalls: 0, estimatedTokens: 0, unknownTokenCalls: 0, billedCostMicros: 0, estimatedCostMicros: 0, unknownCostCalls: 0, overruns: 0 },
       states: { reserved: 0, running: 0, settledTrusted: 0, settledIncomplete: 0, cancelled: 0, interrupted: 0, uncertain: 0, providerError: 0 },
     })
   }
@@ -188,14 +218,14 @@ function project(view) {
     const inflight = state === 'reserved' || state === 'running'
     const charge = inflight ? chargeOf(p.reserve, 'reserved') : chargeOf(p.reserve, state === 'settled' ? 'settled' : state === 'cancelled' ? 'cancelled' : 'charged', settlement)
     const bucket = inflight ? b.reserved : b.committed
-    bucket.requests += charge.requests; bucket.tokens += charge.tokens; bucket.costMicros += charge.costMicros
+    for (const d of CARVED) bucket[d] += charge[d] || 0
     if (inflight) b.direct.inflight += 1
     if (p.attempt > 0 && state !== 'cancelled') b.direct.retries += 1
     if (state !== 'cancelled') {
       b.ledger.authorizedCalls += 1
       if (charge.overrun) b.ledger.overruns += 1
       const usage = settlement && settlement.usage
-      if (usage && usage.tokens.source === 'provider') b.ledger.reportedTokens += usage.tokens.total
+      if (usage && usage.tokens.source === 'provider') { b.ledger.reportedTokens += usage.tokens.total; if (usage.tokens.detail && isCount(usage.tokens.detail.reasoning)) b.ledger.reportedReasoningTokens += usage.tokens.detail.reasoning; if (!usage.tokens.detail) b.ledger.splitUnreportedCalls += 1 }
       else if (usage && usage.tokens.source === 'estimate') { b.ledger.estimatedTokens += usage.tokens.total; b.ledger.unknownTokenCalls += 1 } else if (!inflight) b.ledger.unknownTokenCalls += 1
       if (usage && usage.cost.source === 'provider-billed') b.ledger.billedCostMicros += usage.cost.micros
       else { if (usage && usage.cost.source === 'estimate') b.ledger.estimatedCostMicros += usage.cost.micros; if (!inflight) b.ledger.unknownCostCalls += 1 }
@@ -237,6 +267,6 @@ function chain(state, budgetId) {
 }
 
 module.exports = {
-  DIMENSIONS, CARVED, SHARED, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
-  validateLimits, checkCarveOut, normalizeUsage, usageFromDsh, chargeOf, project, chain, isCount,
+  DIMENSIONS, CARVED, SHARED, TOKEN_CLASSES, MAX, PERMIT_KIND, START_KIND, DISPOSITIONS, TOKEN_SOURCES, COST_SOURCES,
+  validateLimits, withClassShares, checkCarveOut, normalizeUsage, usageFromDsh, chargeOf, project, chain, isCount,
 }

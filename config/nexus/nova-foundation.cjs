@@ -481,7 +481,8 @@ function createNovaFoundation(options) {
     const b = input.budget || {}
     if (Object.keys(b).some((k) => !['totalRequests', 'totalTokens'].includes(k))) return fail('USAGE', 'On the adaptive Nova host the budget is the task\'s parent budget: totalRequests and totalTokens only; the router decides the split.')
     const d = adaptiveCfg.defaultBudget || { requests: 120, tokens: 3000000 }
-    const total = { requests: b.totalRequests !== undefined ? b.totalRequests : d.requests, tokens: b.totalTokens !== undefined ? b.totalTokens : d.tokens }
+    // D5: the configured default may bound each physical token class too (absent = unlimited, as before); the router's role scopes take their share
+    const total = { requests: b.totalRequests !== undefined ? b.totalRequests : d.requests, tokens: b.totalTokens !== undefined ? b.totalTokens : d.tokens, ...Object.fromEntries(['uncachedInputTokens', 'cachedInputTokens', 'cacheWriteTokens', 'outputTokens'].filter((k) => isCount(d[k])).map((k) => [k, d[k]])) }
     if (!isCount(total.requests) || !isCount(total.tokens)) return fail('USAGE', 'budget values must be non-negative integers.')
     if (total.requests > limits.maxRequests || total.tokens > limits.maxTokens) return fail('BUDGET_INVALID', 'The requested budget exceeds the Controller limit.', { maxRequests: limits.maxRequests, maxTokens: limits.maxTokens })
     metrics.submits += 1

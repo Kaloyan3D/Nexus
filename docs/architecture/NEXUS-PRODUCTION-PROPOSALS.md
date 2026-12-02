@@ -91,18 +91,44 @@ operator can abandon, and nothing links new work to the failure.
 
 **Decision needed:** the new ledger cause and record (an authoritative transition), automatic vs. user-confirmed start, the bounds.
 
-## D5 — Budget accounting for cached input (NX-12 finding)
+## D5 — Budget accounting: implemented; numerical defaults proposed (NOT active)
 
-**Finding.** Budgets charge provider-reported **cached** input at full weight (`budget.cjs`: input = uncached + cache read + cache write). B1's
-largest real task used 13.7M tokens, 13.46M of them cache reads (117 requests); the development default is 3M tokens, the benchmark ran with
-200M. Realistic large-repository work cannot fit a production budget sized on uncached cost, and copying 200M would be the inflated benchmark
-default the owner ruled out.
+**Implemented** (approved architecture): four carved dimensions next to requests and the overall tokens bound: `uncachedInputTokens`,
+`cachedInputTokens`, `cacheWriteTokens`, `outputTokens` (reasoning recorded on its own, as part of output). Each request reserves its upper bound
+in every class; settlement charges the provider-reported counts; a report without the split charges all input as uncached; unknown or
+uncertain usage is charged in full in every class; child scopes get proportional, floored shares; budgets and journals without class limits
+replay unchanged. No pricing or allowance conversion is assumed. Tests: `NexusNovaBudgetClasses`.
 
-**Options.** (a) keep one token limit and raise it (simple; loses meaning as a cost bound); (b) **separate limits** for uncached input, cache
-reads and output, each reserved and settled by the Controller (recommended: matches how providers bill, keeps admission strict); (c) a
-cost-weighted unit per provider (needs a price table per provider; OpenCode Go reports allowance cost, others may not).
+**B1 replay** (`tools/d5-b1-replay.cjs`, evidence `docs/architecture/evidence/d5-replay/`): the 21 recorded Nova trials (worker, classifier,
+orchestrator; the reviewer never ran in B1).
 
-**Decision needed:** (b) or another option. Admission, reservation and settlement code changes only after approval.
+| Observed per trial | max | largest trial |
+|---|---|---|
+| requests | 117 | tutanota rep 3 |
+| uncached input | 187,752 | tutanota rep 3 |
+| cached input (cache reads) | 13,463,250 | tutanota rep 3 |
+| cache writes | 0 (not reported by this provider) | — |
+| output (incl. reasoning) | 51,685 | qutebrowser rep 3 |
+| input of one request | 172,888 | tutanota rep 3 |
+
+**Proposed per-task defaults** (one task, before N03 repair headroom):
+
+| Dimension | Proposed | Basis |
+|---|---|---|
+| requests | 160 | max 117 + margin |
+| per-request input reservation | 200,000 | max single request 172,888 |
+| per-request output reservation | 32,768 | the worker's output cap |
+| uncachedInputTokens | 450,000 | max 187,752 + one reservation (200k) + margin |
+| cachedInputTokens | 20,000,000 | max 13.46M + one reservation + margin |
+| cacheWriteTokens | 1,000,000 | none observed; bounded, never unlimited |
+| outputTokens | 120,000 | max 51,685 + one reservation + margin |
+
+Replay: the proposal **admits 21/21** trials. For comparison, a flat 3M per class refuses **9/21** (every large SWE-bench Pro trial, at
+request 36–62, on cached input). Not covered by B1 and so not yet calibrated: the reviewer (one request per verification, about 60k input and
+12k output), N03 repair attempts (carved from the same task budget, so a large task that needs a repair may exhaust it: an explicit,
+bounded refusal), Sentry runs (their own budget), conversation-brief overhead.
+
+**Decision needed:** approve these numbers (or others) before they become the production default; nothing changes until then.
 
 ## D6 — Windows worker confinement (NX-06)
 
