@@ -42,5 +42,6 @@ fi
 # nothing user-specific, nothing from the build machine in the release
 rm -rf "$ROOT/data/sessions" "$ROOT/data/logs" "$ROOT/logs" "$ROOT/data/tmp" "$ROOT/data/.credentials.yaml" "$ROOT/data/.anonymous-user-id" "$ROOT/data/install-source-root" 2>/dev/null || true
 rm -rf "$ROOT/tests" 2>/dev/null || true
+mkdir -p "$ROOT/logs" "$ROOT/data/logs"   # the launcher redirects the host output here
 cp "$OUT/REVISION" "$ROOT/REVISION"
 echo "release root: $ROOT ($(du -sh "$ROOT" | cut -f1)), revision $(cat "$OUT/REVISION")"

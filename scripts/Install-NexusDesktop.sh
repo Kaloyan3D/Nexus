@@ -15,6 +15,7 @@ if [ -f "$DST/REVISION" ] && cmp -s "$SRC/REVISION" "$DST/REVISION"; then echo "
 mkdir -p "$(dirname "$DST")"; rm -rf "$DST.new"
 cp -c -R "$SRC" "$DST.new" 2>/dev/null || cp -R "$SRC" "$DST.new"
 if [ -d "$DST/data" ]; then rm -rf "$DST.new/data"; cp -c -R "$DST/data" "$DST.new/data" 2>/dev/null || cp -R "$DST/data" "$DST.new/data"; fi
+mkdir -p "$DST.new/logs" "$DST.new/data/logs"
 chmod 700 "$DST.new/data"
 rm -rf "$DST.previous"; [ -d "$DST" ] && mv "$DST" "$DST.previous"; mv "$DST.new" "$DST"
 # the home patch names the installation's own closure files by absolute path: generated at the final location; then the production configuration is seeded
