@@ -116,7 +116,7 @@ async function main() {
     const py = childProcess.spawnSync('/bin/sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim()
     if (!py) console.log('SKIPPED 5b: no python3')
     else {
-      const src = `const cp = require('child_process'); const out = cp.execFileSync(${JSON.stringify(py)}, ['-c', 'import os\\nprint(os.posix_spawn("/bin/sleep", ["sleep", "300"], dict(os.environ), setsid=True))'], { encoding: 'utf8' }); console.log('escaped:' + out.trim().split(/\\s+/).pop()); console.log('done')`
+      const src = `const cp = require('child_process'); const out = cp.execFileSync(${JSON.stringify(py)}, ['-c', 'import os\\nprint(os.posix_spawn("/bin/sleep", ["sleep", "300"], dict(os.environ), setsid=True, file_actions=[(os.POSIX_SPAWN_OPEN, 1, \"/dev/null\", os.O_WRONLY, 0), (os.POSIX_SPAWN_OPEN, 2, \"/dev/null\", os.O_WRONLY, 0)]))'], { encoding: 'utf8' }); console.log('escaped:' + out.trim().split(/\\s+/).pop()); console.log('done')`
       const r = await verifyWith('escape', { evil: check('done', src) })
       const pid = Number((/escaped:(\d+)/.exec(r.results.evil.stdoutTail) || [])[1])
       assert.ok(pid > 0, r.results.evil.stdoutTail); assert.equal(alive(pid), false, 'the escaped process was ended before the result was recorded'); assert.equal(r.results.evil.outcome, 'pass')
