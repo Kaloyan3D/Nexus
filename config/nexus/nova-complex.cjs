@@ -294,7 +294,7 @@ function createNovaComplex(options) {
     const confirmedEnd = Boolean(end) && ['end', 'error', 'aborted'].includes(end.reason)
     // An unconfirmed session is stopped (best effort) and stays BOUND (still gated; held-task resolution stops and unbinds it) rather than running unmanaged.
     if ((entry.cancelRequested && (!end || end.reason !== 'end' || finalDecision === null || finalDecision.decision === 'continue')) || !confirmedEnd) { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmedEnd) e.simple.unbindSession(sessionId) }
+    if (bound) { try { await e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmedEnd) e.simple.unbindSession(sessionId) }
     host.faultPoint('complex:before-settle')
     const confirmed = end && ['end', 'error', 'aborted'].includes(end.reason)
     const heldByOrchestrator = orchestrationFailure && orchestrationFailure.code === 'OUTCOME_UNCERTAIN'

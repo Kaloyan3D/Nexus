@@ -26,6 +26,7 @@ const { loadModelRoles } = require('../model-roles.cjs')
 const { createNovaSimple, classifyTurnEnd } = require('../nova-simple.cjs')
 const { createNovaContinuum, ANCHOR_KIND } = require('../nova-continuum.cjs')
 const { readNovaSettings, CONTINUUM_MODES } = require('../continuum-settings.cjs')
+const { readNovaJobs } = require('../nova-jobs-settings.cjs')
 const { createNovaComplex } = require('../nova-complex.cjs')
 const { createNovaParallel } = require('../nova-parallel.cjs')
 const { createStrategyRouter } = require('../strategy-router.cjs')
@@ -336,12 +337,16 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   // ── the Nova composition: router + the Simple strategy over the ports above ──
   // the OS-confined shell (macOS Seatbelt; fails closed elsewhere): bash is available to the worker only where it can be confined, exactly as on the live hosts
   const shell = createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot] })
+  // NX-08: the same `nova-jobs` setting the preset composer read; a previous host's leftover process groups are ended before any session exists
+  let jobs = { enabled: false, maxProcesses: 4 }
+  try { jobs = readNovaJobs(require('node:module').createRequire(path.join(installRoot, 'app', 'package.json'))('js-yaml').load(fs.readFileSync(path.join(dataRoot, 'nexus-settings.yaml'), 'utf8'))) } catch (error) { if (!error || error.code !== 'ENOENT') log({ event: 'nova-jobs-settings-unreadable', error: String(error && error.message).slice(0, 200) }) }
+  if (shell.available() && typeof shell.sweep === 'function') shell.sweep().then((r) => { if (r.killed) log({ event: 'nova-processes-swept', killed: r.killed, confirmed: r.confirmed }) }, () => {})
   // Real mode composes ALL THREE strategies behind the one router (the existing drivers, unchanged). Parallel workers run in isolated directories OUTSIDE the Controller's data root,
   // under the adapter's trusted isolated root; each directory is registered as its own DSH workspace when its session is created.
   const wsRoot = realMode ? (() => { const d = path.join(process.env.TMPDIR || require('node:os').tmpdir(), 'nova-worker-workspaces'); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return fs.realpathSync(d) })() : null
   // Nexus Continuum V3, only when this installation's settings enable it (the same file the preset composer read)
   const continuum = continuumFor({ installRoot, dataRoot, log, parts: () => { const r = core.nova.ensure(); if (!r.ok) throw new Error('the Nova Foundation is not ready'); return r.data } })
-  const simple = createNovaSimple({ ...(continuum ? continuum.adapterOptions : {}), log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
+  const simple = createNovaSimple({ ...(continuum ? continuum.adapterOptions : {}), log, foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 24000, perRequestOutputTokens: realMode ? 8192 : 4096, protectedRoots: [dataRoot], jobs, ...(wsRoot ? { isolatedRoots: [wsRoot] } : {}), shell })
   const attest = () => (simple.toolBoundaryActive() ? { ok: true, reason: 'development-composition: tool boundary attached' } : { ok: false, reason: 'tool-boundary-not-attached' })
   const router = createStrategyRouter({ registries: regs, roles, transport, configFor: (host, view) => settings.configForTask(host, view, lastCatalog), ...(forceStrategy ? { force: forceStrategy } : {}), ...(bench ? { policy: bench.policy } : {}) })
   const holdBridge = createSentryHoldBridge()

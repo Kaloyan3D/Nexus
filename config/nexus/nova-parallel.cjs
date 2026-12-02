@@ -493,7 +493,7 @@ function createNovaParallel(options) {
     // An UNCONFIRMED session is stopped (best effort) and stays BOUND: it keeps passing through the Nova gates (no request is admitted while the task is
     // held, tools stay default-deny and confined) instead of continuing unmanaged. Held-task resolution stops, observes and unbinds it.
     if (!confirmed) { try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ } }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmed) e.simple.unbindSession(sessionId) }
+    if (bound) { try { await e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmed) e.simple.unbindSession(sessionId) }
     entry.sessions.delete(sessionId); rc.active -= 1; slot.end = Date.now()
     fp('parallel:node-before-settle')
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'

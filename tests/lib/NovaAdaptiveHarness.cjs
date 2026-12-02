@@ -105,7 +105,7 @@ function boot(scratch, label, hooks = {}) {
   }
   const complexDriver = createNovaComplex({ roles: regs.complex.ok ? regs.complex : roles, transport })
   const parallelDriver = createNovaParallel({ roles: regs.parallel.ok ? regs.parallel : roles, transport, maxConcurrent: hooks.maxConcurrent || 3, maxNodes: hooks.maxNodes || 4 })
-  const adaptiveSimple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 500, perRequestOutputTokens: 100, protectedRoots: [d.dataRoot], isolatedRoots: hooks.isolation === false ? [] : [wsRoot], ...(hooks.shell ? { shell: hooks.shell } : {}) })
+  const adaptiveSimple = createNovaSimple({ foundation: { ensure: () => core.nova.ensure() }, route: worker, perRequestInputTokens: 500, perRequestOutputTokens: 100, protectedRoots: [d.dataRoot], isolatedRoots: hooks.isolation === false ? [] : [wsRoot], ...(hooks.shell ? { shell: hooks.shell } : {}), ...(hooks.jobs ? { jobs: hooks.jobs } : {}) })
   const built = createStrategyRouter({ registries: regs, roles, transport: hooks.noClassifier ? undefined : transport, policy: hooks.policy, force: hooks.force })
   const router = hooks.routerWrap ? hooks.routerWrap(built) : built
   const strategies = {

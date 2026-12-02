@@ -617,15 +617,19 @@ function createNovaFoundation(options) {
     if (entry.cancelRequested ? end.reason !== 'end' : !confirmedEnd) {
       try { await e.ports.cancelTurn(sessionId) } catch { /* outcome decided below */ }
     }
-    if (bound) { try { e.simple.turnEnded(sessionId) } catch { /* settled below */ } if (confirmedEnd) e.simple.unbindSession(sessionId) }
+    // NX-08: the turn end also ends the session's background processes and waits for the confirmation
+    let processesEnded = { confirmed: true }
+    if (bound) { try { processesEnded = (await e.simple.turnEnded(sessionId)) || { confirmed: true } } catch { processesEnded = { confirmed: false } } if (confirmedEnd) e.simple.unbindSession(sessionId) }
     live.delete(input.taskId)
     faultPoint('run:before-settle')
-    // Only a confirmed turn end proves the agent stopped. Anything else leaves the effect UNCERTAIN (held, never re-run).
-    const confirmed = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted')
+    // Only a confirmed turn end proves the agent stopped, and only with every background process confirmed ended (NX-08). Anything else leaves
+    // the effect UNCERTAIN (held, never re-run).
+    const leftover = typeof e.simple.liveJobs === 'function' ? e.simple.liveJobs(sessionId) : 0
+    const confirmed = end && (end.reason === 'end' || end.reason === 'error' || end.reason === 'aborted') && processesEnded.confirmed !== false && leftover === 0
     const outcome = !confirmed ? 'uncertain' : end.reason === 'end' ? 'succeeded' : 'failed'
     // NX-09: a CONFIRMED end by a provider stream timeout (not a cancellation) is recorded as such, permanently; it stays a failure, never a success
     const streamTimeout = outcome === 'failed' && end.reason === 'error' && !entry.cancelRequested && STREAM_TIMEOUT.test(String(end.error || '') + ' ' + String(end.code || ''))
-    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(viewOf(input.taskId), 'n05-session-outcome'), outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested, ...(streamTimeout ? { streamTimeout: true } : {}) }, ...(outcome === 'uncertain' ? { reason: 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80) } : {}) })
+    store.settleEffect(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, opId: intent.opId, opKey: N03Repair.attemptOpKey(viewOf(input.taskId), 'n05-session-outcome'), outcome, result: { turnEnd: end.reason, cancelRequested: entry.cancelRequested, ...(streamTimeout ? { streamTimeout: true } : {}) }, ...(outcome === 'uncertain' ? { reason: (processesEnded.confirmed === false || leftover > 0 ? 'background-processes-not-confirmed-ended:' + leftover : 'session-outcome-unconfirmed:' + String(end && (end.error || end.reason)).slice(0, 80)) } : {}) })
     entry.cancelOutcome = entry.cancelRequested ? (confirmed ? 'confirmed-stopped' : 'outcome-unknown') : null
     view = viewOf(input.taskId)
     const permits = view.effects.filter((x) => x.kind === 'model-permit').length
@@ -737,6 +741,8 @@ function createNovaFoundation(options) {
           view = viewOf(input.taskId)
           execEffect = s; recovery = payload
         }
+        // NX-08: nothing is captured while a background process of the session is still alive (it could still change the candidate)
+        if (execEffect && kind === EMV2_KIND) { const e2 = (scopedConfig(kind) || config).emv2 || {}; const n = e2.simple && typeof e2.simple.liveJobs === 'function' ? e2.simple.liveJobs(execEffect.params && execEffect.params.sessionId) : 0; if (n > 0) return fail('EXECUTION_NOT_SETTLED', n + ' background process group(s) of the session are still alive; nothing is captured until they end.', { liveProcessGroups: n }) }
         const executed = Boolean(execEffect)
         if (!executed) return fail('EXECUTION_NOT_RECORDED', 'There is no recorded, successful execution step to verify.', { reason: 'no-execution-effect' })
         if (execEffect.kind === 'agent-session' || execEffect.kind === 'workspace-publish') {

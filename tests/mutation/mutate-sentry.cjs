@@ -17,7 +17,7 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
-const SN = 'config/nexus/snapshot.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
+const SN = 'config/nexus/snapshot.cjs'; const JBT = 'tests/NexusNovaJobs.Tests.cjs'; const NSH = 'config/nexus/nova-shell.cjs'; const NSM = 'config/nexus/nova-simple.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
   // ── NX-05: git-aware capture bound to the attempt baseline ──
   ["N5-1 snapshot: a path the baseline captured can be hidden by ignoring it", SN, "if (baseline && baseline.visible) for (const rel of baseline.visible)", "if (false) for (const rel of baseline.visible)", [WST]],
@@ -41,6 +41,14 @@ const M = [
   ["N9-7 lifecycle: any failed run goes on to recovery", SLC, "settled[0].outcome.result.streamTimeout === true) return { progress: true }", "true) return { progress: true }", [STT]],
   ["N9-8 settings: a stream idle timeout below the minimum is accepted", BHP, "v < STREAM_IDLE_TIMEOUT_BOUNDS.minMs || ", "", [STT]],
   ["N9-9 verify: the recovery verifies without capturing (no change check)", SLC, "if (code === 'NO_WORKSPACE_CHANGE') return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", "if (false) return { stop: 'failed', code: 'STREAM_TIMEOUT_NO_CHANGE'", [STT]],
+  // ── NX-08: background jobs and process ownership ──
+  ["J1 shell: a command may leave its process group (setsid allowed)", NSH, "      '(deny syscall-unix (syscall-number SYS_setsid SYS_setpgid))']", "      ]", [JBT]],
+  ["J2 shell: a reused PID is treated as the task's process", NSH, "if (alive(r.pid) && sameProcess(r.pid, r.recordedAt)) out.push(", "if (alive(r.pid)) out.push(", [JBT]],
+  ["J3 foundation: the turn end does not wait for the processes' end", F, "&& processesEnded.confirmed !== false && leftover === 0", "", [JBT]],
+  ["J4 gate: job tools without jobs enabled", NSM, "if (!(shellEnabled && jobsEnabled)) return 'tool-not-available-in-nova-simple:'", "if (false) return 'tool-not-available-in-nova-simple:'", [JBT]],
+  ["J5 gate: background starts without jobs enabled", NSM, "if (parsed.run_in_background === true && !jobsEnabled) return 'shell-background-denied'", "if (false) return 'shell-background-denied'", [JBT]],
+  ["J6 shell: installations share one process namespace (a sweep ends another's tasks)", NSH, "const instance = crypto.createHash('sha256').update(String(options.instance || (options.protectedRoots || [])[0] || 'default')).digest('hex').slice(0, 12)", "const instance = 'shared'", [JBT]],
+  ["J7 shell: the record is not written for read-only commands", NSH, "(literal \"/dev/tty\") (subpath ' + sb(path.join(tempDir, 'pids')) + ')'", "(literal \"/dev/tty\")'", [JBT]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
   ['C2 contract: a timeout of a mutating call is not uncertain', SC, "if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }", "if (run.timedOut) return { kind: 'failed', cause: 'timeout' }"],

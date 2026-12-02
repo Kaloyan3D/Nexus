@@ -27,6 +27,15 @@
  *   offline    the environment tells every common toolchain that there is no network, so it fails at once instead of hanging on a lookup
  *              the sandbox blocks (GOPROXY=off, npm offline, pip no-index, cargo offline), and puts writable build caches in the task's
  *              private temp directory (GOCACHE, GOPATH, npm cache, pip cache).
+ * PROCESS OWNERSHIP (NX-08). Every confined command starts through a one-line wrapper that records its process-group id in the task's
+ * private temp directory (`pids/`), which is deterministic per task and per installation, so the record survives a host restart. The
+ * Controller can then list, kill and CONFIRM the end of every process group of a task (`processesOf`, `killTask`), and sweep groups a
+ * crashed host left behind (`sweep`). A PID is trusted only while it is still the leader of its own group and started no later than its
+ * record (PID reuse is refused). The profile denies setsid(2) and setpgid(2), so a command cannot leave its group the usual ways
+ * (setsid, daemon, a double fork stays in the group). Not covered (measured, stated): posix_spawn with POSIX_SPAWN_SETSID or SETPGROUP
+ * creates a new session/group in the kernel's spawn path, which Seatbelt does not filter; such a process stays inside the same profile (no
+ * network, writes only the workspace and the task temp directory), and a candidate the workspace no longer matches is refused by the
+ * completion freshness check.
  * Not enforced by this profile (stated, not hidden): CPU/memory limits, process counts, existence/metadata of
  * paths outside the roots (a path's existence can be probed; its content cannot be read), reads of system
  * locations that are not user data (/usr, /System, /Library other than Keychains, /etc).
@@ -52,6 +61,10 @@ const CACHE_ENV = Object.freeze({ go: 'GOMODCACHE', npm: 'npm_config_cache', pip
 const offlineEnv = (tempDir) => ['GOPROXY=off', 'GOSUMDB=off', 'GOTOOLCHAIN=local', 'GOCACHE=' + path.join(tempDir, 'go-build'), 'GOPATH=' + path.join(tempDir, 'go'),
   'npm_config_offline=true', 'npm_config_update_notifier=false', 'npm_config_cache=' + path.join(tempDir, 'npm-cache'), 'NO_UPDATE_NOTIFIER=1', 'NEXT_TELEMETRY_DISABLED=1',
   'PIP_NO_INDEX=1', 'PIP_DISABLE_PIP_VERSION_CHECK=1', 'PIP_CACHE_DIR=' + path.join(tempDir, 'pip-cache'), 'CARGO_NET_OFFLINE=true', 'PYTHONUSERBASE=' + path.join(tempDir, 'py-user')]
+const crypto = require('node:crypto')
+const childProcess = require('node:child_process')
+/** The wrapper: record "<pgid> <epoch seconds>" under the task's pids/ directory, then become the command (same PID, same group). */
+const PID_WRAPPER = 'd="$NOVA_PIDDIR"; [ -d "$d" ] && printf "%s %s\\n" "$$" "$(/bin/date +%s)" > "$d/p$$"; exec "$@"'
 const real = (p) => { try { return fs.realpathSync(p) } catch { return path.resolve(p) } }
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
 const sb = (p) => '"' + String(p).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
@@ -70,7 +83,9 @@ function createNovaShell(options = {}) {
   const readRoots = [...(options.readRoots || []).map(real), ...explicitRoots, ...caches.map((c) => c.dir)]
   const discovered = tc.discover === false ? [] : (tc.discoverable || DISCOVERABLE).filter((d) => { try { return fs.statSync(d).isDirectory() } catch { return false } }).map(real)
     .filter((d) => !DENY_READ_TREES.some((t) => inside(d, real(t)) || inside(d, t)) && !protectedRoots.some((p) => inside(d, p) || inside(p, d)))
-  const tempBase = real(options.tempBase || os.tmpdir())
+  // one namespace per installation (the protected data root), so two installations never sweep each other's tasks
+  const instance = crypto.createHash('sha256').update(String(options.instance || (options.protectedRoots || [])[0] || 'default')).digest('hex').slice(0, 12)
+  const tempBase = path.join(real(options.tempBase || os.tmpdir()), 'nova-' + instance)
   const problems = []
   const platform = options.platform || process.platform   // injectable ONLY so the fail-closed path is testable
   if (platform !== 'darwin') problems.push('platform-unsupported:' + platform + ' (only macOS Seatbelt is implemented and tested; Linux bwrap is not)')
@@ -84,10 +99,73 @@ function createNovaShell(options = {}) {
   for (const c of caches) if (!Object.prototype.hasOwnProperty.call(CACHE_ENV, c.kind)) problems.push('cache-kind-unknown:' + c.kind)
   const tempDirs = new Map()   // taskKey -> private temp dir
 
+  /** The task's private temp directory: deterministic per task (a restart finds its process records), owner-only, never a link. */
   function privateTemp(key) {
     let dir = tempDirs.get(key)
-    if (!dir) { dir = fs.mkdtempSync(path.join(tempBase, 'nova-task-')); fs.chmodSync(dir, 0o700); dir = real(dir); tempDirs.set(key, dir) }
+    if (dir) return dir
+    fs.mkdirSync(tempBase, { recursive: true, mode: 0o700 }); checkOwned(tempBase)
+    dir = path.join(tempBase, 'task-' + crypto.createHash('sha256').update(String(key)).digest('hex').slice(0, 24))
+    try { fs.mkdirSync(dir, { mode: 0o700 }) } catch (error) { if (!error || error.code !== 'EEXIST') throw error }
+    checkOwned(dir); fs.mkdirSync(path.join(dir, 'pids'), { recursive: true, mode: 0o700 })
+    dir = real(dir); tempDirs.set(key, dir)
     return dir
+  }
+  function checkOwned(dir) {
+    const st = fs.lstatSync(dir)
+    if (!st.isDirectory() || st.isSymbolicLink() || (typeof process.getuid === 'function' && st.uid !== process.getuid())) throw Object.assign(new Error('nova shell: ' + dir + ' is not an owner-only directory'), { code: 'SANDBOX_UNAVAILABLE' })
+    if ((st.mode & 0o077) !== 0) fs.chmodSync(dir, 0o700)
+  }
+
+  // ── process ownership ──
+  /** Live (non-zombie) members of each process group: one `ps` for all groups (a zombie has ended: it only awaits its parent's wait). */
+  function liveMembers(pgids) {
+    if (!pgids.length) return new Map()
+    const r = childProcess.spawnSync('/bin/ps', ['-axo', 'pid=,pgid=,stat='], { encoding: 'utf8', env: { LANG: 'C', LC_ALL: 'C' } })
+    const want = new Set(pgids); const out = new Map(pgids.map((g) => [g, 0]))
+    for (const line of String(r.stdout || '').split('\n')) { const m = /^\s*(\d+)\s+(\d+)\s+(\S+)/.exec(line); if (m && want.has(Number(m[2])) && !m[3].startsWith('Z')) out.set(Number(m[2]), out.get(Number(m[2])) + 1) }
+    return out
+  }
+  const alive = (pgid) => liveMembers([pgid]).get(pgid) > 0
+  /** Is `pid` still the leader of its own group, started no later than its record? (otherwise the PID was reused: never signalled) */
+  function sameProcess(pid, recordedAt) {
+    // elapsed time, not a wall-clock start (no time zone or locale to get wrong): started = now - elapsed
+    const r = childProcess.spawnSync('/bin/ps', ['-o', 'pgid=', '-o', 'etime=', '-p', String(pid)], { encoding: 'utf8', env: { LANG: 'C', LC_ALL: 'C' } })
+    if (r.status !== 0 || !r.stdout.trim()) return false
+    const m = /^\s*(\d+)\s+(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(r.stdout.trim()); if (!m || Number(m[1]) !== pid) return false
+    const elapsed = Number(m[2] || 0) * 86400 + Number(m[3] || 0) * 3600 + Number(m[4]) * 60 + Number(m[5])
+    return Date.now() / 1000 - elapsed <= recordedAt + 2
+  }
+  function recordsOf(dir) {
+    let names = []; try { names = fs.readdirSync(path.join(dir, 'pids')) } catch { return [] }
+    return names.filter((n) => /^p\d+$/.test(n)).map((n) => { let text = ''; try { text = fs.readFileSync(path.join(dir, 'pids', n), 'utf8') } catch { /* gone */ } const m = /^(\d+) (\d+)/.exec(text); return m ? { file: path.join(dir, 'pids', n), pid: Number(m[1]), recordedAt: Number(m[2]) } : null }).filter(Boolean)
+  }
+  /** The task's live process groups (records of groups that ended, or whose PID was reused, are dropped). */
+  function processesOf(key) {
+    const out = []
+    for (const r of recordsOf(privateTemp(key))) { if (alive(r.pid) && sameProcess(r.pid, r.recordedAt)) out.push({ pid: r.pid, recordedAt: r.recordedAt }); else { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } } }
+    return out
+  }
+  // asynchronous waits: the host's own event loop must run to reap the children it spawned (a blocked loop leaves zombies behind)
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  async function waitGone(groups, ms) { const end = Date.now() + ms; for (;;) { const m = liveMembers(groups.map((r) => r.pid)); const left = groups.filter((r) => m.get(r.pid) > 0); if (!left.length || Date.now() >= end) return left; await pause(50) } }
+  /** Kill every process group of the task (TERM, then KILL) and CONFIRM the end: { confirmed, killed, survivors }. Never signals a reused PID. */
+  async function killGroups(dir, graceMs = 1500) {
+    const members = liveMembers(recordsOf(dir).map((r) => r.pid))
+    const live = recordsOf(dir).filter((r) => members.get(r.pid) > 0 && sameProcess(r.pid, r.recordedAt))
+    for (const r of live) { try { process.kill(-r.pid, 'SIGTERM') } catch { /* already gone */ } }
+    let left = await waitGone(live, graceMs)
+    for (const r of left) { try { process.kill(-r.pid, 'SIGKILL') } catch { /* gone */ } }
+    left = await waitGone(left, 3000)
+    const ended = new Set(live.filter((r) => !left.includes(r)).map((r) => r.file))
+    for (const r of recordsOf(dir)) if (ended.has(r.file) || !(liveMembers([r.pid]).get(r.pid) > 0)) { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } }
+    return { confirmed: left.length === 0, killed: live.length, survivors: left.map((r) => r.pid) }
+  }
+  const killTask = (key, graceMs) => killGroups(privateTemp(key), graceMs)
+  /** At host start, before any session is bound: end every process group a previous host of THIS installation left behind. */
+  async function sweep(graceMs) {
+    let dirs = []; try { dirs = fs.readdirSync(tempBase).filter((n) => /^task-[0-9a-f]{24}$/.test(n)).map((n) => path.join(tempBase, n)) } catch { return { confirmed: true, killed: 0, survivors: [] } }
+    const all = []; for (const d of dirs) all.push(await killGroups(d, graceMs))
+    return { confirmed: all.every((x) => x.confirmed), killed: all.reduce((n, x) => n + x.killed, 0), survivors: all.flatMap((x) => x.survivors) }
   }
 
   function profile({ workspaceRoot, tempDir, mode }) {
@@ -96,8 +174,12 @@ function createNovaShell(options = {}) {
       '(deny file-read-data ' + DENY_READ_TREES.map((t) => '(subpath ' + sb(t) + ')').join(' ') + ')',
       '(allow file-read-data (subpath ' + sb(w) + ') (subpath ' + sb(tempDir) + ')' + readRoots.map((r) => ' (subpath ' + sb(r) + ')').join('') + ')',
       '(deny file-write*)',
-      '(allow file-write* (literal "/dev/null") (literal "/dev/dtracehelper") (literal "/dev/tty")' + (mode === 'read-only' ? '' : ' (subpath ' + sb(w) + ') (subpath ' + sb(tempDir) + ')') + ')',
-      '(deny network*)']
+      // the process record (pids/) is writable in every mode, so even a read-only command can be found and ended
+      '(allow file-write* (literal "/dev/null") (literal "/dev/dtracehelper") (literal "/dev/tty") (subpath ' + sb(path.join(tempDir, 'pids')) + ')' + (mode === 'read-only' ? '' : ' (subpath ' + sb(w) + ') (subpath ' + sb(tempDir) + ')') + ')',
+      '(deny network*)',
+      // NX-08: a command cannot leave its task's process group or session (setsid(2), daemon(3), setpgid(2)); DSH detaches the job BEFORE the
+      // profile applies. Residual gap (measured, stated): posix_spawn with POSIX_SPAWN_SETSID / SETPGROUP is not a syscall Seatbelt filters.
+      '(deny syscall-unix (syscall-number SYS_setsid SYS_setpgid))']
     // protected roots are denied again AFTER the allows: last match wins, so nothing above can re-open them
     if (protectedRoots.length) rules.push('(deny file-read-data file-write* ' + protectedRoots.map((p) => '(subpath ' + sb(p) + ')').join(' ') + ')')
     return rules.join('\n')
@@ -111,7 +193,7 @@ function createNovaShell(options = {}) {
     const cacheEnv = caches.filter((c) => c.kind !== 'npm').map((c) => CACHE_ENV[c.kind] + '=' + c.dir)
     // an explicitly configured read-only npm cache replaces the private one (npm reads it offline)
     const env = offlineEnv(tempDir).map((e) => (e.startsWith('npm_config_cache=') && caches.some((c) => c.kind === 'npm') ? 'npm_config_cache=' + caches.find((c) => c.kind === 'npm').dir : e))
-    return ['/usr/bin/env', '-i', 'PATH=' + toolPath, 'HOME=' + tempDir, 'TMPDIR=' + tempDir, 'LANG=C.UTF-8', 'NOVA_SANDBOX=1', ...env, ...cacheEnv, SANDBOX_EXEC, '-p', profile({ workspaceRoot, tempDir, mode: mode || 'workspace-write' }), '--', ...argv]
+    return ['/usr/bin/env', '-i', 'PATH=' + toolPath, 'HOME=' + tempDir, 'TMPDIR=' + tempDir, 'LANG=C.UTF-8', 'NOVA_SANDBOX=1', 'NOVA_PIDDIR=' + path.join(tempDir, 'pids'), ...env, ...cacheEnv, SANDBOX_EXEC, '-p', profile({ workspaceRoot, tempDir, mode: mode || 'workspace-write' }), '--', '/bin/sh', '-c', PID_WRAPPER, 'nova-command', ...argv]
   }
 
   /**
@@ -133,9 +215,10 @@ function createNovaShell(options = {}) {
     return () => { if (sandbox.confine === wrapped) sandbox.confine = original }
   }
 
-  function cleanup() { for (const dir of tempDirs.values()) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* best effort */ } } tempDirs.clear() }
+  /** Remove the task temp directories, only after their processes are confirmed ended (a directory with a live process is kept). */
+  async function cleanup() { for (const [key, dir] of [...tempDirs]) { if ((await killGroups(dir)).confirmed) { try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* best effort */ } tempDirs.delete(key) } } }
 
-  return Object.freeze({ available: () => problems.length === 0, problems: () => [...problems], toolchains: () => ({ discovered: [...discovered], roots: [...explicitRoots], caches: caches.map((c) => ({ ...c })) }), profile, confineArgv, install, privateTemp, cleanup })
+  return Object.freeze({ available: () => problems.length === 0, problems: () => [...problems], toolchains: () => ({ discovered: [...discovered], roots: [...explicitRoots], caches: caches.map((c) => ({ ...c })) }), processesOf, killTask, sweep, profile, confineArgv, install, privateTemp, cleanup })
 }
 
 module.exports = { createNovaShell, DENY_READ_TREES, DISCOVERABLE, offlineEnv }

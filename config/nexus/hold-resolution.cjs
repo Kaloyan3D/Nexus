@@ -123,7 +123,7 @@ async function stopSession(ctx, sessionId) {
   let end
   try { end = await ports.awaitTurnEnd(sessionId, { timeoutMs: ctx.stopTimeoutMs || 8000 }) } catch { end = { reason: 'unknown' } }
   const confirmed = Boolean(end) && ['end', 'error', 'aborted'].includes(end.reason)
-  if (confirmed && ctx.simple) { try { ctx.simple.turnEnded(sessionId) } catch { /* settled by the resolution */ } ctx.simple.unbindSession(sessionId) }
+  if (confirmed && ctx.simple) { try { await ctx.simple.turnEnded(sessionId) } catch { /* settled by the resolution */ } ctx.simple.unbindSession(sessionId) }
   return { confirmed, reason: end && end.reason }
 }
 

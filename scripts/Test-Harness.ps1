@@ -160,6 +160,7 @@ $suites = @(
     [ordered]@{ name='NexusNovaWorkspaceSnapshot'; script='tests/NexusNovaWorkspaceSnapshot.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaToolchain'; script='tests/NexusNovaToolchain.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaStreamTimeout'; script='tests/NexusNovaStreamTimeout.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaJobs'; script='tests/NexusNovaJobs.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaWorkUnits'; script='tests/NexusNovaWorkUnits.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusSentryDesktopConnector'; script='tests/NexusSentryDesktopConnector.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusNovaSentry'; script='tests/NexusNovaSentry.Tests.cjs'; executable=$layout.Node; kind='node' },

@@ -90,8 +90,17 @@ function realpathLoose(p) {
 const inside = (child, parent) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep)
 
 /** null when the call is allowed, else a stable refusal reason. Pure over (binding, tool, args). */
-function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = false) {
+// NX-08: DSH's own job tools, scoped by DSH to the calling agent's jobs; available only with the confined shell and jobs enabled
+const JOB_TOOLS = new Set(['job_list', 'job_output', 'job_kill'])
+function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = false, jobsEnabled = false) {
   const isShell = String(name) === 'bash'
+  if (JOB_TOOLS.has(String(name))) {
+    if (!(shellEnabled && jobsEnabled)) return 'tool-not-available-in-nova-simple:' + String(name)
+    let a = args; if (typeof a === 'string') { try { a = JSON.parse(a) } catch { return 'tool-arguments-unreadable' } }
+    if (a !== undefined && a !== null && (typeof a !== 'object' || Array.isArray(a))) return 'tool-arguments-unreadable'
+    if (a && PATH_KEYS.some((k) => a[k] !== undefined)) return 'tool-path-argument-invalid:job'
+    return null
+  }
   // recall reads only the calling session's own log, through Continuum; it exists only for bindings made with it
   if (String(name) === 'recall' && binding && binding.recall === true) return null
   if (!FILE_TOOLS.has(String(name)) && !(isShell && shellEnabled)) return 'tool-not-available-in-nova-simple:' + String(name)
@@ -110,7 +119,7 @@ function toolVerdict(binding, name, args, protectedRoots = [], shellEnabled = fa
   if (isShell) {
     // The OS confinement (nova-shell) is the boundary; these checks only refuse the calls that would route AROUND it.
     if (parsed.sandbox_permissions !== undefined || parsed.justification !== undefined) return 'shell-escalation-denied'
-    if (parsed.run_in_background === true) return 'shell-background-denied'
+    if (parsed.run_in_background === true && !jobsEnabled) return 'shell-background-denied'
     if (parsed.timeoutMs !== undefined && !(Number.isFinite(parsed.timeoutMs) && parsed.timeoutMs > 0 && parsed.timeoutMs <= 600000)) return 'shell-timeout-out-of-range'
     if (typeof parsed.command !== 'string' || parsed.command === '') return 'shell-command-invalid'
   }
@@ -159,6 +168,10 @@ function createNovaSimple(options) {
   const currentIsolatedRoots = () => isolatedRootsConfigured.map(resolveRoot)
   let attachedCount = 0
   const shell = options.shell || null
+  // NX-08: background jobs (DSH's job controller) only with the OS-confined shell; bounded by the task's live process groups
+  const jobs = options.jobs && options.jobs.enabled === true && shell ? { maxProcesses: Number.isSafeInteger(options.jobs.maxProcesses) && options.jobs.maxProcesses > 0 && options.jobs.maxProcesses <= 16 ? options.jobs.maxProcesses : 4 } : null
+  const taskKeys = new Map()   // sessionId -> the shell's task key (kept after unbinding, for the confirmation of the end)
+  const keyOfBinding = (b) => (b ? b.tempKey || b.taskId : null)
   const continuum = options.continuum || null
   const shellOps = new Map()    // `${sessionId}:${callId}` -> { opId, taskId, attemptId, sessionId }
   const bindings = new Map()    // sessionId -> binding
@@ -217,7 +230,7 @@ function createNovaSimple(options) {
     const binding = Object.freeze({ sessionId: input.sessionId, taskId: input.taskId, attemptId: attempt.attemptId, workspaceId: view.workspace.id, workspaceRoot: root, principalId: view.principalId, agentId: input.agentId, budgetId: budget.budgetId, provider: route.provider, model: route.model, reasoningEffort: route.reasoningEffort || null, maxOutputTokens: route.maxOutputTokens || null, isolated, tempKey: isolated ? input.sessionId : input.taskId, recall: Boolean(continuum) })
     // Nexus Continuum (only when the installation enables it) serves exactly the sessions bound here, each in its own workspace
     if (continuum) continuum.bind({ sessionId: binding.sessionId, taskId: binding.taskId, attemptId: binding.attemptId, agentId: binding.agentId, workspaceRoot: root })
-    bindings.set(input.sessionId, binding)
+    bindings.set(input.sessionId, binding); taskKeys.set(input.sessionId, keyOfBinding(binding)); endings.delete(input.sessionId)
     if (!byTask.has(input.taskId)) byTask.set(input.taskId, new Set())
     byTask.get(input.taskId).add(input.sessionId)
     return binding
@@ -410,8 +423,25 @@ function createNovaSimple(options) {
     return 'stop'
   }
 
-  /** Anything still open when the turn ends had no recorded response: uncertain, charged, held. */
+  /**
+   * NX-08: end every process group of the session's task key (its background jobs and their descendants) and CONFIRM it. Skipped while
+   * another bound session still uses the same key. Returns { confirmed, killed, survivors }.
+   */
+  async function endProcesses(sessionId) {
+    const key = taskKeys.get(sessionId); if (!shell || !key || typeof shell.killTask !== 'function') return { confirmed: true, killed: 0, survivors: [] }
+    if ([...bindings.values()].some((b) => b.sessionId !== sessionId && keyOfBinding(b) === key)) return { confirmed: true, killed: 0, survivors: [], shared: true }
+    const r = await shell.killTask(key)
+    metrics.processGroupsEnded = (metrics.processGroupsEnded || 0) + r.killed
+    if (!r.confirmed) { metrics.processGroupsUnconfirmed = (metrics.processGroupsUnconfirmed || 0) + r.survivors.length; log({ event: 'nova-processes-not-confirmed-ended', sessionId, survivors: r.survivors.length }) }
+    return r
+  }
+  /** Live process groups of the session's task key (0 when no shell): nothing is captured while it is above 0. */
+  const liveJobs = (sessionId) => { const key = taskKeys.get(sessionId); return shell && key && typeof shell.processesOf === 'function' ? shell.processesOf(key).length : 0 }
+  /** Anything still open when the turn ends had no recorded response: uncertain, charged, held. Then its processes are ended (awaitable). */
+  const endings = new Map()   // sessionId -> the in-flight (or finished) end of its processes, shared by every caller of this turn end
   function turnEnded(sessionId) {
+    if (!endings.has(sessionId)) endings.set(sessionId, endProcesses(sessionId))
+    const ending = endings.get(sessionId)
     metrics.turnEnds += 1
     const parts = ready()
     for (const [opKey, op] of [...shellOps.entries()]) {
@@ -422,6 +452,7 @@ function createNovaSimple(options) {
       if (!key.startsWith(sessionId + ':')) continue
       parts.admission.settleUncertain(INTERNAL, entry.permit, 'turn-ended-without-response'); open.delete(key); metrics.uncertain += 1
     }
+    return ending
   }
 
   function assertTransportTarget(target, request) {
@@ -535,7 +566,11 @@ function createNovaSimple(options) {
       const binding = sessionId ? bindings.get(sessionId) : null
       if (!binding) return next()
       const args = exec.args !== undefined ? exec.args : exec.arguments
-      let reason = toolVerdict(binding, exec.name, args, protectedRoots, shellReady())
+      let reason = toolVerdict(binding, exec.name, args, protectedRoots, shellReady(), Boolean(jobs))
+      if (reason === null && jobs && exec.name === 'bash') {
+        let a = args; if (typeof a === 'string') { try { a = JSON.parse(a) } catch { a = {} } }
+        if (a && a.run_in_background === true && shell.processesOf(keyOfBinding(binding)).length >= jobs.maxProcesses) reason = 'shell-background-limit:' + jobs.maxProcesses
+      }
       // Continuum's edit guard applies only to calls Nova's own gate already allows
       if (reason === null && continuum) reason = continuum.editVerdict(exec.agent.session, exec.name, args)
       if (reason === null && exec.name === 'bash') {
@@ -572,7 +607,7 @@ function createNovaSimple(options) {
     return () => { for (const d of disposers) { try { d() } catch { /* already disposed */ } } attachedCount = Math.max(0, attachedCount - 1) }
   }
 
-  return Object.freeze({ id: STRATEGY_ID, bindSession, unbindSession, isBound, bindingOf, targetOf, defaultRoute: () => options.route || null, liveSessions: (taskId) => [...(byTask.get(taskId) || [])].map((id) => bindings.get(id)).filter(Boolean), admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
+  return Object.freeze({ id: STRATEGY_ID, liveJobs, jobsEnabled: () => Boolean(jobs), bindSession, unbindSession, isBound, bindingOf, targetOf, defaultRoute: () => options.route || null, liveSessions: (taskId) => [...(byTask.get(taskId) || [])].map((id) => bindings.get(id)).filter(Boolean), admitRequest, settleMessage, requestFailed, turnEnded, attach, toolBoundaryActive: () => attachedCount > 0, isolationAvailable: () => isolatedRootsConfigured.length > 0, shellAvailable: () => Boolean(shell && shell.available()), openRequests: () => open.size, metrics: () => ({ ...metrics }) })
 }
 
 module.exports = { createNovaSimple, classifyTurnEnd, toolVerdict, NovaSimpleError, STRATEGY_ID, DEFINITE_FAILURES, NOVA_WORKER_PRESET, TARGET_EVENT, sessionRoute }

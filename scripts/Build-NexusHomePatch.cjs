@@ -40,6 +40,7 @@ const path = require('node:path')
 const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
 const { readNovaSettings, readCompactionAlignment } = require('../config/nexus/continuum-settings.cjs')
+const { readNovaJobs } = require('../config/nexus/nova-jobs-settings.cjs')
 
 const NOVA_OMITTED_ROWS = Object.freeze(['tool-jobs', 'tool-schedule', 'tool-skill', 'tool-goal', 'tool-ask-user', 'tool-web', 'present', 'tool-plugin-manager', 'tool-plugin-market'])
 // Without the tool-jobs row no job controller serves a worker, so DSH's bash tool must say so: foreground only, and a timeout kills the
@@ -199,6 +200,11 @@ function addGroupRow(lines, presetId, after, id, url) {
  * The Nova worker preset as this installation's settings want it: DSH compaction keys for benchmarking, and, only when Nexus Continuum is
  * enabled, its recall tool and its pruner guard. With neither setting the preset is exactly the committed one.
  */
+/** NX-08: with `nova-jobs.enabled`, the Nova worker keeps DSH's job tools and its bash tool may start background jobs (Nova's gate bounds them). */
+function withJobs(plane, jobs) {
+  if (!jobs || !jobs.enabled) return plane
+  return { ...plane, omit: (plane.omit || []).filter((row) => row !== 'tool-jobs'), rowConfig: { ...plane.rowConfig, 'tool-bash': { ...(plane.rowConfig || {})['tool-bash'], enableRunInBackground: true } } }
+}
 function novaPlane(plane, nova, alignment = null) {
   const compaction = nova.compaction ? { ...plane.rowConfig, 'compaction-basic': { ...plane.rowConfig['compaction-basic'], ...Object.fromEntries(Object.entries(nova.compaction).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v])) } } : plane.rowConfig
   const base = !nova.continuum ? { ...plane, rowConfig: compaction }
@@ -286,7 +292,7 @@ function build(installRoot, options = {}) {
   rows.push(`    - id: ${HOST_CONTROLLER_ROW.id}`, `      name: ${quote(pathToFileURL(path.join(closureRoot, HOST_CONTROLLER_ROW.closure, HOST_CONTROLLER_ROW.entry)).href)}`)
   const nova = readNovaSettings(settings)
   for (const presetId of Object.keys(PLANES)) {
-    const plane = presetId === 'aih-nova-worker' ? novaPlane(PLANES[presetId], nova, readCompactionAlignment(settings)) : PLANES[presetId]
+    const plane = presetId === 'aih-nova-worker' ? withJobs(novaPlane(PLANES[presetId], nova, readCompactionAlignment(settings)), readNovaJobs(settings)) : PLANES[presetId]
     rows.push(presetRow(presetId, plane, items, readMetadata(path.join(configDir, PLANES[presetId].metadata)), path.join(root, 'data', '.agent-presets'), configDir))
   }
   rows.push(END)
