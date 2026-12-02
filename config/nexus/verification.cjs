@@ -22,7 +22,7 @@
  * CONFINEMENT (D7). A check runs code the WORKER wrote (tests, scripts, builds), so it runs inside the same OS confinement as the worker, or not
  * at all: the materialized candidate lives in the check's own private temp directory (outside the Controller's data root, which the profile
  * denies), the command and every descendant run under the sandbox profile (no network, no user data, no Nexus data or credentials, no
- * privileged IPC or Sentry broker socket, no leaving the process group), the process count is bounded while it runs, and its result is
+ * privileged IPC or other local service socket, no leaving the process group), the process count is bounded while it runs, and its result is
  * accepted only after every process of the check is CONFIRMED ended. No sandbox => the check is `unavailable` (never run unconfined).
  *
  * AN EXIT CODE IS NOT PROOF. A command passes only if it exits as expected AND

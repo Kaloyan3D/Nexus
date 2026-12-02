@@ -61,6 +61,7 @@ const own = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/host-ow
 const ipcModule = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/ipc.cjs'))})
 const { createControllerCore } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/controller.cjs'))})
 const { createResponsesTransport } = require(${JSON.stringify(path.join(sourceRoot, 'tests/lib/ResponsesTransport.cjs'))})
+const { createNovaShell } = require(${JSON.stringify(path.join(sourceRoot, 'config/nexus/nova-shell.cjs'))})
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n')
 ;(async () => {
   const started = process.hrtime.bigint()
@@ -71,7 +72,7 @@ const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n')
   const executor = async ({ workspaceRoot, prompt }) => { fs.writeFileSync(path.join(workspaceRoot, 'add.js'), /DEFECT/.test(prompt) ? 'exports.add = (a, b) => a - b\\n' : 'exports.add = (a, b) => a + b\\n'); return { summary: 'wrote add.js' } }
   const core = createControllerCore({
     installRoot: ${JSON.stringify(sourceRoot)}, dataRoot: cfg.dataRoot, enforceOwnership: true, managedIntake: false, workspaceAuthorizer: async () => true,
-    nova: { enabled: true, models: cfg.models, agents: { engineer: { provider: 'p', model: 'eng' }, reviewer: { provider: 'p', model: 'rev' } }, transport, executor, executorKind: 'synthetic-test', checks: cfg.checks, faultPoint: (name) => { if (cfg.killAt === name) { emit({ event: 'killing', at: name }); kill() } } },
+    nova: { enabled: true, models: cfg.models, agents: { engineer: { provider: 'p', model: 'eng' }, reviewer: { provider: 'p', model: 'rev' } }, transport, executor, executorKind: 'synthetic-test', checks: cfg.checks, checkSandbox: createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [cfg.dataRoot] }), faultPoint: (name) => { if (cfg.killAt === name) { emit({ event: 'killing', at: name }); kill() } } },
   })
   core.setOwnership(lock)
   emit({ event: 'ownership', state: lock.state, generation: lock.generation || null })
