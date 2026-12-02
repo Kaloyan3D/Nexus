@@ -149,6 +149,14 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   if (c.conversation) push('=== APPLICABLE CONVERSATION CONTEXT ===\n' + String(c.conversation))
   if (Array.isArray(c.checks) && c.checks.length) push('=== VERIFICATION EVIDENCE (deterministic checks the Controller ran on this exact candidate) ===\n' + c.checks.map((k) => '- ' + k.checkId + ': ' + k.outcome + (k.exitCode !== undefined && k.exitCode !== null ? ' (exit ' + k.exitCode + ')' : '') + (k.reason ? ' — ' + k.reason : '')).join('\n'))
   if (c.plan) push(PlanAssessment.renderSpec(c.plan))
+  // NX-05: ignored paths the attempt created, changed or removed (outside the candidate): paths and classifications only, never content.
+  // A credential-like or possibly-source ignored change never gets here: it refuses the capture.
+  const ign = snapshot && snapshot.meta && snapshot.meta.provenance && snapshot.meta.provenance.ignored
+  if (ign && Array.isArray(ign.changes) && ign.changes.length) {
+    const clean = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, '?').slice(0, 200)
+    const shown = ign.changes.slice(0, 50).map((x) => '- ' + clean(x.change) + ' ' + clean(x.category) + (Number.isSafeInteger(x.size) ? ' ' + x.size + ' bytes' : '') + ': ' + clean(x.path))
+    push('=== IGNORED PATHS THIS ATTEMPT CREATED OR CHANGED (git ignores them, so they are NOT part of the candidate you review; listed so you can judge whether the change depends on them) ===\n' + shown.join('\n') + (ign.changeCount > shown.length ? '\n(' + (ign.changeCount - shown.length) + ' more not listed)' : ''))
+  }
   const cand = entriesOf(snapshot); const base = c.baseline ? entriesOf(c.baseline) : null
   const live = (m, p) => m.has(p) && !m.get(p).deleted
   const changed = []

@@ -120,6 +120,21 @@ async function main() {
     await c.core.dispose()
     pass('a workspace with a file over the snapshot limit is refused before any worker runs, with SNAPSHOT_TOO_LARGE and the file named')
   }
+  // ── NX-05: the reviewer sees the ignored artifacts the attempt changed (paths and classes, bounded, never content) ──
+  {
+    const os = require('node:os'); const { buildReviewInput } = require('../config/nexus/review.cjs')
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nx05r-')); const root = path.join(tmp, 'r'); fs.mkdirSync(root); const g = (...a) => childProcess.execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' })
+    fs.writeFileSync(path.join(root, '.gitignore'), 'dist/\n'); fs.writeFileSync(path.join(root, 'a.js'), 'exports.a = 1\n'); g('init', '-q'); g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'b')
+    const store = path.join(tmp, 'store'); const b = S.captureSnapshot({ root, storeDir: store })
+    fs.writeFileSync(path.join(root, 'a.js'), 'exports.a = 2\n'); fs.mkdirSync(path.join(root, 'dist')); fs.writeFileSync(path.join(root, 'dist', 'bundle\u0007.js'), 'SECRET_BUNDLE_CONTENT\n')
+    const c = S.captureSnapshot({ root, storeDir: store, baseline: { digest: b.snapshotDigest, ignoredIndexDigest: b.ignoredIndexDigest, storeDir: store } })
+    const input = buildReviewInput(S.openSnapshot(store, c.snapshotDigest), { nonce: 'n1' }, 200000, { request: 'Change a to 2.', baseline: S.openSnapshot(store, b.snapshotDigest) }).text
+    assert.match(input, /=== IGNORED PATHS THIS ATTEMPT CREATED OR CHANGED/); assert.match(input, /- created artifact \d+ bytes: dist\/bundle\?\.js/, 'path sanitized (control character replaced)')
+    assert.doesNotMatch(input, /SECRET_BUNDLE_CONTENT/, 'never the content of an ignored file')
+    const plain = buildReviewInput(S.openSnapshot(store, b.snapshotDigest), { nonce: 'n2' }, 200000, { request: 'x' }).text; assert.doesNotMatch(plain, /IGNORED PATHS/, 'no section when nothing ignored changed')
+    fs.rmSync(tmp, { recursive: true, force: true })
+    pass('NX-05: the reviewer is shown the ignored artifacts the attempt created or changed (change, class, size, sanitized path; bounded), never their content; no section when there are none')
+  }
   // ── D7/NX-14: the Controller's git calls execute nothing the worker configured (.git/config is writable from the worker's shell) ──
   {
     const os = require('node:os'); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nx-git-'))
