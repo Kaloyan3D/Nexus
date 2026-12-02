@@ -70,6 +70,8 @@ function boot(label, extra = {}) {
   if (!extra.empty) writeFiles(env.workspace)
   return up(env, extra)
 }
+const { createNovaShell } = require('../config/nexus/nova-shell.cjs')
+const checkSandbox = (env) => createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [env.dataRoot] })
 function up(env, extra = {}) {
   const fence = extra.fence || makeFence()
   const clock = { t: 5000000 }
@@ -78,7 +80,7 @@ function up(env, extra = {}) {
   const models = createModelPolicy({ catalog: MODELS })
   const admission = createAdmission({ store, fence, models, policy: { roles: ROLES }, now: () => clock.t })
   const snapshotsDir = path.join(store.root, 'snapshots')
-  const verifier = createVerifier({ store, fence, snapshotsDir, catalog: extra.catalog || CATALOG, scratchRoot: path.join(env.base, 'scratch'), faultPoint: extra.verifierFault })
+  const verifier = createVerifier({ store, fence, snapshotsDir, catalog: extra.catalog || CATALOG, scratchRoot: path.join(env.base, 'scratch'), faultPoint: extra.verifierFault, sandbox: extra.sandbox !== undefined ? extra.sandbox : extra.sandboxFor ? extra.sandboxFor(env) : checkSandbox(env) })
   fs.mkdirSync(path.join(env.base, 'scratch'), { recursive: true })
   return { ...env, fence, clock, store, models, admission, verifier, snapshotsDir }
 }
@@ -424,17 +426,18 @@ async function main() {
     const other = env.verifier.plan(P, { ...req, idempotencyKey: 'other' })
     assert.equal(other.ok, false); assert.match(other.message, /active verification plan/)
     // concurrent runs of the same check: exactly one executes
-    const marker = path.join(env.base, 'executions.txt')
-    const counting = boot('dup2', { catalog: { unit: { kind: 'test', version: '1', argv: [NODE, '-e', `require('fs').appendFileSync(${JSON.stringify(marker)}, 'x'); console.log('TESTS DONE: 1 passed')`], expect: { completionMarker: '^TESTS DONE: \\d+ passed$' } } } })
+    // (a confined check can write nothing outside its own disposable workspace, so the executions are counted at the sandbox's launch)
+    let launches = 0; const countingSandbox = (e) => { const real = checkSandbox(e); return { ...real, confineArgv: (...a) => { launches += 1; return real.confineArgv(...a) } } }
+    const counting = boot('dup2', { sandboxFor: countingSandbox, catalog: { unit: { kind: 'test', version: '1', argv: [NODE, '-e', `console.log('TESTS DONE: 1 passed')`], expect: { completionMarker: '^TESTS DONE: \\d+ passed$' } } } })
     const t2 = task(counting)
     counting.verifier.captureCandidate(P, { taskId: t2.taskId, attemptId: t2.attemptId, git: false })
     const p2 = counting.verifier.plan(P, { taskId: t2.taskId, attemptId: t2.attemptId, implementerAgentId: 'x', idempotencyKey: 'c', checks: [{ checkId: 'unit', required: true }] })
     const runs = await Promise.all([1, 2, 3, 4].map(() => counting.verifier.runCheck(P, { taskId: t2.taskId, planId: p2.planId, checkId: 'unit' })))
     assert.equal(runs.filter((r) => r.ok).length, 1); assert.equal(runs.filter((r) => r.code === 'check-already-started').length, 3)
-    assert.equal(fs.readFileSync(marker, 'utf8'), 'x', 'the command executed exactly once')
+    assert.equal(launches, 1, 'the command executed exactly once')
     assert.equal(counting.verifier.runCheck instanceof Function, true)
     const again = await counting.verifier.runCheck(P, { taskId: t2.taskId, planId: p2.planId, checkId: 'unit' })
-    assert.equal(again.code, 'check-already-started'); assert.equal(fs.readFileSync(marker, 'utf8'), 'x')
+    assert.equal(again.code, 'check-already-started'); assert.equal(launches, 1)
     await counting.verifier.runCheck(P, { taskId: t2.taskId, planId: p2.planId, checkId: 'candidate-integrity' })
     const fins = await Promise.all([1, 2, 3].map(() => Promise.resolve().then(() => counting.verifier.finalize(P, { taskId: t2.taskId, planId: p2.planId }))))
     assert.equal(new Set(fins.map((f) => f.outcome)).size, 1); assert.equal(view(counting, t2.taskId).verifications[0].verdict.outcome, 'passed')
@@ -510,7 +513,7 @@ async function main() {
       const env = boot('capcrash')
       const t = task(env)
       let armed = true
-      const dying = createVerifier({ store: env.store, fence: env.fence, snapshotsDir: env.snapshotsDir, catalog: CATALOG, faultPoint: (name) => { if (armed && name === 'snapshot:' + point) throw new SimulatedCrash(name) } })
+      const dying = createVerifier({ store: env.store, fence: env.fence, snapshotsDir: env.snapshotsDir, catalog: CATALOG, sandbox: checkSandbox(env), faultPoint: (name) => { if (armed && name === 'snapshot:' + point) throw new SimulatedCrash(name) } })
       assert.throws(() => dying.captureCandidate(P, { taskId: t.taskId, attemptId: t.attemptId, git: false }), (e) => e instanceof SimulatedCrash)
       assert.equal(view(env, t.taskId).attempts[0].candidate, null, point + ': no candidate registered from a partial capture')
       assert.deepEqual(fs.readdirSync(env.snapshotsDir).filter((n) => !n.startsWith('.tmp-')), [], 'nothing was published')
@@ -523,7 +526,7 @@ async function main() {
     // crash after the snapshot is published but before the candidate is registered: the retry reuses it
     const env = boot('capcrash2'); const t = task(env)
     let armed = true
-    const dying = createVerifier({ store: env.store, fence: env.fence, snapshotsDir: env.snapshotsDir, catalog: CATALOG, faultPoint: (name) => { if (armed && name === 'after-capture') throw new SimulatedCrash(name) } })
+    const dying = createVerifier({ store: env.store, fence: env.fence, snapshotsDir: env.snapshotsDir, catalog: CATALOG, sandbox: checkSandbox(env), faultPoint: (name) => { if (armed && name === 'after-capture') throw new SimulatedCrash(name) } })
     assert.throws(() => dying.captureCandidate(P, { taskId: t.taskId, attemptId: t.attemptId, git: false }), (e) => e instanceof SimulatedCrash)
     armed = false
     assert.equal(view(env, t.taskId).attempts[0].candidate, null)
@@ -780,7 +783,7 @@ async function main() {
   }
   {
     const loaded = Object.keys(require.cache).filter((f) => f.includes(path.join('config', 'nexus')) || f.includes(path.join('config', 'registry'))).map((f) => path.basename(f)).sort()
-    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'completion-policy.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'nova-plan-assessment.cjs', 'review.cjs', 'snapshot.cjs', 'task-store.cjs', 'verification.cjs'], 'N03 loads only N01/N02/N03 modules')
+    assert.deepEqual(loaded, ['admission.cjs', 'budget.cjs', 'completion-policy.cjs', 'contracts.cjs', 'evidence.cjs', 'model-call-adapter.cjs', 'model-eligibility.cjs', 'nova-plan-assessment.cjs', 'nova-shell.cjs', 'review.cjs', 'snapshot.cjs', 'task-store.cjs', 'verification.cjs'], 'N03 loads only N01/N02/N03 modules')
     for (const f of ['snapshot', 'verification', 'review', 'nova-plan-assessment']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', f + '.cjs'), 'utf8'), /require\('\.\/(nova-feature-plan|nova-work-classification|nova-lifecycle|controller|task-api|legacy-cli|intake-store|managed-tasks|binding-store)|Verify-Project|TaskController|registry\//, f)
     const controllerSource = fs.readFileSync(path.join(__dirname, '..', 'config', 'nexus', 'controller.cjs'), 'utf8')
     for (const name of ['snapshot', 'verification', 'review', 'admission', 'task-store']) assert.equal(controllerSource.includes("'./" + name + ".cjs'"), false, 'the Controller does not load ' + name)

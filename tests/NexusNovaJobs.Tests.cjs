@@ -88,6 +88,7 @@ async function main() {
   }
   const mk = () => createNovaShell({ readRoots: [nodeRoot], protectedRoots: [dataRoot], tempBase: scratch })
   const shell = mk()
+  assert.deepEqual(createNovaShell({ readRoots: [nodeRoot], protectedRoots: [dataRoot], tempBase: scratch, sandboxProbe: null }).problems().filter((p) => /membership-probe/.test(p)).length, 1, 'without the kernel membership probe the shell is unavailable (fail closed)')
   if (!shell.available()) { console.log('SKIPPED: the sandbox is unavailable here (' + shell.problems().join(', ') + '); real-process groups not run'); console.log('NexusNovaJobs: 0 assertion groups passed, all SKIPPED.'); return }
   // ── 1. a background server with descendants: recorded, listed, ended and confirmed ──
   {
@@ -167,11 +168,12 @@ async function main() {
       assert.ok(await until(() => fs.existsSync(path.join(ws, 'child.pid')) && fs.existsSync(path.join(ws, 'spawned.pid')), 8000), fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : 'no output')
       const text = fs.readFileSync(out, 'utf8'); assert.match(text, /setsid DENIED 1/); assert.match(text, /setpgid DENIED 1/)
       const child = Number(fs.readFileSync(path.join(ws, 'child.pid'), 'utf8')); const spawned = Number(fs.readFileSync(path.join(ws, 'spawned.pid'), 'utf8'))
-      assert.equal((await shell.killTask('task-esc')).confirmed, true)
+      assert.ok(shell.processesOf('task-esc').some((p) => p.pid === spawned && p.escaped), 'the escapee is listed as the task\'s process (escaped)')
+      const ended = await shell.killTask('task-esc'); assert.equal(ended.confirmed, true); assert.ok(ended.escaped >= 1, 'the escapee was found outside the recorded groups')
       assert.ok(await until(() => !alive(child)), 'a forked child that tried to leave its group was denied and ended with the task')
-      const survived = alive(spawned); console.log('MEASURED GAP: a posix_spawn(SETSID) child ' + (survived ? 'SURVIVED' : 'did not survive') + ' the task kill')
-      if (survived) process.kill(spawned, 'SIGKILL')
-      pass('6. leaving the group: setsid(2) and setpgid(2) are denied inside the sandbox, so such a child ends with its task; residual gap measured: a posix_spawn(SETSID) child ' + (survived ? 'survives' : 'did not survive') + ' (stated in the shell module)')
+      assert.ok(await until(() => !alive(spawned)), 'a posix_spawn(SETSID) child left its session but not its sandbox profile: found by the kernel and ended')
+      assert.deepEqual(shell.processesOf('task-esc'), [], 'nothing of the task is left')
+      pass('6. leaving the group: setsid(2)/setpgid(2) are denied; a posix_spawn(SETSID) child (new session, not a syscall Seatbelt filters) is found by its sandbox profile (sandbox_check) and ended with its task')
     }
   }
   console.log('NexusNovaJobs: ' + passed + ' assertion groups passed.')

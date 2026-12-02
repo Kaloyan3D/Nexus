@@ -97,6 +97,9 @@ function dirs(base, name) {
 }
 
 /** Create a Controller core under `dataRoot` as a trusted host would: enforced ownership + Nova enabled. */
+const { createNovaShell } = require('../../config/nexus/nova-shell.cjs')
+/** The sandbox N03 checks run in for a test host: the real confined shell over this host's data root (unavailable off macOS: checks refuse). */
+function defaultCheckSandbox(d) { return createNovaShell({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [d.dataRoot] }) }
 function bootCore(d, state, options = {}) {
   const core = controllerModule.createControllerCore({
     installRoot: sourceRoot,
@@ -112,6 +115,8 @@ function bootCore(d, state, options = {}) {
       executor: options.executor || makeExecutor(state),
       executorKind: 'synthetic-test',
       checks: { unit: UNIT_CHECK },
+      // D7: checks run confined (the real macOS Seatbelt shell); a test may pass its own sandbox, or `null` to prove refusal
+      checkSandbox: options.checkSandbox !== undefined ? options.checkSandbox : defaultCheckSandbox(d),
       faultPoint: options.faultPoint,
       verifierFaultPoint: options.verifierFaultPoint,
       ...(options.novaExtra || {}),

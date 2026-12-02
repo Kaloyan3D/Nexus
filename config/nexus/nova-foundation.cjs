@@ -162,7 +162,7 @@ function createNovaFoundation(options) {
       const admission = admissionModule.createAdmission({ store, fence, models, policy: { roles: { engineer: { operations: ['model-call'], tools: [] }, reviewer: { operations: ['model-call'], tools: [] }, orchestrator: { operations: ['model-call'], tools: [] }, classifier: { operations: ['model-call'], tools: [] } } } })
       const snapshotsDir = path.join(store.root, 'snapshots')
       const scratchRoot = path.join(store.root, 'scratch'); fs.mkdirSync(scratchRoot, { recursive: true, mode: 0o700 })
-      const verifier = verificationModule.createVerifier({ store, fence, snapshotsDir, catalog: config.checks || {}, scratchRoot, faultPoint: config.verifierFaultPoint })
+      const verifier = verificationModule.createVerifier({ store, fence, snapshotsDir, catalog: config.checks || {}, scratchRoot, faultPoint: config.verifierFaultPoint, sandbox: config.checkSandbox || null })   // D7: no sandbox => checks unavailable
       const adapter = config.transport ? createModelCallAdapter({ admission, transport: config.transport }) : null
       const reviewer = config.transport ? reviewModule.createReviewer({ verifier, admission, store, snapshotsDir, transport: config.transport }) : null
       parts = { store, admission, verifier, reviewer, adapter, snapshotsDir, models, generation: fence.generation() }

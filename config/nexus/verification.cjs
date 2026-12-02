@@ -17,8 +17,13 @@
  * fixed argv, version, timeout, proof rules). A plan only names catalog ids; a
  * workspace file or an agent can never contribute a command. Deterministic
  * checks run in a fresh, hash-verified materialization of the captured
- * snapshot (see snapshot.cjs), never in the live workspace. They run with the
- * host's privileges: there is no new sandbox, and this is stated in the report.
+ * snapshot (see snapshot.cjs), never in the live workspace.
+ *
+ * CONFINEMENT (D7). A check runs code the WORKER wrote (tests, scripts, builds), so it runs inside the same OS confinement as the worker, or not
+ * at all: the materialized candidate lives in the check's own private temp directory (outside the Controller's data root, which the profile
+ * denies), the command and every descendant run under the sandbox profile (no network, no user data, no Nexus data or credentials, no
+ * privileged IPC or Sentry broker socket, no leaving the process group), the process count is bounded while it runs, and its result is
+ * accepted only after every process of the check is CONFIRMED ended. No sandbox => the check is `unavailable` (never run unconfined).
  *
  * AN EXIT CODE IS NOT PROOF. A command passes only if it exits as expected AND
  * its output proves the work happened: a completion marker seen exactly once,
@@ -46,6 +51,7 @@ const INTERNAL = { kind: 'internal' }
 const EXECUTOR_ID = 'nexus-controller/verify-runner@1'
 const INTEGRITY_CHECK = Object.freeze({ checkId: 'candidate-integrity', kind: 'evidence-validation', version: '1', required: true })
 const OUTPUT_CAP = 1024 * 1024
+const MAX_CHECK_PROCESSES = 128   // live processes of one check (all its groups); above it the check is ended and fails
 const TAIL = 1500
 const DEFAULT_EMPTY_TEST = [/no tests? (found|ran|were run|executed)/i, /\b0 tests? (ran|run|executed|passed|found)\b/i, /collected 0 items/i, /ran 0 tests/i]
 const UNVERIFIABLE_REASONS = new Set(['snapshot-unavailable', 'check-not-supported', 'snapshot-corrupt'])
@@ -90,7 +96,13 @@ function evaluate(entry, run) {
   return { outcome: 'pass', reason: null }
 }
 
-function spawnBounded(entry, cwd, env) {
+function executableExists(cmd) {
+  const ok = (p) => { try { fs.accessSync(p, fs.constants.X_OK); return fs.statSync(p).isFile() } catch { return false } }
+  if (path.isAbsolute(cmd)) return ok(cmd)
+  if (cmd.includes('/')) return false
+  return [...String(process.env.PATH || '').split(path.delimiter), '/usr/bin', '/bin', '/opt/homebrew/bin', '/usr/local/bin'].some((d) => d && ok(path.join(d, cmd)))
+}
+function spawnBounded(entry, cwd, env, watch) {
   return new Promise((resolve) => {
     let child
     const startedAt = Date.now()
@@ -101,9 +113,11 @@ function spawnBounded(entry, cwd, env) {
     try { child = childProcess.spawn(entry.argv[0], entry.argv.slice(1), { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' }) } catch (error) { resolve({ spawnError: error.code || 'EXCEPTION', stdout: '', stderr: '' }); return }
     const kill = () => { try { process.platform === 'win32' ? child.kill('SIGKILL') : process.kill(-child.pid, 'SIGKILL') } catch { /* already gone */ } }
     const timer = setTimeout(() => { timedOut = true; kill() }, entry.timeoutMs)
+    let overLimit = false
+    const watcher = watch ? setInterval(() => { try { if (watch() > MAX_CHECK_PROCESSES) { overLimit = true; kill() } } catch { /* the next tick */ } }, 250) : null
     for (const name of ['stdout', 'stderr']) child[name].on('data', (chunk) => { sizes[name] += chunk.length; if (sizes[name] > OUTPUT_CAP) { truncated = true; kill() } else chunks[name].push(chunk) })
-    child.on('error', (error) => { clearTimeout(timer); resolve({ spawnError: error.code || 'EXCEPTION', stdout: '', stderr: '' }) })
-    child.on('close', (code, signal) => { clearTimeout(timer); resolve({ exitCode: code, signal: signal && !timedOut && !truncated ? signal : (timedOut || truncated ? null : signal), timedOut, truncated, stdout: Buffer.concat(chunks.stdout).toString('utf8'), stderr: Buffer.concat(chunks.stderr).toString('utf8'), durationMs: Date.now() - startedAt }) })
+    child.on('error', (error) => { clearTimeout(timer); if (watcher) clearInterval(watcher); resolve({ spawnError: error.code || 'EXCEPTION', stdout: '', stderr: '' }) })
+    child.on('close', (code, signal) => { clearTimeout(timer); if (watcher) clearInterval(watcher); resolve({ overLimit, exitCode: code, signal: signal && !timedOut && !truncated ? signal : (timedOut || truncated ? null : signal), timedOut, truncated, stdout: Buffer.concat(chunks.stdout).toString('utf8'), stderr: Buffer.concat(chunks.stderr).toString('utf8'), durationMs: Date.now() - startedAt }) })
   })
 }
 
@@ -122,6 +136,8 @@ function createVerifier(options) {
   const catalog = loadCatalog(options.catalog)
   const fault = typeof options.faultPoint === 'function' ? options.faultPoint : () => {}
   const scratchRoot = options.scratchRoot || os.tmpdir()
+  // D7: the platform sandbox every candidate-executing check runs in (nova-shell on macOS); absent or unavailable => checks are unavailable
+  const sandbox = options.sandbox || null
   const now = typeof options.now === 'function' ? options.now : () => new Date().toISOString()
   const view = (taskId) => store.getTask(INTERNAL, taskId)
   const evidenceOf = (task, kind, planId, checkId) => task.evidence.filter((e) => e.trusted === true && e.kind === kind && e.payload && e.payload.planId === planId && e.payload.checkId === checkId)
@@ -264,24 +280,35 @@ function createVerifier(options) {
   async function executeCommand(task, p, check) {
     const entry = catalog.get(check.checkId)
     if (!entry || entry.version !== check.version) return { outcome: 'unavailable', reason: 'check-not-supported' }
+    if (!sandbox || typeof sandbox.available !== 'function' || !sandbox.available()) return { outcome: 'unavailable', reason: 'sandbox-unavailable' }
+    // a command that does not exist is `unavailable` (as before confinement), not a failing run of the sandbox's wrapper (exit 127)
+    if (!executableExists(entry.argv[0])) return { outcome: 'unavailable', reason: 'executable-not-found' }
+    // one disposable verification workspace per (plan, check), in the check's private temp directory: bound to the exact candidate digest
+    const key = 'verify-' + sha256(p.planId + ':' + check.checkId).slice(0, 24)
+    const ended0 = await sandbox.killTask(key); if (!ended0.confirmed) return { outcome: 'unavailable', reason: 'check-processes-not-confirmed-ended' }
+    const workdir = path.join(sandbox.privateTemp(key), 'candidate')
     let snap
-    const workdir = path.join(fs.mkdtempSync(path.join(scratchRoot, 'nexus-verify-')), 'candidate')
     try {
+      fs.rmSync(workdir, { recursive: true, force: true })
       try { snap = snapshots.openSnapshot(snapshotsDir, p.snapshotDigest); snapshots.materialize(snap, workdir) } catch (error) {
         if (error && (error.code === 'SNAPSHOT_CORRUPT')) return { outcome: 'unavailable', reason: 'snapshot-unavailable' }
         throw error
       }
-      const home = path.join(path.dirname(workdir), 'home'); fs.mkdirSync(home)
-      const env = { PATH: process.env.PATH, HOME: home, TMPDIR: home, CI: '1', NEXUS_CANDIDATE_ID: p.candidateId, NEXUS_SNAPSHOT_DIGEST: p.snapshotDigest, NEXUS_VERIFY_CHECK: check.checkId, LANG: 'C.UTF-8' }
-      const run = await spawnBounded(entry, workdir, env)
-      const verdict = evaluate(entry, run)
+      let argv
+      try { argv = sandbox.confineArgv(entry.argv, { workspaceRoot: workdir, taskKey: key, mode: 'workspace-write', extraEnv: { CI: '1', NEXUS_CANDIDATE_ID: p.candidateId, NEXUS_SNAPSHOT_DIGEST: p.snapshotDigest, NEXUS_VERIFY_CHECK: check.checkId } }) } catch { return { outcome: 'unavailable', reason: 'sandbox-unavailable' } }
+      const run = await spawnBounded({ ...entry, argv }, workdir, { PATH: '/usr/bin:/bin' }, () => sandbox.membersOf(key))
+      // the result counts only once every process of the check (descendants, background children) is confirmed ended
+      const ended = await sandbox.killTask(key)
+      if (!ended.confirmed) return { outcome: 'unavailable', reason: 'check-processes-not-confirmed-ended', survivors: ended.survivors.length }
+      const verdict = run.overLimit ? { outcome: 'fail', reason: 'check-process-limit-exceeded' } : evaluate(entry, run)
       return {
         outcome: verdict.outcome, reason: verdict.reason, exitCode: run.exitCode === undefined ? null : run.exitCode, signal: run.signal || null, timedOut: Boolean(run.timedOut),
         argvDigest: C.digest(entry.argv), durationMs: run.durationMs || 0,
         stdoutDigest: sha256(run.stdout || ''), stderrDigest: sha256(run.stderr || ''), stdoutBytes: Buffer.byteLength(run.stdout || ''), stderrBytes: Buffer.byteLength(run.stderr || ''),
         stdoutTail: (run.stdout || '').slice(-TAIL), stderrTail: (run.stderr || '').slice(-TAIL),
+        confinement: { kind: typeof sandbox.kind === 'function' ? sandbox.kind() : 'sandbox', profileDigest: typeof sandbox.profileDigest === 'function' ? sandbox.profileDigest() : null, processesEnded: ended.killed },
       }
-    } finally { fs.rmSync(path.dirname(workdir), { recursive: true, force: true }) }
+    } finally { try { await sandbox.removeTask(key) } catch { /* the next start of this check ends and removes it */ } }
   }
 
   // ── decision ───────────────────────────────────────────────────────────────

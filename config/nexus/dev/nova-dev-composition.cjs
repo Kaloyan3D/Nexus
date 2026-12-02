@@ -357,7 +357,7 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {} }) {
   const strategies = { simple: { simple, attest, ports }, ...(realMode ? { complex: { driver: complexDriver, simple, attest, ports }, parallel: { driver: parallelDriver, simple, attest, ports, workspacesRoot: wsRoot } } : {}) }
   const nova = {
     modelPolicy: { verification: MODEL_VERIFICATION, declared: declaredRoute },
-    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, executorKind: 'nova-adaptive',
+    enabled: true, models: roles.catalog(), agents, transport, checks: { unit: realMode ? SMOKE_CHECK : UNIT_CHECK, ...(realMode ? { security: SECURITY_CHECK } : {}) }, checkSandbox: shell, executorKind: 'nova-adaptive',
     adaptive: { router, strategies, defaultBudget: bench ? { ...bench.task } : realMode ? { requests: 150, tokens: 3000000 } : providerMode ? { requests: 60, tokens: 800000 } : { requests: 150, tokens: 3000000 } },
     sessionTimeoutMs: bench ? bench.sessionTimeoutMs : realMode ? 900000 : providerMode ? 600000 : 120000, limits: bench ? { maxRequests: bench.task.requests, maxTokens: bench.task.tokens } : realMode ? { maxRequests: 200, maxTokens: 4000000 } : providerMode ? { maxRequests: 100, maxTokens: 2000000 } : { maxRequests: 200, maxTokens: 6000000 }, ...(realMode ? { reviewerMaxOutputTokens: 12288 } : {}), reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (route) => roles.reviewerPolicy({ route }), sentryHold: holdBridge,
   }
