@@ -61,11 +61,11 @@ const M = [
   // not mutated: ownedGroup's leaderless-group rule: a second line behind the kernel membership probe, which finds the same processes (P2-1, P2-2)
   ["P2-4 shell: available without the kernel membership probe", NSH, "if (platform === 'darwin' && !problems.length && !probe) problems.push(", "if (false) problems.push(", [JBT]],
   // ── NX-01A: failed feature task recovery ──
-  ["R1 ledger: a recovery task supersedes before it is accepted", SL, "need(s.accepted.some((x) => x.taskId === link.recoveryTaskId), 'the recovery task is not accepted')", "", [RCT]],
-  ["R2 ledger: recovery chains and cycles are allowed", SL, "need(!Object.values(s.recoveries || {}).some((x) => x.recoveryTaskId === r.recoveryTaskId || x.recoveryTaskId === r.failedTaskId), 'no recovery chains')", "", [RCT]],
-  ["R3 lifecycle: an accepted recovery never resolves the blocker", SLC, "if (sub && !ledger.view(fid).abandoned[sub.taskId]) {", "if (false) {", [RCT]],
-  ["R4 lifecycle: a failed task is never recovered", SLC, "if (tr.stop === 'failed') { const rr = await recoverFailedTask(fid, rec, taskId, tr); if (rr) return rr }", "", [RCT]],
-  ["R5 lifecycle: unbounded recoveries per feature", SLC, "if (!sub.recovery && used >= recoveryLimit) return null", "", [RCT]],
+  ["NR1 ledger: a recovery task supersedes before it is accepted", SL, "need(s.accepted.some((x) => x.taskId === link.recoveryTaskId), 'the recovery task is not accepted')", "", [RCT]],
+  ["NR2 ledger: recovery chains and cycles are allowed", SL, "need(!Object.values(s.recoveries || {}).some((x) => x.recoveryTaskId === r.recoveryTaskId || x.recoveryTaskId === r.failedTaskId), 'no recovery chains')", "", [RCT]],
+  ["NR3 lifecycle: an accepted recovery never resolves the blocker", SLC, "if (sub && !ledger.view(fid).abandoned[sub.taskId]) {", "if (false) {", [RCT]],
+  ["NR4 lifecycle: a failed task is never recovered", SLC, "if (tr.stop === 'failed') { const rr = await recoverFailedTask(fid, rec, taskId, tr); if (rr) return rr }", "", [RCT]],
+  ["NR5 lifecycle: unbounded recoveries per feature", SLC, "if (!sub.recovery && used >= recoveryLimit) return null", "", [RCT]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
   ['C2 contract: a timeout of a mutating call is not uncertain', SC, "if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }", "if (run.timedOut) return { kind: 'failed', cause: 'timeout' }"],
