@@ -79,6 +79,29 @@ async function main() {
       pass('node: a workspace-local tool runs through npm; a registry request fails at once (offline), it does not hang')
     }
   }
+  // ── TypeScript: a real `tsc` type check offline, from the workspace's own node_modules (B1 tutanota: `npx tsc --noEmit` hung 60 s) ──
+  {
+    const tsSource = process.env.NEXUS_TEST_TYPESCRIPT && fs.existsSync(path.join(process.env.NEXUS_TEST_TYPESCRIPT, 'bin', 'tsc')) ? process.env.NEXUS_TEST_TYPESCRIPT : null
+    if (!tsSource) skipped.push('typescript (set NEXUS_TEST_TYPESCRIPT to a typescript package directory)')
+    else {
+      const ws = fs.mkdtempSync(path.join(scratch, 'ts-'))
+      fs.cpSync(fs.realpathSync(tsSource), path.join(ws, 'node_modules', 'typescript'), { recursive: true, dereference: true })   // a real copy: a link into another tree would (rightly) be unreadable in the sandbox
+      fs.mkdirSync(path.join(ws, 'node_modules', '.bin'), { recursive: true }); fs.symlinkSync('../typescript/bin/tsc', path.join(ws, 'node_modules', '.bin', 'tsc'))
+      fs.writeFileSync(path.join(ws, 'package.json'), JSON.stringify({ name: 'ts-x', version: '1.0.0', private: true }))
+      fs.writeFileSync(path.join(ws, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'es2020', module: 'commonjs' }, include: ['src'] }))
+      fs.mkdirSync(path.join(ws, 'src'))
+      fs.writeFileSync(path.join(ws, 'src', 'cache.ts'), 'export interface EntityRestCache { get(id: string): Promise<string> }\nexport class Dummy implements EntityRestCache { async get(id: string): Promise<string> { return id } }\n')
+      const version = require(path.join(ws, 'node_modules', 'typescript', 'package.json')).version
+      const ok = run(shell, ws, 'npx --offline tsc --noEmit -p . 2>&1; echo EXIT=$?', 120000)
+      assert.match(ok.stdout, /EXIT=0/, ok.stdout); assert.ok(ok.ms < 60000, 'npx tsc finished without waiting on the network (' + ok.ms + ' ms)')
+      // the B1 failure mode: an interface gains a method and an implementing class is not updated: tsc must report it (node --check would not)
+      fs.writeFileSync(path.join(ws, 'src', 'cache.ts'), 'export interface EntityRestCache { get(id: string): Promise<string>; erase(id: string): Promise<void> }\nexport class Dummy implements EntityRestCache { async get(id: string): Promise<string> { return id } }\n')
+      const bad = run(shell, ws, 'npx --offline tsc --noEmit -p . 2>&1; echo EXIT=$?', 120000)
+      assert.match(bad.stdout, /error TS2420/, bad.stdout); assert.doesNotMatch(bad.stdout, /EXIT=0/)
+      const check = run(shell, ws, 'node --check src/cache.ts 2>&1; echo EXIT=$?', 30000)
+      pass('typescript ' + version + ': npx tsc --noEmit runs offline from the workspace in ' + ok.ms + ' ms; an implementing class missing a new interface method is reported (TS2420), which node --check ' + (/EXIT=0/.test(check.stdout) ? 'does not' : 'also') + ' catch')
+    }
+  }
   // ── Python: runs without writing outside its boundary (B1 kv-store-grpc: an xcrun cache write under /var/folders was denied) ──
   if (!which('python3')) skipped.push('python3 (not installed)')
   else {
