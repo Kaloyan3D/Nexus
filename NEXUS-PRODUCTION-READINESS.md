@@ -8,16 +8,21 @@ registry and subscription UI (`work/nova-model-settings`, `work/nova-subscriptio
 Status vocabulary: **DONE (offline)**: implemented and regression-tested with deterministic tests and scripted doubles; live qualification
 is a separate approval. **PARTIAL**: part fixed, rest open. **DECISION**: audited; blocked on an owner decision. **OPEN**: not started.
 
-## Decisions needed from the owner
+## Owner decisions
 
-| # | Item | Question | Recommendation |
-|---|---|---|---|
-| D1 | NX-05 | What is the candidate in a git repository: every file of the workspace (today), or what git tracks plus untracked files git does not ignore? | Git-aware in a repository at its top level (the policy `snapshot.cjs` already implements and N03 documents), directory mode elsewhere. Files the attempt creates or changes in **ignored** paths are listed in the candidate's provenance and shown to the reviewer, never silently dropped. Limits unchanged |
-| D2 | NX-09 | When a worker session fails (provider stream timeout) after the workspace changed, may the Controller verify that work instead of failing the task? | Yes, once: the same N03 verification as any candidate (a failed session is a worker claim of nothing). Plus a per-provider `streamIdleTimeoutMs` in the Nexus provider configuration for high-reasoning models |
-| D3 | NX-08 | Background processes for Nova workers (servers, daemons) | DSH's existing job controller, enabled for Nova sessions only inside the same Seatbelt profile, with per-task job and output limits, kill on task end and restart cleanup. New tool surface: `job_list`, `job_output`, `job_kill` |
-| D4 | NX-03, NX-04 | How production activation is authorized (today only an expiring, host-bound **development** record exists), and whether the public CLI talks to a running host over the existing authenticated IPC | Proposal to follow from the NX-03/NX-04 audit; not decided by me |
+| # | Item | State |
+|---|---|---|
+| D1 | NX-05 git-aware capture | **Approved 2026-12-02, implemented** (`857bef01`) |
+| D2 | NX-09 stream timeout recovery | **Approved, implemented** (`71713fd5`) |
+| D3 | NX-08 background jobs | **Approved, implemented** (`e10a1ec1`); real-DSH and Windows qualification open |
+| D4 | NX-03 production activation, NX-04 public CLI | direction approved; **concrete proposal ready** (`docs/architecture/NEXUS-PRODUCTION-PROPOSALS.md`), awaiting approval |
+| D5 | NX-12 cached-input accounting | **proposal ready**, awaiting decision |
+| D6 | NX-06 Windows worker confinement | **proposal ready**: DSH's Windows backend restricts writes only |
+| D7 | NX-14 deterministic checks run unsandboxed | **P0 proposal ready** |
+| NX-01A | failed feature task recovery | **design ready**, awaiting approval (new ledger transition) |
 
-Real inference (NX-11 qualification, NX-13 live connector, NX-18 live qualification) needs separate approval each.
+Platforms for this release: macOS Apple Silicon and Windows x64. Linux deferred (existing code preserved, fail closed).
+Real inference (NX-11, NX-13 live, NX-18 live) needs separate approval each.
 
 ## B1 defect inventory (benchmark `ee1810d0`, inventory commit `860f0ea` in the benchmark repository, read-only)
 
@@ -43,24 +48,35 @@ The benchmark evidence was only read; nothing in it was changed.
   finding may be decided twice.
 - Next: none offline. Live: with NX-11.
 
+### NX-01A Failed feature task recovery [P0] — DESIGN READY
+- A failed task keeps `FEATURE_TASKS_OPEN` for ever today. Design (linked recovery task, new `superseded-by-recovery` ledger cause, bounds) in
+  `NEXUS-PRODUCTION-PROPOSALS.md`; no new task-state transition until approved.
+
 ### NX-02 Repair crash recovery [P0] — DONE (offline)
 - `d68d200a`: reproduced with a real SIGKILL, idempotent brief recovery, refusal of an attempt without a brief. `NexusNovaN03Crash` 7 groups.
 
-### NX-05 Workspace snapshot compatibility [P0] — PARTIAL, D1
-- Done (`6a0ef036`): the refusal keeps `WORKSPACE_INVALID` and carries `details.cause` (`SNAPSHOT_TOO_LARGE`, `SNAPSHOT_UNSAFE_SYMLINK`, …)
-  and the file; unexpected errors are `SNAPSHOT_FAILED` without their text. `NexusNovaWorkspaceSnapshot` (2 groups).
-- Existing: `snapshot.cjs` already implements git-aware capture (tracked + untracked-not-ignored, deletions, symlink protection, two-pass
-  stability). Nova's call sites force directory mode (`git: false`); no recorded rationale.
-- Open: D1. Then: the call sites, the ignored-change report, tests on the four frozen repositories (copies), Sentry import consistency.
+### NX-05 Workspace snapshot compatibility [P0] — DONE (offline)
+- `6a0ef036` real snapshot cause in refusals; `857bef01` git-aware capture bound to the attempt baseline (D1).
+- A repository at its top level is captured as git sees it, with tracked deletions; directory mode elsewhere. The baseline's visible paths
+  stay captured (no `.gitignore`, `info/exclude`, `core.excludesFile` or index change hides an edit). `.git` must stay a real directory.
+  Ignored files are compared with the baseline's ignored index (size, mode, mtime, ctime, inode). Created or changed ignored build artifacts
+  are recorded (path, change, category, size, never content); credential-like or possibly-source ignored changes refuse the capture.
+  A per-snapshot policy record makes every freshness check (plan assessment, Sentry restore and acceptance) recompute with the policy that
+  produced the candidate; older snapshots keep directory mode, so journals replay.
+- Evidence: `NexusNovaWorkspaceSnapshot` 6 groups (hiding attempts, identity, tampering, the B1 navidrome shape through the real Controller);
+  11/11 mutants. Disposable copies of the four frozen B1 repositories: navidrome now captures (directory mode refused it); freshness digest
+  equal to the candidate in all four; the materialized Sentry import carries the edits; a `.gitignore` hiding attempt is refused in all four;
+  6–8 s per capture (durable blob writes, unchanged by this work).
+- Limits: the ignored-change classification is heuristic (artifact directories and extensions, binary or executable content); unknown text
+  in an ignored path refuses the capture rather than guessing. The reviewer is not yet shown the ignored-change list.
 
-### NX-06 Sandbox and toolchain compatibility [P0] — PARTIAL
-- Done (`77d06559`, `6835d58c`): discovery of already-readable system toolchain directories onto `PATH`; explicit read-only toolchain roots
-  and caches (refused for home, its ancestors, credential locations, protected roots); offline environment (go, npm, pip, cargo) so blocked
-  lookups fail at once; build caches in the private temp directory. `NexusNovaToolchain`: real commands under the real Seatbelt profile
-  (Go build and test, npm script, Python unittest; protected and home files unreadable; network blocked within seconds).
-- Open: the composition that sets the roots (only the development composition creates the shell: NX-03); Python through the macOS
-  `/usr/bin/python3` stub prints an xcrun cache warning (does not fail); TypeScript with a real `tsc` not tested (none installed here);
-  Linux has no sandbox (fail closed, `bash` denied).
+### NX-06 Sandbox and toolchain compatibility [P0] — macOS DONE (offline); Windows D6
+- `77d06559`, `6835d58c`, `52656c24`: toolchain discovery onto PATH (no new read access), explicit read-only roots and caches (home,
+  ancestors, credential locations, protected roots refused), offline environment for go/npm/pip/cargo.
+- Evidence (real commands under the real Seatbelt profile, macOS 27.2): Go build and test; npm script; real `tsc` 5.6.3 `--noEmit` in 1.1 s
+  offline, the B1 tutanota failure (TS2420) reported where `node --check` passes; Python unittest; blocked network fails within seconds.
+- Windows: not qualified (no machine). Shell and PowerShell are denied for Nova workers; DSH's Windows backend restricts writes only (D6).
+- Limits: the macOS `/usr/bin/python3` stub prints an xcrun cache warning; module caches must be configured by the operator.
 
 ### NX-07 Strategy classifier path compatibility [P0] — DONE (offline)
 - `76de1c05`: directories, `./` and the workspace root are normalized and noted; absolute, drive, `~`, `..`, inner `.`/empty segments,
@@ -68,39 +84,67 @@ The benchmark evidence was only read; nothing in it was changed.
   Stage B; Parallel stays the policy's decision (it never read the paths).
 - Router mutation runner hardened (green baseline, restore on signals, inconclusive timeouts, dry run; stale M17 anchor repaired): 27/27.
 
-### NX-08 Background job management [P1] — DECISION (D3)
-- Existing: DSH has a job controller; Nova Simple denies `run_in_background` and kills promoted jobs on timeout, recording failure only when
-  the kill is confirmed.
+### NX-08 Background job management [P1] — DONE (offline); real-DSH and Windows qualification open
+- `e10a1ec1` (D3): DSH's own job controller (`nova-jobs.enabled`, default off; `maxProcesses` 1..16). Every confined command records its
+  process group; the turn end ends the task's groups and waits for the confirmation; surviving groups make the session uncertain (held);
+  nothing is captured while one is alive; a restarted host sweeps its predecessor's leftovers (never another installation's); reused PIDs are
+  never signalled; the profile denies setsid/setpgid.
+- Evidence: `NexusNovaJobs` 10 groups with real processes under real Seatbelt (descendants, isolation, PID reuse, restart sweep, read-only
+  commands, group escape); 7/7 mutants.
+- Limits: `posix_spawn` with SETSID/SETPGROUP still leaves the group (measured; the process stays confined); job tools not yet exercised end
+  to end on a real DSH host (RealHost lane); Windows not supported (D6).
 
-### NX-09 Stream timeout recovery [P1] — DECISION (D2)
-- Existing: `streamIdleTimeoutMs` is a per-provider DSH setting (default 300 s); Nexus does not set it.
+### NX-09 Stream timeout recovery [P1] — DONE (offline)
+- `71713fd5` (D2): a confirmed provider stream timeout of a Simple session is recorded permanently; the timed-out request holds the task
+  (operator confirms with the Controller's classification); then ONE Controller-only verification of the candidate (normal capture, N03
+  checks, independent review never waived, Sentry policy), recorded once. Per-provider `streamIdleTimeoutMs` (integer 30 s..30 min), absent =
+  DSH's 300 s.
+- Evidence: `NexusNovaStreamTimeout` 8 groups (B1 shape accepted, wrong change rejected, no change, other failures unchanged, authority,
+  SIGKILL restart, bounds, cancellation); 9/9 mutants.
+- Limits: Complex and Parallel sessions keep failing closed; the hold needs an operator (an automatic confirmation would be a new authority).
 
-### NX-10 Orchestrator cache audit [P2] — OPEN
+### NX-10 Orchestrator cache audit [P2] — AUDITED: provider-side
+- `docs/architecture/NEXUS-PRODUCTION-AUDITS.md`. Identical prompts missed across reps; classifier hits are sporadic; one minor prefix
+  ordering flaw in the assess prompt documented, not changed.
 
-### NX-03 Production activation [P0] — OPEN, D4
+### NX-03 Production activation [P0] — PROPOSAL READY (D4)
 - Existing: `nova-activation.cjs` accepts only an explicit, expiring, host-bound `development` record; the composition (Foundation, shell,
   Sentry connector, routing) lives in `config/nexus/dev/nova-dev-composition.cjs`.
 
-### NX-04 Public Nexus Nova CLI [P0] — OPEN, D4
+### NX-04 Public Nexus Nova CLI [P0] — PROPOSAL READY (D4)
 - Existing: `scripts/nexus-cli.cjs` (v1 subset over the authenticated IPC: host status, modes, status, result, wait, continue, …). It has
   **no Nova lifecycle commands** (submit through the lifecycle, feature status, events, cancel).
 
 ### NX-11 Independent reviewer qualification [P0] — OPEN
 - Existing: P0 corrections and the FAILED qualification (G4) on `work/reviewer-context`; plan-item assessment (NX-01). Evidence preserved.
+- Complex `assess` can still declare a candidate ready without a successful type check; it only starts verification (N03 checks and the
+  reviewer decide), but D7 matters for what those checks may run. Not yet changed.
 
-### NX-12 Budget and admission calibration [P0] — OPEN
-### NX-13 Sentry connector qualification [P0] — OPEN (offline parts largely exist: P1/P2, R1–R5, connector suite)
-### NX-14 Security audit [P0] — OPEN
+### NX-12 Budget and admission calibration [P0] — AUDITED; D5
+- Measured basis and per-role allocations in the audits document. Cached input is charged at full weight; a production budget policy waits for D5.
+
+### NX-13 Sentry connector qualification [P0] — OPEN
+- Offline P1/P2 and R1–R5 suites green on this branch; NX-05 keeps the Sentry import consistent (materialized candidate). Live: needs approval.
+
+### NX-14 Security audit [P0] — AUDITED; D7 (P0), D6
+- Boundary table in the audits document. P0: deterministic checks run candidate code with host privileges (D7). External (Sentry-side):
+  broker without peer authentication, provider-key writes in its allowlist.
+
 ### NX-15 Conversation continuity [P1] — OPEN
 - Existing: `work/nova-conversation-continuity` `7bdfeeb0` (5 commits not in this branch), not activated.
 ### NX-16 Provider configuration UI [P1] — OPEN
 - Existing: model registry and subscription sign-in are in this branch.
 ### NX-17 Final branch integration [P0] — OPEN
 ### NX-18 Full regression and release qualification [P0] — OPEN
-### NX-19 Standalone packaging [P0] — OPEN
+### NX-19 Standalone packaging [P0] — OPEN (macOS and Windows)
+
+### NX-20 Tauri v2 desktop wrapper [FINAL] — NOT STARTED
+- Starts only after the standalone runtime, the production lifecycle and the public CLI are stable and qualified. Reuses the existing UI
+  and the one production host; least-privilege capabilities; no shell exposed to the frontend; installable macOS and Windows builds.
 
 ## For the benchmark evaluator (Gemini), not changed here
 - The B1 driver calls `op: 'run'` only: no N03 verification, no reviewer, no lifecycle.
 - The wire proxy flags `RESPONSE_MODEL_MISMATCH` against the wrong model.
 - The frozen tutanota workspace lacks 741 tracked files.
 - Toolchain parity: Nova's sandbox is offline by design; module caches must be staged for both harnesses or the comparison is unequal.
+- The frozen navidrome workspace contains a 36 MB built binary (`/navidrome`, ignored by git): it is what broke Nova's directory-mode capture.
