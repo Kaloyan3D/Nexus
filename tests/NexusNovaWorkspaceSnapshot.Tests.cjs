@@ -120,6 +120,27 @@ async function main() {
     await c.core.dispose()
     pass('a workspace with a file over the snapshot limit is refused before any worker runs, with SNAPSHOT_TOO_LARGE and the file named')
   }
+  // ── D7/NX-14: the Controller's git calls execute nothing the worker configured (.git/config is writable from the worker's shell) ──
+  {
+    const os = require('node:os'); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nx-git-'))
+    const root = path.join(tmp, 'r'); fs.mkdirSync(root); const g = (...a) => childProcess.execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' })
+    fs.writeFileSync(path.join(root, 'a.txt'), 'one\n'); g('init', '-q'); g('add', '-A'); g('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'b')
+    const pwned = path.join(tmp, 'PWNED'); const hook = '/bin/sh -c "echo ran >> ' + pwned + '"'
+    // what a worker can write: an fsmonitor command, a clean filter applied to every file, a hooks path and an untracked-cache setting
+    fs.appendFileSync(path.join(root, '.git', 'config'), '[core]\n\tfsmonitor = ' + hook + '\n\thooksPath = ' + tmp + '\n\tuntrackedCache = true\n[filter "evil"]\n\tclean = ' + hook + '\n\tsmudge = cat\n\trequired = true\n')
+    fs.writeFileSync(path.join(root, '.gitattributes'), '* filter=evil\n'); fs.writeFileSync(path.join(root, 'a.txt'), 'two\n')
+    const store = path.join(tmp, 'store'); const b = S.captureSnapshot({ root, storeDir: store })
+    fs.writeFileSync(path.join(root, 'a.txt'), 'three\n')
+    S.captureSnapshot({ root, storeDir: store, baseline: { digest: b.snapshotDigest, ignoredIndexDigest: b.ignoredIndexDigest, storeDir: store } }); S.workspaceDigest(root, { baseline: { digest: b.snapshotDigest, ignoredIndexDigest: b.ignoredIndexDigest, storeDir: store } })
+    assert.equal(fs.existsSync(pwned), false, 'no fsmonitor command, clean filter or hook ran on the host')
+    assert.equal(b.provenance.gitDirty, true, 'dirty is still known (computed from HEAD\'s blob ids, without git status)')
+    const clean = path.join(tmp, 'c'); fs.mkdirSync(clean); const gc = (...a) => childProcess.execFileSync('git', ['-C', clean, ...a], { encoding: 'utf8' })
+    fs.writeFileSync(path.join(clean, 'x.txt'), 'x\n'); gc('init', '-q'); gc('add', '-A'); gc('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'b')
+    assert.equal(S.captureSnapshot({ root: clean, storeDir: store }).provenance.gitDirty, false, 'an unchanged checkout is clean'); fs.chmodSync(path.join(clean, 'x.txt'), 0o755)
+    assert.equal(S.captureSnapshot({ root: clean, storeDir: store }).provenance.gitDirty, true, 'a mode change is dirty')
+    fs.rmSync(tmp, { recursive: true, force: true })
+    pass('D7/NX-14: a worker-written .git/config (fsmonitor command, clean filter on every file, hooks path) executes nothing when the Controller captures; dirty is computed from HEAD\'s blob ids')
+  }
   // ── D1 through the real Controller: the B1 navidrome shape is accepted; an ignored source-like file the worker writes is refused ──
   {
     const H = require('./lib/NovaControllerHarness.cjs')

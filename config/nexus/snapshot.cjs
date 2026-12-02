@@ -62,6 +62,7 @@
 
 const crypto = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
 const path = require('node:path')
 const childProcess = require('node:child_process')
 const C = require('./contracts.cjs')
@@ -83,10 +84,19 @@ function writeFileDurable(file, data, mode = 0o600) {
 }
 const isExcluded = (rel) => rel.split('/').some((segment) => segment === '.git') || EXCLUDED_TOP.has(rel.split('/')[0])
 
+/**
+ * git plumbing over a repository the WORKER can write (its .git/config included). Only commands that execute nothing from that configuration
+ * are used: no `status`/`diff` (they may run a configured clean filter while re-hashing a file), and every hook into the host is switched off
+ * on the command line (`core.fsmonitor` would run a command, `core.hooksPath`, system and global configuration are not read). NX-14/D7.
+ */
+const GIT_SAFE = ['-c', 'core.fsmonitor=false', '-c', 'core.untrackedCache=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.sshCommand=false', '-c', 'protocol.allow=never']
 function git(root, args) {
-  const result = childProcess.spawnSync('git', ['-C', root, ...args], { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } })
+  const env = { PATH: process.env.PATH || '/usr/bin:/bin', HOME: os.tmpdir(), GIT_OPTIONAL_LOCKS: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0', GIT_NO_REPLACE_OBJECTS: '1', LANG: 'C' }
+  const result = childProcess.spawnSync('git', [...GIT_SAFE, '-C', root, ...args], { encoding: 'buffer', maxBuffer: 256 * 1024 * 1024, env })
   return result.error || result.status !== 0 ? null : result.stdout
 }
+/** git's own blob id of some bytes, WITHOUT any filter (what `git hash-object --no-filters` prints). */
+const gitBlobId = (data) => crypto.createHash('sha1').update('blob ' + data.length + '\0').update(data).digest('hex')
 
 const IGNORED_LIMIT = 500000
 const ARTIFACT_DIRS = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', '__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', '.tox', '.venv', 'venv', '.gradle', '.next', '.nuxt', '.turbo', '.cache', '.parcel-cache', '.nyc_output', 'bin', 'obj', '.svelte-kit', '.angular', '.dart_tool', '.eggs'])
@@ -126,10 +136,13 @@ function listGit(realRoot) {
   const gone = git(realRoot, ['ls-files', '-z', '--deleted'])
   const head = git(realRoot, ['rev-parse', '--verify', 'HEAD^{tree}'])
   const headCommit = git(realRoot, ['rev-parse', '--verify', 'HEAD'])
-  const status = git(realRoot, ['status', '--porcelain', '-z', '--untracked-files=all'])
   const split = (b) => b.toString('utf8').split('\0').filter(Boolean)
-  return { tracked: new Set(split(tracked)), others: new Set(split(others)), deleted: gone ? split(gone) : [],
-    provenance: { source: 'git', gitTree: head ? head.toString('utf8').trim() : null, gitHead: headCommit ? headCommit.toString('utf8').trim() : null, gitDirty: status ? status.length > 0 : null } }
+  // HEAD's entries (plumbing, no filter): the read pass compares the worktree with them, so "dirty" never needs `git status`
+  const lsTree = head ? git(realRoot, ['ls-tree', '-r', '-z', '--full-tree', 'HEAD']) : null
+  const headEntries = new Map()
+  if (lsTree) for (const rec of split(lsTree)) { const m = /^(\d+) (\w+) ([0-9a-f]+)\t(.+)$/s.exec(rec); if (m && m[2] === 'blob') headEntries.set(m[4], { mode: m[1], id: m[3] }) }
+  return { tracked: new Set(split(tracked)), others: new Set(split(others)), deleted: gone ? split(gone) : [], headEntries: lsTree ? headEntries : null,
+    provenance: { source: 'git', gitTree: head ? head.toString('utf8').trim() : null, gitHead: headCommit ? headCommit.toString('utf8').trim() : null, gitDirty: null } }
 }
 function walkAll(realRoot, limit) {
   const files = new Set()
@@ -166,7 +179,7 @@ function enumerate(realRoot, useGit, baseline) {
       const all = walkAll(realRoot, IGNORED_LIMIT)
       const ignoredNow = [...all].filter((rel) => !files.has(rel))
       const index = new Map(ignoredNow.map((rel) => [rel, fingerprint(realRoot, rel)]))
-      const out = { files: [...files].filter((rel) => !isExcluded(rel)), deleted: [...deleted].filter((rel) => !isExcluded(rel)), provenance: { ...provenance, ...g.provenance } }
+      const out = { files: [...files].filter((rel) => !isExcluded(rel)), deleted: [...deleted].filter((rel) => !isExcluded(rel)), provenance: { ...provenance, ...g.provenance }, headEntries: g.headEntries }
       if (!baseline) { out.ignoredIndex = index; out.provenance.ignored = { count: index.size }; return out }
       // compare the ignored files with the baseline's
       const changes = []
@@ -283,18 +296,25 @@ function pass(realRoot, listing, limits, blobDir, fault) {
       const target = linkTarget(realRoot, rel)
       const blob = sha256(Buffer.from(target, 'utf8'))
       if (blobDir && !fs.existsSync(path.join(blobDir, blob))) writeFileDurable(path.join(blobDir, blob), target)
-      entries.push({ path: rel, mode: '120000', blob, target, deleted: false })
+      entries.push({ path: rel, mode: '120000', blob, target, deleted: false, ...(listing.headEntries ? { gitId: gitBlobId(Buffer.from(target, 'utf8')) } : {}) })
     } else if (st.isFile()) {
       const file = readFileStable(realRoot, rel, limits)
       total += file.size
       if (total > limits.maxTotalBytes) throw new NovaError('SNAPSHOT_TOO_LARGE', 'total content exceeds ' + limits.maxTotalBytes + ' bytes')
       const blob = sha256(file.data)
       if (blobDir && !fs.existsSync(path.join(blobDir, blob))) writeFileDurable(path.join(blobDir, blob), file.data)
-      entries.push({ path: rel, mode: file.mode, blob, deleted: false })
+      entries.push({ path: rel, mode: file.mode, blob, deleted: false, ...(listing.headEntries ? { gitId: gitBlobId(file.data) } : {}) })
       if (fault) fault('after-file', { path: rel })
     } else throw new NovaError('SNAPSHOT_UNSUPPORTED_FILE_TYPE', 'special file refused: ' + JSON.stringify(rel))
   }
   for (const rel of listing.deleted) entries.push({ path: rel, mode: null, blob: null, deleted: true })
+  if (listing.headEntries) {
+    // dirty = anything that differs from HEAD: an untracked or deleted path, other bytes, another mode (git blob ids, no filter, nothing executed)
+    let dirty = listing.deleted.length > 0 || entries.some((e) => !e.deleted && !listing.headEntries.has(e.path))
+    if (!dirty) for (const e of entries) { if (e.deleted) continue; const h = listing.headEntries.get(e.path); if (!h || h.mode !== e.mode || h.id !== e.gitId) { dirty = true; break } }
+    listing.provenance.gitDirty = dirty
+  }
+  for (const e of entries) delete e.gitId
   entries.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)))
   return entries
 }
