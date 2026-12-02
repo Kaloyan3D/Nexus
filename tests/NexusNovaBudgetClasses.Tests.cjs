@@ -61,6 +61,13 @@ async function main() {
     const root = v.budgets.find((x) => x.parentBudgetId === null); const kids = v.budgets.filter((x) => x.parentBudgetId === root.budgetId)
     assert.equal(root.limits.cachedInputTokens, 2000000); assert.ok(kids.length >= 2 && kids.every((k) => Number.isSafeInteger(k.limits.cachedInputTokens) && k.limits.cachedInputTokens <= 2000000), 'every role scope has its class shares')
     assert.ok(kids.reduce((n, k) => n + k.limits.outputTokens, 0) <= 600000, 'the role scopes never exceed the task')
+    // a class too small for one request's reservation: admission refuses the request before any provider contact
+    const small = A.boot(scratch, 'd5small', { defaultBudget: { requests: 150, tokens: 3000000, cachedInputTokens: 1000 } })
+    const s2 = await H.submitTask(small.api, H.principals.ipc, small.d, 'd5s', 'Fix add.js so add(2, 3) returns 5.')
+    await small.api.novaRun(H.principals.ipc, { taskId: s2.taskId, expectedRevision: s2.revision }).catch(() => {})
+    const v2 = small.core.nova.parts().store.getTask({ kind: 'internal' }, s2.taskId)
+    assert.equal(v2.effects.filter((e) => e.kind === 'model-permit' && /eng/.test(String(e.params && e.params.agentId))).length, 0, 'no worker permit was issued')
+    await small.core.dispose()
     await b.core.dispose(); fs.rmSync(scratch, { recursive: true, force: true })
     pass('real Controller: a task with configured class limits carves every role scope its share (never more than the task); without them, budgets are as before')
   }
