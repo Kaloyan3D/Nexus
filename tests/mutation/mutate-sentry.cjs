@@ -17,7 +17,7 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
-const CLIE = 'config/nexus/sentry-cli-evidence.cjs'; const PRA = 'config/nexus/nova-production-activation.cjs'; const PC = 'config/nexus/nova-production-composition.cjs'; const PAT = 'tests/NexusNovaProductionActivation.Tests.cjs'; const CTRL = 'config/nexus/controller.cjs'; const DSS = 'config/nexus/nova-dsh-sessions.cjs'
+const CLIE = 'config/nexus/sentry-cli-evidence.cjs'; const PRA = 'config/nexus/nova-production-activation.cjs'; const PC = 'config/nexus/nova-production-composition.cjs'; const PAT = 'tests/NexusNovaProductionActivation.Tests.cjs'; const CTRL = 'config/nexus/controller.cjs'; const DSS = 'config/nexus/nova-dsh-sessions.cjs'; const NCLI = 'scripts/nexus-nova-cli.cjs'; const MCLI = 'scripts/nexus-cli.cjs'; const TAPI = 'config/nexus/task-api.cjs'; const IPCM = 'config/nexus/ipc.cjs'; const NCLT = 'tests/NexusNovaCli.Tests.cjs'
 const SN = 'config/nexus/snapshot.cjs'; const JBT = 'tests/NexusNovaJobs.Tests.cjs'; const RCT = 'tests/NexusNovaRecovery.Tests.cjs'; const CSF = 'tests/NexusNovaContainmentSafety.Tests.cjs'; const BCT = 'tests/NexusNovaBudgetClasses.Tests.cjs'; const BUD = 'config/nexus/budget.cjs'; const ADM = 'config/nexus/admission.cjs'; const CST = 'tests/NexusNovaCheckSandbox.Tests.cjs'; const VER = 'config/nexus/verification.cjs'; const NSH = 'config/nexus/nova-shell.cjs'; const NSM = 'config/nexus/nova-simple.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
   // ── NX-05: git-aware capture bound to the attempt baseline ──
@@ -519,6 +519,23 @@ const M = [
   ['PC7 controller: a production record does not exclude the development activation', CTRL, "const activation = production.requested\n    ? Object.freeze({ active: false, requested: Boolean(process.env[novaActivationModule.ENV_VAR]), reason: 'production-record-present' })\n    : novaActivationModule.resolveActivation({ installRoot, dataRoot })", "const activation = novaActivationModule.resolveActivation({ installRoot, dataRoot })", [PAT]],
   ['PC8 composition: fake Sentry evidence is allowed', PC, "allowFakeEvidence: false, timing: SENTRY_TIMING", "allowFakeEvidence: true, timing: SENTRY_TIMING", [PAT]],
   ['PC9 sessions: a driver prompt is sent before it is declared', DSS, "const c = core(); if (c && typeof c.authorizeWorkerPrompt === 'function') c.authorizeWorkerPrompt(r.sessionId, r.requestId)", "", ['tests/NexusNovaNativeChat.Tests.cjs']],
+  // ── NX-04: the public Nova CLI and the safe-shutdown drain ──
+  ['CL1 cli: human output without a terminal', NCLI, "const json = h.json || io.isTTY === false", "const json = h.json", [NCLT]],
+  ['CL2 cli: flags of other commands are accepted', NCLI, "for (const k of Object.keys(flags)) if (k !== '--json' && !allowed.includes(k)) throw", "for (const k of Object.keys(flags)) if (false) throw", [NCLT]],
+  ['CL3 cli: an unfinished result exits 0', NCLI, "const exit = Object.prototype.hasOwnProperty.call(PHASE_EXIT, data.phase) ? PHASE_EXIT[data.phase] : EXIT.incomplete", "const exit = Object.prototype.hasOwnProperty.call(PHASE_EXIT, data.phase) ? PHASE_EXIT[data.phase] : EXIT.ok", [NCLT]],
+  ['CL4 cli: a task of another feature can be cancelled', NCLI, "else if (!subs.some((s) => s.taskId === taskId || (s.recovery && s.recovery.taskId === taskId))) throw", "else if (false) throw", [NCLT]],
+  ['CL5 cli: a held cancellation is reported as success', NCLI, "r.ok && r.data && r.data.state === 'held' ? EXIT.incomplete : EXIT.ok", "EXIT.ok", [NCLT]],
+  ['CL6 cli: a symlinked decision file is followed', NCLI, "let st; try { st = fs.lstatSync(file) } catch { throw new NovaCliError('DECISION_UNREADABLE'", "let st; try { st = fs.statSync(file) } catch { throw new NovaCliError('DECISION_UNREADABLE'", [NCLT]],
+  ['CL7 cli: following events restarts from the beginning', NCLI, "after = decodeCursor(r.data.cursor)", "after = undefined", [NCLT]],
+  ['CL8 cli: host stop signals a process that did not drain', MCLI, "if (!Number.isInteger(pid) || pid <= 1 || pid !== drained.data.pid) throw", "if (!Number.isInteger(pid) || pid <= 1) throw", [NCLT]],
+  ['CL9 cli: enable accepts any confirmation', NCLI, "if (answer !== 'enable production') throw", "if (false) throw", [NCLT]],
+  ['CL10 cli: enable needs no terminal', NCLI, "if (io.isTTY !== true || typeof io.ask !== 'function') throw", "if (false) throw", [NCLT]],
+  ['CL11 task api: a draining host admits a lifecycle start', TAPI, "core.draining && !authorize(principal, 'novaLifecycleStart') ? drainingRefusal() :", "false ? drainingRefusal() :", [NCLT]],
+  ['CL12 task api: the drain needs no host:control', TAPI, "hostDrain: 'host:control' })", "hostDrain: 'tasks:read' })", [NCLT]],
+  ['CL13 controller: the drain stops no live task', CTRL, "for (const taskId of novaService.liveTaskIds())", "for (const taskId of [])", [NCLT]],
+  ['CL14 controller: the drain says drained while tasks still run', CTRL, "drained: idle && stillLive.length === 0", "drained: stillLive.length >= 0", [NCLT]],
+  ['CL15 ipc: the drain is not dispatched', IPCM, "'novaGate', 'novaDecide', 'hostDrain'])", "'novaGate', 'novaDecide'])", [NCLT]],
+  ['CL16 task api: a draining host admits a Foundation submit', TAPI, "    if (core.draining) return drainingRefusal()\n", "", [NCLT]],
 ]
 // a mutation must never outlive the process: restore on normal exit, on SIGINT/SIGTERM and on a crash
 let applied = null

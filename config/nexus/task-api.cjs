@@ -67,7 +67,7 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read', novaLifecycleStart: 'nova:operate', novaLifecycleStatus: 'tasks:read', novaFindings: 'tasks:read', novaGate: 'tasks:read', novaDecide: 'nova:resolve', novaLifecycleResume: 'nova:operate' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read', novaLifecycleStart: 'nova:operate', novaLifecycleStatus: 'tasks:read', novaFindings: 'tasks:read', novaGate: 'tasks:read', novaDecide: 'nova:resolve', novaLifecycleResume: 'nova:operate', hostDrain: 'host:control' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
@@ -77,7 +77,7 @@ const OWNER_PRINCIPAL_ID = 'local-owner'
 // The ONE definition of the host-derived owner principal. The IPC transport
 // (CLI) and the GUI route both call this; neither lets a client choose it, and
 // both therefore carry exactly the same capabilities.
-const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate', 'nova:resolve'])
+const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate', 'nova:resolve', 'host:control'])
 function localOwnerPrincipal(via) { return Object.freeze({ kind: 'local-owner', via, capabilities: OWNER_CAPABILITIES }) }
 const NOVA_TASK_ID = /^nv_[0-9a-f]{32}$/
 const NOVA_KEY = /^[A-Za-z0-9._:-]{1,100}$/
@@ -782,9 +782,21 @@ function createTaskApi(options) {
     return r.ok ? { presence: r.presence } : { refusal: { ok: false, code: r.code, message: r.message, retryable: true, details: { reason: 'operator-presence' } } }
   }
 
+  const drainingRefusal = () => fail('HOST_DRAINING', 'The Nexus host is shutting down: no new work is admitted.', true)
+  /** NX-04: the safe-shutdown drain (`nexus host stop`); the owner only. The host process is stopped by the CLI afterwards. */
+  async function hostDrain(principal, input) {
+    const denied = authorize(principal, 'hostDrain'); if (denied) return denied
+    const q = input === undefined ? {} : input
+    if (!strictFields(q, ['waitMs'])) return fail('USAGE', 'hostDrain accepts waitMs only.')
+    if (q.waitMs !== undefined && !(Number.isInteger(q.waitMs) && q.waitMs >= 0 && q.waitMs <= 300000)) return fail('USAGE', 'waitMs must be an integer from 0 to 300000.')
+    if (typeof core.drain !== 'function') return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'This host cannot drain.')
+    return ok({ ...(await core.drain({ waitMs: q.waitMs === undefined ? 30000 : q.waitMs })), pid: process.pid })
+  }
+
   async function novaSubmit(principal, input) {
     const denied = authorize(principal, 'novaSubmit'); if (denied) return denied
     if (!core.nova) return novaDisabled(principal, 'novaSubmit')
+    if (core.draining) return drainingRefusal()
     if (!strictFields(input, ['idempotencyKey', 'workspace', 'prompt', 'budget'])) return fail('USAGE', 'novaSubmit accepts idempotencyKey, workspace, prompt and budget only.')
     if (typeof input.idempotencyKey !== 'string' || !NOVA_KEY.test(input.idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 of letters, digits . _ : -.')
     if (typeof input.workspace !== 'string' || !path.isAbsolute(input.workspace)) return fail('USAGE', 'workspace must be an absolute directory path.')
@@ -933,7 +945,7 @@ function createTaskApi(options) {
     metrics.reads += 1
     return fromManager(await run(m, input || {}, actorOfPrincipal(principal)))
   }
-  const novaLifecycleStart = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'conversationId', 'workKind'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, conversationId: i.conversationId, workKind: i.workKind, actor }))
+  const novaLifecycleStart = (principal, input) => (core.draining && !authorize(principal, 'novaLifecycleStart') ? drainingRefusal() : lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'conversationId', 'workKind'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, conversationId: i.conversationId, workKind: i.workKind, actor })))
   const novaLifecycleResume = (principal, input) => lifecycleOperation(principal, 'novaLifecycleResume', input, ['featureId'], (m, i) => m.resume(i.featureId))
   const novaLifecycleStatus = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStatus', input, ['featureId'], (m, i) => m.status(i.featureId))
   const novaFindings = (principal, input) => lifecycleOperation(principal, 'novaFindings', input, ['featureId', 'findingKey'], (m, i) => m.findings(i.featureId, i.findingKey))
@@ -973,6 +985,7 @@ function createTaskApi(options) {
     novaTimeline,
     novaLifecycleStart,
     novaLifecycleStatus,
+    hostDrain,
     novaLifecycleResume,
     novaFindings,
     novaGate,

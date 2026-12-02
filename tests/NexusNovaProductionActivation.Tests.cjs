@@ -197,7 +197,7 @@ const rewriteRecord = (d, patch) => { const f = P.recordFile(d); const r = { ...
   const d2 = freshData(); const narrow = goodConfig(); narrow.strategies = ['simple']; writeConfig(d2, narrow); enable(d2)
   assert.deepEqual(Object.keys(composition.compose({ ctx, installRoot: sourceRoot, dataRoot: d2, activation: resolve(d2), deps: { createShell: () => shell, operatorPresence: presence } }).nova.adaptive.strategies), ['simple'])
   assert.throws(() => composition.compose({ ctx, installRoot: sourceRoot, dataRoot: d, activation, deps: { createShell: () => ({ available: () => false }), operatorPresence: presence } }), /platform sandbox is unavailable/)
-  assert.throws(() => composition.compose({ ctx, installRoot: sourceRoot, dataRoot: d, activation: { active: true, summary: { kind: 'development-activation', mode: 'real' } } }), /no accepted production activation/)
+  assert.throws(() => composition.compose({ ctx, installRoot: sourceRoot, dataRoot: d, activation: { active: true, config: activation.config, summary: { ...activation.summary, kind: 'development-activation', mode: 'real' } }, deps: { createShell: () => shell, operatorPresence: presence } }), /no accepted production activation/, 'a development activation carrying a valid configuration is still refused')
   assert.throws(() => composition.compose({ ctx, installRoot: sourceRoot, dataRoot: d, activation: { active: false } }), /no accepted production activation/)
   // the dashboard notice
   assert.match(ND.renderActivation(P.describe(activation)), /data-activation="production"/)

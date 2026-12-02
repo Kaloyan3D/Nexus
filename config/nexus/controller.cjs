@@ -497,6 +497,32 @@ function createControllerCore(options = {}) {
 
   let novaService = null
   const lifecycleSlot = { manager: null }
+  /**
+   * Safe shutdown, first half (NX-04 `nexus host stop`): close Nova admission and the lifecycle stepper, let in-flight steps finish for half the
+   * allowance, stop every task that still has a live session (a stop request; the run records the outcome), then wait out the rest. Never assumes
+   * a stop: what still runs is reported, and the next host's durable-journal recovery classifies it (held effects stay held). Idempotent.
+   */
+  let draining = false; let drainPromise = null
+  function drain({ waitMs = 30000 } = {}) {
+    if (drainPromise) return drainPromise
+    draining = true
+    drainPromise = (async () => {
+      const started = Date.now()
+      const within = (promise, ms) => new Promise((resolve) => { const t = setTimeout(() => resolve(false), Math.max(0, ms)); promise.then(() => { clearTimeout(t); resolve(true) }, () => { clearTimeout(t); resolve(true) }) })
+      const m = lifecycleSlot.manager
+      if (m) m.close()
+      let idle = m ? await within(m.idle(), Math.floor(waitMs / 2)) : true
+      const stopRequested = []
+      if (novaService && typeof novaService.liveTaskIds === 'function') {
+        for (const taskId of novaService.liveTaskIds()) { try { const r = await novaService.cancel({ principalId: 'local-owner', operatorId: 'internal' }, { taskId }); if (r && r.ok) stopRequested.push(taskId) } catch { /* reported as still live */ } }
+      }
+      if (!idle && m) idle = await within(m.idle(), waitMs - (Date.now() - started))
+      const stillLive = novaService && typeof novaService.liveTaskIds === 'function' ? novaService.liveTaskIds() : []
+      log({ event: 'controller-drained', idle, stopRequested: stopRequested.length, stillLive: stillLive.length, ms: Date.now() - started })
+      return Object.freeze({ drained: idle && stillLive.length === 0, lifecycleIdle: idle, stopRequested, stillLive, recovery: stillLive.length ? 'the next host start recovers these tasks from their journals (uncertain effects are held, never assumed)' : null })
+    })()
+    return drainPromise
+  }
   let transport = { state: 'none' }
   function setTransport(next) { transport = Object.freeze({ ...next }) }
   function setOwnership(next) {
@@ -526,6 +552,8 @@ function createControllerCore(options = {}) {
     readiness,
     metrics: snapshotMetrics,
     dispose,
+    drain,
+    get draining() { return draining },
     admission,
     setOwnership,
     get ownership() { return ownership },
