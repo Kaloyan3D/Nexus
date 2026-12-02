@@ -1,5 +1,5 @@
 Sentry CLI calls around the host restart at 2026-11-26T11:31:34Z (restart while run ...EMNKD05K was in flight):
-2026-11-26T11:25:48.763Z projectAdd /Users/kaloyannikolov/nexus-sentry-ui-mwxgplv6/import/4a71eb5d272e6f6efbf4f77a
+2026-11-26T11:25:48.763Z projectAdd ~/nexus-sentry-ui-mwxgplv6/import/4a71eb5d272e6f6efbf4f77a
 2026-11-26T11:25:52.360Z runStart proj_01M8BSNH7XF9BNVZZ5PDGYFZE6
 2026-11-26T11:25:52.753Z runStatus run_01M8BSNMRZFSMAWSM1H1TM39Y6
 2026-11-26T11:28:25.618Z runStatus run_01M8BSNMRZFSMAWSM1H1TM39Y6

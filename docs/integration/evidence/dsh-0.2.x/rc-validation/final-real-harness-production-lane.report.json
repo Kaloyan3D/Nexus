@@ -8,12 +8,12 @@
   "totalPassed": 3226,
   "totalFailed": 2,
   "suiteCount": 105,
-  "rawLogPath": "/home/kaloyannikolov.guest/results-real/harness-production.log",
+  "rawLogPath": "/home/<user>.guest/results-real/harness-production.log",
   "suites": [
     {
       "name": "ContextRestrictedProductionV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs\"",
       "script": "tests/ContextRestrictedProductionV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:18:46.6517561Z",
       "finishedAtUtc": "2026-11-07T17:18:46.6833900Z",
@@ -26,7 +26,7 @@
     {
       "name": "ContextRestrictedProjectionV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextRestrictedProjectionV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextRestrictedProjectionV2.Tests.cjs\"",
       "script": "tests/ContextRestrictedProjectionV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:18:46.6971887Z",
       "finishedAtUtc": "2026-11-07T17:18:47.7082147Z",
@@ -39,7 +39,7 @@
     {
       "name": "ContextRestrictedDshCompaction",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextRestrictedDshCompaction.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextRestrictedDshCompaction.Tests.cjs\"",
       "script": "tests/ContextRestrictedDshCompaction.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:18:47.7093436Z",
       "finishedAtUtc": "2026-11-07T17:18:47.8922085Z",
@@ -52,7 +52,7 @@
     {
       "name": "SetupUpgrade",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/SetupUpgrade.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/SetupUpgrade.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/SetupUpgrade.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:18:47.8933512Z",
       "finishedAtUtc": "2026-11-07T17:18:48.4660865Z",
@@ -65,7 +65,7 @@
     {
       "name": "CredentialsCompat",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/CredentialsCompat.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/CredentialsCompat.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/CredentialsCompat.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:18:48.4677131Z",
       "finishedAtUtc": "2026-11-07T17:18:53.9019040Z",
@@ -78,7 +78,7 @@
     {
       "name": "UpdateRootResolution",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/UpdateRootResolution.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/UpdateRootResolution.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/UpdateRootResolution.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:18:53.9025393Z",
       "finishedAtUtc": "2026-11-07T17:18:55.2743273Z",
@@ -91,7 +91,7 @@
     {
       "name": "SourceCredentialGuard",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/SourceCredentialGuard.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/SourceCredentialGuard.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/SourceCredentialGuard.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:18:55.2758787Z",
       "finishedAtUtc": "2026-11-07T17:18:55.5157775Z",
@@ -104,7 +104,7 @@
     {
       "name": "Harness",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Harness.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Harness.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Harness.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:18:55.5163185Z",
       "finishedAtUtc": "2026-11-07T17:19:20.3496012Z",
@@ -117,7 +117,7 @@
     {
       "name": "TestHarness.Reporting",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/TestHarness.Reporting.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/TestHarness.Reporting.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/TestHarness.Reporting.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:20.3525888Z",
       "finishedAtUtc": "2026-11-07T17:19:20.6656092Z",
@@ -130,7 +130,7 @@
     {
       "name": "JsonSerialization",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/JsonSerialization.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/JsonSerialization.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/JsonSerialization.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:20.6660577Z",
       "finishedAtUtc": "2026-11-07T17:19:21.0185207Z",
@@ -143,7 +143,7 @@
     {
       "name": "EpistemicPolicy",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/EpistemicPolicy.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/EpistemicPolicy.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/EpistemicPolicy.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:21.0197468Z",
       "finishedAtUtc": "2026-11-07T17:19:24.9583244Z",
@@ -156,7 +156,7 @@
     {
       "name": "EngineeringTelemetry",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/EngineeringTelemetry.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/EngineeringTelemetry.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/EngineeringTelemetry.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:24.9594344Z",
       "finishedAtUtc": "2026-11-07T17:19:27.7340688Z",
@@ -169,7 +169,7 @@
     {
       "name": "ContextCompaction",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompaction.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/ContextCompaction.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/ContextCompaction.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:27.7352814Z",
       "finishedAtUtc": "2026-11-07T17:19:31.9807679Z",
@@ -182,7 +182,7 @@
     {
       "name": "ControllerRouting",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/ControllerRouting.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/ControllerRouting.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/ControllerRouting.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:31.9816804Z",
       "finishedAtUtc": "2026-11-07T17:19:35.6994914Z",
@@ -195,7 +195,7 @@
     {
       "name": "TaskIdentity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/TaskIdentity.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/TaskIdentity.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/TaskIdentity.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:35.7009728Z",
       "finishedAtUtc": "2026-11-07T17:19:37.9212095Z",
@@ -208,7 +208,7 @@
     {
       "name": "EngineeringProfiles",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/EngineeringProfiles.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/EngineeringProfiles.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/EngineeringProfiles.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:37.9219821Z",
       "finishedAtUtc": "2026-11-07T17:19:39.2650458Z",
@@ -221,7 +221,7 @@
     {
       "name": "EngineeringProfileEditor",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/EngineeringProfileEditor.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/EngineeringProfileEditor.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/EngineeringProfileEditor.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:39.2661959Z",
       "finishedAtUtc": "2026-11-07T17:19:40.5008160Z",
@@ -234,7 +234,7 @@
     {
       "name": "NexusProfiles",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusProfiles.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/NexusProfiles.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/NexusProfiles.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:40.5025644Z",
       "finishedAtUtc": "2026-11-07T17:19:41.4613248Z",
@@ -247,7 +247,7 @@
     {
       "name": "MuseProvider",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseProvider.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/MuseProvider.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/MuseProvider.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:41.4620745Z",
       "finishedAtUtc": "2026-11-07T17:19:44.3345597Z",
@@ -260,7 +260,7 @@
     {
       "name": "MuseAgentPlane",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseAgentPlane.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/MuseAgentPlane.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/MuseAgentPlane.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:44.3359445Z",
       "finishedAtUtc": "2026-11-07T17:19:45.1816674Z",
@@ -273,7 +273,7 @@
     {
       "name": "MuseInstall",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseInstall.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/MuseInstall.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/MuseInstall.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:19:45.1831562Z",
       "finishedAtUtc": "2026-11-07T17:19:59.8363525Z",
@@ -286,7 +286,7 @@
     {
       "name": "SourceCompleteness",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/SourceCompleteness.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/SourceCompleteness.Tests.cjs\"",
       "script": "tests/SourceCompleteness.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:19:59.8398869Z",
       "finishedAtUtc": "2026-11-07T17:20:00.0124131Z",
@@ -299,7 +299,7 @@
     {
       "name": "MusePresetDependencyClosure",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MusePresetDependencyClosure.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MusePresetDependencyClosure.Tests.cjs\"",
       "script": "tests/MusePresetDependencyClosure.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:20:00.0126937Z",
       "finishedAtUtc": "2026-11-07T17:20:00.0945639Z",
@@ -312,7 +312,7 @@
     {
       "name": "MusePresetCleanInstall",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MusePresetCleanInstall.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MusePresetCleanInstall.Tests.cjs\"",
       "script": "tests/MusePresetCleanInstall.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:20:00.0948041Z",
       "finishedAtUtc": "2026-11-07T17:20:00.4384219Z",
@@ -325,7 +325,7 @@
     {
       "name": "ControllerPresetCleanInstall",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ControllerPresetCleanInstall.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ControllerPresetCleanInstall.Tests.cjs\"",
       "script": "tests/ControllerPresetCleanInstall.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:20:00.4386880Z",
       "finishedAtUtc": "2026-11-07T17:20:01.6234320Z",
@@ -338,7 +338,7 @@
     {
       "name": "ControllerPresetInstalled",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ControllerPresetInstalled.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ControllerPresetInstalled.Tests.cjs\"",
       "script": "tests/ControllerPresetInstalled.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:20:01.6236665Z",
       "finishedAtUtc": "2026-11-07T17:20:04.1371770Z",
@@ -351,7 +351,7 @@
     {
       "name": "VisualReview",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualReview.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/VisualReview.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/VisualReview.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:20:04.1375394Z",
       "finishedAtUtc": "2026-11-07T17:20:18.0776462Z",
@@ -364,7 +364,7 @@
     {
       "name": "VisualLoop",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualLoop.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/VisualLoop.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/VisualLoop.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:20:18.0787265Z",
       "finishedAtUtc": "2026-11-07T17:20:51.3606992Z",
@@ -377,7 +377,7 @@
     {
       "name": "NexusWorkspace",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusWorkspace.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/NexusWorkspace.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/NexusWorkspace.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:20:51.3614188Z",
       "finishedAtUtc": "2026-11-07T17:20:52.5746899Z",
@@ -390,7 +390,7 @@
     {
       "name": "Intelligence.Concurrency",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.Concurrency.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.Concurrency.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.Concurrency.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:20:52.5750226Z",
       "finishedAtUtc": "2026-11-07T17:21:26.2846504Z",
@@ -403,7 +403,7 @@
     {
       "name": "NexusSkills",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusSkills.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/NexusSkills.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/NexusSkills.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:26.2850571Z",
       "finishedAtUtc": "2026-11-07T17:21:29.6626032Z",
@@ -416,7 +416,7 @@
     {
       "name": "Intelligence.Registry",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.Registry.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.Registry.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.Registry.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:29.6642043Z",
       "finishedAtUtc": "2026-11-07T17:21:31.7041622Z",
@@ -429,7 +429,7 @@
     {
       "name": "Intelligence.Scanning",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.Scanning.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.Scanning.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.Scanning.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:31.7047733Z",
       "finishedAtUtc": "2026-11-07T17:21:33.6774147Z",
@@ -442,7 +442,7 @@
     {
       "name": "Intelligence.Snapshots",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.Snapshots.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.Snapshots.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.Snapshots.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:33.6781835Z",
       "finishedAtUtc": "2026-11-07T17:21:37.7942952Z",
@@ -455,7 +455,7 @@
     {
       "name": "Intelligence.EndToEnd",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.EndToEnd.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.EndToEnd.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.EndToEnd.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:37.7947588Z",
       "finishedAtUtc": "2026-11-07T17:21:42.1400325Z",
@@ -468,7 +468,7 @@
     {
       "name": "Intelligence.IgnoreRegression",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.IgnoreRegression.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.IgnoreRegression.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.IgnoreRegression.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:42.1406450Z",
       "finishedAtUtc": "2026-11-07T17:21:43.4771620Z",
@@ -481,7 +481,7 @@
     {
       "name": "Intelligence.SnapshotModules",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.SnapshotModules.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.SnapshotModules.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.SnapshotModules.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:43.4775000Z",
       "finishedAtUtc": "2026-11-07T17:21:45.7982964Z",
@@ -494,7 +494,7 @@
     {
       "name": "Intelligence.CodeFoundation",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.CodeFoundation.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.CodeFoundation.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.CodeFoundation.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:45.7986372Z",
       "finishedAtUtc": "2026-11-07T17:21:48.4015501Z",
@@ -507,7 +507,7 @@
     {
       "name": "Intelligence.CodeParsing",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.CodeParsing.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.CodeParsing.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.CodeParsing.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:48.4021654Z",
       "finishedAtUtc": "2026-11-07T17:21:48.9396375Z",
@@ -520,7 +520,7 @@
     {
       "name": "Intelligence.CodeIntelligence",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.CodeIntelligence.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.CodeIntelligence.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.CodeIntelligence.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:48.9401815Z",
       "finishedAtUtc": "2026-11-07T17:21:57.9310692Z",
@@ -533,7 +533,7 @@
     {
       "name": "Intelligence.CodeScale",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/Intelligence.CodeScale.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/Intelligence.CodeScale.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/Intelligence.CodeScale.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:21:57.9316985Z",
       "finishedAtUtc": "2026-11-07T17:22:54.4690437Z",
@@ -546,7 +546,7 @@
     {
       "name": "AihController",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/AihController.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/AihController.Tests.cjs\"",
       "script": "tests/AihController.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:22:54.4693361Z",
       "finishedAtUtc": "2026-11-07T17:22:59.9724626Z",
@@ -559,7 +559,7 @@
     {
       "name": "VisualControllerLifecycle",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualControllerLifecycle.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/VisualControllerLifecycle.Tests.cjs\"",
       "script": "tests/VisualControllerLifecycle.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:22:59.9726475Z",
       "finishedAtUtc": "2026-11-07T17:23:20.8075028Z",
@@ -572,7 +572,7 @@
     {
       "name": "VisualReviewBridge",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualReviewBridge.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/VisualReviewBridge.Tests.cjs\"",
       "script": "tests/VisualReviewBridge.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:20.8077048Z",
       "finishedAtUtc": "2026-11-07T17:23:20.8616624Z",
@@ -585,7 +585,7 @@
     {
       "name": "VisualStructuredOutput",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualStructuredOutput.Tests.mjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/VisualStructuredOutput.Tests.mjs\"",
       "script": "tests/VisualStructuredOutput.Tests.mjs",
       "startedAtUtc": "2026-11-07T17:23:20.8618652Z",
       "finishedAtUtc": "2026-11-07T17:23:20.9586216Z",
@@ -598,7 +598,7 @@
     {
       "name": "NexusSkillsRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusSkills.Runtime.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusSkills.Runtime.Tests.cjs\"",
       "script": "tests/NexusSkills.Runtime.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:20.9588346Z",
       "finishedAtUtc": "2026-11-07T17:23:21.2519880Z",
@@ -611,7 +611,7 @@
     {
       "name": "NexusProfilesRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusProfiles.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusProfiles.Tests.cjs\"",
       "script": "tests/NexusProfiles.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:21.2523507Z",
       "finishedAtUtc": "2026-11-07T17:23:21.3160255Z",
@@ -624,7 +624,7 @@
     {
       "name": "MuseProviderRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseProvider.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseProvider.Tests.cjs\"",
       "script": "tests/MuseProvider.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:21.3169397Z",
       "finishedAtUtc": "2026-11-07T17:23:22.1316934Z",
@@ -637,7 +637,7 @@
     {
       "name": "MuseReasoningGovernor",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseReasoningGovernor.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseReasoningGovernor.Tests.cjs\"",
       "script": "tests/MuseReasoningGovernor.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.1321424Z",
       "finishedAtUtc": "2026-11-07T17:23:22.1551411Z",
@@ -650,7 +650,7 @@
     {
       "name": "MuseReasoningRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseReasoningRuntime.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseReasoningRuntime.Tests.cjs\"",
       "script": "tests/MuseReasoningRuntime.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.1556485Z",
       "finishedAtUtc": "2026-11-07T17:23:22.2152603Z",
@@ -663,7 +663,7 @@
     {
       "name": "MuseReasoningSignals",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseReasoningSignals.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseReasoningSignals.Tests.cjs\"",
       "script": "tests/MuseReasoningSignals.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.2156517Z",
       "finishedAtUtc": "2026-11-07T17:23:22.2909060Z",
@@ -676,7 +676,7 @@
     {
       "name": "MuseReasoningActivity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseReasoningActivity.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseReasoningActivity.Tests.cjs\"",
       "script": "tests/MuseReasoningActivity.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.2915435Z",
       "finishedAtUtc": "2026-11-07T17:23:22.3825951Z",
@@ -689,7 +689,7 @@
     {
       "name": "MuseIsolation",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseIsolation.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseIsolation.Tests.cjs\"",
       "script": "tests/MuseIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.3837069Z",
       "finishedAtUtc": "2026-11-07T17:23:22.4284463Z",
@@ -702,7 +702,7 @@
     {
       "name": "ControllerRouteSelection",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ControllerRouteSelection.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ControllerRouteSelection.Tests.cjs\"",
       "script": "tests/ControllerRouteSelection.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.4287702Z",
       "finishedAtUtc": "2026-11-07T17:23:22.4691730Z",
@@ -715,7 +715,7 @@
     {
       "name": "NexusRouteAdmission",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusRouteAdmission.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusRouteAdmission.Tests.cjs\"",
       "script": "tests/NexusRouteAdmission.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.4694481Z",
       "finishedAtUtc": "2026-11-07T17:23:22.5118430Z",
@@ -728,7 +728,7 @@
     {
       "name": "ContextCompactionBridge",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionBridge.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionBridge.Tests.cjs\"",
       "script": "tests/ContextCompactionBridge.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:22.5120750Z",
       "finishedAtUtc": "2026-11-07T17:23:23.3101345Z",
@@ -741,7 +741,7 @@
     {
       "name": "ContextCompactionAcceptance",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionAcceptance.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionAcceptance.Tests.cjs\"",
       "script": "tests/ContextCompactionAcceptance.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:23.3111637Z",
       "finishedAtUtc": "2026-11-07T17:23:23.3506862Z",
@@ -754,7 +754,7 @@
     {
       "name": "ContextCompactionCrash",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionCrash.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionCrash.Tests.cjs\"",
       "script": "tests/ContextCompactionCrash.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:23.3510458Z",
       "finishedAtUtc": "2026-11-07T17:23:23.3920247Z",
@@ -767,7 +767,7 @@
     {
       "name": "ContextCompactionF1Loop",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF1Loop.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF1Loop.Tests.cjs\"",
       "script": "tests/ContextCompactionF1Loop.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:23.3923419Z",
       "finishedAtUtc": "2026-11-07T17:23:33.4574025Z",
@@ -780,7 +780,7 @@
     {
       "name": "ContextCompactionF2Prod",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF2Prod.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF2Prod.Tests.cjs\"",
       "script": "tests/ContextCompactionF2Prod.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:23:33.4576978Z",
       "finishedAtUtc": "2026-11-07T17:26:29.5550225Z",
@@ -793,7 +793,7 @@
     {
       "name": "ContextCompactionF5Prod",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF5Prod.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF5Prod.Tests.cjs\"",
       "script": "tests/ContextCompactionF5Prod.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:26:29.5563277Z",
       "finishedAtUtc": "2026-11-07T17:26:54.3311178Z",
@@ -806,7 +806,7 @@
     {
       "name": "ContextCompactionXProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionXProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionXProc.Tests.cjs\"",
       "script": "tests/ContextCompactionXProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:26:54.3313816Z",
       "finishedAtUtc": "2026-11-07T17:27:11.0682681Z",
@@ -819,7 +819,7 @@
     {
       "name": "ContextCompactionF1Loop",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF1Loop.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF1Loop.Tests.cjs\"",
       "script": "tests/ContextCompactionF1Loop.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:11.0685762Z",
       "finishedAtUtc": "2026-11-07T17:27:22.1795124Z",
@@ -832,7 +832,7 @@
     {
       "name": "ContextCompactionPartial",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionPartial.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionPartial.Tests.cjs\"",
       "script": "tests/ContextCompactionPartial.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:22.1797800Z",
       "finishedAtUtc": "2026-11-07T17:27:33.3071973Z",
@@ -845,7 +845,7 @@
     {
       "name": "ContextCompactionF5Slow",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF5Slow.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF5Slow.Tests.cjs\"",
       "script": "tests/ContextCompactionF5Slow.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:33.3074652Z",
       "finishedAtUtc": "2026-11-07T17:27:59.9172980Z",
@@ -858,7 +858,7 @@
     {
       "name": "MuseEgressCleanup",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseEgressCleanup.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseEgressCleanup.Tests.cjs\"",
       "script": "tests/MuseEgressCleanup.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:59.9178220Z",
       "finishedAtUtc": "2026-11-07T17:27:59.9383464Z",
@@ -871,7 +871,7 @@
     {
       "name": "NexusEngineContract",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusEngineContract.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusEngineContract.Tests.cjs\"",
       "script": "tests/NexusEngineContract.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:59.9385134Z",
       "finishedAtUtc": "2026-11-07T17:27:59.9722086Z",
@@ -884,7 +884,7 @@
     {
       "name": "EpistemicProductionHardening",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/EpistemicProductionHardening.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/EpistemicProductionHardening.Tests.cjs\"",
       "script": "tests/EpistemicProductionHardening.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:27:59.9725889Z",
       "finishedAtUtc": "2026-11-07T17:28:00.0273405Z",
@@ -897,7 +897,7 @@
     {
       "name": "AihControllerIdentity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/AihControllerIdentity.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/AihControllerIdentity.Tests.cjs\"",
       "script": "tests/AihControllerIdentity.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:00.0277405Z",
       "finishedAtUtc": "2026-11-07T17:28:29.2944588Z",
@@ -910,7 +910,7 @@
     {
       "name": "NexusControllerPanel",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusControllerPanel.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusControllerPanel.Tests.cjs\"",
       "script": "tests/NexusControllerPanel.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:29.2946868Z",
       "finishedAtUtc": "2026-11-07T17:28:31.2864411Z",
@@ -923,7 +923,7 @@
     {
       "name": "PlatformSupport",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/PlatformSupport.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/PlatformSupport.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/PlatformSupport.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:28:31.2866257Z",
       "finishedAtUtc": "2026-11-07T17:28:34.4998009Z",
@@ -936,7 +936,7 @@
     {
       "name": "StartupProviderIsolation",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/StartupProviderIsolation.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/StartupProviderIsolation.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/StartupProviderIsolation.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:28:34.5013357Z",
       "finishedAtUtc": "2026-11-07T17:28:38.0413986Z",
@@ -949,7 +949,7 @@
     {
       "name": "PowerShellPortability",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/PowerShellPortability.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/PowerShellPortability.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/PowerShellPortability.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:28:38.0416942Z",
       "finishedAtUtc": "2026-11-07T17:28:48.5493264Z",
@@ -962,7 +962,7 @@
     {
       "name": "RegistryInstalledRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/RegistryInstalledRuntime.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/RegistryInstalledRuntime.Tests.cjs\"",
       "script": "tests/RegistryInstalledRuntime.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:48.5502088Z",
       "finishedAtUtc": "2026-11-07T17:28:49.4598074Z",
@@ -975,7 +975,7 @@
     {
       "name": "AihControllerHost",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/AihControllerHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/AihControllerHost.Tests.cjs\"",
       "script": "tests/AihControllerHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:49.4600186Z",
       "finishedAtUtc": "2026-11-07T17:28:49.4848720Z",
@@ -988,7 +988,7 @@
     {
       "name": "ComposedRoutingAuthority",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ComposedRoutingAuthority.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ComposedRoutingAuthority.Tests.cjs\"",
       "script": "tests/ComposedRoutingAuthority.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:49.4862935Z",
       "finishedAtUtc": "2026-11-07T17:28:49.5593009Z",
@@ -1001,7 +1001,7 @@
     {
       "name": "ComposedRoutingMatrix",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ComposedRoutingMatrix.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ComposedRoutingMatrix.Tests.cjs\"",
       "script": "tests/ComposedRoutingMatrix.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:49.5594716Z",
       "finishedAtUtc": "2026-11-07T17:28:49.6343050Z",
@@ -1014,7 +1014,7 @@
     {
       "name": "ContextCompactionF10ReaderBounds",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF10ReaderBounds.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF10ReaderBounds.Tests.cjs\"",
       "script": "tests/ContextCompactionF10ReaderBounds.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:49.6345214Z",
       "finishedAtUtc": "2026-11-07T17:28:57.8327997Z",
@@ -1027,7 +1027,7 @@
     {
       "name": "ContextCompactionF4Privacy",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF4Privacy.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF4Privacy.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/ContextCompactionF4Privacy.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:28:57.8331186Z",
       "finishedAtUtc": "2026-11-07T17:28:58.6423701Z",
@@ -1040,7 +1040,7 @@
     {
       "name": "ContextCompactionF6UsageRace",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF6UsageRace.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF6UsageRace.Tests.cjs\"",
       "script": "tests/ContextCompactionF6UsageRace.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:28:58.6428742Z",
       "finishedAtUtc": "2026-11-07T17:29:12.7692993Z",
@@ -1053,7 +1053,7 @@
     {
       "name": "ContextCompactionF7Telemetry",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF7Telemetry.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF7Telemetry.Tests.cjs\"",
       "script": "tests/ContextCompactionF7Telemetry.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:29:12.7703936Z",
       "finishedAtUtc": "2026-11-07T17:29:17.1733084Z",
@@ -1066,7 +1066,7 @@
     {
       "name": "ContextCompactionF8GitFacts",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF8GitFacts.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF8GitFacts.Tests.cjs\"",
       "script": "tests/ContextCompactionF8GitFacts.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:29:17.1736557Z",
       "finishedAtUtc": "2026-11-07T17:29:19.6552639Z",
@@ -1079,7 +1079,7 @@
     {
       "name": "ContextCompactionF9TailBound",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF9TailBound.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ContextCompactionF9TailBound.Tests.cjs\"",
       "script": "tests/ContextCompactionF9TailBound.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:29:19.6555932Z",
       "finishedAtUtc": "2026-11-07T17:29:19.6981344Z",
@@ -1092,7 +1092,7 @@
     {
       "name": "ControllerSessionBootstrap",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/ControllerSessionBootstrap.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/ControllerSessionBootstrap.Tests.cjs\"",
       "script": "tests/ControllerSessionBootstrap.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:29:19.6984344Z",
       "finishedAtUtc": "2026-11-07T17:30:04.4635600Z",
@@ -1105,7 +1105,7 @@
     {
       "name": "DeepSeekRequestBoundaryHost",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/DeepSeekRequestBoundaryHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/DeepSeekRequestBoundaryHost.Tests.cjs\"",
       "script": "tests/DeepSeekRequestBoundaryHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:04.4639409Z",
       "finishedAtUtc": "2026-11-07T17:30:04.4851437Z",
@@ -1118,7 +1118,7 @@
     {
       "name": "MixedPresetShellEnv",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MixedPresetShellEnv.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MixedPresetShellEnv.Tests.cjs\"",
       "script": "tests/MixedPresetShellEnv.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:04.4853216Z",
       "finishedAtUtc": "2026-11-07T17:30:04.5673707Z",
@@ -1131,7 +1131,7 @@
     {
       "name": "DeepSeekIsolation",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/DeepSeekIsolation.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/DeepSeekIsolation.Tests.cjs\"",
       "script": "tests/DeepSeekIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:04.5675795Z",
       "finishedAtUtc": "2026-11-07T17:30:04.6020088Z",
@@ -1144,7 +1144,7 @@
     {
       "name": "EngineeringIsolation",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/EngineeringIsolation.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/EngineeringIsolation.Tests.cjs\"",
       "script": "tests/EngineeringIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:04.6022026Z",
       "finishedAtUtc": "2026-11-07T17:30:04.6394187Z",
@@ -1157,7 +1157,7 @@
     {
       "name": "MuseOpenCodeGoRuntime",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseOpenCodeGo.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseOpenCodeGo.Tests.cjs\"",
       "script": "tests/MuseOpenCodeGo.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:04.6396217Z",
       "finishedAtUtc": "2026-11-07T17:30:05.0270049Z",
@@ -1170,7 +1170,7 @@
     {
       "name": "MuseOpenCodeGo",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseOpenCodeGo.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/MuseOpenCodeGo.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/MuseOpenCodeGo.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:30:05.0272890Z",
       "finishedAtUtc": "2026-11-07T17:30:06.0373216Z",
@@ -1183,7 +1183,7 @@
     {
       "name": "MuseOpenCodeSession",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/MuseOpenCodeSession.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/MuseOpenCodeSession.Tests.cjs\"",
       "script": "tests/MuseOpenCodeSession.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:06.0378469Z",
       "finishedAtUtc": "2026-11-07T17:30:06.0762280Z",
@@ -1196,7 +1196,7 @@
     {
       "name": "NexusControllerPanel",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusControllerPanel.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusControllerPanel.Tests.cjs\"",
       "script": "tests/NexusControllerPanel.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:06.0769814Z",
       "finishedAtUtc": "2026-11-07T17:30:08.0686782Z",
@@ -1209,7 +1209,7 @@
     {
       "name": "NexusModeContract",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusModeContract.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusModeContract.Tests.cjs\"",
       "script": "tests/NexusModeContract.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:08.0689393Z",
       "finishedAtUtc": "2026-11-07T17:30:08.0913599Z",
@@ -1222,7 +1222,7 @@
     {
       "name": "NexusWorkspaceGuard",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusWorkspaceGuard.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusWorkspaceGuard.Tests.cjs\"",
       "script": "tests/NexusWorkspaceGuard.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:08.0915439Z",
       "finishedAtUtc": "2026-11-07T17:30:08.1140776Z",
@@ -1235,7 +1235,7 @@
     {
       "name": "NexusComposerSeat",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusComposerSeat.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusComposerSeat.Tests.cjs\"",
       "script": "tests/NexusComposerSeat.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:08.1142896Z",
       "finishedAtUtc": "2026-11-07T17:30:08.1402870Z",
@@ -1248,7 +1248,7 @@
     {
       "name": "NexusSessionIdentity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusSessionIdentity.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusSessionIdentity.Tests.cjs\"",
       "script": "tests/NexusSessionIdentity.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:08.1404969Z",
       "finishedAtUtc": "2026-11-07T17:30:08.1634846Z",
@@ -1261,7 +1261,7 @@
     {
       "name": "NexusModeDefaultRoute",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/NexusModeDefaultRoute.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/NexusModeDefaultRoute.Tests.cjs\"",
       "script": "tests/NexusModeDefaultRoute.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:08.1636845Z",
       "finishedAtUtc": "2026-11-07T17:30:14.4409172Z",
@@ -1274,7 +1274,7 @@
     {
       "name": "HarnessLanes",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/HarnessLanes.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/HarnessLanes.Tests.cjs\"",
       "script": "tests/HarnessLanes.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:14.4411176Z",
       "finishedAtUtc": "2026-11-07T17:30:14.4618207Z",
@@ -1287,7 +1287,7 @@
     {
       "name": "PlatformDetachedLifecycle",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/PlatformDetachedLifecycle.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/PlatformDetachedLifecycle.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/PlatformDetachedLifecycle.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:30:14.4620428Z",
       "finishedAtUtc": "2026-11-07T17:30:15.0618994Z",
@@ -1300,7 +1300,7 @@
     {
       "name": "PreferredRouteContract",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/PreferredRouteContract.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/PreferredRouteContract.Tests.cjs\"",
       "script": "tests/PreferredRouteContract.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:15.0620892Z",
       "finishedAtUtc": "2026-11-07T17:30:18.8347505Z",
@@ -1313,7 +1313,7 @@
     {
       "name": "RoutingIntegrity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/RoutingIntegrity.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/RoutingIntegrity.Tests.cjs\"",
       "script": "tests/RoutingIntegrity.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:18.8350803Z",
       "finishedAtUtc": "2026-11-07T17:30:18.8703844Z",
@@ -1326,7 +1326,7 @@
     {
       "name": "RuntimeRoutingTrace",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-cand/tests/RuntimeRoutingTrace.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/node/bin/node\" \"/home/<user>.guest/nx-cand/tests/RuntimeRoutingTrace.Tests.cjs\"",
       "script": "tests/RuntimeRoutingTrace.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:30:18.8706092Z",
       "finishedAtUtc": "2026-11-07T17:30:19.0070267Z",
@@ -1339,7 +1339,7 @@
     {
       "name": "StartupLifecycle",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/StartupLifecycle.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/StartupLifecycle.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/StartupLifecycle.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:30:19.0072423Z",
       "finishedAtUtc": "2026-11-07T17:30:19.3627804Z",
@@ -1352,7 +1352,7 @@
     {
       "name": "VisualCaptureTarget",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualCaptureTarget.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/VisualCaptureTarget.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/VisualCaptureTarget.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:30:19.3636977Z",
       "finishedAtUtc": "2026-11-07T17:30:44.0663482Z",
@@ -1365,7 +1365,7 @@
     {
       "name": "VisualPacketIntegrity",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/kaloyannikolov.guest/nx-cand/tests/VisualPacketIntegrity.Tests.ps1\" \"-InstallRoot\" \"/home/kaloyannikolov.guest/nx-cand\"",
+      "command": "\"/home/<user>.guest/nx-cand/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/home/<user>.guest/nx-cand/tests/VisualPacketIntegrity.Tests.ps1\" \"-InstallRoot\" \"/home/<user>.guest/nx-cand\"",
       "script": "tests/VisualPacketIntegrity.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:30:44.0670269Z",
       "finishedAtUtc": "2026-11-07T17:30:44.3607228Z",

@@ -14,7 +14,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 473,
-  "firstFailure": "Error: Command failed: git -C /home/kaloyannikolov.guest/nx-cand config user.name",
+  "firstFailure": "Error: Command failed: git -C /home/<user>.guest/nx-cand config user.name",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -50,7 +50,7 @@
   "verdict": "PASS",
   "passLines": 43,
   "ms": 1672,
-  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/kaloyannikolov.guest/tmp-suites-final2/suite-6Fksiz/aih-update-roots-9e2fc4e33fab4c1ebd0d4e07",
+  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/<user>.guest/tmp-suites-final2/suite-6Fksiz/aih-update-roots-9e2fc4e33fab4c1ebd0d4e07",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -68,7 +68,7 @@
   "verdict": "FAIL",
   "passLines": 136,
   "ms": 11462,
-  "firstFailure": "Exception: /home/kaloyannikolov.guest/nx-cand/tests/Harness.Tests.ps1:20",
+  "firstFailure": "Exception: /home/<user>.guest/nx-cand/tests/Harness.Tests.ps1:20",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -635,7 +635,7 @@
   "verdict": "PASS",
   "passLines": 163,
   "ms": 2900,
-  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/kaloyannikolov.guest/tmp-suites-final2/suite-hrGqpN/aih-update-fixture-482745",
+  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/<user>.guest/tmp-suites-final2/suite-hrGqpN/aih-update-fixture-482745",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -743,7 +743,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 17,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextPressureV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextPressureV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -752,7 +752,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 21,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextRetentionV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextRetentionV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -761,7 +761,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextPressureV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextPressureV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -770,7 +770,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 17,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextShadowV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextShadowV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -779,7 +779,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextShadowV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextShadowV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -788,7 +788,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -797,7 +797,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -806,7 +806,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 22,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextActiveApplyV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -815,7 +815,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -824,7 +824,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -833,7 +833,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -842,7 +842,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 22,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -851,7 +851,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -860,7 +860,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -896,7 +896,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 21,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextCompleteTaskV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextCompleteTaskV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -905,7 +905,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextCompleteTaskV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextCompleteTaskV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -914,7 +914,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 20,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextGenerationRuntimeV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -995,7 +995,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 26,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -1022,7 +1022,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 24,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -1031,7 +1031,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 24,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -1049,7 +1049,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 24,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-cand/config/ContextRepositoryEvidenceSourceV2.cjs'",
   "source": "full single-tree run on a clean install"
  },
  {
@@ -1391,7 +1391,7 @@
   "verdict": "FAIL",
   "passLines": 22,
   "ms": 604,
-  "firstFailure": "Exception: /home/kaloyannikolov.guest/nx-cand/scripts/ContextLifecycle.ps1:954",
+  "firstFailure": "Exception: /home/<user>.guest/nx-cand/scripts/ContextLifecycle.ps1:954",
   "source": "full single-tree run on a clean install"
  },
  {

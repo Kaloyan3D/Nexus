@@ -8,12 +8,12 @@
   "totalPassed": 5756,
   "totalFailed": 13,
   "suiteCount": 81,
-  "rawLogPath": "/home/kaloyannikolov.guest/results-lab/harness-ccv2-lab.log",
+  "rawLogPath": "/home/<user>.guest/results-lab/harness-ccv2-lab.log",
   "suites": [
     {
       "name": "ContextCheckpointV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointV2.Tests.cjs\"",
       "script": "tests/ContextCheckpointV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:44.2736926Z",
       "finishedAtUtc": "2026-11-07T16:58:46.3582553Z",
@@ -26,7 +26,7 @@
     {
       "name": "ContextTrustV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextTrustV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextTrustV2.Tests.cjs\"",
       "script": "tests/ContextTrustV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:46.3716270Z",
       "finishedAtUtc": "2026-11-07T16:58:50.7792856Z",
@@ -39,7 +39,7 @@
     {
       "name": "ContextSnapshotV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextSnapshotV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextSnapshotV2.Tests.cjs\"",
       "script": "tests/ContextSnapshotV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:50.7857231Z",
       "finishedAtUtc": "2026-11-07T16:58:53.8219158Z",
@@ -52,7 +52,7 @@
     {
       "name": "ContextSafePointV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextSafePointV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextSafePointV2.Tests.cjs\"",
       "script": "tests/ContextSafePointV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:53.8237951Z",
       "finishedAtUtc": "2026-11-07T16:58:53.8573502Z",
@@ -65,7 +65,7 @@
     {
       "name": "ContextSafePointV2LiveHost",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextSafePointV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextSafePointV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextSafePointV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:53.8592092Z",
       "finishedAtUtc": "2026-11-07T16:58:53.9007793Z",
@@ -78,7 +78,7 @@
     {
       "name": "ContextCheckpointabilityV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointabilityV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointabilityV2.Tests.cjs\"",
       "script": "tests/ContextCheckpointabilityV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:53.9034286Z",
       "finishedAtUtc": "2026-11-07T16:58:54.2092864Z",
@@ -91,7 +91,7 @@
     {
       "name": "ContextCheckpointabilityV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointabilityV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCheckpointabilityV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextCheckpointabilityV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.2111941Z",
       "finishedAtUtc": "2026-11-07T16:58:54.4960248Z",
@@ -104,7 +104,7 @@
     {
       "name": "ContextPressureV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPressureV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPressureV2.Tests.cjs\"",
       "script": "tests/ContextPressureV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.4964351Z",
       "finishedAtUtc": "2026-11-07T16:58:54.5298316Z",
@@ -117,7 +117,7 @@
     {
       "name": "ContextRetentionV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRetentionV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRetentionV2.Tests.cjs\"",
       "script": "tests/ContextRetentionV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.5307389Z",
       "finishedAtUtc": "2026-11-07T16:58:54.5902593Z",
@@ -130,7 +130,7 @@
     {
       "name": "ContextPressureRetentionV2LiveHost",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPressureRetentionV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPressureRetentionV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextPressureRetentionV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.5923269Z",
       "finishedAtUtc": "2026-11-07T16:58:54.6371655Z",
@@ -143,7 +143,7 @@
     {
       "name": "ContextShadowV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextShadowV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextShadowV2.Tests.cjs\"",
       "script": "tests/ContextShadowV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.6376808Z",
       "finishedAtUtc": "2026-11-07T16:58:54.9959643Z",
@@ -156,7 +156,7 @@
     {
       "name": "ContextShadowV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextShadowV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextShadowV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextShadowV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:54.9978422Z",
       "finishedAtUtc": "2026-11-07T16:58:55.2753502Z",
@@ -169,7 +169,7 @@
     {
       "name": "ContextActiveApplyV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2.Tests.cjs\"",
       "script": "tests/ContextActiveApplyV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:55.2759979Z",
       "finishedAtUtc": "2026-11-07T16:58:55.7625905Z",
@@ -182,7 +182,7 @@
     {
       "name": "ContextActiveApplyV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextActiveApplyV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:55.7647677Z",
       "finishedAtUtc": "2026-11-07T16:58:56.0460354Z",
@@ -195,7 +195,7 @@
     {
       "name": "ContextActiveApplyV2XProc",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextActiveApplyV2XProc.Tests.cjs\"",
       "script": "tests/ContextActiveApplyV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:58:56.0465518Z",
       "finishedAtUtc": "2026-11-07T16:59:03.9333470Z",
@@ -208,7 +208,7 @@
     {
       "name": "ContextGenerationRuntimeV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2.Tests.cjs\"",
       "script": "tests/ContextGenerationRuntimeV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:59:03.9339246Z",
       "finishedAtUtc": "2026-11-07T16:59:04.5462680Z",
@@ -221,7 +221,7 @@
     {
       "name": "ContextGenerationRuntimeV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextGenerationRuntimeV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:59:04.5482175Z",
       "finishedAtUtc": "2026-11-07T16:59:04.8277231Z",
@@ -234,7 +234,7 @@
     {
       "name": "ContextGenerationRuntimeV2XProc",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextGenerationRuntimeV2XProc.Tests.cjs\"",
       "script": "tests/ContextGenerationRuntimeV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:59:04.8281093Z",
       "finishedAtUtc": "2026-11-07T16:59:19.6711161Z",
@@ -247,7 +247,7 @@
     {
       "name": "ContextRecoveryV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2.Tests.cjs\"",
       "script": "tests/ContextRecoveryV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:59:19.6716896Z",
       "finishedAtUtc": "2026-11-07T16:59:20.3025603Z",
@@ -260,7 +260,7 @@
     {
       "name": "ContextRecoveryV2XProc",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2XProc.Tests.cjs\"",
       "script": "tests/ContextRecoveryV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T16:59:20.3046541Z",
       "finishedAtUtc": "2026-11-07T17:00:01.5537806Z",
@@ -273,7 +273,7 @@
     {
       "name": "ContextRecoveryV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextRecoveryV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextRecoveryV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:01.5543760Z",
       "finishedAtUtc": "2026-11-07T17:00:01.8358500Z",
@@ -286,7 +286,7 @@
     {
       "name": "ContextCompactionV2DshGenerationProof",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompactionV2DshGenerationProof.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompactionV2DshGenerationProof.Tests.cjs\"",
       "script": "tests/ContextCompactionV2DshGenerationProof.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:01.8361843Z",
       "finishedAtUtc": "2026-11-07T17:00:01.8710197Z",
@@ -299,7 +299,7 @@
     {
       "name": "ContextCompactionV2Operation",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2Operation.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2Operation.Tests.cjs\"",
       "script": "tests/ContextCompactionV2Operation.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:01.8713889Z",
       "finishedAtUtc": "2026-11-07T17:00:03.4201589Z",
@@ -312,7 +312,7 @@
     {
       "name": "ContextCompactionV2FoundationHardening",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2FoundationHardening.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2FoundationHardening.Tests.cjs\"",
       "script": "tests/ContextCompactionV2FoundationHardening.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:03.4207209Z",
       "finishedAtUtc": "2026-11-07T17:00:03.7307840Z",
@@ -325,7 +325,7 @@
     {
       "name": "ContextCompleteTaskV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2.Tests.cjs\"",
       "script": "tests/ContextCompleteTaskV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:03.7318375Z",
       "finishedAtUtc": "2026-11-07T17:00:08.4719238Z",
@@ -338,7 +338,7 @@
     {
       "name": "ContextCompleteTaskV2LiveHost",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextCompleteTaskV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:08.4740333Z",
       "finishedAtUtc": "2026-11-07T17:00:08.7590429Z",
@@ -351,7 +351,7 @@
     {
       "name": "ContextCompleteTaskV2XProc",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompleteTaskV2XProc.Tests.cjs\"",
       "script": "tests/ContextCompleteTaskV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:08.7594097Z",
       "finishedAtUtc": "2026-11-07T17:00:23.3322479Z",
@@ -364,7 +364,7 @@
     {
       "name": "ContextPageV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageV2.Tests.cjs\"",
       "script": "tests/ContextPageV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:23.3334662Z",
       "finishedAtUtc": "2026-11-07T17:00:23.7139234Z",
@@ -377,7 +377,7 @@
     {
       "name": "ContextPageStoreV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:23.7157650Z",
       "finishedAtUtc": "2026-11-07T17:00:23.8199324Z",
@@ -390,7 +390,7 @@
     {
       "name": "ContextPageStoreV2Crash",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2Crash.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2Crash.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2Crash.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:23.8214582Z",
       "finishedAtUtc": "2026-11-07T17:00:26.9236350Z",
@@ -403,7 +403,7 @@
     {
       "name": "ContextPageStoreV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2XProc.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:26.9242323Z",
       "finishedAtUtc": "2026-11-07T17:00:27.0902924Z",
@@ -416,7 +416,7 @@
     {
       "name": "ContextPageStoreV2Fallback",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2Fallback.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2Fallback.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2Fallback.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.0906023Z",
       "finishedAtUtc": "2026-11-07T17:00:27.1583825Z",
@@ -429,7 +429,7 @@
     {
       "name": "ContextPageStoreV2FallbackXProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2FallbackXProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2FallbackXProc.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2FallbackXProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.1587480Z",
       "finishedAtUtc": "2026-11-07T17:00:27.2960855Z",
@@ -442,7 +442,7 @@
     {
       "name": "ContextPageStoreV2Secrets",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2Secrets.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2Secrets.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2Secrets.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.2963735Z",
       "finishedAtUtc": "2026-11-07T17:00:27.4250580Z",
@@ -455,7 +455,7 @@
     {
       "name": "ContextPageStoreV2Advisory",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPageStoreV2Advisory.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPageStoreV2Advisory.Tests.cjs\"",
       "script": "tests/ContextPageStoreV2Advisory.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.4254918Z",
       "finishedAtUtc": "2026-11-07T17:00:27.4605815Z",
@@ -468,7 +468,7 @@
     {
       "name": "ContextEvidenceRehydrationV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextEvidenceRehydrationV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextEvidenceRehydrationV2.Tests.cjs\"",
       "script": "tests/ContextEvidenceRehydrationV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.4615557Z",
       "finishedAtUtc": "2026-11-07T17:00:27.6392372Z",
@@ -481,7 +481,7 @@
     {
       "name": "ContextEvidenceRehydrationV2LiveHost",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextEvidenceRehydrationV2LiveHost.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextEvidenceRehydrationV2LiveHost.Tests.cjs\"",
       "script": "tests/ContextEvidenceRehydrationV2LiveHost.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.6414655Z",
       "finishedAtUtc": "2026-11-07T17:00:27.6801266Z",
@@ -494,7 +494,7 @@
     {
       "name": "ContextEvidenceRehydrationV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextEvidenceRehydrationV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextEvidenceRehydrationV2XProc.Tests.cjs\"",
       "script": "tests/ContextEvidenceRehydrationV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.6804723Z",
       "finishedAtUtc": "2026-11-07T17:00:27.7818070Z",
@@ -507,7 +507,7 @@
     {
       "name": "ContextEvidenceRehydrationV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextEvidenceRehydrationV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextEvidenceRehydrationV2H.Tests.cjs\"",
       "script": "tests/ContextEvidenceRehydrationV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.7828600Z",
       "finishedAtUtc": "2026-11-07T17:00:27.8474751Z",
@@ -520,7 +520,7 @@
     {
       "name": "ContextMemoryTierV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextMemoryTierV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextMemoryTierV2.Tests.cjs\"",
       "script": "tests/ContextMemoryTierV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.8481546Z",
       "finishedAtUtc": "2026-11-07T17:00:27.9015784Z",
@@ -533,7 +533,7 @@
     {
       "name": "ContextMemoryTierV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextMemoryTierV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextMemoryTierV2XProc.Tests.cjs\"",
       "script": "tests/ContextMemoryTierV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:27.9036510Z",
       "finishedAtUtc": "2026-11-07T17:00:28.0660854Z",
@@ -546,7 +546,7 @@
     {
       "name": "ContextMemoryTierV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextMemoryTierV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextMemoryTierV2H.Tests.cjs\"",
       "script": "tests/ContextMemoryTierV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.0665327Z",
       "finishedAtUtc": "2026-11-07T17:00:28.1172637Z",
@@ -559,7 +559,7 @@
     {
       "name": "ContextViewV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextViewV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextViewV2.Tests.cjs\"",
       "script": "tests/ContextViewV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.1178193Z",
       "finishedAtUtc": "2026-11-07T17:00:28.2056751Z",
@@ -572,7 +572,7 @@
     {
       "name": "ContextViewV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextViewV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextViewV2XProc.Tests.cjs\"",
       "script": "tests/ContextViewV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.2067670Z",
       "finishedAtUtc": "2026-11-07T17:00:28.3571805Z",
@@ -585,7 +585,7 @@
     {
       "name": "ContextCompilerV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerV2.Tests.cjs\"",
       "script": "tests/ContextCompilerV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.3574777Z",
       "finishedAtUtc": "2026-11-07T17:00:28.5414017Z",
@@ -598,7 +598,7 @@
     {
       "name": "ContextCompilerV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerV2XProc.Tests.cjs\"",
       "script": "tests/ContextCompilerV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.5435988Z",
       "finishedAtUtc": "2026-11-07T17:00:28.7053743Z",
@@ -611,7 +611,7 @@
     {
       "name": "ContextCompilerV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerV2H.Tests.cjs\"",
       "script": "tests/ContextCompilerV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.7057475Z",
       "finishedAtUtc": "2026-11-07T17:00:28.7678861Z",
@@ -624,7 +624,7 @@
     {
       "name": "ContextRetrieverV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRetrieverV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRetrieverV2.Tests.cjs\"",
       "script": "tests/ContextRetrieverV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.7683642Z",
       "finishedAtUtc": "2026-11-07T17:00:28.8583738Z",
@@ -637,7 +637,7 @@
     {
       "name": "ContextRetrieverV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRetrieverV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRetrieverV2XProc.Tests.cjs\"",
       "script": "tests/ContextRetrieverV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.8598097Z",
       "finishedAtUtc": "2026-11-07T17:00:28.9334325Z",
@@ -650,7 +650,7 @@
     {
       "name": "ContextRetrieverV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRetrieverV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRetrieverV2H.Tests.cjs\"",
       "script": "tests/ContextRetrieverV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.9337891Z",
       "finishedAtUtc": "2026-11-07T17:00:28.9814719Z",
@@ -663,7 +663,7 @@
     {
       "name": "ContextBudgetAllocatorV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextBudgetAllocatorV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextBudgetAllocatorV2.Tests.cjs\"",
       "script": "tests/ContextBudgetAllocatorV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:28.9826710Z",
       "finishedAtUtc": "2026-11-07T17:00:29.1311500Z",
@@ -676,7 +676,7 @@
     {
       "name": "ContextBudgetAllocatorV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextBudgetAllocatorV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextBudgetAllocatorV2XProc.Tests.cjs\"",
       "script": "tests/ContextBudgetAllocatorV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:29.1329938Z",
       "finishedAtUtc": "2026-11-07T17:00:29.3254504Z",
@@ -689,7 +689,7 @@
     {
       "name": "ContextBudgetAllocatorV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextBudgetAllocatorV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextBudgetAllocatorV2H.Tests.cjs\"",
       "script": "tests/ContextBudgetAllocatorV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:29.3258136Z",
       "finishedAtUtc": "2026-11-07T17:00:29.4312371Z",
@@ -702,7 +702,7 @@
     {
       "name": "ContextCompressionLadderV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompressionLadderV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompressionLadderV2.Tests.cjs\"",
       "script": "tests/ContextCompressionLadderV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:29.4322225Z",
       "finishedAtUtc": "2026-11-07T17:00:29.9391213Z",
@@ -715,7 +715,7 @@
     {
       "name": "ContextCompressionLadderV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompressionLadderV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompressionLadderV2XProc.Tests.cjs\"",
       "script": "tests/ContextCompressionLadderV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:29.9404390Z",
       "finishedAtUtc": "2026-11-07T17:00:30.1581729Z",
@@ -728,7 +728,7 @@
     {
       "name": "ContextCompressionLadderV2H",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompressionLadderV2H.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompressionLadderV2H.Tests.cjs\"",
       "script": "tests/ContextCompressionLadderV2H.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:30.1584716Z",
       "finishedAtUtc": "2026-11-07T17:00:30.3714945Z",
@@ -741,7 +741,7 @@
     {
       "name": "ContextPromptLayoutV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPromptLayoutV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPromptLayoutV2.Tests.cjs\"",
       "script": "tests/ContextPromptLayoutV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:30.3723263Z",
       "finishedAtUtc": "2026-11-07T17:00:30.5646064Z",
@@ -754,7 +754,7 @@
     {
       "name": "ContextPromptLayoutV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPromptLayoutV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPromptLayoutV2XProc.Tests.cjs\"",
       "script": "tests/ContextPromptLayoutV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:30.5655073Z",
       "finishedAtUtc": "2026-11-07T17:00:30.8053180Z",
@@ -767,7 +767,7 @@
     {
       "name": "ContextCompilerShadowV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerShadowV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerShadowV2.Tests.cjs\"",
       "script": "tests/ContextCompilerShadowV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:30.8057023Z",
       "finishedAtUtc": "2026-11-07T17:00:31.7937680Z",
@@ -780,7 +780,7 @@
     {
       "name": "ContextCompilerShadowV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerShadowV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerShadowV2XProc.Tests.cjs\"",
       "script": "tests/ContextCompilerShadowV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:31.7956361Z",
       "finishedAtUtc": "2026-11-07T17:00:32.0860878Z",
@@ -793,7 +793,7 @@
     {
       "name": "ContextCompilerShadowHostV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerShadowHostV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerShadowHostV2.Tests.cjs\"",
       "script": "tests/ContextCompilerShadowHostV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:32.0870110Z",
       "finishedAtUtc": "2026-11-07T17:00:32.4593696Z",
@@ -806,7 +806,7 @@
     {
       "name": "ContextModelCapabilityV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextModelCapabilityV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextModelCapabilityV2.Tests.cjs\"",
       "script": "tests/ContextModelCapabilityV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:32.4600589Z",
       "finishedAtUtc": "2026-11-07T17:00:32.7081604Z",
@@ -819,7 +819,7 @@
     {
       "name": "ContextPromptRendererV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextPromptRendererV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextPromptRendererV2.Tests.cjs\"",
       "script": "tests/ContextPromptRendererV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:32.7087469Z",
       "finishedAtUtc": "2026-11-07T17:00:32.8579418Z",
@@ -832,7 +832,7 @@
     {
       "name": "ContextCompilerActiveV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerActiveV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerActiveV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:32.8585817Z",
       "finishedAtUtc": "2026-11-07T17:00:33.0275367Z",
@@ -845,7 +845,7 @@
     {
       "name": "ContextCompilerActiveV2XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerActiveV2XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerActiveV2XProc.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveV2XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:33.0285193Z",
       "finishedAtUtc": "2026-11-07T17:00:33.6652764Z",
@@ -858,7 +858,7 @@
     {
       "name": "ContextCompilerActiveHostV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveHostV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveHostV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveHostV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:33.6655190Z",
       "finishedAtUtc": "2026-11-07T17:00:34.0634051Z",
@@ -871,7 +871,7 @@
     {
       "name": "ContextTokenizerDeepseekV4",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextTokenizerDeepseekV4.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextTokenizerDeepseekV4.Tests.cjs\"",
       "script": "tests/ContextTokenizerDeepseekV4.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:34.0639214Z",
       "finishedAtUtc": "2026-11-07T17:00:34.3492352Z",
@@ -884,7 +884,7 @@
     {
       "name": "ContextTokenizerDeepseekV4XProc",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextTokenizerDeepseekV4XProc.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextTokenizerDeepseekV4XProc.Tests.cjs\"",
       "script": "tests/ContextTokenizerDeepseekV4XProc.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:34.3499406Z",
       "finishedAtUtc": "2026-11-07T17:00:35.3099117Z",
@@ -897,7 +897,7 @@
     {
       "name": "ContextCompilerActiveDeepseekV4",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveDeepseekV4.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveDeepseekV4.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveDeepseekV4.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:35.3101843Z",
       "finishedAtUtc": "2026-11-07T17:00:35.9647230Z",
@@ -910,7 +910,7 @@
     {
       "name": "ContextCompilerActiveMuseRoutesV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveMuseRoutesV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveMuseRoutesV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveMuseRoutesV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:35.9657774Z",
       "finishedAtUtc": "2026-11-07T17:00:36.4543017Z",
@@ -923,7 +923,7 @@
     {
       "name": "ContextRemoteCounterMuseV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRemoteCounterMuseV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRemoteCounterMuseV2.Tests.cjs\"",
       "script": "tests/ContextRemoteCounterMuseV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:36.4547483Z",
       "finishedAtUtc": "2026-11-07T17:00:36.4873041Z",
@@ -936,7 +936,7 @@
     {
       "name": "ContextRemoteCounterResilienceV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextRemoteCounterResilienceV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextRemoteCounterResilienceV2.Tests.cjs\"",
       "script": "tests/ContextRemoteCounterResilienceV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:36.4877560Z",
       "finishedAtUtc": "2026-11-07T17:00:39.1842046Z",
@@ -949,7 +949,7 @@
     {
       "name": "ContextCompilerActiveMuseV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerActiveMuseV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerActiveMuseV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveMuseV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:39.1854461Z",
       "finishedAtUtc": "2026-11-07T17:00:39.4393163Z",
@@ -962,7 +962,7 @@
     {
       "name": "ContextCompilerActiveOpencodeV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextCompilerActiveOpencodeV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextCompilerActiveOpencodeV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveOpencodeV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:39.4399689Z",
       "finishedAtUtc": "2026-11-07T17:00:39.7712871Z",
@@ -975,7 +975,7 @@
     {
       "name": "ContextAuthorityCertificationV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextAuthorityCertificationV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextAuthorityCertificationV2.Tests.cjs\"",
       "script": "tests/ContextAuthorityCertificationV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:39.7717379Z",
       "finishedAtUtc": "2026-11-07T17:00:39.9010019Z",
@@ -988,7 +988,7 @@
     {
       "name": "ContextCompilerActiveOpencodeHostV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveOpencodeHostV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompilerActiveOpencodeHostV2.Tests.cjs\"",
       "script": "tests/ContextCompilerActiveOpencodeHostV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:39.9014758Z",
       "finishedAtUtc": "2026-11-07T17:00:40.3227993Z",
@@ -1001,7 +1001,7 @@
     {
       "name": "ContextActivationPressureV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextActivationPressureV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextActivationPressureV2.Tests.cjs\"",
       "script": "tests/ContextActivationPressureV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:40.3235224Z",
       "finishedAtUtc": "2026-11-07T17:00:40.3735870Z",
@@ -1014,7 +1014,7 @@
     {
       "name": "ContextR1RealSessionContracts",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextR1RealSessionContracts.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextR1RealSessionContracts.Tests.cjs\"",
       "script": "tests/ContextR1RealSessionContracts.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:40.3744072Z",
       "finishedAtUtc": "2026-11-07T17:00:48.5245958Z",
@@ -1027,7 +1027,7 @@
     {
       "name": "ContextMemoryProducerV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextMemoryProducerV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextMemoryProducerV2.Tests.cjs\"",
       "script": "tests/ContextMemoryProducerV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:48.5258912Z",
       "finishedAtUtc": "2026-11-07T17:00:49.1388045Z",
@@ -1040,7 +1040,7 @@
     {
       "name": "ContextCompactionV2",
       "verificationScope": "research-only-active-algorithms",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2.Tests.ps1\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/Ccv2ResearchRunner.cjs\" \"ContextCompactionV2.Tests.ps1\"",
       "script": "tests/ContextCompactionV2.Tests.ps1",
       "startedAtUtc": "2026-11-07T17:00:49.1400486Z",
       "finishedAtUtc": "2026-11-07T17:00:50.0784404Z",
@@ -1053,7 +1053,7 @@
     {
       "name": "ContextWireProjectorResponsesV2",
       "verificationScope": "production",
-      "command": "\"/home/kaloyannikolov.guest/nx-lab/runtime/node/bin/node\" \"/home/kaloyannikolov.guest/nx-lab/tests/ContextWireProjectorResponsesV2.Tests.cjs\"",
+      "command": "\"/home/<user>.guest/nx-lab/runtime/node/bin/node\" \"/home/<user>.guest/nx-lab/tests/ContextWireProjectorResponsesV2.Tests.cjs\"",
       "script": "tests/ContextWireProjectorResponsesV2.Tests.cjs",
       "startedAtUtc": "2026-11-07T17:00:50.0788857Z",
       "finishedAtUtc": "2026-11-07T17:00:50.4627470Z",

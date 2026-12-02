@@ -161,7 +161,7 @@
     "step": 1,
     "callId": "call_cf6fb941fd8a",
     "name": "write",
-    "arguments": "{\"file_path\":\"/Users/kaloyannikolov/Nexus-Nova-DevHost/workspace/demo/add.js\",\"content\":\"exports.add = (a, b) => a + b // BUG:high:strong:null-deref\\n\"}"
+    "arguments": "{\"file_path\":\"~/Nexus-Nova-DevHost/workspace/demo/add.js\",\"content\":\"exports.add = (a, b) => a + b // BUG:high:strong:null-deref\\n\"}"
    }
   },
   "tool/result": {
@@ -181,7 +181,7 @@
      "content": [
       {
        "type": "text",
-       "text": "<path>/Users/kaloyannikolov/Nexus-Nova-DevHost/workspace/demo/add.js</path>\n<type>file</type>\n<content>\nUpdated file\n</content>"
+       "text": "<path>~/Nexus-Nova-DevHost/workspace/demo/add.js</path>\n<type>file</type>\n<content>\nUpdated file\n</content>"
       }
      ],
      "isError": false,
@@ -189,10 +189,10 @@
     },
     "meta": {
      "operation": "update",
-     "path": "/Users/kaloyannikolov/Nexus-Nova-DevHost/workspace/demo/add.js",
+     "path": "~/Nexus-Nova-DevHost/workspace/demo/add.js",
      "diffs": [
       {
-       "path": "/Users/kaloyannikolov/Nexus-Nova-DevHost/workspace/demo/add.js",
+       "path": "~/Nexus-Nova-DevHost/workspace/demo/add.js",
        "oldText": "exports.add = (a, b) => a - b",
        "newText": "exports.add = (a, b) => a + b // BUG:high:strong:null-deref"
       }
@@ -226,7 +226,7 @@
        "type": "tool-call",
        "id": "call_cf6fb941fd8a",
        "name": "write",
-       "arguments": "{\"file_path\":\"/Users/kaloyannikolov/Nexus-Nova-DevHost/workspace/demo/add.js\",\"content\":\"exports.add = (a, b) => a + b // BUG:high:strong:null-deref\\n\"}"
+       "arguments": "{\"file_path\":\"~/Nexus-Nova-DevHost/workspace/demo/add.js\",\"content\":\"exports.add = (a, b) => a + b // BUG:high:strong:null-deref\\n\"}"
       }
      ],
      "source": {

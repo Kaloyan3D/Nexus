@@ -7,7 +7,7 @@ This report records the first production-code milestone (P1, tasks C01–C04) of
 | Item | Value |
 |---|---|
 | Starting revision | `dev` at `7448ac9a97bb8b5008f29f25d953706841cdee76` (merge of PR #38). Its tree is byte-identical to the audited baseline `f80d0a324333851db55b4c81f27a1ef24b2b0161`: `git diff f80d0a32 7448ac9a` is empty, so no newer implementation diverges from the architecture baseline. |
-| Working branch | `feature/nexus-plugin-first-p1` in the main checkout `/Users/kaloyannikolov/Projects/Nexus`, created from `dev`. |
+| Working branch | `feature/nexus-plugin-first-p1` in the main checkout `~/Projects/Nexus`, created from `dev`. |
 | Ending revision | **Uncommitted** working tree on that branch (no commit was authorized). New files under `config/nexus/` are staged with `git add` only because `MusePresetDependencyClosure.cjs prepare` refuses untracked closure files in a source checkout. Nothing was committed, pushed or merged. |
 | Pinned runtime | DSH `0.2.2-rc.1` (`dsh-v0.2.2-rc.1` → `66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db`), `@deepseek-ai/cordis` `4.1.0`, Node `24.18.1` (darwin-arm64), PowerShell `7.5.3`. `runtime/package.json` and `runtime/package-lock.json` are byte-identical to the isolated test installation used for every run. |
 | Other worktrees | `Nexus-dsh-0.2.2` (`feature/dsh-0.2.2-migration`, clean) and `tmp/nexus-plugin-first-audit` (`codex/dsh-0.2.2-plugin-first-audit`, only the three untracked architecture documents) were left untouched. The three documents were copied into this branch. |

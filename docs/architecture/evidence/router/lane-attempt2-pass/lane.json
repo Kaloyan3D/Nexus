@@ -15,12 +15,12 @@
   "totalPassed": 3740,
   "totalFailed": 0,
   "suiteCount": 157,
-  "rawLogPath": "/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/results/production.log",
+  "rawLogPath": "<scratchpad>/lanes/rxl2/results/production.log",
   "suites": [
     {
       "name": "ContextRestrictedProductionV2",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextRestrictedProductionV2.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextRestrictedProductionV2.Tests.cjs\"",
       "script": "tests/ContextRestrictedProductionV2.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:26:15.2979510Z",
       "finishedAtUtc": "2026-11-16T13:26:18.2401250Z",
@@ -35,7 +35,7 @@
     {
       "name": "ContextRestrictedProjectionV2",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextRestrictedProjectionV2.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextRestrictedProjectionV2.Tests.cjs\"",
       "script": "tests/ContextRestrictedProjectionV2.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:26:18.2626490Z",
       "finishedAtUtc": "2026-11-16T13:26:20.2984170Z",
@@ -50,7 +50,7 @@
     {
       "name": "ContextRestrictedDshCompaction",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextRestrictedDshCompaction.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextRestrictedDshCompaction.Tests.cjs\"",
       "script": "tests/ContextRestrictedDshCompaction.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:26:20.3030940Z",
       "finishedAtUtc": "2026-11-16T13:26:20.5453990Z",
@@ -65,7 +65,7 @@
     {
       "name": "SetupUpgrade",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/SetupUpgrade.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/SetupUpgrade.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/SetupUpgrade.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:20.5461550Z",
       "finishedAtUtc": "2026-11-16T13:26:21.2152730Z",
@@ -80,7 +80,7 @@
     {
       "name": "CredentialsCompat",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/CredentialsCompat.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/CredentialsCompat.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/CredentialsCompat.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:21.2164960Z",
       "finishedAtUtc": "2026-11-16T13:26:27.2571520Z",
@@ -95,7 +95,7 @@
     {
       "name": "UpdateRootResolution",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/UpdateRootResolution.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/UpdateRootResolution.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/UpdateRootResolution.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:27.2576530Z",
       "finishedAtUtc": "2026-11-16T13:26:29.0747180Z",
@@ -110,7 +110,7 @@
     {
       "name": "SourceCredentialGuard",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/SourceCredentialGuard.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/SourceCredentialGuard.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/SourceCredentialGuard.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:29.0756530Z",
       "finishedAtUtc": "2026-11-16T13:26:29.4215900Z",
@@ -125,7 +125,7 @@
     {
       "name": "Harness",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Harness.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Harness.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Harness.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:29.4222490Z",
       "finishedAtUtc": "2026-11-16T13:26:57.1721400Z",
@@ -140,7 +140,7 @@
     {
       "name": "TestHarness.Reporting",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/TestHarness.Reporting.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/TestHarness.Reporting.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/TestHarness.Reporting.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:57.1754020Z",
       "finishedAtUtc": "2026-11-16T13:26:57.6018970Z",
@@ -155,7 +155,7 @@
     {
       "name": "JsonSerialization",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/JsonSerialization.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/JsonSerialization.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/JsonSerialization.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:57.6024820Z",
       "finishedAtUtc": "2026-11-16T13:26:58.0478370Z",
@@ -170,7 +170,7 @@
     {
       "name": "EpistemicPolicy",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EpistemicPolicy.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/EpistemicPolicy.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/EpistemicPolicy.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:26:58.0488040Z",
       "finishedAtUtc": "2026-11-16T13:27:03.3257590Z",
@@ -185,7 +185,7 @@
     {
       "name": "EngineeringTelemetry",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EngineeringTelemetry.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/EngineeringTelemetry.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/EngineeringTelemetry.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:03.3269110Z",
       "finishedAtUtc": "2026-11-16T13:27:06.4173330Z",
@@ -200,7 +200,7 @@
     {
       "name": "ContextCompaction",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompaction.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompaction.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/ContextCompaction.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:06.4178810Z",
       "finishedAtUtc": "2026-11-16T13:27:16.2220530Z",
@@ -215,7 +215,7 @@
     {
       "name": "ControllerRouting",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerRouting.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerRouting.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/ControllerRouting.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:16.2234940Z",
       "finishedAtUtc": "2026-11-16T13:27:21.4476560Z",
@@ -230,7 +230,7 @@
     {
       "name": "TaskIdentity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/TaskIdentity.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/TaskIdentity.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/TaskIdentity.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:21.4505520Z",
       "finishedAtUtc": "2026-11-16T13:27:24.7384370Z",
@@ -245,7 +245,7 @@
     {
       "name": "EngineeringProfiles",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EngineeringProfiles.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/EngineeringProfiles.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/EngineeringProfiles.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:24.7393340Z",
       "finishedAtUtc": "2026-11-16T13:27:26.8046650Z",
@@ -260,7 +260,7 @@
     {
       "name": "EngineeringProfileEditor",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EngineeringProfileEditor.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/EngineeringProfileEditor.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/EngineeringProfileEditor.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:26.8063260Z",
       "finishedAtUtc": "2026-11-16T13:27:27.9991820Z",
@@ -275,7 +275,7 @@
     {
       "name": "NexusProfiles",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusProfiles.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/NexusProfiles.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/NexusProfiles.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:28.0001220Z",
       "finishedAtUtc": "2026-11-16T13:27:28.9675640Z",
@@ -290,7 +290,7 @@
     {
       "name": "MuseProvider",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseProvider.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/MuseProvider.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/MuseProvider.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:28.9695240Z",
       "finishedAtUtc": "2026-11-16T13:27:34.6876940Z",
@@ -305,7 +305,7 @@
     {
       "name": "MuseAgentPlane",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseAgentPlane.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/MuseAgentPlane.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/MuseAgentPlane.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:34.6890770Z",
       "finishedAtUtc": "2026-11-16T13:27:35.7631130Z",
@@ -320,7 +320,7 @@
     {
       "name": "MuseInstall",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseInstall.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/MuseInstall.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/MuseInstall.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:27:35.7641910Z",
       "finishedAtUtc": "2026-11-16T13:27:54.5801100Z",
@@ -335,7 +335,7 @@
     {
       "name": "SourceCompleteness",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/SourceCompleteness.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/SourceCompleteness.Tests.cjs\"",
       "script": "tests/SourceCompleteness.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:27:54.5849610Z",
       "finishedAtUtc": "2026-11-16T13:27:58.2560130Z",
@@ -350,7 +350,7 @@
     {
       "name": "MusePresetDependencyClosure",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MusePresetDependencyClosure.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MusePresetDependencyClosure.Tests.cjs\"",
       "script": "tests/MusePresetDependencyClosure.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:27:58.2563610Z",
       "finishedAtUtc": "2026-11-16T13:27:58.8723120Z",
@@ -365,7 +365,7 @@
     {
       "name": "MusePresetCleanInstall",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MusePresetCleanInstall.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MusePresetCleanInstall.Tests.cjs\"",
       "script": "tests/MusePresetCleanInstall.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:27:58.8726930Z",
       "finishedAtUtc": "2026-11-16T13:28:03.0047500Z",
@@ -380,7 +380,7 @@
     {
       "name": "ControllerPresetCleanInstall",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerPresetCleanInstall.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerPresetCleanInstall.Tests.cjs\"",
       "script": "tests/ControllerPresetCleanInstall.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:28:03.0051150Z",
       "finishedAtUtc": "2026-11-16T13:28:11.8841380Z",
@@ -395,7 +395,7 @@
     {
       "name": "ControllerPresetInstalled",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerPresetInstalled.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerPresetInstalled.Tests.cjs\"",
       "script": "tests/ControllerPresetInstalled.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:28:11.8846660Z",
       "finishedAtUtc": "2026-11-16T13:28:14.7767620Z",
@@ -410,7 +410,7 @@
     {
       "name": "VisualReview",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualReview.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/VisualReview.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/VisualReview.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:28:14.7771390Z",
       "finishedAtUtc": "2026-11-16T13:28:30.7588580Z",
@@ -425,7 +425,7 @@
     {
       "name": "VisualLoop",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualLoop.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/VisualLoop.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/VisualLoop.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:28:30.7609330Z",
       "finishedAtUtc": "2026-11-16T13:29:11.9277150Z",
@@ -440,7 +440,7 @@
     {
       "name": "NexusWorkspace",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusWorkspace.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/NexusWorkspace.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/NexusWorkspace.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:29:11.9286080Z",
       "finishedAtUtc": "2026-11-16T13:29:16.4957990Z",
@@ -455,7 +455,7 @@
     {
       "name": "Intelligence.Concurrency",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.Concurrency.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.Concurrency.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.Concurrency.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:29:16.4963350Z",
       "finishedAtUtc": "2026-11-16T13:29:51.3808840Z",
@@ -470,7 +470,7 @@
     {
       "name": "NexusSkills",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusSkills.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/NexusSkills.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/NexusSkills.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:29:51.3814190Z",
       "finishedAtUtc": "2026-11-16T13:29:55.4157290Z",
@@ -485,7 +485,7 @@
     {
       "name": "Intelligence.Registry",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.Registry.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.Registry.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.Registry.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:29:55.4182590Z",
       "finishedAtUtc": "2026-11-16T13:30:01.5309080Z",
@@ -500,7 +500,7 @@
     {
       "name": "Intelligence.Scanning",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.Scanning.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.Scanning.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.Scanning.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:01.5319010Z",
       "finishedAtUtc": "2026-11-16T13:30:03.6413760Z",
@@ -515,7 +515,7 @@
     {
       "name": "Intelligence.Snapshots",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.Snapshots.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.Snapshots.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.Snapshots.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:03.6422240Z",
       "finishedAtUtc": "2026-11-16T13:30:09.6198570Z",
@@ -530,7 +530,7 @@
     {
       "name": "Intelligence.EndToEnd",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.EndToEnd.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.EndToEnd.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.EndToEnd.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:09.6206640Z",
       "finishedAtUtc": "2026-11-16T13:30:17.8404920Z",
@@ -545,7 +545,7 @@
     {
       "name": "Intelligence.IgnoreRegression",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.IgnoreRegression.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.IgnoreRegression.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.IgnoreRegression.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:17.8411510Z",
       "finishedAtUtc": "2026-11-16T13:30:19.1550840Z",
@@ -560,7 +560,7 @@
     {
       "name": "Intelligence.SnapshotModules",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.SnapshotModules.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.SnapshotModules.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.SnapshotModules.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:19.1555670Z",
       "finishedAtUtc": "2026-11-16T13:30:23.1278760Z",
@@ -575,7 +575,7 @@
     {
       "name": "Intelligence.CodeFoundation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.CodeFoundation.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.CodeFoundation.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.CodeFoundation.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:23.1283450Z",
       "finishedAtUtc": "2026-11-16T13:30:26.9240820Z",
@@ -590,7 +590,7 @@
     {
       "name": "Intelligence.CodeParsing",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.CodeParsing.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.CodeParsing.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.CodeParsing.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:26.9248810Z",
       "finishedAtUtc": "2026-11-16T13:30:27.5242950Z",
@@ -605,7 +605,7 @@
     {
       "name": "Intelligence.CodeIntelligence",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.CodeIntelligence.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.CodeIntelligence.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.CodeIntelligence.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:27.5250440Z",
       "finishedAtUtc": "2026-11-16T13:30:47.4085300Z",
@@ -620,7 +620,7 @@
     {
       "name": "Intelligence.CodeScale",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/Intelligence.CodeScale.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/Intelligence.CodeScale.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/Intelligence.CodeScale.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:30:47.4106770Z",
       "finishedAtUtc": "2026-11-16T13:31:43.9384620Z",
@@ -635,7 +635,7 @@
     {
       "name": "AihController",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/AihController.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/AihController.Tests.cjs\"",
       "script": "tests/AihController.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:31:43.9388990Z",
       "finishedAtUtc": "2026-11-16T13:31:50.1231580Z",
@@ -650,7 +650,7 @@
     {
       "name": "VisualControllerLifecycle",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualControllerLifecycle.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/VisualControllerLifecycle.Tests.cjs\"",
       "script": "tests/VisualControllerLifecycle.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:31:50.1235180Z",
       "finishedAtUtc": "2026-11-16T13:32:14.6615590Z",
@@ -665,7 +665,7 @@
     {
       "name": "VisualReviewBridge",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualReviewBridge.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/VisualReviewBridge.Tests.cjs\"",
       "script": "tests/VisualReviewBridge.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:14.6618850Z",
       "finishedAtUtc": "2026-11-16T13:32:14.8200260Z",
@@ -680,7 +680,7 @@
     {
       "name": "VisualStructuredOutput",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualStructuredOutput.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/VisualStructuredOutput.Tests.mjs\"",
       "script": "tests/VisualStructuredOutput.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:32:14.8203180Z",
       "finishedAtUtc": "2026-11-16T13:32:15.0010260Z",
@@ -695,7 +695,7 @@
     {
       "name": "NexusSkillsRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusSkills.Runtime.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusSkills.Runtime.Tests.cjs\"",
       "script": "tests/NexusSkills.Runtime.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:15.0014380Z",
       "finishedAtUtc": "2026-11-16T13:32:15.3776650Z",
@@ -710,7 +710,7 @@
     {
       "name": "NexusProfilesRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusProfiles.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusProfiles.Tests.cjs\"",
       "script": "tests/NexusProfiles.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:15.3782160Z",
       "finishedAtUtc": "2026-11-16T13:32:15.5392920Z",
@@ -725,7 +725,7 @@
     {
       "name": "MuseProviderRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseProvider.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseProvider.Tests.cjs\"",
       "script": "tests/MuseProvider.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:15.5398810Z",
       "finishedAtUtc": "2026-11-16T13:32:16.4850070Z",
@@ -740,7 +740,7 @@
     {
       "name": "MuseReasoningGovernor",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseReasoningGovernor.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseReasoningGovernor.Tests.cjs\"",
       "script": "tests/MuseReasoningGovernor.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:16.4856210Z",
       "finishedAtUtc": "2026-11-16T13:32:16.6042600Z",
@@ -755,7 +755,7 @@
     {
       "name": "MuseReasoningRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseReasoningRuntime.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseReasoningRuntime.Tests.cjs\"",
       "script": "tests/MuseReasoningRuntime.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:16.6050390Z",
       "finishedAtUtc": "2026-11-16T13:32:16.7804770Z",
@@ -770,7 +770,7 @@
     {
       "name": "MuseReasoningSignals",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseReasoningSignals.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseReasoningSignals.Tests.cjs\"",
       "script": "tests/MuseReasoningSignals.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:16.7811490Z",
       "finishedAtUtc": "2026-11-16T13:32:16.9802920Z",
@@ -785,7 +785,7 @@
     {
       "name": "MuseReasoningActivity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseReasoningActivity.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseReasoningActivity.Tests.cjs\"",
       "script": "tests/MuseReasoningActivity.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:16.9809190Z",
       "finishedAtUtc": "2026-11-16T13:32:17.2118290Z",
@@ -800,7 +800,7 @@
     {
       "name": "MuseIsolation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseIsolation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseIsolation.Tests.cjs\"",
       "script": "tests/MuseIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:17.2126140Z",
       "finishedAtUtc": "2026-11-16T13:32:17.3579810Z",
@@ -815,7 +815,7 @@
     {
       "name": "ControllerRouteSelection",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerRouteSelection.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerRouteSelection.Tests.cjs\"",
       "script": "tests/ControllerRouteSelection.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:17.3584640Z",
       "finishedAtUtc": "2026-11-16T13:32:17.4975320Z",
@@ -830,7 +830,7 @@
     {
       "name": "NexusRouteAdmission",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusRouteAdmission.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusRouteAdmission.Tests.cjs\"",
       "script": "tests/NexusRouteAdmission.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:17.4979620Z",
       "finishedAtUtc": "2026-11-16T13:32:17.6523180Z",
@@ -845,7 +845,7 @@
     {
       "name": "ContextCompactionBridge",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionBridge.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionBridge.Tests.cjs\"",
       "script": "tests/ContextCompactionBridge.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:17.6527710Z",
       "finishedAtUtc": "2026-11-16T13:32:18.5932000Z",
@@ -860,7 +860,7 @@
     {
       "name": "ContextCompactionAcceptance",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionAcceptance.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionAcceptance.Tests.cjs\"",
       "script": "tests/ContextCompactionAcceptance.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:18.5939360Z",
       "finishedAtUtc": "2026-11-16T13:32:18.7292860Z",
@@ -875,7 +875,7 @@
     {
       "name": "ContextCompactionCrash",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionCrash.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionCrash.Tests.cjs\"",
       "script": "tests/ContextCompactionCrash.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:18.7298070Z",
       "finishedAtUtc": "2026-11-16T13:32:18.8653740Z",
@@ -890,7 +890,7 @@
     {
       "name": "ContextCompactionF1Loop",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF1Loop.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF1Loop.Tests.cjs\"",
       "script": "tests/ContextCompactionF1Loop.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:18.8659240Z",
       "finishedAtUtc": "2026-11-16T13:32:31.1717150Z",
@@ -905,7 +905,7 @@
     {
       "name": "ContextCompactionF2Prod",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF2Prod.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF2Prod.Tests.cjs\"",
       "script": "tests/ContextCompactionF2Prod.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:32:31.1722750Z",
       "finishedAtUtc": "2026-11-16T13:36:10.5955290Z",
@@ -920,7 +920,7 @@
     {
       "name": "ContextCompactionF5Prod",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF5Prod.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF5Prod.Tests.cjs\"",
       "script": "tests/ContextCompactionF5Prod.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:36:10.5964550Z",
       "finishedAtUtc": "2026-11-16T13:36:39.1599560Z",
@@ -935,7 +935,7 @@
     {
       "name": "ContextCompactionXProc",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionXProc.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionXProc.Tests.cjs\"",
       "script": "tests/ContextCompactionXProc.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:36:39.1603460Z",
       "finishedAtUtc": "2026-11-16T13:36:56.0736300Z",
@@ -950,7 +950,7 @@
     {
       "name": "ContextCompactionPartial",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionPartial.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionPartial.Tests.cjs\"",
       "script": "tests/ContextCompactionPartial.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:36:56.0739870Z",
       "finishedAtUtc": "2026-11-16T13:37:09.1471170Z",
@@ -965,7 +965,7 @@
     {
       "name": "ContextCompactionF5Slow",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF5Slow.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF5Slow.Tests.cjs\"",
       "script": "tests/ContextCompactionF5Slow.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:37:09.1476340Z",
       "finishedAtUtc": "2026-11-16T13:37:38.1281580Z",
@@ -980,7 +980,7 @@
     {
       "name": "MuseEgressCleanup",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseEgressCleanup.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseEgressCleanup.Tests.cjs\"",
       "script": "tests/MuseEgressCleanup.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:37:38.1286240Z",
       "finishedAtUtc": "2026-11-16T13:37:38.2484640Z",
@@ -995,7 +995,7 @@
     {
       "name": "NexusEngineContract",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusEngineContract.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusEngineContract.Tests.cjs\"",
       "script": "tests/NexusEngineContract.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:37:38.2487600Z",
       "finishedAtUtc": "2026-11-16T13:37:38.3805010Z",
@@ -1010,7 +1010,7 @@
     {
       "name": "EpistemicProductionHardening",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EpistemicProductionHardening.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/EpistemicProductionHardening.Tests.cjs\"",
       "script": "tests/EpistemicProductionHardening.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:37:38.3812080Z",
       "finishedAtUtc": "2026-11-16T13:37:38.5391080Z",
@@ -1025,7 +1025,7 @@
     {
       "name": "AihControllerIdentity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/AihControllerIdentity.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/AihControllerIdentity.Tests.cjs\"",
       "script": "tests/AihControllerIdentity.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:37:38.5397040Z",
       "finishedAtUtc": "2026-11-16T13:38:10.9065970Z",
@@ -1040,7 +1040,7 @@
     {
       "name": "NexusControllerPanel",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusControllerPanel.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusControllerPanel.Tests.cjs\"",
       "script": "tests/NexusControllerPanel.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:10.9069520Z",
       "finishedAtUtc": "2026-11-16T13:38:13.4796340Z",
@@ -1055,7 +1055,7 @@
     {
       "name": "PlatformSupport",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/PlatformSupport.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/PlatformSupport.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/PlatformSupport.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:38:13.4798970Z",
       "finishedAtUtc": "2026-11-16T13:38:17.6170240Z",
@@ -1070,7 +1070,7 @@
     {
       "name": "PlatformPortability",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/PlatformPortability.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/PlatformPortability.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/PlatformPortability.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:38:17.6187920Z",
       "finishedAtUtc": "2026-11-16T13:38:18.2756680Z",
@@ -1085,7 +1085,7 @@
     {
       "name": "StartupProviderIsolation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/StartupProviderIsolation.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/StartupProviderIsolation.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/StartupProviderIsolation.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:38:18.2761900Z",
       "finishedAtUtc": "2026-11-16T13:38:27.4385660Z",
@@ -1100,7 +1100,7 @@
     {
       "name": "PowerShellPortability",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/PowerShellPortability.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/PowerShellPortability.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/PowerShellPortability.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:38:27.4392390Z",
       "finishedAtUtc": "2026-11-16T13:38:38.2600070Z",
@@ -1115,7 +1115,7 @@
     {
       "name": "RegistryInstalledRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/RegistryInstalledRuntime.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/RegistryInstalledRuntime.Tests.cjs\"",
       "script": "tests/RegistryInstalledRuntime.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:38.2605260Z",
       "finishedAtUtc": "2026-11-16T13:38:39.9661470Z",
@@ -1130,7 +1130,7 @@
     {
       "name": "AihControllerHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/AihControllerHost.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/AihControllerHost.Tests.cjs\"",
       "script": "tests/AihControllerHost.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:39.9671080Z",
       "finishedAtUtc": "2026-11-16T13:38:40.0883840Z",
@@ -1145,7 +1145,7 @@
     {
       "name": "NexusControllerCore",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusControllerCore.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusControllerCore.Tests.cjs\"",
       "script": "tests/NexusControllerCore.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:40.0903910Z",
       "finishedAtUtc": "2026-11-16T13:38:41.8878590Z",
@@ -1160,7 +1160,7 @@
     {
       "name": "NexusLegacyCli",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusLegacyCli.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusLegacyCli.Tests.cjs\"",
       "script": "tests/NexusLegacyCli.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:41.8883670Z",
       "finishedAtUtc": "2026-11-16T13:38:43.1909560Z",
@@ -1175,7 +1175,7 @@
     {
       "name": "NexusControllerBridge",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusControllerBridge.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusControllerBridge.Tests.cjs\"",
       "script": "tests/NexusControllerBridge.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:43.1913230Z",
       "finishedAtUtc": "2026-11-16T13:38:46.7682200Z",
@@ -1190,7 +1190,7 @@
     {
       "name": "NexusBindingAuthority",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusBindingAuthority.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusBindingAuthority.Tests.cjs\"",
       "script": "tests/NexusBindingAuthority.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:46.7688010Z",
       "finishedAtUtc": "2026-11-16T13:38:47.6799630Z",
@@ -1205,7 +1205,7 @@
     {
       "name": "NexusHostOwnership",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusHostOwnership.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusHostOwnership.Tests.cjs\"",
       "script": "tests/NexusHostOwnership.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:47.6803600Z",
       "finishedAtUtc": "2026-11-16T13:38:49.5082500Z",
@@ -1220,7 +1220,7 @@
     {
       "name": "NexusTaskApi",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskApi.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskApi.Tests.cjs\"",
       "script": "tests/NexusTaskApi.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:38:49.5086690Z",
       "finishedAtUtc": "2026-11-16T13:38:50.0721450Z",
@@ -1235,7 +1235,7 @@
     {
       "name": "NexusOwnerPeerGuard",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusOwnerPeerGuard.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusOwnerPeerGuard.Tests.mjs\"",
       "script": "tests/NexusOwnerPeerGuard.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:38:50.0725090Z",
       "finishedAtUtc": "2026-11-16T13:38:53.5478430Z",
@@ -1250,7 +1250,7 @@
     {
       "name": "NexusHostEnforcement",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusHostEnforcement.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusHostEnforcement.Tests.mjs\"",
       "script": "tests/NexusHostEnforcement.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:38:53.5482600Z",
       "finishedAtUtc": "2026-11-16T13:39:02.6114240Z",
@@ -1265,7 +1265,7 @@
     {
       "name": "NexusIpc",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusIpc.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusIpc.Tests.cjs\"",
       "script": "tests/NexusIpc.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:39:02.6117840Z",
       "finishedAtUtc": "2026-11-16T13:39:07.8378770Z",
@@ -1280,7 +1280,7 @@
     {
       "name": "NexusCli",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusCli.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusCli.Tests.cjs\"",
       "script": "tests/NexusCli.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:39:07.8383620Z",
       "finishedAtUtc": "2026-11-16T13:39:08.8385650Z",
@@ -1295,7 +1295,7 @@
     {
       "name": "NexusIntakeContract",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusIntakeContract.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusIntakeContract.Tests.cjs\"",
       "script": "tests/NexusIntakeContract.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:39:08.8390760Z",
       "finishedAtUtc": "2026-11-16T13:39:08.9741630Z",
@@ -1310,7 +1310,7 @@
     {
       "name": "NexusManagedIntake",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusManagedIntake.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusManagedIntake.Tests.cjs\"",
       "script": "tests/NexusManagedIntake.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:39:08.9744940Z",
       "finishedAtUtc": "2026-11-16T13:39:10.4144890Z",
@@ -1325,7 +1325,7 @@
     {
       "name": "NexusManagedTasksRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusManagedTasks.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusManagedTasks.RealHost.Tests.mjs\"",
       "script": "tests/NexusManagedTasks.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:39:10.4154490Z",
       "finishedAtUtc": "2026-11-16T13:39:16.7338450Z",
@@ -1340,7 +1340,7 @@
     {
       "name": "NexusNovaBoundaryRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaBoundary.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaBoundary.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaBoundary.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:39:16.7341800Z",
       "finishedAtUtc": "2026-11-16T13:39:23.2987300Z",
@@ -1355,7 +1355,7 @@
     {
       "name": "NexusNovaSimple",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaSimple.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaSimple.Tests.cjs\"",
       "script": "tests/NexusNovaSimple.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:39:23.2991210Z",
       "finishedAtUtc": "2026-11-16T13:39:33.6851700Z",
@@ -1370,7 +1370,7 @@
     {
       "name": "NexusNovaSimpleRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaSimple.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaSimple.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaSimple.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:39:33.6857700Z",
       "finishedAtUtc": "2026-11-16T13:40:23.2391770Z",
@@ -1385,7 +1385,7 @@
     {
       "name": "NexusNovaSandboxRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaSandbox.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaSandbox.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaSandbox.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:40:23.2395320Z",
       "finishedAtUtc": "2026-11-16T13:40:29.8994580Z",
@@ -1400,7 +1400,7 @@
     {
       "name": "NexusNovaShellRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaShell.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaShell.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaShell.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:40:29.8997850Z",
       "finishedAtUtc": "2026-11-16T13:41:46.0962190Z",
@@ -1415,7 +1415,7 @@
     {
       "name": "NexusNovaModelRoles",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaModelRoles.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaModelRoles.Tests.cjs\"",
       "script": "tests/NexusNovaModelRoles.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:41:46.0980520Z",
       "finishedAtUtc": "2026-11-16T13:41:46.2291360Z",
@@ -1430,7 +1430,7 @@
     {
       "name": "NexusNovaComplex",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaComplex.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaComplex.Tests.cjs\"",
       "script": "tests/NexusNovaComplex.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:41:46.2296340Z",
       "finishedAtUtc": "2026-11-16T13:42:03.9198030Z",
@@ -1445,7 +1445,7 @@
     {
       "name": "NexusNovaComplexRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaComplex.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaComplex.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaComplex.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:42:03.9202320Z",
       "finishedAtUtc": "2026-11-16T13:42:31.6686550Z",
@@ -1460,7 +1460,7 @@
     {
       "name": "NexusNovaParallelCore",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaParallelCore.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaParallelCore.Tests.cjs\"",
       "script": "tests/NexusNovaParallelCore.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:42:31.6690850Z",
       "finishedAtUtc": "2026-11-16T13:42:32.6943370Z",
@@ -1475,7 +1475,7 @@
     {
       "name": "NexusNovaParallel",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaParallel.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaParallel.Tests.cjs\"",
       "script": "tests/NexusNovaParallel.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:42:32.6947040Z",
       "finishedAtUtc": "2026-11-16T13:43:08.4855680Z",
@@ -1490,7 +1490,7 @@
     {
       "name": "NexusNovaParallelRecovery",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaParallel.Recovery.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaParallel.Recovery.Tests.cjs\"",
       "script": "tests/NexusNovaParallel.Recovery.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:43:08.4861990Z",
       "finishedAtUtc": "2026-11-16T13:43:41.0371710Z",
@@ -1505,7 +1505,7 @@
     {
       "name": "NexusNovaParallelRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaParallel.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaParallel.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaParallel.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:43:41.0375610Z",
       "finishedAtUtc": "2026-11-16T13:45:25.8430540Z",
@@ -1520,7 +1520,7 @@
     {
       "name": "NexusNovaParallelHeavyTask",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs\"",
       "script": "tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:25.8434830Z",
       "finishedAtUtc": "2026-11-16T13:45:26.7384160Z",
@@ -1535,7 +1535,7 @@
     {
       "name": "NexusNovaHold",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaHold.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaHold.Tests.cjs\"",
       "script": "tests/NexusNovaHold.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:26.7387110Z",
       "finishedAtUtc": "2026-11-16T13:45:31.1223770Z",
@@ -1550,7 +1550,7 @@
     {
       "name": "NexusNovaHoldParallel",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaHold.Parallel.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaHold.Parallel.Tests.cjs\"",
       "script": "tests/NexusNovaHold.Parallel.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:31.1228420Z",
       "finishedAtUtc": "2026-11-16T13:45:38.4193770Z",
@@ -1565,7 +1565,7 @@
     {
       "name": "NexusNovaRouterCore",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaRouter.Core.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaRouter.Core.Tests.cjs\"",
       "script": "tests/NexusNovaRouter.Core.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:38.4197260Z",
       "finishedAtUtc": "2026-11-16T13:45:38.9718770Z",
@@ -1580,7 +1580,7 @@
     {
       "name": "NexusNovaRouter",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaRouter.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaRouter.Tests.cjs\"",
       "script": "tests/NexusNovaRouter.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:38.9722610Z",
       "finishedAtUtc": "2026-11-16T13:45:49.8938790Z",
@@ -1595,7 +1595,7 @@
     {
       "name": "NexusNovaRouterRecovery",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaRouter.Recovery.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaRouter.Recovery.Tests.cjs\"",
       "script": "tests/NexusNovaRouter.Recovery.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:49.8942920Z",
       "finishedAtUtc": "2026-11-16T13:45:54.3714920Z",
@@ -1610,7 +1610,7 @@
     {
       "name": "NexusNovaRouterCampaignFixtures",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaRouter.CampaignFixtures.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaRouter.CampaignFixtures.Tests.cjs\"",
       "script": "tests/NexusNovaRouter.CampaignFixtures.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:45:54.3718590Z",
       "finishedAtUtc": "2026-11-16T13:45:55.0681720Z",
@@ -1625,7 +1625,7 @@
     {
       "name": "NexusNovaRouterRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaRouter.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaRouter.RealHost.Tests.mjs\"",
       "script": "tests/NexusNovaRouter.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:45:55.0685010Z",
       "finishedAtUtc": "2026-11-16T13:46:32.1853150Z",
@@ -1640,7 +1640,7 @@
     {
       "name": "ControllerRequestBoundaryEffort",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerRequestBoundaryEffort.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerRequestBoundaryEffort.Tests.cjs\"",
       "script": "tests/ControllerRequestBoundaryEffort.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:46:32.1856700Z",
       "finishedAtUtc": "2026-11-16T13:46:32.3352210Z",
@@ -1655,7 +1655,7 @@
     {
       "name": "MuseGovernorEffortRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusMuseGovernorEffort.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusMuseGovernorEffort.RealHost.Tests.mjs\"",
       "script": "tests/NexusMuseGovernorEffort.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:46:32.3355750Z",
       "finishedAtUtc": "2026-11-16T13:46:53.1850950Z",
@@ -1670,7 +1670,7 @@
     {
       "name": "NexusSessionDurability",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusSessionDurability.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusSessionDurability.Tests.cjs\"",
       "script": "tests/NexusSessionDurability.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:46:53.1854310Z",
       "finishedAtUtc": "2026-11-16T13:46:54.8348510Z",
@@ -1685,7 +1685,7 @@
     {
       "name": "NexusSessionColdRestoreRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusSessionColdRestore.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusSessionColdRestore.RealHost.Tests.mjs\"",
       "script": "tests/NexusSessionColdRestore.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:46:54.8352870Z",
       "finishedAtUtc": "2026-11-16T13:47:45.6449610Z",
@@ -1700,7 +1700,7 @@
     {
       "name": "NexusDurabilityRestartRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusDurabilityRestart.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusDurabilityRestart.RealHost.Tests.mjs\"",
       "script": "tests/NexusDurabilityRestart.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:47:45.6452640Z",
       "finishedAtUtc": "2026-11-16T13:48:31.5696450Z",
@@ -1715,7 +1715,7 @@
     {
       "name": "NexusTaskVerification",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskVerification.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskVerification.Tests.cjs\"",
       "script": "tests/NexusTaskVerification.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:48:31.5709370Z",
       "finishedAtUtc": "2026-11-16T13:48:32.6085300Z",
@@ -1730,7 +1730,7 @@
     {
       "name": "NexusTaskVerificationRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskVerification.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskVerification.RealHost.Tests.mjs\"",
       "script": "tests/NexusTaskVerification.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:48:32.6090440Z",
       "finishedAtUtc": "2026-11-16T13:48:50.5459230Z",
@@ -1745,7 +1745,7 @@
     {
       "name": "NexusTaskContinuation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskContinuation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskContinuation.Tests.cjs\"",
       "script": "tests/NexusTaskContinuation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:48:50.5462260Z",
       "finishedAtUtc": "2026-11-16T13:48:52.4277860Z",
@@ -1760,7 +1760,7 @@
     {
       "name": "NexusTaskContinuationRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskContinuation.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskContinuation.RealHost.Tests.mjs\"",
       "script": "tests/NexusTaskContinuation.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:48:52.4282880Z",
       "finishedAtUtc": "2026-11-16T13:49:05.1876290Z",
@@ -1775,7 +1775,7 @@
     {
       "name": "NexusTaskGates",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskGates.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskGates.Tests.cjs\"",
       "script": "tests/NexusTaskGates.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:05.1879800Z",
       "finishedAtUtc": "2026-11-16T13:49:07.9032400Z",
@@ -1790,7 +1790,7 @@
     {
       "name": "NexusTaskGatesRealHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusTaskGates.RealHost.Tests.mjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusTaskGates.RealHost.Tests.mjs\"",
       "script": "tests/NexusTaskGates.RealHost.Tests.mjs",
       "startedAtUtc": "2026-11-16T13:49:07.9038850Z",
       "finishedAtUtc": "2026-11-16T13:49:25.1014120Z",
@@ -1805,7 +1805,7 @@
     {
       "name": "NexusNovaJournal",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaJournal.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaJournal.Tests.cjs\"",
       "script": "tests/NexusNovaJournal.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:25.1017360Z",
       "finishedAtUtc": "2026-11-16T13:49:29.3863570Z",
@@ -1820,7 +1820,7 @@
     {
       "name": "NexusNovaDurabilityRealProcess",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaDurability.RealProcess.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaDurability.RealProcess.Tests.cjs\"",
       "script": "tests/NexusNovaDurability.RealProcess.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:29.3870240Z",
       "finishedAtUtc": "2026-11-16T13:49:30.8678170Z",
@@ -1835,7 +1835,7 @@
     {
       "name": "NexusNovaLegacyIsolation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaLegacyIsolation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaLegacyIsolation.Tests.cjs\"",
       "script": "tests/NexusNovaLegacyIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:30.8697140Z",
       "finishedAtUtc": "2026-11-16T13:49:44.2185980Z",
@@ -1850,7 +1850,7 @@
     {
       "name": "NexusNovaAdmission",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaAdmission.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaAdmission.Tests.cjs\"",
       "script": "tests/NexusNovaAdmission.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:44.2189770Z",
       "finishedAtUtc": "2026-11-16T13:49:58.5925330Z",
@@ -1865,7 +1865,7 @@
     {
       "name": "NexusNovaAdmissionRealProcess",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaAdmission.RealProcess.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaAdmission.RealProcess.Tests.cjs\"",
       "script": "tests/NexusNovaAdmission.RealProcess.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:58.5930130Z",
       "finishedAtUtc": "2026-11-16T13:49:59.5049520Z",
@@ -1880,7 +1880,7 @@
     {
       "name": "NexusNovaVerification",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaVerification.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaVerification.Tests.cjs\"",
       "script": "tests/NexusNovaVerification.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:49:59.5067440Z",
       "finishedAtUtc": "2026-11-16T13:50:20.9981500Z",
@@ -1895,7 +1895,7 @@
     {
       "name": "NexusNovaVerificationRealProcess",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaVerification.RealProcess.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaVerification.RealProcess.Tests.cjs\"",
       "script": "tests/NexusNovaVerification.RealProcess.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:20.9986980Z",
       "finishedAtUtc": "2026-11-16T13:50:22.5752790Z",
@@ -1910,7 +1910,7 @@
     {
       "name": "NexusNovaController",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaController.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaController.Tests.cjs\"",
       "script": "tests/NexusNovaController.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:22.5756410Z",
       "finishedAtUtc": "2026-11-16T13:50:46.7292040Z",
@@ -1925,7 +1925,7 @@
     {
       "name": "NexusNovaControllerRealProcess",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusNovaController.RealProcess.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusNovaController.RealProcess.Tests.cjs\"",
       "script": "tests/NexusNovaController.RealProcess.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:46.7296780Z",
       "finishedAtUtc": "2026-11-16T13:50:50.8982270Z",
@@ -1940,7 +1940,7 @@
     {
       "name": "ComposedRoutingAuthority",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ComposedRoutingAuthority.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ComposedRoutingAuthority.Tests.cjs\"",
       "script": "tests/ComposedRoutingAuthority.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:50.8986100Z",
       "finishedAtUtc": "2026-11-16T13:50:51.0866050Z",
@@ -1955,7 +1955,7 @@
     {
       "name": "ComposedRoutingMatrix",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ComposedRoutingMatrix.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ComposedRoutingMatrix.Tests.cjs\"",
       "script": "tests/ComposedRoutingMatrix.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:51.0869080Z",
       "finishedAtUtc": "2026-11-16T13:50:51.2799300Z",
@@ -1970,7 +1970,7 @@
     {
       "name": "ContextCompactionF10ReaderBounds",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF10ReaderBounds.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF10ReaderBounds.Tests.cjs\"",
       "script": "tests/ContextCompactionF10ReaderBounds.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:50:51.2803240Z",
       "finishedAtUtc": "2026-11-16T13:51:00.2432370Z",
@@ -1985,7 +1985,7 @@
     {
       "name": "ContextCompactionF4Privacy",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF4Privacy.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF4Privacy.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/ContextCompactionF4Privacy.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:51:00.2437090Z",
       "finishedAtUtc": "2026-11-16T13:51:02.6526940Z",
@@ -2000,7 +2000,7 @@
     {
       "name": "ContextCompactionF6UsageRace",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF6UsageRace.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF6UsageRace.Tests.cjs\"",
       "script": "tests/ContextCompactionF6UsageRace.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:51:02.6543150Z",
       "finishedAtUtc": "2026-11-16T13:51:18.5741210Z",
@@ -2015,7 +2015,7 @@
     {
       "name": "ContextCompactionF7Telemetry",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF7Telemetry.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF7Telemetry.Tests.cjs\"",
       "script": "tests/ContextCompactionF7Telemetry.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:51:18.5768240Z",
       "finishedAtUtc": "2026-11-16T13:51:25.6848120Z",
@@ -2030,7 +2030,7 @@
     {
       "name": "ContextCompactionF8GitFacts",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF8GitFacts.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF8GitFacts.Tests.cjs\"",
       "script": "tests/ContextCompactionF8GitFacts.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:51:25.6854540Z",
       "finishedAtUtc": "2026-11-16T13:51:30.0008940Z",
@@ -2045,7 +2045,7 @@
     {
       "name": "ContextCompactionF9TailBound",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ContextCompactionF9TailBound.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ContextCompactionF9TailBound.Tests.cjs\"",
       "script": "tests/ContextCompactionF9TailBound.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:51:30.0014280Z",
       "finishedAtUtc": "2026-11-16T13:51:30.1573780Z",
@@ -2060,7 +2060,7 @@
     {
       "name": "ControllerSessionBootstrap",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/ControllerSessionBootstrap.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/ControllerSessionBootstrap.Tests.cjs\"",
       "script": "tests/ControllerSessionBootstrap.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:51:30.1578270Z",
       "finishedAtUtc": "2026-11-16T13:52:20.9711910Z",
@@ -2075,7 +2075,7 @@
     {
       "name": "DeepSeekRequestBoundaryHost",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/DeepSeekRequestBoundaryHost.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/DeepSeekRequestBoundaryHost.Tests.cjs\"",
       "script": "tests/DeepSeekRequestBoundaryHost.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:20.9718440Z",
       "finishedAtUtc": "2026-11-16T13:52:50.9630950Z",
@@ -2090,7 +2090,7 @@
     {
       "name": "MixedPresetShellEnv",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MixedPresetShellEnv.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MixedPresetShellEnv.Tests.cjs\"",
       "script": "tests/MixedPresetShellEnv.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:50.9653540Z",
       "finishedAtUtc": "2026-11-16T13:52:51.1489850Z",
@@ -2105,7 +2105,7 @@
     {
       "name": "DeepSeekIsolation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/DeepSeekIsolation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/DeepSeekIsolation.Tests.cjs\"",
       "script": "tests/DeepSeekIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:51.1493330Z",
       "finishedAtUtc": "2026-11-16T13:52:51.3030490Z",
@@ -2120,7 +2120,7 @@
     {
       "name": "EngineeringIsolation",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/EngineeringIsolation.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/EngineeringIsolation.Tests.cjs\"",
       "script": "tests/EngineeringIsolation.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:51.3033710Z",
       "finishedAtUtc": "2026-11-16T13:52:51.4622960Z",
@@ -2135,7 +2135,7 @@
     {
       "name": "MuseOpenCodeGoRuntime",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseOpenCodeGo.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseOpenCodeGo.Tests.cjs\"",
       "script": "tests/MuseOpenCodeGo.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:51.4626750Z",
       "finishedAtUtc": "2026-11-16T13:52:52.0029030Z",
@@ -2150,7 +2150,7 @@
     {
       "name": "MuseOpenCodeGo",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseOpenCodeGo.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/MuseOpenCodeGo.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/MuseOpenCodeGo.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:52:52.0034050Z",
       "finishedAtUtc": "2026-11-16T13:52:53.5756130Z",
@@ -2165,7 +2165,7 @@
     {
       "name": "MuseOpenCodeSession",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/MuseOpenCodeSession.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/MuseOpenCodeSession.Tests.cjs\"",
       "script": "tests/MuseOpenCodeSession.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:53.5764500Z",
       "finishedAtUtc": "2026-11-16T13:52:53.7303340Z",
@@ -2180,7 +2180,7 @@
     {
       "name": "NexusModeContract",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusModeContract.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusModeContract.Tests.cjs\"",
       "script": "tests/NexusModeContract.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:53.7307440Z",
       "finishedAtUtc": "2026-11-16T13:52:53.8855250Z",
@@ -2195,7 +2195,7 @@
     {
       "name": "NexusWorkspaceGuard",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusWorkspaceGuard.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusWorkspaceGuard.Tests.cjs\"",
       "script": "tests/NexusWorkspaceGuard.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:53.8857950Z",
       "finishedAtUtc": "2026-11-16T13:52:54.0245600Z",
@@ -2210,7 +2210,7 @@
     {
       "name": "NexusComposerSeat",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusComposerSeat.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusComposerSeat.Tests.cjs\"",
       "script": "tests/NexusComposerSeat.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:54.0249040Z",
       "finishedAtUtc": "2026-11-16T13:52:54.1651200Z",
@@ -2225,7 +2225,7 @@
     {
       "name": "NexusSessionIdentity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusSessionIdentity.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusSessionIdentity.Tests.cjs\"",
       "script": "tests/NexusSessionIdentity.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:54.1654200Z",
       "finishedAtUtc": "2026-11-16T13:52:54.3029100Z",
@@ -2240,7 +2240,7 @@
     {
       "name": "NexusModeDefaultRoute",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/NexusModeDefaultRoute.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/NexusModeDefaultRoute.Tests.cjs\"",
       "script": "tests/NexusModeDefaultRoute.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:52:54.3032590Z",
       "finishedAtUtc": "2026-11-16T13:53:02.0222480Z",
@@ -2255,7 +2255,7 @@
     {
       "name": "HarnessLanes",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/HarnessLanes.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/HarnessLanes.Tests.cjs\"",
       "script": "tests/HarnessLanes.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:53:02.0225890Z",
       "finishedAtUtc": "2026-11-16T13:53:02.1631080Z",
@@ -2270,7 +2270,7 @@
     {
       "name": "PlatformDetachedLifecycle",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/PlatformDetachedLifecycle.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/PlatformDetachedLifecycle.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/PlatformDetachedLifecycle.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:53:02.1634880Z",
       "finishedAtUtc": "2026-11-16T13:53:03.1083160Z",
@@ -2285,7 +2285,7 @@
     {
       "name": "PreferredRouteContract",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/PreferredRouteContract.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/PreferredRouteContract.Tests.cjs\"",
       "script": "tests/PreferredRouteContract.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:53:03.1086550Z",
       "finishedAtUtc": "2026-11-16T13:53:07.2380030Z",
@@ -2300,7 +2300,7 @@
     {
       "name": "RoutingIntegrity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/RoutingIntegrity.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/RoutingIntegrity.Tests.cjs\"",
       "script": "tests/RoutingIntegrity.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:53:07.2384090Z",
       "finishedAtUtc": "2026-11-16T13:53:07.3952370Z",
@@ -2315,7 +2315,7 @@
     {
       "name": "RuntimeRoutingTrace",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/node/bin/node\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/RuntimeRoutingTrace.Tests.cjs\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/node/bin/node\" \"<scratchpad>/lanes/rxl2/root/tests/RuntimeRoutingTrace.Tests.cjs\"",
       "script": "tests/RuntimeRoutingTrace.Tests.cjs",
       "startedAtUtc": "2026-11-16T13:53:07.3955710Z",
       "finishedAtUtc": "2026-11-16T13:53:07.6412640Z",
@@ -2330,7 +2330,7 @@
     {
       "name": "StartupLifecycle",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/StartupLifecycle.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/StartupLifecycle.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/StartupLifecycle.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:53:07.6418130Z",
       "finishedAtUtc": "2026-11-16T13:53:08.1459860Z",
@@ -2345,7 +2345,7 @@
     {
       "name": "VisualCaptureTarget",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualCaptureTarget.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/VisualCaptureTarget.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/VisualCaptureTarget.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:53:08.1462910Z",
       "finishedAtUtc": "2026-11-16T13:53:35.5961750Z",
@@ -2360,7 +2360,7 @@
     {
       "name": "VisualPacketIntegrity",
       "verificationScope": "production",
-      "command": "\"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root/tests/VisualPacketIntegrity.Tests.ps1\" \"-InstallRoot\" \"/private/tmp/claude-501/-Users-kaloyannikolov-Projects-Nexus/ef2ef413-3dee-43cd-b74b-c221a77fe475/scratchpad/lanes/rxl2/root\"",
+      "command": "\"<scratchpad>/lanes/rxl2/root/runtime/pwsh/pwsh\" \"-NoLogo\" \"-NoProfile\" \"-NonInteractive\" \"-ExecutionPolicy\" \"Bypass\" \"-File\" \"<scratchpad>/lanes/rxl2/root/tests/VisualPacketIntegrity.Tests.ps1\" \"-InstallRoot\" \"<scratchpad>/lanes/rxl2/root\"",
       "script": "tests/VisualPacketIntegrity.Tests.ps1",
       "startedAtUtc": "2026-11-16T13:53:35.5965820Z",
       "finishedAtUtc": "2026-11-16T13:53:36.0385490Z",

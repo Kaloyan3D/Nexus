@@ -12,9 +12,9 @@ The most important extractions are authority boundaries. Today, preset closures 
 
 | Baseline | Verified identity |
 |---|---|
-| Initial working directory | `/Users/kaloyannikolov/Projects/Nexus`, `feature/dsh-migration` at `3b90bdd4bdbb39519ba5b4870de753db8d8ccea7`, with pre-existing untracked migration evidence and diagnostics. |
+| Initial working directory | `~/Projects/Nexus`, `feature/dsh-migration` at `3b90bdd4bdbb39519ba5b4870de753db8d8ccea7`, with pre-existing untracked migration evidence and diagnostics. |
 | Audit target | Clean local `feature/dsh-0.2.2-migration` in the linked `Nexus-dsh-0.2.2` worktree, `f80d0a324333851db55b4c81f27a1ef24b2b0161`, five commits ahead of the verified remote tip `0658c8387ba38536853f31c717861f9f4c842aef`. The local commits include macOS installation and actual-preset display fixes. This report uses the local tip. |
-| Documentation | `codex/dsh-0.2.2-plugin-first-audit`, isolated worktree at `/Users/kaloyannikolov/Projects/Nexus/tmp/nexus-plugin-first-audit`, based on that local tip. |
+| Documentation | `codex/dsh-0.2.2-plugin-first-audit`, isolated worktree at `~/Projects/Nexus/tmp/nexus-plugin-first-audit`, based on that local tip. |
 | DSH | `dsh-v0.2.2-rc.1` resolves to `66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db`. Inspected a separate shallow clone of that tag. [Tagged upstream source](https://github.com/deepseek-ai/deepseek-harness/tree/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db) |
 | Runtime | [runtime/package.json](../../runtime/package.json), [lockfile](../../runtime/package-lock.json), [versions.json](../../config/versions.json). DSH, agent-loop, web-app, compaction-basic, session-persistence, JSONL backend and Codex subagent all resolve to `0.2.2-rc.1`. DeepSeek Cordis `4.1.0`, group `1.1.0`, openai-oauth `2.0.0`, React `18.3.1`, shipped Node `24.18.1`, PowerShell `7.5.3`. |
 | Comparison with dev | Remote `dev` matches the initial checkout and is the merge base. Its JS runtime pins DSH `0.1.1-rc.2`, group `1.0.1` and the vendored patched agent. The target uses native 0.2 selection, profile patches, event accessors, and client plugins. The old patched agent and removed settings/preset scan are historical references. |
