@@ -93,6 +93,20 @@ async function main() {
     await c.core.dispose()
     pass('4. only feature tasks with a recoverable failure get a recovery (a standalone unit does not; capture or integrity refusals stop as blocked, never failed)')
   }
+  // ── 4b. at most two recoveries per feature ──
+  {
+    const files = { 'add.js': ADD, 'mul.js': MUL, 'sub.js': ['sub.js', 'exports.sub = (a, b) => a - b\n'], 'pow.js': ['pow.js', 'exports.pow = (a, b) => a ** b\n'] }
+    const named = (text) => Object.keys(files).filter((f) => text.includes(f)).map((f) => files[f])
+    const c = await boot(); c.mode.simple = (r) => (/NEXUS RECOVERY TASK/.test(r.text) ? writes(...named(r.text.split('NEXUS RECOVERY TASK')[0])) : [{ tools: [] }])
+    const OPEN = 'We are going to build a small math library over several requests in this conversation. First request: fix add.js so add(2, 3) returns 5.'
+    const a = await submit(c, 'lim', OPEN); const fid = a.s.featureId
+    for (const [k, p] of [['lim-2', 'Next: create mul.js exporting mul(a, b).'], ['lim-3', 'Next: create sub.js exporting sub(a, b).']]) { must(await c.api.novaLifecycleStart(OWNER, { idempotencyKey: k, workspace: c.workspace, prompt: p, conversationId: CONV })); await c.lifecycle.idle() }
+    const v = c.shadow.view(fid); const st = await status(c, fid)
+    assert.equal(Object.keys(v.recoveries).length, 2, 'two recoveries, not three: ' + JSON.stringify(st.submissions.map((s) => s.recovery || null)))
+    assert.ok(!st.submissions[2].recovery, 'the third failed task is not recovered (feature limit)')
+    await c.core.dispose()
+    pass('4b. a feature has at most two recoveries: the third failed task keeps its failure')
+  }
   // ── 5. restart between planning the recovery and creating its task (real SIGKILL): one recovery task, idempotent ──
   {
     const scratch = F.scratchDir(); const r = childProcess.spawnSync(process.execPath, [__filename, 'child', scratch], { encoding: 'utf8', timeout: 180000 })
