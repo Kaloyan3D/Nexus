@@ -57,6 +57,8 @@ function validateLimits(limits) {
   for (const dim of DIMENSIONS) {
     const value = limits[dim] === undefined ? null : limits[dim]
     if (value !== null && !isCount(value)) throw new NovaError('BUDGET_INVALID', dim + ' must be null or a non-negative integer')
+    // D5 classes are stored only when set: a budget without them is byte-identical to one made before D5 (absent = unlimited)
+    if (TOKEN_CLASSES.includes(dim) && value === null) continue
     out[dim] = value
   }
   return out
@@ -70,7 +72,8 @@ function withClassShares(parentLimits, childLimits) {
   const out = { ...childLimits }
   for (const k of TOKEN_CLASSES) {
     if (out[k] !== null && out[k] !== undefined) continue
-    if (parentLimits[k] === null || parentLimits[k] === undefined) { out[k] = null; continue }
+    delete out[k]
+    if (parentLimits[k] === null || parentLimits[k] === undefined) { delete out[k]; continue }
     const share = parentLimits.tokens && childLimits.tokens !== null ? childLimits.tokens / parentLimits.tokens : 0
     out[k] = Math.floor(parentLimits[k] * Math.min(1, share))
   }
@@ -79,9 +82,9 @@ function withClassShares(parentLimits, childLimits) {
 /** Structural carve-out rule, shared by the journal reducer and admission. */
 function checkCarveOut(parentLimits, siblingLimits, childLimits) {
   for (const dim of CARVED) {
-    const parent = parentLimits[dim]
+    const parent = parentLimits[dim] === undefined ? null : parentLimits[dim]
     if (parent === null) continue
-    if (childLimits[dim] === null) throw new NovaError('BUDGET_INVALID', 'a child of a finite ' + dim + ' budget needs a finite ' + dim + ' limit')
+    if (childLimits[dim] === null || childLimits[dim] === undefined) throw new NovaError('BUDGET_INVALID', 'a child of a finite ' + dim + ' budget needs a finite ' + dim + ' limit')
     const total = siblingLimits.reduce((sum, limits) => sum + (limits[dim] || 0), 0) + childLimits[dim]
     if (total > parent) throw new NovaError('BUDGET_EXCEEDS_PARENT', dim + ': children would total ' + total + ' of the parent\'s ' + parent)
   }
@@ -185,7 +188,7 @@ function project(view) {
   for (const entry of budgets.values()) {
     if (!entry.children.length) continue
     for (const dim of CARVED) {
-      if (entry.limits[dim] === null) continue
+      if (entry.limits[dim] === null || entry.limits[dim] === undefined) continue
       const total = entry.children.reduce((sum, child) => sum + (child.limits[dim] || 0), 0)
       if (total > entry.limits[dim]) problems.push('carve-out-exceeds-parent:' + entry.budgetId + ':' + dim)
     }
@@ -244,7 +247,8 @@ function project(view) {
     const sub = subtree(entry)
     const remaining = {}
     for (const dim of CARVED) {
-      const limit = entry.limits[dim]
+      if (TOKEN_CLASSES.includes(dim) && entry.limits[dim] === undefined) continue   // a class the budget does not bound: not reported (unlimited)
+      const limit = entry.limits[dim] === undefined ? null : entry.limits[dim]
       const carved = entry.children.reduce((sum, child) => sum + (child.limits[dim] || 0), 0)
       remaining[dim] = limit === null ? null : limit - carved - entry.committed[dim] - entry.reserved[dim]
     }

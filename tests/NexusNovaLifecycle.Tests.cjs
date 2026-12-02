@@ -214,7 +214,7 @@ async function main() {
     // failed: the deterministic verification (N03) of the first candidate fails, so nothing is ever sent to Sentry
     c.mode.first = 'exports.add = (a, b) => a * b\n'
     const f = await start(c, 'fail-1'); await c.lifecycle.idle()
-    const fs1 = await status(c, f.featureId); assert.equal(fs1.phase, 'failed'); assert.equal(fs1.reason.code, 'N03_REPAIR_NO_CHANGE', 'R3: an actionable N03 failure gets one bounded repair attempt; the scripted worker changed nothing, so the failure stands'); assert.equal(runsOf(c).length, 0, 'no Sentry run for a candidate that failed N03')
+    const fs1 = await status(c, f.featureId); assert.equal(fs1.phase, 'failed'); assert.equal(fs1.submissions[0].recovery && fs1.submissions[0].recovery.cause, 'N03_REPAIR_NO_CHANGE', 'R3: an actionable N03 failure gets one bounded repair attempt; the scripted worker changed nothing, so the failure stands'); assert.equal(fs1.submissions[0].recovery.resolved, false, 'NX-01A: its one recovery task changed nothing either: the failure still stands'); assert.equal(fs1.reason.code, 'NO_WORKSPACE_CHANGE'); assert.equal(runsOf(c).length, 0, 'no Sentry run for a candidate that failed N03')
     const ft = await timeline(c, f.featureId); assert.equal(ft.summary.outcome, 'failed'); assert.ok(ft.events.some((e) => e.kind === 'driver-note' && e.severity === 'error'))
     // found by the real-mode run: a host restart (or a resume) only RE-EVALUATES a failed lifecycle; the Controller's unchanged note must not be shown as "in progress" afterwards, in the timeline or in the index
     assert.equal(must(await c.api.novaLifecycleResume(OWNER, { featureId: f.featureId })).featureId, f.featureId); await c.lifecycle.idle()

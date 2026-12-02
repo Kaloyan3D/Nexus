@@ -379,7 +379,7 @@ async function main() {
       const s = env.admission.status(P, t.taskId)
       assert.deepEqual(s.problems, [])
       for (const b of Object.values(s.budgets)) {
-        for (const dim of B.CARVED) if (b.limits[dim] !== null) assert.ok(b.remaining[dim] >= 0, 'iteration ' + i + ' ' + b.budgetId + ' ' + dim + ' remaining ' + b.remaining[dim])
+        for (const dim of B.CARVED) if (b.limits[dim] !== null && b.limits[dim] !== undefined) assert.ok(b.remaining[dim] >= 0, 'iteration ' + i + ' ' + b.budgetId + ' ' + dim + ' remaining ' + b.remaining[dim])
         if (b.limits.concurrent !== null) assert.ok(b.inflight <= b.limits.concurrent, 'concurrency bound at ' + i)
       }
     }

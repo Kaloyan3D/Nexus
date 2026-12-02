@@ -39,14 +39,14 @@ async function main() {
     const h = B.project(view(limits, [permit('p1', RES, null, 'held')])).budgets.b1
     assert.equal(h.committed.cachedInputTokens, 30000, 'an uncertain (held) request is charged in full in every class')
     const old = B.project(view({ requests: 10, tokens: 100000 }, [permit('p1', { requests: 1, tokens: 40000, costMicros: null }, { disposition: 'settled-trusted', usage: usage(100, 200, 0, 50) })])).budgets.b1
-    assert.equal(old.committed.tokens, 350); assert.equal(old.remaining.cachedInputTokens, null, 'a budget without class limits is unlimited in them (old journals replay unchanged)')
+    assert.equal(old.committed.tokens, 350); assert.equal(old.remaining.cachedInputTokens, undefined, 'a budget without class limits does not bound them (old journals replay unchanged)')
     pass('without a class split all input counts as uncached (never cached); unknown or uncertain usage is charged in full in every class; old reservations and budgets replay unchanged')
   }
   {
     // child shares: proportional to the child's tokens, floored; the children never exceed the parent; a class the parent leaves unlimited stays so
     const parent = { requests: 100, tokens: 1000000, uncachedInputTokens: 400000, cachedInputTokens: 9000000, cacheWriteTokens: null, outputTokens: 120000, costMicros: null, concurrent: null, retries: null }
     const w = B.withClassShares(parent, B.validateLimits({ requests: 80, tokens: 750000 })); const r = B.withClassShares(parent, B.validateLimits({ requests: 20, tokens: 250000 }))
-    assert.deepEqual([w.uncachedInputTokens, w.cachedInputTokens, w.cacheWriteTokens, w.outputTokens], [300000, 6750000, null, 90000]); assert.deepEqual([r.uncachedInputTokens, r.outputTokens], [100000, 30000])
+    assert.deepEqual([w.uncachedInputTokens, w.cachedInputTokens, w.cacheWriteTokens, w.outputTokens], [300000, 6750000, undefined, 90000]); assert.deepEqual([r.uncachedInputTokens, r.outputTokens], [100000, 30000])
     assert.doesNotThrow(() => B.checkCarveOut(parent, [w], r)); assert.equal(B.withClassShares(parent, B.validateLimits({ requests: 1, tokens: 10, outputTokens: 5 })).outputTokens, 5, 'an explicit class limit is kept')
     pass('a child scope receives its proportional, floored share of each class limit (the carve-out rule holds); an explicit class limit is kept; an unlimited class stays unlimited')
   }

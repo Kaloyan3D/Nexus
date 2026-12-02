@@ -205,7 +205,7 @@ function createAdmission(options) {
     if (scope.limits.costMicros !== null && reserve.costMicros === null) return decide('budget-unenforceable', 'monetary-bound-unavailable', { details: { provider: entry.provider, model: entry.model, billing: entry.billing } })
     for (const dim of B.CARVED) {
       const remaining = scope.remaining[dim]
-      if (remaining === null) continue
+      if (remaining === null || remaining === undefined) continue
       if (dim === 'costMicros' && reserve.costMicros === null) continue
       if (reserve[dim] > remaining) return decide('budget-exhausted', dim + '-exhausted', { details: { dim, requested: reserve[dim], remaining } })
     }
@@ -253,8 +253,8 @@ function createAdmission(options) {
         const parent = state.budgets[parentId]
         if (!parent) return decide('budget-exhausted', 'parent-budget-unknown')
         for (const dim of B.CARVED) {
-          if (parent.remaining[dim] === null) continue
-          if (limits[dim] === null || limits[dim] > parent.remaining[dim]) return decide('budget-exhausted', 'parent-' + dim + '-insufficient', { details: { dim, requested: limits[dim], remaining: parent.remaining[dim] } })
+          if (parent.remaining[dim] === null || parent.remaining[dim] === undefined) continue
+          if (limits[dim] === null || limits[dim] === undefined || limits[dim] > parent.remaining[dim]) return decide('budget-exhausted', 'parent-' + dim + '-insufficient', { details: { dim, requested: limits[dim], remaining: parent.remaining[dim] } })
         }
       }
       const receipt = store.allocateBudget(INTERNAL, { taskId: input.taskId, expectedRevision: input.expectedRevision, opKey: input.opKey, parentBudgetId: parentId, ownerAgentId: input.ownerAgentId, limits, label: input.label })
