@@ -30,7 +30,7 @@ function createDshModelTransport(options) {
     stats: () => ({ ...stats }),
     async call(request, signal) {
       const llm = options.llm()
-      if (!llm || typeof llm.stream !== 'function') throw Object.assign(new Error('the DSH model service is not available'), { notSent: true })
+      if (!llm || typeof llm.stream !== 'function') { log({ event: 'nova-request-not-sent', provider: request.provider, model: request.model, code: 'NO_MODEL_SERVICE' }); throw Object.assign(new Error('the DSH model service is not available'), { notSent: true }) }
       const timeout = AbortSignal.timeout(Number.isInteger(request.timeoutMs) && request.timeoutMs >= 1000 && request.timeoutMs <= 600000 ? request.timeoutMs : defaultTimeout)
       const aborted = signal ? AbortSignal.any([signal, timeout]) : timeout
       stats.requests += 1
@@ -55,6 +55,7 @@ function createDshModelTransport(options) {
       } catch (error) {
         stats.failures += 1
         if (!(error && NOT_SENT.has(error.code))) record('threw')
+        if (error && NOT_SENT.has(error.code)) log({ event: 'nova-request-not-sent', provider: request.provider, model: request.model, code: error.code, message: scrub(error.message).slice(0, 200) })
         if (error && NOT_SENT.has(error.code)) throw Object.assign(new Error(scrub(error.message)), { notSent: true, code: error.code })
         throw new Error(scrub(error && error.message))
       }
@@ -62,6 +63,7 @@ function createDshModelTransport(options) {
       if (finish.kind === 'error' || finish.kind === 'aborted') {
         stats.failures += 1
         const failure = finish.failure || {}
+        if (NOT_SENT.has(failure.code)) log({ event: 'nova-request-not-sent', provider: request.provider, model: request.model, code: failure.code, message: scrub(failure.message || '').slice(0, 200) })
         if (NOT_SENT.has(failure.code)) throw Object.assign(new Error(scrub(failure.message || failure.code)), { notSent: true, code: failure.code })
         record(finish.kind)
         // a provider's HTTP error status is a definite answer; anything else may or may not have been processed, so it stays uncertain

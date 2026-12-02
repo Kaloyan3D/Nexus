@@ -54,7 +54,8 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {}, deps 
   let core = null
 
   // ── the platform sandbox first: no confined shell, no production Nova (bash and the N03 checks run only where they can be confined) ──
-  const shell = (deps.createShell || createNovaShell)({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath)))], protectedRoots: [dataRoot] })
+  // read roots: the pinned Node runtime and the installation's own check scripts (the configured N03 checks run them inside this sandbox)
+  const shell = (deps.createShell || createNovaShell)({ readRoots: [path.dirname(path.dirname(fs.realpathSync(process.execPath))), path.join(installRoot, 'config', 'nexus', 'checks')], protectedRoots: [dataRoot] })
   if (!shell || typeof shell.available !== 'function' || !shell.available()) throw new Error('the platform sandbox is unavailable on this host: production Nova stays off')
 
   // ── routing: the Model Registry, verification required ──
