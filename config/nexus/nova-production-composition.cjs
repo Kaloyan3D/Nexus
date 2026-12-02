@@ -129,6 +129,9 @@ function compose({ ctx, installRoot, dataRoot, activation, log = () => {}, deps 
   const nova = {
     modelPolicy: { verification: MODEL_VERIFICATION, declared: declaredRoute },
     enabled: true, models: roles.catalog(), agents, transport, checks: config.checks, checkSandbox: shell, executorKind: 'nova-adaptive',
+    // the N03 reviewer request asks only for options the registry verified for the routed model (e.g. kimi-k3: effort low, JSON output); without
+    // it DSH would fill in the provider route's default effort, which that model refuses
+    reviewerPolicy: roles.reviewerPolicy(), reviewerPolicyFor: (target) => roles.reviewerPolicy({ route: target, ...(target.reasoningEffort ? { reasoningEffort: target.reasoningEffort } : {}), ...(target.maxOutputTokens ? { maxOutputTokens: target.maxOutputTokens } : {}) }),
     adaptive: { router, strategies, defaultBudget: { ...budget.task } },
     sessionTimeoutMs: budget.sessionTimeoutMs, limits: { maxRequests: budget.limits.maxRequests, maxTokens: budget.limits.maxTokens },
   }

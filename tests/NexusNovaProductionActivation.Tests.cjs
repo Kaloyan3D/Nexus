@@ -191,6 +191,7 @@ const rewriteRecord = (d, patch) => { const f = P.recordFile(d); const r = { ...
   assert.deepEqual(c.nova.adaptive.defaultBudget, goodConfig().budget.task, 'the task budget is the owner-approved one, token classes included')
   assert.deepEqual(c.nova.limits, { maxRequests: 200, maxTokens: 4000000 }); assert.equal(c.nova.sessionTimeoutMs, 900000)
   assert.deepEqual(Object.keys(c.nova.adaptive.strategies).sort(), ['complex', 'parallel', 'simple'])
+  assert.equal(c.nova.reviewerPolicy.reasoningEffort, 'low', 'the reviewer is asked only for a verified effort'); assert.equal(typeof c.nova.reviewerPolicyFor, 'function')
   assert.equal(c.nova.modelPolicy.verification, 'required'); assert.equal(c.operatorPresence, presence, 'operator presence is always composed')
   assert.equal(typeof c.afterCore, 'function'); assert.ok(c.settings && typeof c.settings.snapshot === 'function')
   // a narrower strategy set composes only those strategies (the Foundation refuses a routed strategy that is not composed: strategy-not-composed)
