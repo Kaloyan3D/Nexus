@@ -31,6 +31,7 @@ const Plan = require('./nova-feature-plan.cjs')
 const Scope = require('./sentry-scope.cjs')
 
 const INTERNAL = { kind: 'internal' }
+const RECOVERY_NOTE = 'NEXUS RECOVERY TASK. A previous task for this exact request failed and stays failed in the history: '
 const SCHEMA = 'nexus.nova-lifecycle/1'
 const KEY = /^[A-Za-z0-9._:-]{1,100}$/
 const CONVERSATION = /^[A-Za-z0-9._:-]{1,200}$/
@@ -114,12 +115,17 @@ function createLifecycleManager(options) {
     const out = []; const byId = new Map()
     for (const r of l.records) {
       if (r.type === 'submission_added') { const s = { submissionId: r.submissionId, taskId: null, finalize: Boolean(r.finalize), finalizeOnly: Boolean(r.finalizeOnly), first: Boolean(r.first), at: r.at }; out.push(s); byId.set(r.submissionId, s) }
+      if (r.type === 'recovery_planned' || r.type === 'recovery_task') { const s = out.find((x) => x.taskId === r.failedTaskId); if (s) s.recovery = { failedTaskId: r.failedTaskId, code: (s.recovery && s.recovery.code) || r.code || null, taskId: r.type === 'recovery_task' ? r.taskId : (s.recovery && s.recovery.taskId) || null } }
       if (r.type === 'submission_task') { const s = byId.get(r.submissionId); if (s) s.taskId = r.taskId; else { const n = { submissionId: r.submissionId, taskId: r.taskId, finalize: false, finalizeOnly: false, first: Boolean(r.first), at: r.at }; out.push(n); byId.set(r.submissionId, n) } }
     }
     if (!out.length && ledger.view(fid).exists && ledger.view(fid).tasks.length) out.push({ submissionId: null, taskId: ledger.view(fid).tasks[0].taskId, finalize: false, finalizeOnly: false, first: true, at: null })
     return out
   }
-  const submissionTasks = (fid) => submissionsOf(fid).filter((s) => s.taskId).map((s) => s.taskId)
+  /** The task that currently carries each submission: its own, or (NX-01A) the recovery task linked to it after it failed. */
+  const submissionTasks = (fid) => submissionsOf(fid).filter((s) => s.taskId).map((s) => (s.recovery && s.recovery.taskId) || s.taskId)
+  // NX-01A: which failures a recovery task may resolve, and how many recoveries one feature may have (never a recovery of a recovery)
+  const RECOVERABLE = new Set(['EXECUTION_FAILED', 'N03_REPAIR_LIMIT', 'TASK_VERIFICATION_FAILED', 'N03_REPAIR_NO_CHANGE', 'NO_WORKSPACE_CHANGE', 'STREAM_TIMEOUT_NO_CHANGE'])
+  const recoveryLimit = Number.isSafeInteger(options.recoveryLimit) && options.recoveryLimit >= 0 && options.recoveryLimit <= 2 ? options.recoveryLimit : 2
   const logHas = (fid, type) => { const l = readLog(fid); return l.ok && l.records.some((r) => r.type === type) }
   const lastActivityOf = (fid) => { const l = readLog(fid); const at = l.ok ? l.records.filter((r) => ['submission_added', 'submission_task', 'lifecycle_started'].includes(r.type)).map((r) => r.at) : []; return at.sort().slice(-1)[0] || now() }
   /** The Controller's own record of the open features (R1 input): a feature unit whose ledger is neither completed, accepted nor rejected. */
@@ -293,7 +299,7 @@ function createLifecycleManager(options) {
   }
   /** Every verification of the feature's ACCEPTED candidates, in order (an abandoned or rejected candidate contributes nothing), and the batched assessments of them. */
   function sourcesOf(fid) {
-    const v = ledger.view(fid); const bySub = new Map(submissionsOf(fid).filter((x) => x.taskId).map((x) => [x.taskId, submissionKey(x)])); const out = []
+    const v = ledger.view(fid); const bySub = new Map(submissionsOf(fid).filter((x) => x.taskId).flatMap((x) => [[x.taskId, submissionKey(x)], ...(x.recovery && x.recovery.taskId ? [[x.recovery.taskId, submissionKey(x)]] : [])])); const out = []
     v.accepted.forEach((a, i) => { if (v.abandoned[a.taskId]) return; const n = verificationOf(a.taskId, a.candidate); if (n) out.push({ ...n, order: i, role: bySub.has(a.taskId) ? 'work' : 'repair', taskId: a.taskId, submissionId: bySub.get(a.taskId) || null, accepted: true }) })
     for (const a of assessmentsOf(fid)) { if (!a.taskId || !a.done || a.done.outcome !== 'passed') continue; if (!v.accepted.some((x) => x.candidate.snapshotDigest === a.snapshotDigest)) continue; const n = verificationOf(a.taskId, { snapshotDigest: a.snapshotDigest }); if (n) out.push({ ...n, order: a.afterAccepted - 0.5 + a.n / 1000, role: 'assessment', taskId: a.taskId, submissionId: null, accepted: true }) }
     return out.sort((x, y) => x.order - y.order)
@@ -411,6 +417,30 @@ function createLifecycleManager(options) {
     return ok({ taskId: s.data.taskId })
   }
 
+  /**
+   * NX-01A: a feature task that failed for a recoverable reason gets ONE linked recovery task: the same request (and budget) as its submission,
+   * with the failure as Controller instructions, freshly executed, verified (N03 checks, independent review, Sentry) and only then accepted.
+   * Its failed task stays in history; nothing is accepted or completed by this step. Returns a step result, or null to keep the failure.
+   */
+  async function recoverFailedTask(fid, rec, failedTaskId, failure) {
+    if (!isFeature(rec) || !RECOVERABLE.has(failure.code)) return null
+    const subs = submissionsOf(fid); const sub = subs.find((s) => s.taskId === failedTaskId)
+    if (!sub) return null                                                               // a recovery task itself (or an unknown task): never recovered again
+    const used = subs.filter((s) => s.recovery && s.recovery.failedTaskId !== failedTaskId).length
+    if (!sub.recovery && used >= recoveryLimit) return null
+    if (!sub.recovery) { const w = appendLog(fid, 'recovery_planned', { failedTaskId, code: failure.code }); if (!w.ok) return { stop: 'blocked', code: w.code, message: w.message } }
+    if (typeof options.faultPoint === 'function') options.faultPoint('lifecycle:recovery-planned')
+    const stored = sub.submissionId ? readSubmission(sub.submissionId) : null
+    const prompt = (stored ? stored.prompt : rec.prompt) + '\n\n' + RECOVERY_NOTE + failure.code + ': ' + clip(failure.message, 300) + '\nDo the requested work again from the current workspace and verify it with the project\'s own tests.'
+    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-recover-' + failedTaskId.slice(3, 43), workspace: (stored && stored.workspace) || rec.workspace, prompt, ...(((stored && stored.budget) || rec.budget) ? { budget: (stored && stored.budget) || rec.budget } : {}) })
+    if (!s.ok) return { stop: 'refused', code: s.error.code, message: s.error.message }
+    const reg = shadow.registerTask(fid, s.data.taskId); if (!reg.ok) return { stop: 'blocked', code: reg.code, message: reg.message }
+    const link = shadow.linkRecovery({ featureId: fid, failedTaskId, recoveryTaskId: s.data.taskId, cause: failure.code }); if (!link.ok) return { stop: 'blocked', code: link.code, message: link.message }
+    if (!(submissionsOf(fid).find((x) => x.taskId === failedTaskId) || {}).recovery || !submissionsOf(fid).find((x) => x.taskId === failedTaskId).recovery.taskId) appendLog(fid, 'recovery_task', { failedTaskId, taskId: s.data.taskId })
+    const pinned = pinSettings(s.data.taskId, rec); if (!pinned.ok) return { stop: 'blocked', code: pinned.error.code, message: pinned.error.message }
+    return { progress: true }
+  }
+
   async function step(fid, rec) {
     if (!ledger.view(fid).exists) { const r = verifier.registerFeature({ multiTask: rec.kind !== 'standalone', principal: { kind: 'controller' }, featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message } }
     const v = ledger.view(fid)
@@ -427,7 +457,16 @@ function createLifecycleManager(options) {
       shadow.registerTask(fid, s.data.taskId); return { progress: true }
     }
     // every submission's task, in order, through the same per-task lifecycle (N03, R3 repair, Sentry under the policy, completion)
-    for (const taskId of submissionTasks(fid)) { const tr = await taskStep(fid, taskId, rec); if (!tr.done) return tr }
+    for (const taskId of submissionTasks(fid)) {
+      const tr = await taskStep(fid, taskId, rec)
+      if (!tr.done) { if (tr.stop === 'failed') { const rr = await recoverFailedTask(fid, rec, taskId, tr); if (rr) return rr } return tr }
+      // NX-01A: an ACCEPTED recovery task resolves its failed task's completion blocker (the ledger re-checks the link and the acceptance)
+      const sub = submissionsOf(fid).find((s) => s.recovery && s.recovery.taskId === taskId)
+      if (sub && !ledger.view(fid).abandoned[sub.taskId]) {
+        const r = shadow.supersedeByRecovery({ featureId: fid, failedTaskId: sub.taskId }); if (!r.ok) return { stop: 'blocked', code: r.code, message: r.message }
+        appendLog(fid, 'recovery_superseded', { failedTaskId: sub.taskId, recoveryTaskId: taskId }); return { progress: true }
+      }
+    }
     const st = statusOf(fid); if (!st) return { stop: 'blocked', code: 'NO_FEATURE_STATUS', message: 'the feature has no status' }
     if (gateOf(fid)) return { stop: 'waiting-operator' }
     switch (st.state) {
@@ -648,14 +687,15 @@ function createLifecycleManager(options) {
     const featurePhase = rec.kind === 'standalone' ? 'none' : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : !v.exists ? 'open' : !v.completed ? 'open' : v.finalDone ? 'final-qa-passed' : 'final-qa'
     const lastFailed = lastNote && ['failed', 'refused'].includes(lastNote.outcome)
     const submissions = submissionsOf(fid).map((s, i, arr) => {
-      const tv = s.taskId ? taskOf(s.taskId) : null
-      const accepted = Boolean(s.taskId && v.exists && v.tasks.some((x) => x.taskId === s.taskId && x.accepted) && tv && tv.state === 'complete')
+      const eff = (s.recovery && s.recovery.taskId) || s.taskId   // NX-01A: the recovery task carries a failed submission
+      const tv = eff ? taskOf(eff) : null
+      const accepted = Boolean(eff && v.exists && v.tasks.some((x) => x.taskId === eff && x.accepted) && tv && tv.state === 'complete')
       const taskPhase = !s.taskId ? (s.finalizeOnly ? 'finalization' : 'pending') : accepted ? 'accepted' : !tv ? 'unknown' : tv.state === 'held' ? 'held' : tv.state === 'repair_pending' ? (lastFailed ? 'failed' : 'n03-repair') : ['prepared', 'executing', 'candidate_frozen'].includes(tv.state) ? 'running' : 'verifying'
       const last = i === arr.length - 1
       const own = taskPhase === 'accepted' || taskPhase === 'finalization'
         ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly || (last && phase === 'waiting-operator') ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
         : taskPhase === 'failed' ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
-      return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own }
+      return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own, ...(s.recovery ? { recovery: { failedTaskId: s.recovery.failedTaskId, cause: s.recovery.code, taskId: s.recovery.taskId, resolved: Boolean(v.exists && v.abandoned[s.recovery.failedTaskId]) } } : {}) }
     })
     // the explicit completion state of a feature: what is required, what is verified and by what evidence, and why it is not complete
     let completion = null

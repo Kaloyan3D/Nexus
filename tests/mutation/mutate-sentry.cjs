@@ -17,7 +17,7 @@ const INVT = 'tests/NexusNovaScanBudgetInvariants.Tests.cjs'; const RLR = 'tests
 const SL = 'config/nexus/sentry-ledger.cjs'; const SV = 'config/nexus/sentry-verifier.cjs'; const SI = 'config/nexus/sentry-integration.cjs'; const F = 'config/nexus/nova-foundation.cjs'
 const N3 = 'config/nexus/n03-repair.cjs'; const WC = 'config/nexus/nova-work-classification.cjs'; const DC = 'config/nexus/sentry-desktop-connector.cjs'; const RT = 'config/nexus/strategy-router.cjs'; const RC = 'config/nexus/review-context.cjs'
 const N3T = 'tests/NexusNovaN03Repair.Tests.cjs'; const WUT = 'tests/NexusNovaWorkUnits.Tests.cjs'; const DCT = 'tests/NexusSentryDesktopConnector.Tests.cjs'; const FP = 'config/nexus/nova-feature-plan.cjs'; const PA = 'config/nexus/nova-plan-assessment.cjs'; const RV = 'config/nexus/review.cjs'; const FPT = 'tests/NexusNovaFeaturePlan.Tests.cjs'; const NCT = 'tests/NexusNovaN03Crash.Tests.cjs'
-const SN = 'config/nexus/snapshot.cjs'; const JBT = 'tests/NexusNovaJobs.Tests.cjs'; const CST = 'tests/NexusNovaCheckSandbox.Tests.cjs'; const VER = 'config/nexus/verification.cjs'; const NSH = 'config/nexus/nova-shell.cjs'; const NSM = 'config/nexus/nova-simple.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
+const SN = 'config/nexus/snapshot.cjs'; const JBT = 'tests/NexusNovaJobs.Tests.cjs'; const RCT = 'tests/NexusNovaRecovery.Tests.cjs'; const CST = 'tests/NexusNovaCheckSandbox.Tests.cjs'; const VER = 'config/nexus/verification.cjs'; const NSH = 'config/nexus/nova-shell.cjs'; const NSM = 'config/nexus/nova-simple.cjs'; const STT = 'tests/NexusNovaStreamTimeout.Tests.cjs'; const BHP = 'scripts/Build-NexusHomePatch.cjs'; const WST = 'tests/NexusNovaWorkspaceSnapshot.Tests.cjs'
 const M = [
   // ── NX-05: git-aware capture bound to the attempt baseline ──
   ["N5-1 snapshot: a path the baseline captured can be hidden by ignoring it", SN, "if (baseline && baseline.visible) for (const rel of baseline.visible)", "if (false) for (const rel of baseline.visible)", [WST]],
@@ -60,6 +60,12 @@ const M = [
   ["P2-2 shell: membership ignores the per-task canary (system daemons look like members)", NSH, " && !probe.allowsRead(pid, membershipCanary(dir)) && ", " && ", [JBT]],
   // not mutated: ownedGroup's leaderless-group rule: a second line behind the kernel membership probe, which finds the same processes (P2-1, P2-2)
   ["P2-4 shell: available without the kernel membership probe", NSH, "if (platform === 'darwin' && !problems.length && !probe) problems.push(", "if (false) problems.push(", [JBT]],
+  // ── NX-01A: failed feature task recovery ──
+  ["R1 ledger: a recovery task supersedes before it is accepted", SL, "need(s.accepted.some((x) => x.taskId === link.recoveryTaskId), 'the recovery task is not accepted')", "", [RCT]],
+  ["R2 ledger: recovery chains and cycles are allowed", SL, "need(!Object.values(s.recoveries || {}).some((x) => x.recoveryTaskId === r.recoveryTaskId || x.recoveryTaskId === r.failedTaskId), 'no recovery chains')", "", [RCT]],
+  ["R3 lifecycle: an accepted recovery never resolves the blocker", SLC, "if (sub && !ledger.view(fid).abandoned[sub.taskId]) {", "if (false) {", [RCT]],
+  ["R4 lifecycle: a failed task is never recovered", SLC, "if (tr.stop === 'failed') { const rr = await recoverFailedTask(fid, rec, taskId, tr); if (rr) return rr }", "", [RCT]],
+  ["R5 lifecycle: unbounded recoveries per feature", SLC, "if (!sub.recovery && used >= recoveryLimit) return null", "", [RCT]],
   // ── contract: how Sentry's answers are judged ──
   ['C1 contract: INTERNAL_ERROR on a mutating call is a definite refusal', SC, "return { kind: mutating ? 'uncertain' : 'failed', ...base, cause: 'error:' + code }", "return { kind: 'refused', ...base, cause: 'error:' + code }"],
   ['C2 contract: a timeout of a mutating call is not uncertain', SC, "if (run.timedOut) return { kind: mutating ? 'uncertain' : 'failed', cause: 'timeout' }", "if (run.timedOut) return { kind: 'failed', cause: 'timeout' }"],

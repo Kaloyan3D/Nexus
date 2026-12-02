@@ -52,7 +52,7 @@ const newFeatureId = () => 'ft_' + crypto.randomBytes(12).toString('hex')
 function fsyncDir(dir) { if (process.platform === 'win32') return; const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) } }
 
 function blank(featureId) {
-  return { featureId, seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [], retests: {}, retestOrder: [], repair: { limits: null, cycles: [], scans: 0 }, escalations: [], abandoned: {}, owner: null, featureAccepted: null, featureRejected: null, reopened: 0, triagePolicy: null }
+  return { featureId, seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [], retests: {}, retestOrder: [], repair: { limits: null, cycles: [], scans: 0 }, escalations: [], abandoned: {}, recoveries: {}, owner: null, featureAccepted: null, featureRejected: null, reopened: 0, triagePolicy: null }
 }
 const bad = (m) => { throw new LedgerError('ILLEGAL_RECORD', m) }
 const need = (cond, m) => { if (!cond) bad(m) }
@@ -313,11 +313,23 @@ function reduce(s, r) {
       c.status = 'ended'; c.outcome = r.outcome; c.reason = String(r.reason || '').slice(0, 300); if (r.violations) c.violations = r.violations.slice(0, 8); if (r.changedPaths) c.changedPaths = r.changedPaths.slice(0, 40); if (r.diffDigest) c.diffDigest = r.diffDigest; c.usage = r.usage || null; c.endedSeq = r.seq
       break
     }
+    // NX-01A: a Controller-planned recovery task is linked to ONE failed task of this feature. No chains: a recovery task is never itself
+    // recovered, and a task already linked (or recovering another) is never linked again.
+    case 'task_recovery_linked': {
+      need(s.tasks[r.failedTaskId] && s.tasks[r.recoveryTaskId], 'both tasks must be registered in this feature'); need(r.failedTaskId !== r.recoveryTaskId, 'a task does not recover itself')
+      need(!s.accepted.some((x) => x.taskId === r.failedTaskId), 'an accepted task needs no recovery'); need(!s.abandoned[r.failedTaskId], 'an abandoned task is not recovered')
+      need(!(s.recoveries || {})[r.failedTaskId], 'the failed task already has a recovery'); need(!Object.values(s.recoveries || {}).some((x) => x.recoveryTaskId === r.recoveryTaskId || x.recoveryTaskId === r.failedTaskId), 'no recovery chains')
+      need(!s.accepted.some((x) => x.taskId === r.recoveryTaskId), 'the recovery task must be linked before it is accepted')
+      s.recoveries = s.recoveries || {}; s.recoveries[r.failedTaskId] = { recoveryTaskId: r.recoveryTaskId, cause: String(r.cause || '').slice(0, 80), seq: r.seq }
+      break
+    }
     case 'task_abandoned': {
-      need(s.tasks[r.taskId], 'unknown task'); need(!s.accepted.some((x) => x.taskId === r.taskId), 'an accepted task is not abandoned'); need(!s.abandoned[r.taskId], 'already abandoned'); need(['repair-cycle', 'operator'].includes(r.cause), 'bad cause')
+      need(s.tasks[r.taskId], 'unknown task'); need(!s.accepted.some((x) => x.taskId === r.taskId), 'an accepted task is not abandoned'); need(!s.abandoned[r.taskId], 'already abandoned'); need(['repair-cycle', 'operator', 'superseded-by-recovery'].includes(r.cause), 'bad cause')
+      // only the linked recovery task, once ACCEPTED (fresh N03, review and Sentry evidence), supersedes the failed task; its history stays
+      if (r.cause === 'superseded-by-recovery') { const link = (s.recoveries || {})[r.taskId]; need(link && r.by === link.recoveryTaskId, 'superseded only by its linked recovery task'); need(s.accepted.some((x) => x.taskId === link.recoveryTaskId), 'the recovery task is not accepted') }
       need(r.cause !== 'repair-cycle' || s.repair.cycles.some((c) => c.taskId === r.taskId && c.status === 'ended' && !['verified', 'unverified'].includes(c.outcome)) || s.repair.cycles.some((c) => c.taskId === r.taskId && c.outcome === 'unverified'), 'only a task of an ended, unsuccessful repair cycle is abandoned by the Controller')
       if (r.cause === 'operator') need(r.by && r.by.kind === 'operator' && r.by.operatorId, 'an operator abandonment names the operator')
-      s.abandoned[r.taskId] = { cause: r.cause, reason: String(r.reason || '').slice(0, 200), seq: r.seq }
+      s.abandoned[r.taskId] = { cause: r.cause, reason: String(r.reason || '').slice(0, 200), seq: r.seq, ...(r.by ? { by: r.by } : {}) }
       break
     }
     case 'escalation_recorded': {
@@ -447,7 +459,7 @@ function createLedger(options) {
     const finalDone = Boolean(s.completed) && Object.values(s.attempts).some((a) => a.positionKind === 'feature-final' && a.conclusion && a.conclusion.disposition === 'evidence-accepted' && sameCandidate(a.candidate, s.completed.headCandidate))
     const blockingFindings = Object.values(s.findings).filter((f) => !findingClear(s, f))
     const actionable = blockingFindings.filter((f) => f.triage && f.triage.class === 'actionable' && ['outstanding', 'still-reproduces'].includes(f.state))
-    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds, retests: s.retests, retestOrder: s.retestOrder, repair: s.repair, escalations: s.escalations, abandoned: s.abandoned, owner: s.owner, featureAccepted: s.featureAccepted, featureRejected: s.featureRejected, reopened: s.reopened, triagePolicy: s.triagePolicy, blockingFindings, actionableFindings: actionable })
+    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds, retests: s.retests, retestOrder: s.retestOrder, repair: s.repair, escalations: s.escalations, abandoned: s.abandoned, recoveries: s.recoveries || {}, owner: s.owner, featureAccepted: s.featureAccepted, featureRejected: s.featureRejected, reopened: s.reopened, triagePolicy: s.triagePolicy, blockingFindings, actionableFindings: actionable })
   }
   function recover(id) {
     assertWritable(); const l = load(id)

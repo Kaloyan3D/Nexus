@@ -197,6 +197,8 @@ function createSentryShadow(options) {
     /** Register a feature (the Controller or an authenticated operator, never a request field). */
     registerFeature(args) { return verifier.registerFeature(args) },
     registerTask(featureId, taskId) { return verifier.registerTask(featureId, taskId) },
+    linkRecovery(input) { return verifier.linkRecovery(input) },
+    supersedeByRecovery(input) { return verifier.supersedeByRecovery(input) },
     featureOf,
     /** The workspace before a task (its first attempt's captured baseline), or null. */
     baselineOf(taskId) { try { return baselineOf(store.getTask(INTERNAL, taskId)) } catch { return null } },
