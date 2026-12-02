@@ -25,8 +25,39 @@ project paths under `/private`, `/Library` and other system prefixes. An owner-o
 
 ## Live smoke (real OpenCode Go inference, real Sentry desktop app) — owner-approved 2026-12-02
 
-(results recorded at the end of the sprint)
+Fresh installation of the release root (desktop installer path, `/Users/Shared/NexusSmoke-<user>/root`), production activation with the
+owner-approved budget, host started through `nexus host start` with only the OpenCode Go key and all other egress blocked. Every task was
+submitted and observed through the public CLI (`nexus nova submit / events --follow / result / status`) or the native chat routes.
+
+| Scenario | Path | Result |
+|---|---|---|
+| Simple bug fix (standalone) | CLI, production | **accepted**: router Simple; candidate integrity + project check (sandboxed) + real independent review (kimi-k3) pass; adaptive Sentry policy: deterministic-only for a small standalone fix |
+| Multi-module feature with real Sentry | CLI, production | Sentry full-fast scan reported findings → bounded repair task → N03 + review pass → new Sentry run on the repaired revision **verified**; later the gate stopped at **operator decision** (findings neither retested nor acknowledged) — correct |
+| Planning-heavy redesign (feature) | CLI, production | router chose **Complex** (model-assisted); the real reviewer **failed** the first candidate → N03 repair attempt → review pass → Sentry accepted the candidate; two Sentry repair runs ended `failed` inside Sentry ("OpenCode run exited with code 1") → repair unverified → operator gate (handled correctly) |
+| Three independent modules | CLI, documented trusted seam (`force-parallel`, desktop mode) | **Parallel** executed: orchestrator plan, 3 parallel workers, 3 node results, integration; the integrated result passes the project's tests. (The seam verifies with its development fixture check, so its verdict is not a product verdict.) The production router chose Simple for this task, as calibrated |
+| Conversation Continuity | native chat routes (`/nexus/nova-chat/conversation`, `session/prompt`) | message 2 carried message 1 verbatim with the Controller's outcome; the worker followed the rule set in message 1 (JSDoc on the new function) |
+| Provider configuration | Settings route (`/nexus/nova-chat/settings`) | model verification required; every role slot has a verified OpenCode Go assignment; Sentry desktop runtime connected with its agents |
+| Safe shutdown | `nexus host stop` | drained, stopped, no live session left |
+
+Not exercised live: a Sentry **retest** with the corrected explicit form (the Sentry agent failures above meant no retest was reached after the fix);
+the same option passes the Lima live suites.
 
 ## Defects found and fixed during the sprint
 
-(listed at the end of the sprint)
+Found by integration, packaging and the live smoke; each fixed with a focused test where the code is Nexus's own:
+
+1. D5 token classes starved one-request roles (reviewer, orchestrator, classifier) — classes are now pooled per subtree.
+2. A feature whose last task failed without a terminal state reported its submission as running — a chat stayed busy for ever.
+3. `setup.sh` installed `config/nexus` from a stale file list (missing Continuum settings, model registry, checks) — now copied as a tree.
+4. The release removed the log folders the launcher writes to — kept.
+5. `nexus host start` read the login URL before the host printed it — read after readiness.
+6. The desktop window lost the SameSite=Strict login cookie across the login redirect — the UI opens as its own top-level window.
+7. The host runs the Controller from its prepared closure copy, which carries code only — the production composition reads the installation's model registry.
+8. An upgrade kept the previous release's prepared closures in `data/` — release-managed files are refreshed, user state kept.
+9. The checks sandbox could not read the installation's check script — added as a read root.
+10. The reviewer was sent DSH's default `xhigh` effort, which kimi-k3 refuses — production passes the registry's verified reviewer policy.
+11. Sentry retests used the reporter form the pinned-agent guard refuses, and the verifier missed the configured repair limits — fixed (production and development desktop mode).
+12. `nexus nova events --follow` did not stop at `task-accepted` — fixed.
+13. Installation location: the confined shell refuses read roots in home and Sentry refuses `/private` and `/Library` paths — installs go to an owner-only `/Users/Shared/Nexus-<user>`.
+
+Known, not changed: the ChatGPT subscription OAuth helper is a shared user-level service the launcher reuses; stopping one host does not stop it.
