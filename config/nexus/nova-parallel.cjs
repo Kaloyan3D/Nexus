@@ -34,6 +34,7 @@
  */
 
 const N03Repair = require('./n03-repair.cjs')
+const Brief = require('./nova-conversation-brief.cjs')
 /** Journal keys of an attempt after the first (an N03 repair attempt) carry its id (n03-repair.cjs attemptOpKey); the first attempt's keys are unchanged. */
 const opk = (host, taskId, attemptId, key) => N03Repair.attemptOpKey(host.viewOf(taskId), key, attemptId)
 const crypto = require('node:crypto')
@@ -71,20 +72,20 @@ function parseAssessment(reply) {
 }
 
 // ── prompts (pure) ──────────────────────────────────────────────────────────────────────────────────────────────────
-function planPrompt({ objective, summary, maxNodes, maxConcurrent }) {
+function planPrompt({ objective, summary, maxNodes, maxConcurrent, context }) {
   return [
     'You are the ORCHESTRATOR of a parallel coding team. Several WORKER agents (each with file and shell tools, each in its OWN separate copy of the repository) will implement parts of the task at the same time; you plan and supervise, you do not write code.',
     'Decompose the task into a small graph of nodes (at most ' + maxNodes + '; at most ' + maxConcurrent + ' workers run at once). Reply with ONE JSON object and nothing else:',
     '{"summary":"<one paragraph>","nodes":[{"id":"api","title":"<short>","brief":"<complete instruction for this worker>","dependsOn":["<id of a node whose RESULT this node needs>"],"paths":["<files or directories this node will touch, e.g. src/api.js or src/ui/>"],"weight":1}],"acceptance":["<observable criterion>"],"risks":["<risk>"]}',
     'Rules: node ids are lowercase letters, digits and dashes. A node starts only after every node in its dependsOn has finished and been integrated, and then works on a copy that already contains their results. Nodes with no dependency between them run CONCURRENTLY in separate copies: give independent nodes DISJOINT paths, and make a node depend on another whenever it needs that node\'s files or edits the same files. Use a single node when the task cannot be split. weight (1-3) is the relative effort and sets the share of the worker budget. Every brief must be self-contained: what to inspect, what to change, how to test, how to know it is done. Do not ask a worker to touch another node\'s part. The Controller merges the results and an independent verifier tests the merged result.',
-    'OBJECTIVE:\n' + objective,
+    'OBJECTIVE:\n' + objective, ...(context ? [context] : []),
     'WORKSPACE (' + summary.fileCount + ' files):\n' + summary.files.join('\n') + (summary.readme ? '\nREADME:\n' + summary.readme : ''),
   ].join('\n\n')
 }
-function nodePrompt({ objective, plan, node, deps, rebase }) {
+function nodePrompt({ objective, plan, node, deps, rebase, context }) {
   const depLines = deps.map((d) => '- ' + d.id + ' (' + d.title + '): ' + (d.changed.length ? d.changed.slice(0, 12).join(', ') : 'no file changes')).join('\n')
   return [
-    'OBJECTIVE (the whole task):\n' + text(objective, LIMITS.objective),
+    'OBJECTIVE (the whole task):\n' + text(objective, LIMITS.objective), context || '',
     'You are worker "' + node.id + '" of a PARALLEL team. Your part: ' + node.title + '\nOther workers are changing OTHER parts of the project at the same time, each in a separate copy of it. Do only your part; do not implement, rewrite or undo parts that belong to other workers. Your results are merged by the Controller.',
     'PLAN SUMMARY:\n' + plan.summary,
     deps.length ? text('WHAT YOU BUILD ON (already integrated into your copy):\n' + depLines, LIMITS.deps) : '',
@@ -94,13 +95,13 @@ function nodePrompt({ objective, plan, node, deps, rebase }) {
     'Before you finish, run the project\'s tests that cover your part and fix failures.',
   ].filter(Boolean).join('\n\n')
 }
-function assessPrompt({ objective, plan, digest }) {
+function assessPrompt({ objective, plan, digest, context }) {
   const body = JSON.stringify(digest, null, 1).slice(0, LIMITS.digestChars)
   return [
     'You are the ORCHESTRATOR of a parallel coding team. All worker nodes have finished and their results were integrated by the Controller into ONE candidate (not yet written to the workspace). Decide whether it is ready for INDEPENDENT verification (deterministic checks and an independent reviewer judge it; you are not the judge).',
     'Reply with ONE JSON object and nothing else: {"decision":"ready"|"abort","reason":"<one sentence>"}',
     'Use "ready" if the objective appears implemented by the integrated result and the workers ran their tests (the controller-observed shell commands show whether they ran any). Use "abort" only if the objective cannot be met. There is no other decision.',
-    'OBJECTIVE:\n' + objective, 'PLAN SUMMARY:\n' + plan.summary,
+    'OBJECTIVE:\n' + objective, ...(context ? [context] : []), 'PLAN SUMMARY:\n' + plan.summary,
     'INTEGRATED RESULT (bounded). `controllerObserved` is built by the Controller from its journal and the integrated tree and is reliable (per node: files changed, shell commands run and whether they ended in error; which files the Controller had to merge or re-run after a conflict).\n' + body,
   ].join('\n\n')
 }
@@ -219,6 +220,7 @@ function createNovaParallel(options) {
     if (unsettled.length) return fail('OUTCOME_UNCERTAIN', 'A worker session or publish of an earlier run was never settled; the task is held and nothing is retried.', { unsettled: unsettled.map((e) => ({ kind: e.kind, state: e.state })) })
     host.metrics.runs += 1
     const objective = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
+    const context = Brief.renderBrief(view.request && view.request.context)   // the conversation brief (if any): the same carried context for every role of the task
     const destRoot = view.workspace.root
 
     // Isolated workspaces live under a trusted root that is unrelated to the task workspace and to Controller state.
@@ -228,7 +230,7 @@ function createNovaParallel(options) {
     const protectedRoots = [stateRoot, host.dataRoot].filter(Boolean).map((r) => { try { return fs.realpathSync(r) } catch { return path.resolve(r) } })
     if (inside(wsRoot, destRoot) || inside(destRoot, wsRoot) || protectedRoots.some((r) => inside(wsRoot, r) || inside(r, wsRoot))) return fail('WORKSPACE_INVALID', 'The isolated workspaces root overlaps the task workspace or Controller state.')
     const artifacts = W.createArtifactStore(path.join(stateRoot, 'parallel', taskId))
-    const rc = { host, input, entry, cfg, taskId, attemptId, objective, artifacts, wsRoot, destRoot, tree: null, baselineTree: null, baselineDigest: null, plan: null, planDigest: null, topo: null, nodes: new Map(), active: 0, peak: 0, timeline: [], crashed: null, t0: Date.now(), integrated: [], failures: new Map(), dead: new Set() }
+    const rc = { host, input, entry, cfg, taskId, attemptId, objective, context, artifacts, wsRoot, destRoot, tree: null, baselineTree: null, baselineDigest: null, plan: null, planDigest: null, topo: null, nodes: new Map(), active: 0, peak: 0, timeline: [], crashed: null, t0: Date.now(), integrated: [], failures: new Map(), dead: new Set() }
     const fp = (name) => { if (rc.crashed) throw rc.crashed; try { host.faultPoint(name) } catch (error) { if (error && error.name === 'SimulatedCrash') rc.crashed = error; throw error } }
     rc.fp = fp
 
@@ -254,7 +256,7 @@ function createNovaParallel(options) {
     // 2. PLAN: one orchestrator call, an explicit DAG; reused if one is already persisted for this attempt (never bought twice).
     let planEv = evidenceOf(view, PLAN_KIND, attemptId).slice(-1)[0]
     if (!planEv) {
-      const call = await client.call(host, view, host.attemptOf(view), 'plan', planPrompt({ objective, summary: workspaceSummary(destRoot), maxNodes, maxConcurrent }), { maxOutputTokens: planCap })
+      const call = await client.call(host, view, host.attemptOf(view), 'plan', planPrompt({ objective, summary: workspaceSummary(destRoot), maxNodes, maxConcurrent, context }), { maxOutputTokens: planCap })
       fp('parallel:after-plan-call')
       if (!call.ok) return fail(call.code, call.message, call.details)
       const parsed = D.parseParallelPlan(call.text, { maxNodes })
@@ -310,7 +312,7 @@ function createNovaParallel(options) {
     if (!(last && last.payload.decision === 'ready' && last.payload.treeDigest === treeDigest)) {
       fp('parallel:before-assess')
       const digest = integratedDigest(rc, view)
-      const call = await client.call(host, view, host.attemptOf(view), 'assess-' + (decisions.length + 1), assessPrompt({ objective, plan: rc.plan, digest }), { maxOutputTokens: assessCap })
+      const call = await client.call(host, view, host.attemptOf(view), 'assess-' + (decisions.length + 1), assessPrompt({ objective, plan: rc.plan, digest, context }), { maxOutputTokens: assessCap })
       fp('parallel:after-assess-call')
       if (!call.ok) return fail(call.code, call.message, { ...(call.details || {}), workerFinished: true, nodes: nodeReport(), ...usage() })
       const parsed = parseAssessment(call.text)
@@ -460,7 +462,7 @@ function createNovaParallel(options) {
     const manifestDigest = rc.artifacts.putJson('manifests', W.manifestOf(base))
     const view0 = host.viewOf(taskId)
     const deps = node.dependsOn.map((id) => { const dn = rc.plan.nodes.find((x) => x.id === id); const r = evidenceOf(view0, NODE_RESULT_KIND, attemptId).filter((x) => x.payload.nodeId === id).slice(-1)[0]; return { id, title: dn.title, changed: r ? r.payload.changed : [] } })
-    const prompt = nodePrompt({ objective: rc.objective, plan: rc.plan, node, deps, rebase })
+    const prompt = nodePrompt({ objective: rc.objective, plan: rc.plan, node, deps, rebase, context: rc.context })
     if (rebase) stats.rebases += 1
     fp('parallel:node-before-intent')
     const view = host.viewOf(taskId)

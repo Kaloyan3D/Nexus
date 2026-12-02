@@ -30,6 +30,7 @@
  */
 
 const N03Repair = require('./n03-repair.cjs')
+const Brief = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -142,26 +143,26 @@ function boundedValue(value, max) {
 }
 
 // ── prompts (pure) ──────────────────────────────────────────────────────────────────────────────────────────────────
-function planPrompt({ objective, summary }) {
+function planPrompt({ objective, summary, context }) {
   return [
     'You are the ORCHESTRATOR of a two-agent coding team. A separate WORKER agent (with file and shell tools) will implement the task; you plan and supervise, you do not write code.',
     'Reply with ONE JSON object and nothing else:',
     '{"summary":"<one paragraph>","steps":[{"id":"s1","title":"<short>","detail":"<optional>"}],"acceptance":["<observable criterion>"],"risks":["<risk>"],"workerBrief":"<the complete instruction for the worker: what to inspect, what to change, how to test, how to know it is done>"}',
     'Keep it short: at most ' + LIMITS.steps + ' steps. The worker brief must be self-contained and must tell the worker to run the project tests and fix failures.',
-    'OBJECTIVE:\n' + objective,
+    'OBJECTIVE:\n' + objective, ...(context ? [context] : []),
     'WORKSPACE (' + summary.fileCount + ' files):\n' + summary.files.join('\n') + (summary.readme ? '\nREADME:\n' + summary.readme : ''),
   ].join('\n\n')
 }
-function workerPrompt({ objective, plan }) {
-  return ['OBJECTIVE:\n' + objective, 'PLAN (from your orchestrator):\n' + plan.steps.map((s) => '- ' + s.title + (s.detail ? ': ' + s.detail : '')).join('\n'), plan.acceptance.length ? 'ACCEPTANCE:\n' + plan.acceptance.map((a) => '- ' + a).join('\n') : '', 'INSTRUCTIONS:\n' + plan.workerBrief].filter(Boolean).join('\n\n')
+function workerPrompt({ objective, plan, context }) {
+  return ['OBJECTIVE:\n' + objective, ...(context ? [context] : []), 'PLAN (from your orchestrator):\n' + plan.steps.map((s) => '- ' + s.title + (s.detail ? ': ' + s.detail : '')).join('\n'), plan.acceptance.length ? 'ACCEPTANCE:\n' + plan.acceptance.map((a) => '- ' + a).join('\n') : '', 'INSTRUCTIONS:\n' + plan.workerBrief].filter(Boolean).join('\n\n')
 }
-function assessPrompt({ objective, plan, round, maxRounds, digest }) {
+function assessPrompt({ objective, plan, round, maxRounds, digest, context }) {
   const body = JSON.stringify(digest, null, 1).slice(0, LIMITS.digestChars)
   return [
     'You are the ORCHESTRATOR. The worker has just finished a turn. Decide whether its candidate is ready for INDEPENDENT verification (deterministic checks and an independent reviewer will judge it; you are not the judge).',
     'Reply with ONE JSON object and nothing else: {"decision":"ready"|"continue"|"abort","reason":"<one sentence>","guidance":"<what the worker must do next; required for continue>"}',
     'Use "ready" if the objective appears implemented and the worker ran its tests (the controller-observed shell commands show whether it ran any). Use "continue" only for a concrete, fixable gap (round ' + round + ' of at most ' + maxRounds + '). Use "abort" only if the objective cannot be met.',
-    'OBJECTIVE:\n' + objective, 'PLAN SUMMARY:\n' + plan.summary, 'WORKER PROGRESS (bounded). `controllerObserved` is built by the Controller from its journal and the workspace and is reliable (it lists the shell commands the worker ran and whether each ended in error). `workerReported`, when present, is the worker\'s own claim and may be wrong.\n' + body,
+    'OBJECTIVE:\n' + objective, ...(context ? [context] : []), 'PLAN SUMMARY:\n' + plan.summary, 'WORKER PROGRESS (bounded). `controllerObserved` is built by the Controller from its journal and the workspace and is reliable (it lists the shell commands the worker ran and whether each ended in error). `workerReported`, when present, is the worker\'s own claim and may be wrong.\n' + body,
   ].join('\n\n')
 }
 
@@ -225,13 +226,14 @@ function createNovaComplex(options) {
     if (!worker) return fail('BUDGET_INVALID', 'The task has no worker budget scope.')
     host.metrics.runs += 1
     const objective = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
+    const context = Brief.renderBrief(view.request && view.request.context)   // the conversation brief (if any): the same carried context for every role of the task
 
     // 1. PLAN (one orchestrator call; reused if one is already persisted for this attempt)
     let plan = (evidenceOf(view, PLAN_KIND, attempt.attemptId).slice(-1)[0] || {}).payload
     plan = plan && plan.plan ? plan : null
     let planEvidence = plan ? plan : null
     if (!plan) {
-      const call = await orchestratorCall(host, view, attempt, 'plan', planPrompt({ objective, summary: workspaceSummary(view.workspace.root) }))
+      const call = await orchestratorCall(host, view, attempt, 'plan', planPrompt({ objective, summary: workspaceSummary(view.workspace.root), context }))
       host.faultPoint('complex:after-plan-call')
       if (!call.ok) return fail(call.code, call.message, call.details)
       const parsed = parsePlan(call.text)
@@ -246,7 +248,7 @@ function createNovaComplex(options) {
     if (entry.cancelRequested) return fail('RUN_CANCELLED', 'The run was stopped before the worker started: nothing was started and the task remains runnable.', { workerStarted: false, cancel: 'stopped-before-worker', ...(plan ? {} : { planRecorded: true }) })
 
     // 2. WORKER SESSION (the existing EMv2 path; intent is durable before any session exists)
-    const brief = workerPrompt({ objective, plan: planEvidence.plan })
+    const brief = workerPrompt({ objective, plan: planEvidence.plan, context })
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = host.taskTarget(view, 'primaryWorker', typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest
@@ -270,7 +272,7 @@ function createNovaComplex(options) {
         rounds += 1
         const v = host.viewOf(input.taskId)
         const digest = await progressDigest({ root: view.workspace.root, baseline, ports: e.ports, sessionId, view: v })
-        const call = await orchestratorCall(host, v, attempt, 'assess-' + rounds, assessPrompt({ objective, plan: planEvidence.plan, round: rounds, maxRounds, digest }))
+        const call = await orchestratorCall(host, v, attempt, 'assess-' + rounds, assessPrompt({ objective, context, plan: planEvidence.plan, round: rounds, maxRounds, digest }))
         host.faultPoint('complex:after-assessment')
         if (!call.ok) { orchestrationFailure = call; break }
         const parsed = parseDecision(call.text)

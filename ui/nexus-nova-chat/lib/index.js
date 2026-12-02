@@ -139,7 +139,8 @@ function apply(ctx) {
           const body = await readBody(req)
           const allowed = core.routeVerdict(ROUTE, { sessionId: body.sessionId })
           if (!allowed.allowed) return send(res, 403, { ok: false, error: allowed.reason })
-          const result = created.setMode(String(body.sessionId || ''), body.enabled)
+          // Start Fresh: the next submission of this conversation carries nothing from before it
+          const result = body.startFresh === true ? created.startFresh(String(body.sessionId || '')) : created.setMode(String(body.sessionId || ''), body.enabled)
           return send(res, result.ok ? 200 : 409, result.ok ? { ok: true, data: result.data } : { ok: false, error: result.code, message: result.message })
         } catch (error) {
           return send(res, 400, { ok: false, error: 'bad-request' })

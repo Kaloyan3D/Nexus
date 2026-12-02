@@ -251,12 +251,27 @@ window.__ModuleLoader__.load({
         return h(Card, { type: "result", tone: "warn", title: "No files changed", status: "nothing to verify", details: compact([compact([body.code, body.message]).join(": ")]) },
           h(Line, null, "The worker replied:"),
           h("div", { style: STYLE.reply, "data-nexus-nova-reply": true }, body.workerReply),
-          h(Line, null, "Nothing was verified or accepted. Each message starts a new task, and the next worker will not see this reply, so send your full request."));
+          h(Line, null, "Nothing was verified or accepted. Your next message starts a new task: it will see your earlier messages, but not this reply."));
       }
       return h(Card, { type: "result", tone: "bad", title: "Nexus Nova stopped", status: words(body.state) }, h(Line, null, compact([body.code, body.message]).join(": ")));
     }
 
-    const VIEWS = { strategy: StrategyView, execution: ExecutionView, scan: ScanView, repair: RepairView, retest: RetestView, gate: GateView, result: ResultView };
+    // What the Controller carried into this task from earlier requests of the conversation: exactly those messages, and every one it did not carry.
+    function ContextView({ body }) {
+      const [fresh, setFresh] = react.useState(null);
+      const carried = body.carried || []; const omitted = body.omitted || [];
+      const title = carried.length ? "Carried from earlier requests: " + carried.length + " message" + (carried.length === 1 ? "" : "s") : body.freshExcluded ? "Started fresh: no earlier request carried" : "No earlier request carried";
+      const startFresh = async () => {
+        try { const r = await (await fetch("/nexus/nova-chat/conversation", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId: body.conversationId, startFresh: true }) })).json(); setFresh(r && r.ok ? "ok" : "failed"); } catch (error) { setFresh("failed"); }
+      };
+      return h(Card, { type: "context", tone: omitted.length ? "warn" : "idle", title, status: body.complete ? "complete" : "incomplete" },
+        omitted.length ? h(Line, null, "Not carried: " + omitted.map((o) => "#" + o.index).join(", ") + " (" + (omitted.some((o) => o.reason === "context-limit") ? "context limit" : "text unavailable") + "). Instructions in those messages were not given to this task.") : null,
+        body.freshExcluded ? h(Line, null, body.freshExcluded + " earlier message(s) left out because you started fresh.") : null,
+        ...carried.map((e) => h("details", { key: "c" + e.index, style: STYLE.details, "data-nexus-nova-carried": e.index }, h("summary", { style: STYLE.summary }, "#" + e.index + " \u2014 " + e.outcome), h("div", { style: STYLE.reply }, e.text))),
+        body.conversationId ? h("div", { style: { marginTop: 6 } }, fresh === "ok" ? h(Line, null, "Your next request will start fresh: nothing earlier will be carried.") : h("button", { type: "button", "data-nexus-nova-start-fresh": true, style: STYLE.button, onClick: startFresh }, fresh === "failed" ? "Start fresh failed \u2014 try again" : "Start fresh for the next request")) : null);
+    }
+
+    const VIEWS = { context: ContextView, strategy: StrategyView, execution: ExecutionView, scan: ScanView, repair: RepairView, retest: RetestView, gate: GateView, result: ResultView };
 
     // ── the way back from a worker session ──────────────────────────────
     // Docked above a worker session's read-only composer. The host says which conversation opened the worker; without that answer nothing is drawn.

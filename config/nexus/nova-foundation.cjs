@@ -32,6 +32,7 @@
  *   complete completion policy -> ready_to_complete -> complete (durable)
  */
 
+const Brief = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const os = require('node:os')
 const fs = require('node:fs')
@@ -358,8 +359,8 @@ function createNovaFoundation(options) {
   function reviewContextOf(taskId, planId) {
     // a repair's request is its feature's: the origin task named by the role-pin evidence
     const requestOfTask = (id) => { const o = locateTask(id); return o.error ? null : String(o.view.request && o.view.request.prompt || '') || null }
-    // no renderConversation: this build has no Conversation Continuity, so a request never carries a brief
-    const view = viewOf(taskId); const context = ReviewContext.buildReviewContext(view, planId, { requestOfTask })
+    // a carried conversation brief is rendered for the reviewer exactly as for the worker (Conversation Continuity)
+    const view = viewOf(taskId); const context = ReviewContext.buildReviewContext(view, planId, { requestOfTask, renderConversation: (brief) => Brief.renderBrief(brief) })
     // a feature's reviews also assess its plan (batched); a plan that cannot be read yields no assessment, so nothing is verified by it (fail closed)
     let plan = null
     if (planProvider) { try { plan = planProvider({ taskId, candidate: attemptOf(view) && attemptOf(view).candidate, checks: context.checks }) } catch (error) { log({ event: 'nova-feature-plan-unavailable', taskId, error: clip(error && error.message, 160) }) } }
@@ -431,7 +432,8 @@ function createNovaFoundation(options) {
     const ready = ensure(); if (!ready.ok) return ready
     const { store, admission } = parts
     const workspaceRoot = input.workspaceRoot
-    const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) }
+    // a Controller-built conversation brief travels WITH the request (validated by the Task API), so every role of this task renders the same context
+    const request = { prompt: String(input.prompt || '').slice(0, MAX_PROMPT), ...(input.context ? { context: input.context } : {}) }
     if (adaptive) return submitAdaptive(actor, input)
     if (input.budget && (input.budget.totalRequests !== undefined || input.budget.totalTokens !== undefined)) return fail('USAGE', 'totalRequests and totalTokens apply only to an adaptive Nova host.')
     // Under Nova Parallel the engineer scope is the WORKER POOL: the driver carves one child scope per node out of it after the plan.
@@ -489,7 +491,7 @@ function createNovaFoundation(options) {
     let receipt
     try {
       const real = fs.realpathSync(input.workspaceRoot)
-      receipt = store.createTask(INTERNAL, { principalId: actor.principalId, idempotencyKey: input.idempotencyKey, mode: MODE, workspace: { id: 'ws_' + sha256(real).slice(0, 32), root: real }, request: { prompt: String(input.prompt || '').slice(0, MAX_PROMPT) } })
+      receipt = store.createTask(INTERNAL, { principalId: actor.principalId, idempotencyKey: input.idempotencyKey, mode: MODE, workspace: { id: 'ws_' + sha256(real).slice(0, 32), root: real }, request: { prompt: String(input.prompt || '').slice(0, MAX_PROMPT), ...(input.context ? { context: input.context } : {}) } })
     } catch (error) { return error && error.code === 'ENOENT' ? fail('WORKSPACE_INVALID', 'The workspace does not exist.') : mapError(error) }
     const taskId = receipt.taskId
     return exclusive(taskId, async () => {
@@ -546,7 +548,7 @@ function createNovaFoundation(options) {
       const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
       if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
       metrics.runs += 1
-      const prompt = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
+      const prompt = Brief.composeTaskText({ ...view.request, prompt: N03Repair.taskTextOf(view) })   // the request (+ the N03 repair brief of this attempt) with the conversation brief when one was carried
       const model = config.models && config.models.find((m) => m.provider === agents.engineer.provider && m.model === agents.engineer.model)
       const expected = { inputTokensUpperBound: Math.ceil(Buffer.byteLength(prompt) / 2) + 64, maxOutputTokens: config.engineerMaxOutputTokens || 256 }
       const decision = admission.admit(INTERNAL, { taskId: input.taskId, attemptId: attempt.attemptId, expectedRevision: view.revision, idempotencyKey: 'n04-run-' + sha256(input.taskId + attempt.attemptId + ':' + view.effects.filter((e) => e.kind === 'model-permit').length).slice(0, 32), principalId: view.principalId, agent: { agentId: agents.engineer.agentId, role: 'engineer' }, budgetId: budget.budgetId, operation: 'model-call', provider: agents.engineer.provider, model: agents.engineer.model, workspaceId: view.workspace.id, expected })
@@ -589,7 +591,7 @@ function createNovaFoundation(options) {
     const budget = view.budgets.find((b) => b.ownerAgentId === agents.engineer.agentId)
     if (!budget) return fail('BUDGET_INVALID', 'The task has no engineer budget.')
     metrics.runs += 1
-    const prompt = N03Repair.taskTextOf(view)   // the request, plus the Controller's N03 repair brief of this attempt when there is one
+    const prompt = Brief.composeTaskText({ ...view.request, prompt: N03Repair.taskTextOf(view) })   // the request (+ the N03 repair brief of this attempt) with the conversation brief when one was carried
     const sessionId = 'nova_' + sha256(input.taskId + ':' + attempt.attemptId).slice(0, 32)
     const workerRoute = taskTarget(view, 'primaryWorker', e.simple && typeof e.simple.defaultRoute === 'function' ? e.simple.defaultRoute() : null)
     let baselineDigest = null

@@ -13,6 +13,7 @@
  *     holds the task through N01's own hold, and the authenticated hold resolution classifies it from the verifier's read-only observation.
  */
 
+const Brief = require('./nova-conversation-brief.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
@@ -90,7 +91,10 @@ function createFoundationNovaFacade({ core, api, principal, workspace, checks = 
   }
   return Object.freeze({
     async runRepairTask({ brief, budget, timeMs, key, onTask, originTaskId }) {
-      const s = await api.novaSubmit(principal, { idempotencyKey: key, workspace, prompt: brief.text, budget })
+      // a repair of a feature that carried a conversation brief gets the same context (and the feature's own request as context); its assignment stays the repair brief
+      let context = null
+      if (originTaskId) { try { context = Brief.repairContext(store.getTask(INTERNAL, originTaskId).request) } catch { context = null } }
+      const s = await api.novaSubmit(principal, { idempotencyKey: key, workspace, prompt: brief.text, budget, ...(context ? { context } : {}) })
       if (!s.ok) return { status: classify(s), reason: 'submit:' + codeOf(s) + ':' + msgOf(s).slice(0, 100) }
       const taskId = s.data.taskId
       onTask({ taskId })

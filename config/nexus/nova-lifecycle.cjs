@@ -18,6 +18,7 @@
  * verifier's own operator operations, with the actor derived from the authenticated principal. There is no operation that accepts a feature.
  */
 
+const Brief = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const LifecycleLog = require('./lifecycle-log.cjs')
 const fs = require('node:fs')
@@ -409,7 +410,7 @@ function createLifecycleManager(options) {
     if (!sub) return fail('SUBMISSION_MISSING', 'the submission record is missing')
     // the FIRST submission keeps the key start() used, so a concurrent driver and start() can only ever produce ONE first task
     const key = sub.first ? 'lc-first-' + fid.slice(3) : 'lc-sub-' + sub.submissionId.slice(0, 40)
-    const s = await api().novaSubmit(principal, { idempotencyKey: key, workspace: sub.workspace, prompt: sub.prompt, ...(sub.budget ? { budget: sub.budget } : {}) })
+    const s = await api().novaSubmit(principal, { idempotencyKey: key, workspace: sub.workspace, prompt: sub.prompt, ...(sub.budget ? { budget: sub.budget } : {}), ...(sub.context ? { context: sub.context } : {}) })
     if (!s.ok) return fail(s.error.code, s.error.message)
     const reg = shadow.registerTask(fid, s.data.taskId); if (!reg.ok) return fail(reg.code, reg.message)
     if (!submissionsOf(fid).some((x) => x.submissionId === sub.submissionId && x.taskId)) appendLog(fid, 'submission_task', { submissionId: sub.submissionId, taskId: s.data.taskId })
@@ -432,7 +433,7 @@ function createLifecycleManager(options) {
     if (typeof options.faultPoint === 'function') options.faultPoint('lifecycle:recovery-planned')
     const stored = sub.submissionId ? readSubmission(sub.submissionId) : null
     const prompt = (stored ? stored.prompt : rec.prompt) + '\n\n' + RECOVERY_NOTE + failure.code + ': ' + clip(failure.message, 300) + '\nDo the requested work again from the current workspace and verify it with the project\'s own tests.'
-    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-recover-' + failedTaskId.slice(3, 43), workspace: (stored && stored.workspace) || rec.workspace, prompt, ...(((stored && stored.budget) || rec.budget) ? { budget: (stored && stored.budget) || rec.budget } : {}) })
+    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-recover-' + failedTaskId.slice(3, 43), workspace: (stored && stored.workspace) || rec.workspace, prompt, ...(((stored && stored.budget) || rec.budget) ? { budget: (stored && stored.budget) || rec.budget } : {}), ...(((stored && stored.context) || rec.context) ? { context: (stored && stored.context) || rec.context } : {}) })
     if (!s.ok) return { stop: 'refused', code: s.error.code, message: s.error.message }
     const reg = shadow.registerTask(fid, s.data.taskId); if (!reg.ok) return { stop: 'blocked', code: reg.code, message: reg.message }
     const link = shadow.linkRecovery({ featureId: fid, failedTaskId, recoveryTaskId: s.data.taskId, cause: failure.code }); if (!link.ok) return { stop: 'blocked', code: link.code, message: link.message }
@@ -452,7 +453,7 @@ function createLifecycleManager(options) {
     if (pending) { const r = await submitSubmission(fid, rec, readSubmission(pending.submissionId)); return r.ok ? { progress: true } : { stop: 'refused', code: r.code, message: r.message } }
     // a pre-R2 lifecycle that never got its first task submitted (a crash between intake and submit): submit it exactly as before
     if (!submissionsOf(fid).length) {
-      const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace: rec.workspace, prompt: rec.prompt, ...(rec.budget ? { budget: rec.budget } : {}) })
+      const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace: rec.workspace, prompt: rec.prompt, ...(rec.budget ? { budget: rec.budget } : {}), ...(rec.context ? { context: rec.context } : {}) })
       if (!s.ok) return { stop: 'refused', code: s.error.code, message: s.error.message }
       shadow.registerTask(fid, s.data.taskId); return { progress: true }
     }
@@ -588,12 +589,17 @@ function createLifecycleManager(options) {
   // ── public commands ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const featureIdFor = (p, key) => 'ft_' + sha256('nova-lifecycle|' + (p && p.principalId || p && p.kind || 'owner') + '|' + key).slice(0, 24)
 
-  async function start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind }) {
+  async function start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind, context }) {
     if (typeof idempotencyKey !== 'string' || !KEY.test(idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 characters of [A-Za-z0-9._:-].')
     if (typeof workspace !== 'string' || !workspace.trim() || workspace.length > 1024) return fail('USAGE', 'workspace is required.')
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > MAX_PROMPT) return fail('USAGE', 'prompt is required (at most ' + MAX_PROMPT + ' characters).')
     if (conversationId !== undefined && conversationId !== null && (typeof conversationId !== 'string' || !CONVERSATION.test(conversationId))) return fail('USAGE', 'conversationId must be 1-200 characters of [A-Za-z0-9._:-].')
     if (workKind !== undefined && workKind !== null && !['feature', 'standalone', 'continue', 'finalize'].includes(workKind)) return fail('USAGE', 'workKind must be feature, standalone, continue or finalize.')
+    // Conversation Continuity: a Controller-built brief of the earlier turns travels with the submission (validated; never from IPC clients)
+    const checked = Brief.validateBrief(context); if (!checked.ok) return fail('USAGE', 'context is not a valid conversation brief (' + checked.reason + ').')
+    if (checked.brief && checked.brief.workspace !== workspace) return fail('USAGE', 'the conversation brief belongs to another workspace.')
+    const contextDigest = checked.brief ? checked.brief.digest : null
+    const carried = checked.brief ? { context: checked.brief, contextDigest } : {}
     const conv = conversationId || null
     const promptDigest = sha256(prompt)   // of the submission as sent (idempotency)
     const taskPrompt = Classification.taskTextOf(prompt)   // a leading directive (/feature, /standalone, /continue, /finalize) is for the Controller, not the worker
@@ -601,7 +607,7 @@ function createLifecycleManager(options) {
     const subId = submissionIdFor(actor, idempotencyKey)
     const knownSub = readSubmission(subId)
     if (knownSub) {
-      if (knownSub.promptDigest !== promptDigest || knownSub.workspace !== workspace) return fail('IDEMPOTENCY_CONFLICT', 'this idempotency key was used for a different task.')
+      if (knownSub.promptDigest !== promptDigest || knownSub.workspace !== workspace || (knownSub.contextDigest || null) !== contextDigest) return fail('IDEMPOTENCY_CONFLICT', 'this idempotency key was used for a different task.')
       if (!flights.has(knownSub.featureId)) void kick(knownSub.featureId)
       const sub = submissionsOf(knownSub.featureId).find((x) => x.submissionId === subId)
       return ok({ featureId: knownSub.featureId, taskId: sub && sub.taskId || null, submissionId: subId, replayed: true, ...status(knownSub.featureId).data })
@@ -622,9 +628,9 @@ function createLifecycleManager(options) {
         const plan = ensurePlan(fid, rec); if (!plan.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + plan.problem, { featureId: fid })
         const next = Plan.nextVersion(plan, { submissionId: subId, prompt: taskPrompt, scope: plan.scope || scopeOf(rec) }); if (!next.ok) return fail(next.code, next.message, { featureId: fid })
       }
-      const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: classification.finalizeOnly, createdAt: now() }
+      const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...carried, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: classification.finalizeOnly, createdAt: now() }
       let wrote; try { wrote = writeSubmission(sub) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the submission could not be recorded: ' + clip(error && error.message, 120)) }
-      if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind })
+      if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind, context })
       appendLog(fid, 'submission_added', { submissionId: subId, promptDigest, finalize: classification.finalize, finalizeOnly: classification.finalizeOnly, classification: summary })
       if (!classification.finalizeOnly) { const p = ensurePlan(fid, rec, true); if (!p.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + p.problem, { featureId: fid }) }
       if (classification.finalizeOnly) { void kick(fid); return ok({ featureId: fid, taskId: null, submissionId: subId, kind: 'subsequent', finalizeOnly: true, replayed: false }) }
@@ -643,18 +649,18 @@ function createLifecycleManager(options) {
       if (problems.length) return fail('MODEL_SETTINGS_INVALID', 'Nexus Nova cannot start with the current settings (Settings, Model Registry): ' + problems.slice(0, 3).join('; ') + (problems.length > 3 ? ' (and ' + (problems.length - 3) + ' more)' : ''), { problems: problems.slice(0, 12) })
     }
     const kind = classification.kind === 'standalone' ? 'standalone' : 'feature'
-    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), kind, conversationId: conv, classification: summary, ...(kind === 'feature' ? { plan: classification.plan } : {}), createdAt: now() }
+    const rec = { schema: SCHEMA, featureId: fid, principalId: actor && actor.principalId || 'local-owner', keyHash: sha256(idempotencyKey), workspace, prompt: taskPrompt, promptDigest, ...carried, checks, ...(budget ? { budget } : {}), ...(settings ? { settings } : {}), kind, conversationId: conv, classification: summary, ...(kind === 'feature' ? { plan: classification.plan } : {}), createdAt: now() }
     if (kind === 'feature') { const first = Plan.nextVersion(Plan.empty(), { submissionId: subId, prompt: taskPrompt, scope: scopeOf(rec) }); if (!first.ok) return fail(first.code, first.message) }
     let wrote; try { wrote = writeIntake(rec) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the lifecycle intake could not be written: ' + clip(error && error.message, 120)) }
-    if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind })
-    const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: rec.keyHash, workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: false, first: true, createdAt: rec.createdAt }
+    if (!wrote) return start({ idempotencyKey, workspace, prompt, budget, actor, conversationId, workKind, context })
+    const sub = { schema: SUBMISSION_SCHEMA, submissionId: subId, featureId: fid, keyHash: rec.keyHash, workspace, prompt: taskPrompt, promptDigest, conversationId: conv, ...carried, ...(budget ? { budget } : {}), classification: summary, finalize: classification.finalize, finalizeOnly: false, first: true, createdAt: rec.createdAt }
     try { writeSubmission(sub) } catch (error) { return fail('LIFECYCLE_STORE_FAILED', 'the submission could not be recorded: ' + clip(error && error.message, 120)) }
     appendLog(fid, 'lifecycle_started', { keyHash: rec.keyHash, promptDigest, workspace: path.basename(workspace), kind, classification: summary })
     appendLog(fid, 'submission_added', { submissionId: subId, promptDigest, finalize: classification.finalize, finalizeOnly: false, first: true, classification: summary })
     if (kind === 'feature') { const p = ensurePlan(fid, rec, true); if (!p.ok) return fail('FEATURE_PLAN_UNREADABLE', 'the feature plan cannot be used: ' + p.problem, { featureId: fid }) }
     // register the unit (a feature is multi-task; a standalone unit is the adaptive policy's standalone position) and submit the first task NOW
     const reg = verifier.registerFeature({ multiTask: kind === 'feature', principal: { kind: 'controller' }, featureId: fid }); if (!reg.ok) { note(fid, 'start', 'blocked', reg.code, reg.message); return fail(reg.code, reg.message) }
-    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt: taskPrompt, ...(budget ? { budget } : {}) })
+    const s = await api().novaSubmit(principal, { idempotencyKey: 'lc-first-' + fid.slice(3), workspace, prompt: taskPrompt, ...(budget ? { budget } : {}), ...(checked.brief ? { context: checked.brief } : {}) })
     if (!s.ok) { note(fid, 'start', 'refused', s.error.code, s.error.message); return fail(s.error.code, s.error.message, { featureId: fid }) }
     shadow.registerTask(fid, s.data.taskId)
     if (!submissionsOf(fid).some((x) => x.submissionId === subId && x.taskId)) appendLog(fid, 'submission_task', { submissionId: subId, taskId: s.data.taskId, first: true })
@@ -694,7 +700,8 @@ function createLifecycleManager(options) {
       const last = i === arr.length - 1
       const own = taskPhase === 'accepted' || taskPhase === 'finalization'
         ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly || (last && phase === 'waiting-operator') ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
-        : taskPhase === 'failed' ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
+        // the LAST submission of a feature whose lifecycle stopped as failed (e.g. NO_WORKSPACE_CHANGE leaves the task executing) is failed, not running: a chat would stay busy for ever
+        : taskPhase === 'failed' || (last && phase === 'failed') ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
       return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own, ...(s.recovery ? { recovery: { failedTaskId: s.recovery.failedTaskId, cause: s.recovery.code, taskId: s.recovery.taskId, resolved: Boolean(v.exists && v.abandoned[s.recovery.failedTaskId]) } } : {}) }
     })
     // the explicit completion state of a feature: what is required, what is verified and by what evidence, and why it is not complete
