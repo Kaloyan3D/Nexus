@@ -205,7 +205,7 @@ function resultNode(summary, status, events = []) {
       body: {
         state: decision.outcome === 'accepted' ? 'accepted' : 'refused', authority: clip(decision.authority && (decision.authority.kind || decision.authority), 60), at: decision.at || null,
         reason: clip(decision.reason, 300), cleanAcceptance: Boolean(summary.cleanAcceptance), finalTreeDigest: short(decision.finalTreeDigest),
-        unresolved: list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acknowledged: list(summary.operatorAcknowledgements, 20).length, repairIterations: list(summary.repairIterations, 20).length,
+        unresolved: list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acceptance: summary.acceptance || null, residual: list(summary.residualFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acknowledged: list(summary.operatorAcknowledgements, 20).length, repairIterations: list(summary.repairIterations, 20).length,
       },
     }
   }

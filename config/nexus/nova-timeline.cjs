@@ -188,6 +188,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
         case 'retest_abandoned': push(source, r, { stage: 'retest:' + r.retestKey, lane: 'sentry', kind: 'retest-abandoned', severity: 'warn', title: 'Retest abandoned', detail: { reason: clip(r.reason, 300) } }); break
         case 'finding_acknowledged': { const f = findings.get(r.findingKey); if (f) f.state = 'acknowledged'; acks.push({ findingKey: r.findingKey, title: f && f.title, operatorId: r.by && r.by.operatorId, reason: clip(r.reason, 500), seq: r.seq, at: r.at }); push(source, r, { stage: featureStage, lane: 'controller', kind: 'operator-acknowledgement', severity: 'warn', title: 'Operator acknowledged a finding', detail: { findingKey: r.findingKey, title: f && f.title, operatorId: r.by && r.by.operatorId, reason: clip(r.reason, 500) } }); break }
         case 'escalation_recorded': escalations.push({ index: escalations.length, code: r.code, findingKeys: r.findingKeys, reason: clip(r.reason, 300), resolved: null }); push(source, r, { stage: featureStage, lane: 'controller', kind: 'operator-decision-required', severity: 'warn', title: 'Operator decision required: ' + r.code, detail: { code: r.code, findingKeys: r.findingKeys, reason: clip(r.reason, 300) } }); break
+        case 'residual_accepted': { for (const k of r.findingKeys || []) { const f = findings.get(k); if (f) f.residual = { upTo: r.upTo, seq: r.seq } } for (const i of r.escalationIndexes || []) { const e = escalations[i]; if (e) e.resolved = { by: { kind: 'controller', policy: 'accept-residual' }, reason: r.reason } } push(source, r, { stage: featureStage, lane: 'controller', kind: 'residual-accepted', severity: 'warn', title: 'Minor findings accepted as known residuals (policy, up to ' + clip(r.upTo, 10) + ')', detail: { upTo: r.upTo, findingKeys: (r.findingKeys || []).slice(0, 20), reason: clip(r.reason, 300) } }); break }
         case 'escalation_resolved': { const e = escalations[r.index]; if (e) e.resolved = { by: r.by, reason: r.reason }; push(source, r, { stage: featureStage, lane: 'controller', kind: 'escalation-resolved', severity: 'info', title: 'Escalation resolved', detail: { by: r.by, reason: clip(r.reason, 300) } }); break }
         case 'task_abandoned': push(source, r, { stage: featureStage, lane: 'controller', kind: 'task-abandoned', severity: 'warn', title: 'Task abandoned', detail: { taskId: r.taskId, reason: clip(r.reason, 300) } }); break
         case 'feature_completed': push(source, r, { stage: featureStage, lane: 'controller', kind: 'feature-completed', severity: 'ok', title: 'Implementation completed by the task journals', detail: { authority: r.authority, taskStates: r.taskStates } }); break
@@ -243,7 +244,8 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   }).sort((a, b) => (a.firstAt || '~') < (b.firstAt || '~') ? -1 : (a.firstAt || '~') > (b.firstAt || '~') ? 1 : a.id.localeCompare(b.id))
 
   // ── summary ──
-  const open = [...findings.values()].filter((f) => ['outstanding', 'still-reproduces', 'retest-inconclusive'].includes(f.state) && !(f.triage && f.triage.duplicateOf && findings.get(f.triage.duplicateOf) && findings.get(f.triage.duplicateOf).state !== 'outstanding'))
+  const residual = [...findings.values()].filter((f) => f.residual)
+  const open = [...findings.values()].filter((f) => !f.residual && ['outstanding', 'still-reproduces', 'retest-inconclusive'].includes(f.state) && !(f.triage && f.triage.duplicateOf && findings.get(f.triage.duplicateOf) && findings.get(f.triage.duplicateOf).state !== 'outstanding'))
   const checks = events.filter((e) => e.kind === 'check-result').map((e) => ({ taskId: e.taskId, checkId: e.detail.checkId, verdict: e.detail.verdict, candidateId: e.detail.candidateId, at: e.at }))
   const retestVerdicts = retests.flatMap((t) => t.verdicts)
   const openHolds = holds.filter((h) => !h.cleared); const openEsc = escalations.filter((e) => !e.resolved)
@@ -278,7 +280,10 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
     decision,
     finishedOpen,
     /** accepted with NOTHING left to adjudicate: no operator acknowledgement and no unresolved finding (an adjudicated acceptance is `accepted` with cleanAcceptance false) */
-    cleanAcceptance: Boolean(decision && decision.outcome === 'accepted' && acks.length === 0 && open.length === 0),
+    cleanAcceptance: Boolean(decision && decision.outcome === 'accepted' && acks.length === 0 && open.length === 0 && residual.length === 0),
+    /** accepted by policy with minor findings left open (repair.acceptResidualUpTo): they are known findings, never resolved or acknowledged */
+    acceptance: decision && decision.outcome === 'accepted' ? (residual.length ? 'accepted-with-residual-findings' : 'accepted') : null,
+    residualFindings: residual,
     strategy,
     tasks: lastTrueTask.map((t) => ({ taskId: t.taskId, role: (taskRole.get(t.taskId) || {}).role || 'initial', state: t.state, health: t.health, hold: t.hold })),
     findings: [...findings.values()],

@@ -947,6 +947,12 @@ function createSentryVerifier(options) {
     if (!principal || principal.kind !== 'operator' || !principal.operatorId) return fail('UNTRUSTED_PRINCIPAL', 'an escalation is resolved by an authenticated operator')
     return safeAppend(featureId, 'escalation_resolved', { index, by: { kind: 'operator', operatorId: clip(principal.operatorId, 80) }, grantCycles, reason: clip(reason, 300) }, 'esc-res-' + index, 'RESOLVE_REFUSED')
   }
+  /** Accept minor findings left after the repair limits as known residuals (policy, never an operator acknowledgement): the ledger re-checks every rule. */
+  function acceptResidual({ featureId, authority, upTo, findingKeys, escalationIndexes, reason }) {
+    if (!authority || !['operator', 'controller'].includes(authority.kind)) return fail('UNTRUSTED_AUTHORITY', 'a residual is accepted by the Controller or an authenticated operator')
+    const n = ledger.view(featureId).residuals.length
+    return safeAppend(featureId, 'residual_accepted', { authority: authorityOf(authority), upTo, findingKeys: [...findingKeys], escalationIndexes: [...escalationIndexes], reason: clip(reason, 300) }, 'residual-accepted-' + (n + 1), 'RESIDUAL_REFUSED')
+  }
 
   // ── feature-level completion semantics ────────────────────────────────────────────────────────────────────────────────────────
   const trusted = (authority) => authority && ['operator', 'controller'].includes(authority.kind) && (authority.kind !== 'operator' || (typeof authority.operatorId === 'string' && authority.operatorId))
@@ -1024,7 +1030,7 @@ function createSentryVerifier(options) {
     const m = materialOf(candidateOf(candidate))
     return { tree: m.tree, graph: m.graph, treeDigest: m.treeDigest, modeDigest: m.modeDigest, expectedHash: m.expectedHash, readBlob: m.opened.readBlob }
   }
-  return Object.freeze({ linkRecovery, supersedeByRecovery, isStandalone: (featureId) => featureStandalone(featureId), registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats, ...(toolchains ? { toolchains: toolchains.stats() } : {}) }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
+  return Object.freeze({ acceptResidual, linkRecovery, supersedeByRecovery, isStandalone: (featureId) => featureStandalone(featureId), registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats, ...(toolchains ? { toolchains: toolchains.stats() } : {}) }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
 }
 
 module.exports = { createSentryVerifier, KINDS, DEFAULT_TIMING }

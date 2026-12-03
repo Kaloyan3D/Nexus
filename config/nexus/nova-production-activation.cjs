@@ -133,8 +133,10 @@ function validateProductionConfig(input, { dataRoot = null, installRoot = null }
   if (r !== undefined) {
     if (!r || typeof r !== 'object' || Array.isArray(r)) problems.push('repair: must be an object')
     else {
-      for (const k of Object.keys(r)) if (!REPAIR_KEYS.includes(k)) problems.push('repair: unknown key ' + k)
+      for (const k of Object.keys(r)) if (!REPAIR_KEYS.includes(k) && k !== 'acceptResidualUpTo') problems.push('repair: unknown key ' + k)
       for (const k of REPAIR_KEYS) if (!posInt(r[k])) problems.push('repair.' + k + ': a positive integer is required')
+      // optional: the highest finding severity accepted as a known residual once the repair limits are used up (default "low"; high/critical never)
+      if (r.acceptResidualUpTo !== undefined && !['none', 'info', 'low', 'medium'].includes(r.acceptResidualUpTo)) problems.push('repair.acceptResidualUpTo: one of "none", "info", "low", "medium"')
     }
   }
   const s = input.strategies

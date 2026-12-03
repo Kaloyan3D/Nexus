@@ -239,11 +239,14 @@ window.__ModuleLoader__.load({
     function ResultView({ body }) {
       if (body.state === "superseded") return h(Card, { type: "result", tone: "idle", title: "Lifecycle resumed after a stop" });
       if (body.state === "accepted") {
-        const unresolved = (body.unresolved || []).length;
+        const unresolved = (body.unresolved || []).length; const residual = (body.residual || []).length;
         return h(Card, {
-          type: "result", tone: "ok", title: "Controller accepted the result", status: body.cleanAcceptance ? "clean" : "with recorded exceptions",
+          type: "result", tone: "ok", title: residual ? "Done, with " + residual + " known finding" + (residual === 1 ? "" : "s") : "Controller accepted the result",
+          status: residual ? "with known findings" : body.cleanAcceptance ? "clean" : "with recorded exceptions",
           details: compact([body.finalTreeDigest ? "final tree " + body.finalTreeDigest : null, body.at, body.authority ? "authority: " + body.authority : null])
         }, h(Line, null, body.repairIterations + " repair iteration(s) · " + unresolved + " unresolved finding(s) · " + body.acknowledged + " operator acknowledgement(s)"),
+          residual ? h(Line, null, "The repair limits were used up. These minor findings stay open and were accepted by policy, not fixed:") : null,
+          residual ? h(FindingRows, { findings: body.residual }) : null,
           unresolved ? h(FindingRows, { findings: body.unresolved }) : null);
       }
       if (body.state === "refused") return h(Card, { type: "result", tone: "bad", title: "Controller refused the result", status: "refused" }, h(Line, null, body.reason));
