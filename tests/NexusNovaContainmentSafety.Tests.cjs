@@ -86,6 +86,36 @@ async function main() {
     assert.equal(s.available(), false); assert.ok(s.problems().some((p) => /membership-probe/.test(p)))
     pass('5. without the ownership probe the shell is unavailable: no worker shell, no sandboxed checks (fail closed)')
   }
+  // ── 6. host restart (incident 2026-12-03): the startup sweep of a previous host's records ends that host's leftover task process and
+  //       nothing else: not another app's leaderless process group whose id an old record names, not a sandboxed service ──
+  {
+    const sha = (s) => require('node:crypto').createHash('sha256').update(s).digest('hex')
+    const data6 = fs.mkdtempSync(path.join(os.tmpdir(), 'nova-safety-restart-'))
+    const opts = { readRoots: [nodeRoot], protectedRoots: [data6], tempBase: scratch }
+    const base = path.join(fs.realpathSync(scratch), 'nova-' + sha(data6).slice(0, 12))
+    const before = createNovaShell({ ...opts, signal: recorder().fn })
+    const ws = fs.mkdtempSync(path.join(scratch, 'ws-'))
+    const leftover = spawnDetached(before.confineArgv(['/bin/sleep', '120'], { workspaceRoot: ws, taskKey: 'left-behind' }))
+    const record = path.join(base, 'task-' + sha('left-behind').slice(0, 24), 'pids', 'p' + leftover)
+    for (let i = 0; i < 150 && !fs.existsSync(record); i += 1) await wait(20)
+    assert.ok(fs.existsSync(record), 'the confined command recorded its group')
+    // another app's process group whose leader has exited (like an Electron helper group), named by a 3-day-old record of a previous task
+    const shPid = spawnDetached(['/bin/sh', '-c', '/bin/sleep 120 & exit 0']); await wait(300)
+    const staleDir = path.join(base, 'task-' + sha('stale-task').slice(0, 24))
+    fs.mkdirSync(path.join(staleDir, 'pids'), { recursive: true, mode: 0o700 })
+    fs.writeFileSync(path.join(staleDir, 'pids', 'p' + shPid), shPid + ' ' + (Math.floor(Date.now() / 1000) - 3 * 86400) + '\n')
+    const service = spawnDetached(['/usr/bin/sandbox-exec', '-p', '(version 1)(allow default)(deny file-read-data (subpath "' + fs.realpathSync(os.homedir()) + '"))', '/bin/sleep', '120'])
+    await wait(200)
+    const rec = recorder()
+    const after = createNovaShell({ ...opts, signal: rec.fn })   // a new host process of the same installation
+    await after.sweep(100)
+    assert.ok(rec.sent.some((s) => s.pid === -leftover), 'the previous host\'s leftover task process group is ended')
+    assert.ok(!pidsOf(rec).includes(shPid), 'a leaderless foreign group named by an old record is never signalled')
+    assert.ok(!pidsOf(rec).includes(service), 'a sandboxed service-like process is never taken for an escaped task process')
+    assert.deepEqual(pidsOf(rec).filter((p) => p !== leftover), [], 'nothing else is signalled')
+    fs.rmSync(data6, { recursive: true, force: true })
+    pass('6. after a host restart the sweep ends only the previous host\'s own task processes (no foreign leaderless group, no sandboxed service)')
+  }
   console.log('NexusNovaContainmentSafety: ' + passed + ' assertion groups passed.')
 }
 main().then(() => {}, (error) => { console.error('FAIL:', error && error.stack ? error.stack : error); process.exitCode = 1 }).finally(() => {

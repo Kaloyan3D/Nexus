@@ -64,7 +64,6 @@ const offlineEnv = (tempDir) => ['GOPROXY=off', 'GOSUMDB=off', 'GOTOOLCHAIN=loca
 const crypto = require('node:crypto')
 const childProcess = require('node:child_process')
 /** The wrapper: record "<pgid> <epoch seconds>" under the task's pids/ directory, then become the command (same PID, same group). */
-const instanceSecret = crypto.randomBytes(16).toString('hex')   // re-derived per host process; the canary must only be unguessable while the task runs
 const PID_WRAPPER = 'd="$NOVA_PIDDIR"; [ -d "$d" ] && printf "%s %s\\n" "$$" "$(/bin/date +%s)" > "$d/p$$"; exec "$@"'
 /** sandbox_check(2) through koffi (bundled with the DSH runtime): null when it cannot be loaded (the shell is then unavailable). */
 function loadSandboxProbe(appRoots) {
@@ -103,6 +102,19 @@ function createNovaShell(options = {}) {
   // one namespace per installation (the protected data root), so two installations never sweep each other's tasks
   const instance = crypto.createHash('sha256').update(String(options.instance || (options.protectedRoots || [])[0] || 'default')).digest('hex').slice(0, 12)
   const tempBase = path.join(real(options.tempBase || os.tmpdir()), 'nova-' + instance)
+  // The canary token is per installation and KEPT across host restarts (an owner-only file), so a new host recognises the processes a previous
+  // host started. A token re-derived per host named a path that existed under no profile; sandbox_check answers "denied" for a missing path
+  // under ANY profile, so the startup sweep took unrelated sandboxed processes (macOS services, other apps) for Nova processes (incident 2026-12-03).
+  let secret = null
+  function instanceSecret() {
+    if (secret) return secret
+    fs.mkdirSync(tempBase, { recursive: true, mode: 0o700 }); checkOwned(tempBase)
+    const f = path.join(tempBase, '.member-secret')
+    try { fs.writeFileSync(f, crypto.randomBytes(16).toString('hex'), { flag: 'wx', mode: 0o600 }) } catch (error) { if (!error || error.code !== 'EEXIST') throw error }
+    const st = fs.lstatSync(f); const text = fs.readFileSync(f, 'utf8').trim()
+    if (!st.isFile() || (typeof process.getuid === 'function' && st.uid !== process.getuid()) || !/^[0-9a-f]{32}$/.test(text)) throw Object.assign(new Error('nova shell: ' + f + ' is not an owner-only member secret'), { code: 'SANDBOX_UNAVAILABLE' })
+    secret = text; return secret
+  }
   const problems = []
   const platform = options.platform || process.platform   // injectable ONLY so the fail-closed path is testable
   if (platform !== 'darwin') problems.push('platform-unsupported:' + platform + ' (only macOS Seatbelt is implemented and tested; Linux bwrap is not)')
@@ -132,10 +144,11 @@ function createNovaShell(options = {}) {
     try { fs.mkdirSync(dir, { mode: 0o700 }) } catch (error) { if (!error || error.code !== 'EEXIST') throw error }
     checkOwned(dir); fs.mkdirSync(path.join(dir, 'pids'), { recursive: true, mode: 0o700 })
     dir = real(dir); tempDirs.set(key, dir)
-    // the canary must EXIST: sandbox_check answers "denied" for a missing path under any profile, which would make every sandboxed process look alike
-    const c = membershipCanary(dir); if (!fs.existsSync(c)) { fs.writeFileSync(c, ''); fs.chmodSync(c, 0o400) }
+    ensureCanary(dir)
     return dir
   }
+  /** The canary must EXIST: sandbox_check answers "denied" for a missing path under any profile, which would make every sandboxed process look alike. */
+  function ensureCanary(dir) { const c = membershipCanary(dir); if (!fs.existsSync(c)) { fs.writeFileSync(c, ''); fs.chmodSync(c, 0o400) } }
   function checkOwned(dir) {
     const st = fs.lstatSync(dir)
     if (!st.isDirectory() || st.isSymbolicLink() || (typeof process.getuid === 'function' && st.uid !== process.getuid())) throw Object.assign(new Error('nova shell: ' + dir + ' is not an owner-only directory'), { code: 'SANDBOX_UNAVAILABLE' })
@@ -158,12 +171,16 @@ function createNovaShell(options = {}) {
    * Is the recorded group still the task's? Its leader is alive and started no later than the record, or (the leader exited, e.g. a check that
    * started a background child and returned) its members are alive and ALL started after the record: a group id is never reused while the
    * group has members, and a reused id would have a leader that started after the record.
+   * In BOTH cases the kernel must also confirm that every process checked runs under THIS task's profile: a group id can be reused after the
+   * task's group ended, and a leaderless group of another app (an Electron helper group) whose members started after an old record passed the
+   * time test alone and was killed (incident 2026-12-03).
    */
-  function ownedGroup(r, members) {
+  function ownedGroup(r, members, dir) {
     if (!members.length) return false
+    const isMember = (pid) => ownership(pid, dir) === 'member'
     const leader = members.find((m) => m.pid === r.pid)
-    if (leader) return sameProcess(r.pid, r.recordedAt)
-    return members.every((m) => m.startedAt !== null && m.startedAt >= r.recordedAt - 2)
+    if (leader) return sameProcess(r.pid, r.recordedAt) && isMember(r.pid)
+    return members.every((m) => m.startedAt !== null && m.startedAt >= r.recordedAt - 2 && isMember(m.pid))
   }
   const alive = (pgid) => liveMembers([pgid]).get(pgid) > 0
   /** Is `pid` still the leader of its own group, started no later than its record? (otherwise the PID was reused: never signalled) */
@@ -182,8 +199,8 @@ function createNovaShell(options = {}) {
   /** The task's live process groups (records of groups that ended, or whose PID was reused, are dropped). */
   function processesOf(key) {
     const out = []
-    const recs = recordsOf(privateTemp(key)); const g = groupMembers(recs.map((r) => r.pid))
-    for (const r of recs) { if (ownedGroup(r, g.get(r.pid) || [])) out.push({ pid: r.pid, recordedAt: r.recordedAt }); else if (!(g.get(r.pid) || []).length) { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } } }
+    const dir = privateTemp(key); const recs = recordsOf(dir); const g = groupMembers(recs.map((r) => r.pid))
+    for (const r of recs) { if (ownedGroup(r, g.get(r.pid) || [], dir)) out.push({ pid: r.pid, recordedAt: r.recordedAt }); else if (!(g.get(r.pid) || []).length) { try { fs.rmSync(r.file, { force: true }) } catch { /* next time */ } } }
     const grouped = new Set(out.flatMap((r) => (g.get(r.pid) || []).map((m) => m.pid)))
     const scan = profileScan(privateTemp(key))
     for (const pid of scan.members) if (!grouped.has(pid)) out.push({ pid, recordedAt: null, escaped: true })
@@ -197,6 +214,7 @@ function createNovaShell(options = {}) {
    */
   function ownership(pid, dir) {
     let s; let a; let c; let h
+    if (!fs.existsSync(membershipCanary(dir))) return 'not'   // without the canary file the kernel's answers identify nothing: never a member
     try { s = probe.sandboxedRaw(pid) } catch { return exists(pid) ? 'ambiguous' : 'not' }
     if (s === 0) return 'not'
     if (s !== 1) return exists(pid) ? 'ambiguous' : 'not'
@@ -224,9 +242,9 @@ function createNovaShell(options = {}) {
   /** Kill every process group of the task (TERM, then KILL) and CONFIRM the end: { confirmed, killed, survivors }. Never signals a reused PID. */
   async function killGroups(dir, graceMs = 1500) {
     const recs = recordsOf(dir); const g = groupMembers(recs.map((r) => r.pid))
-    const live = recs.filter((r) => ownedGroup(r, g.get(r.pid) || []))
+    const live = recs.filter((r) => ownedGroup(r, g.get(r.pid) || [], dir))
     // a group is signalled only if it is STILL the task's at that instant (re-read just before: a group that ended and whose id was reused is not)
-    const signalGroup = (r, sig) => { const now = groupMembers([r.pid]).get(r.pid) || []; if (ownedGroup(r, now)) { try { signal(-r.pid, sig) } catch { /* already gone */ } } }
+    const signalGroup = (r, sig) => { const now = groupMembers([r.pid]).get(r.pid) || []; if (ownedGroup(r, now, dir)) { try { signal(-r.pid, sig) } catch { /* already gone */ } } }
     for (const r of live) signalGroup(r, 'SIGTERM')
     let left = await waitGone(live, graceMs)
     for (const r of left) signalGroup(r, 'SIGKILL')
@@ -254,12 +272,13 @@ function createNovaShell(options = {}) {
   /** At host start, before any session is bound: end every process group a previous host of THIS installation left behind. */
   async function sweep(graceMs) {
     let dirs = []; try { dirs = fs.readdirSync(tempBase).filter((n) => /^task-[0-9a-f]{24}$/.test(n)).map((n) => path.join(tempBase, n)) } catch { return { confirmed: true, killed: 0, survivors: [] } }
-    const all = []; for (const d of dirs) all.push(await killGroups(d, graceMs))
+    const all = []
+    for (const d of dirs) { try { checkOwned(d); fs.mkdirSync(path.join(d, 'pids'), { recursive: true, mode: 0o700 }); ensureCanary(real(d)) } catch { continue } all.push(await killGroups(real(d), graceMs)) }
     return { confirmed: all.every((x) => x.confirmed), killed: all.reduce((n, x) => n + x.killed, 0), survivors: all.flatMap((x) => x.survivors) }
   }
 
   /** A path only THIS task's profile denies (its name carries a per-installation, per-task secret token): the membership canary. */
-  const membershipCanary = (tempDir) => path.join(tempDir, 'pids', '.nova-member-' + crypto.createHash('sha256').update(instanceSecret + ':' + tempDir).digest('hex').slice(0, 24))
+  const membershipCanary = (tempDir) => path.join(tempDir, 'pids', '.nova-member-' + crypto.createHash('sha256').update(instanceSecret() + ':' + tempDir).digest('hex').slice(0, 24))
   function profile({ workspaceRoot, tempDir, mode }) {
     const w = real(workspaceRoot)
     const rules = ['(version 1)', '(allow default)',
@@ -275,7 +294,7 @@ function createNovaShell(options = {}) {
     // protected roots are denied again AFTER the allows: last match wins, so nothing above can re-open them
     if (protectedRoots.length) rules.push('(deny file-read-data file-write* ' + protectedRoots.map((p) => '(subpath ' + sb(p) + ')').join(' ') + ')')
     // the membership canary: a rule no other sandbox profile can contain (last, so nothing re-allows it)
-    if (tempDir !== '/T') rules.push('(deny file-read-data (literal ' + sb(membershipCanary(tempDir)) + '))')
+    if (tempDir !== '/T') rules.push('(deny file-read-data file-write* (literal ' + sb(membershipCanary(tempDir)) + '))')   // nor can a command delete it
     return rules.join('\n')
   }
 
