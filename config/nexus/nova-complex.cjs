@@ -37,7 +37,7 @@ const path = require('node:path')
 const C = require('./contracts.cjs')
 const snapshots = require('./snapshot.cjs')
 const { NOVA_WORKER_PRESET, sessionRoute } = require('./nova-simple.cjs')
-const { createOrchestratorClient, extractJson, recordObservation, evidenceOf } = require('./nova-orchestrator.cjs')
+const { createOrchestratorClient, extractJson, recordObservation, evidenceOf, parsedCall } = require('./nova-orchestrator.cjs')
 
 const INTERNAL = { kind: 'internal' }
 const STRATEGY = 'complex'
@@ -233,10 +233,10 @@ function createNovaComplex(options) {
     plan = plan && plan.plan ? plan : null
     let planEvidence = plan ? plan : null
     if (!plan) {
-      const call = await orchestratorCall(host, view, attempt, 'plan', planPrompt({ objective, summary: workspaceSummary(view.workspace.root), context }))
+      const call = await parsedCall(client, host, view, attempt, 'plan', planPrompt({ objective, summary: workspaceSummary(view.workspace.root), context }), {}, parsePlan)
       host.faultPoint('complex:after-plan-call')
       if (!call.ok) return fail(call.code, call.message, call.details)
-      const parsed = parsePlan(call.text)
+      const parsed = call.parsed
       if (!parsed.ok) return fail('ORCHESTRATOR_INVALID', 'The orchestrator plan is not valid: ' + parsed.reason + '; no worker was started.', { reason: parsed.reason, permitId: call.permitId })
       stats.plans += 1
       planEvidence = { plan: parsed.plan, planDigest: sha256(C.canonicalize(parsed.plan)), model: { provider: call.route.provider, model: call.route.model }, permitId: call.permitId }
@@ -272,10 +272,10 @@ function createNovaComplex(options) {
         rounds += 1
         const v = host.viewOf(input.taskId)
         const digest = await progressDigest({ root: view.workspace.root, baseline, ports: e.ports, sessionId, view: v })
-        const call = await orchestratorCall(host, v, attempt, 'assess-' + rounds, assessPrompt({ objective, context, plan: planEvidence.plan, round: rounds, maxRounds, digest }))
+        const call = await parsedCall(client, host, v, attempt, 'assess-' + rounds, assessPrompt({ objective, context, plan: planEvidence.plan, round: rounds, maxRounds, digest }), {}, parseDecision)
         host.faultPoint('complex:after-assessment')
         if (!call.ok) { orchestrationFailure = call; break }
-        const parsed = parseDecision(call.text)
+        const parsed = call.parsed
         if (!parsed.ok) { orchestrationFailure = { ok: false, code: 'ORCHESTRATOR_INVALID', message: 'The orchestrator decision is not valid: ' + parsed.reason + '; the candidate is not marked ready.', details: { reason: parsed.reason, permitId: call.permitId } }; break }
         stats.assessments += 1
         let decision = parsed.decision

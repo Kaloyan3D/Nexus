@@ -266,6 +266,12 @@ async function main() {
   {
     for (const [label, bad, code] of [['prose', { text: 'looks ready to me!' }, 'ORCHESTRATOR_INVALID'], ['unknown decision', { text: '{"decision":"complete"}' }, 'ORCHESTRATOR_INVALID'], ['http', { http: 503 }, 'ORCHESTRATOR_UNAVAILABLE'], ['continue (no repair loop)', { text: '{"decision":"continue","guidance":"again"}' }, 'ORCHESTRATOR_INVALID']]) {
       const b = boot(scratch, 'assess-' + label.replace(/\W+/g, '-'), { assess: (n) => (n === 1 ? bad : { text: JSON.stringify(READY) }) }); const s = await submit(b, 'k'); const r = await run(b, s)
+      if (code === 'ORCHESTRATOR_INVALID') {
+        // owner decision 2026-12-03: one unreadable or off-schema assessment is asked again automatically (a new admitted call); no worker is restarted
+        assert.equal(r.ok, true, label + ': ' + JSON.stringify(r.error)); assert.equal(b.state.starts.length, 3, label); assert.deepEqual(kinds(b), ['plan', 'assess', 'assess'], label)
+        const fin = await status(b.api, s.taskId); assert.deepEqual([scope(fin, 'orchestrator-1').ledger.authorizedCalls, fin.orchestration.rounds], [3, 1], label + ': both calls stay charged; one decision is recorded')
+        await b.core.dispose(); continue
+      }
       assert.deepEqual([r.ok, r.error.code, r.error.details.workerFinished], [false, code, true], label + ': ' + JSON.stringify(r.error)); untouched(b); assert.equal(b.state.starts.length, 3)
       const st = await status(b.api, s.taskId); assert.equal(st.orchestration.nodes.every((n) => n.state === 'integrated'), true, label + ': the workers\' integrated results survive'); assert.equal((await verify(b, s.taskId, st.revision)).error.code, 'ORCHESTRATOR_NOT_READY', label + ': nothing is ready')
       // the minimum reassessment path: ASK AGAIN, within the orchestrator's own budget. No worker is restarted.

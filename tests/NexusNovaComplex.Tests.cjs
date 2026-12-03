@@ -217,12 +217,13 @@ async function main() {
       assert.equal((await verify(b, s.taskId, st.revision)).error.code, 'ORCHESTRATOR_NOT_READY', label)
       await b.core.dispose()
     }
-    // an invalid reply can be retried by the operator as a NEW admitted call; the earlier call stays charged
+    // owner decision 2026-12-03: ONE unreadable reply is asked again automatically as a NEW admitted call (the earlier call stays charged), and the raw
+    // reply is kept as trusted evidence; two unreadable replies in a row still fail (the loop above)
     let attempt = 0
     const retry = boot('plan-retry', { plan: () => (++attempt === 1 ? { text: 'prose' } : { text: planText() }) })
-    const rs = await submit(retry, 'k'); assert.equal((await run(retry, rs)).ok, false)
-    const rs2 = (await status(retry.api, rs.taskId)); const second = await run(retry, { taskId: rs.taskId, revision: rs2.revision }); assert.equal(second.ok, true, JSON.stringify(second.error))
-    assert.deepEqual([count(retry, 'plan'), count(retry, 'assess'), retry.state.turns], [2, 1, 1]); assert.equal(scope(await status(retry.api, rs.taskId), 'orchestrator-1').ledger.reportedTokens, 3 * 280)
+    const rs = await submit(retry, 'k'); const first = await run(retry, rs); assert.equal(first.ok, true, JSON.stringify(first.error))
+    assert.deepEqual([count(retry, 'plan'), count(retry, 'assess'), retry.state.turns], [2, 1, 1]); const rst = await status(retry.api, rs.taskId); assert.equal(scope(rst, 'orchestrator-1').ledger.reportedTokens, 3 * 280)
+    assert.equal(rst.evidence.byKind['orchestrator-reply-invalid'], 1, 'the unreadable reply is kept for inspection')
     await retry.core.dispose()
     // an ambiguous plan call: uncertain, held, never retried
     const amb = boot('plan-ambiguous', { plan: () => ({ throw: 'socket hang up' }) }); const as = await submit(amb, 'k'); const ar = await run(amb, as)

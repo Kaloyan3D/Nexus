@@ -93,6 +93,22 @@ async function main() {
     pass('persistent defect: exactly ' + N03.DEFAULTS.maxAttempts + ' N03 repair attempts, then N03_REPAIR_LIMIT: finished with the failing check and the review finding listed as skipped, never accepted; zero Sentry runs')
   }
 
+  // ── 3c. a repair attempt whose orchestrator plan stays unreadable (asked twice): the run does not end in an error; it finishes with the first
+  //       candidate's defects reported as skipped ──
+  {
+    let plans = 0
+    const good = JSON.stringify({ summary: 'Fix it.', steps: [{ id: 's1', title: 'implement' }], acceptance: ['add works'], risks: [], workerBrief: 'Implement the task and run the tests.' })
+    const c = await F.boot(F.scratchDir(), { noFeature: true, hooks: { force: 'complex', planComplex: () => (++plans === 1 ? { text: good } : { text: 'Sure! Here is the plan: {"summary": "Fix it", "steps": [' }) } })
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // complex\n'] }] }]   // the Complex worker runs the same scripted session
+    const { s, st } = await lifecycle(c, 'n03-plan-unreadable')
+    assert.equal(st.phase, 'finished-open', JSON.stringify(st.reason)); assert.equal(st.reason.code, 'ORCHESTRATOR_INVALID', JSON.stringify(st.reason))
+    assert.equal(plans, 3, 'the first plan, then the repair plan asked twice (one automatic retry)')
+    assert.ok(st.decision.skipped.length >= 1, JSON.stringify(st.decision)); assert.equal(c.shadow.view(s.featureId).featureAccepted, null)
+    const t = taskOf(c, s.taskId); assert.equal(t.evidence.filter((e) => e.trusted && e.kind === 'orchestrator-reply-invalid').length, 2, 'both unreadable replies are kept for inspection')
+    await c.core.dispose()
+    pass('a repair attempt whose plan stays unreadable after one automatic retry: both raw replies kept; the feature finishes with the earlier defects reported as skipped, never accepted')
+  }
+
   // ── 3b. a repair that ends with the SAME defects as the attempt before it: no further repair, no recovery task; finished with them skipped ──
   {
     const c = await F.boot(F.scratchDir(), { noFeature: true })

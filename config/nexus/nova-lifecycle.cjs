@@ -131,7 +131,7 @@ function createLifecycleManager(options) {
   // what cannot be done within this task: reported as skipped in the final message instead of an error (never an acceptance: the defects stay open)
   const UNFINISHABLE = new Set(['N03_REPAIR_LIMIT', 'N03_REPAIR_NO_CHANGE', 'N03_NO_PROGRESS', 'N03_REPAIR_BUDGET'])
   const BUDGET_STOP = /ADMISSION_REFUSED|budget-exhausted|requests-exhausted|tokens-exhausted|[a-zA-Z]+Tokens-exhausted|retries-exhausted/
-  const unfinishable = (r) => Boolean(r && ['failed', 'blocked', 'refused'].includes(r.stop) && (UNFINISHABLE.has(r.code) || (['SESSION_FAILED', 'EXECUTION_FAILED'].includes(r.code) && BUDGET_STOP.test(String(r.message || '')))))
+  const unfinishable = (r) => Boolean(r && ['failed', 'blocked', 'refused'].includes(r.stop) && (UNFINISHABLE.has(r.code) || (r.repairAttempt === true && r.code !== 'OUTCOME_UNCERTAIN') || (['SESSION_FAILED', 'EXECUTION_FAILED'].includes(r.code) && BUDGET_STOP.test(String(r.message || '')))))
   const recoveryLimit = Number.isSafeInteger(options.recoveryLimit) && options.recoveryLimit >= 0 && options.recoveryLimit <= 2 ? options.recoveryLimit : 2
   const logHas = (fid, type) => { const l = readLog(fid); return l.ok && l.records.some((r) => r.type === type) }
   /** Owner decision 2026-12-03: resolving an escalation with NO further repair cycle ends the feature "finished with open issues" (it re-escalated for ever
@@ -208,7 +208,8 @@ function createLifecycleManager(options) {
           // NX-09: a session the journal shows SETTLED by a provider stream timeout goes on to the one recovery verification (next step)
           const after = taskOf(taskId); const settled = after && after.effects.filter((e) => e.kind === 'agent-session' && e.attemptId === after.currentAttemptId)
           if (settled && settled.length === 1 && settled[0].state === 'failed' && settled[0].outcome && settled[0].outcome.result && settled[0].outcome.result.streamTimeout === true) return { progress: true }
-          return { stop: 'refused', code: r.error.code, message: r.error.message }
+          // a REPAIR attempt that cannot even start (its plan stayed unreadable, its call was refused for budget): the earlier candidate's defects are what is left
+          return { stop: 'refused', code: r.error.code, message: r.error.message, ...(t.attempts.length > 1 ? { repairAttempt: true } : {}) }
         }
         const r = await api().novaVerify(principal, { taskId, expectedRevision: rev, checks: rec.checks || checks, ...(rec.review ? { review: rec.review } : {}) })
         if (!r.ok && r.error.code === 'NO_WORKSPACE_CHANGE' && t.attempts.length > 1) return { stop: 'failed', code: 'N03_REPAIR_NO_CHANGE', message: 'the N03 repair attempt did not change the workspace: the verification failure of the previous candidate stands' }

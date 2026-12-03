@@ -256,10 +256,10 @@ function createNovaParallel(options) {
     // 2. PLAN: one orchestrator call, an explicit DAG; reused if one is already persisted for this attempt (never bought twice).
     let planEv = evidenceOf(view, PLAN_KIND, attemptId).slice(-1)[0]
     if (!planEv) {
-      const call = await client.call(host, view, host.attemptOf(view), 'plan', planPrompt({ objective, summary: workspaceSummary(destRoot), maxNodes, maxConcurrent, context }), { maxOutputTokens: planCap })
+      const call = await O.parsedCall(client, host, view, host.attemptOf(view), 'plan', planPrompt({ objective, summary: workspaceSummary(destRoot), maxNodes, maxConcurrent, context }), { maxOutputTokens: planCap }, (t) => D.parseParallelPlan(t, { maxNodes }))
       fp('parallel:after-plan-call')
       if (!call.ok) return fail(call.code, call.message, call.details)
-      const parsed = D.parseParallelPlan(call.text, { maxNodes })
+      const parsed = call.parsed
       if (!parsed.ok) return fail('ORCHESTRATOR_INVALID', 'The orchestrator plan is not valid: ' + parsed.reason + '; no worker was started.', { reason: parsed.reason, permitId: call.permitId })
       stats.plans += 1
       record(host, taskId, host.attemptOf(view).attemptId, PLAN_KIND, 'np-plan-' + attemptId, { strategy: STRATEGY, plan: parsed.plan, planDigest: sha256(C.canonicalize(parsed.plan)), topology: parsed.topology, limits: { maxConcurrent, maxNodes, maxNodeAttempts }, model: { provider: call.route.provider, model: call.route.model }, permitId: call.permitId })
@@ -312,10 +312,10 @@ function createNovaParallel(options) {
     if (!(last && last.payload.decision === 'ready' && last.payload.treeDigest === treeDigest)) {
       fp('parallel:before-assess')
       const digest = integratedDigest(rc, view)
-      const call = await client.call(host, view, host.attemptOf(view), 'assess-' + (decisions.length + 1), assessPrompt({ objective, plan: rc.plan, digest, context }), { maxOutputTokens: assessCap })
+      const call = await O.parsedCall(client, host, view, host.attemptOf(view), 'assess-' + (decisions.length + 1), assessPrompt({ objective, plan: rc.plan, digest, context }), { maxOutputTokens: assessCap }, parseAssessment)
       fp('parallel:after-assess-call')
       if (!call.ok) return fail(call.code, call.message, { ...(call.details || {}), workerFinished: true, nodes: nodeReport(), ...usage() })
-      const parsed = parseAssessment(call.text)
+      const parsed = call.parsed
       if (!parsed.ok) return fail('ORCHESTRATOR_INVALID', 'The orchestrator assessment is not valid: ' + parsed.reason + '; the candidate is not marked ready. The workers are not re-run: ask again.', { reason: parsed.reason, permitId: call.permitId, workerFinished: true, nodes: nodeReport(), ...usage() })
       stats.assessments += 1
       record(host, taskId, attemptId, DECISION_KIND, 'np-decision-' + attemptId + '-' + (decisions.length + 1), { round: decisions.length + 1, decision: parsed.decision.decision, reason: parsed.decision.reason, treeDigest, model: { provider: call.route.provider, model: call.route.model }, permitId: call.permitId, digestHash: sha256(C.canonicalize(digest)) })

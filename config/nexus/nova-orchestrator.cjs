@@ -75,7 +75,33 @@ function createOrchestratorClient(options) {
     if (run.finish && run.finish.truncated && !String(run.text || '').includes('}')) return { ok: false, code: 'ORCHESTRATOR_INVALID', message: 'The orchestrator reply was truncated.', details: { reason: 'reply-truncated', permitId: decision.permit.permitId } }
     return { ok: true, text: String(run.text || ''), permitId: decision.permit.permitId, route }
   }
-  return Object.freeze({ call, stats, callOutputTokens })
+  /**
+   * A call whose reply must parse (a plan, a decision). Owner decision 2026-12-03: one unreadable reply no longer ends the run. The raw reply is kept
+   * (bounded, as trusted Controller evidence `orchestrator-reply-invalid`) and the call is asked ONCE more, N02-admitted like any call, with the parse
+   * error named. A second unreadable reply fails as before (ORCHESTRATOR_INVALID). `parse(text)` returns `{ok, reason}`.
+   */
+  async function callParsed(host, view, attempt, kind, input, callOptions, parse) {
+    const first = await call(host, view, attempt, kind, input, callOptions)
+    if (!first.ok) return first
+    const p1 = parse(first.text)
+    if (p1.ok) return { ...first, parsed: p1, retried: false }
+    keepInvalid(host, view, attempt, kind, 1, first, p1.reason)
+    stats.invalidReplies = (stats.invalidReplies || 0) + 1
+    const v2 = typeof host.viewOf === 'function' ? host.viewOf(view.taskId) : view
+    const a2 = typeof host.attemptOf === 'function' ? host.attemptOf(v2) : attempt
+    const note = '\n\nYOUR PREVIOUS REPLY COULD NOT BE USED (' + p1.reason + '). Reply again with ONE valid JSON object only, exactly in the format asked above: no prose, no code fence, no trailing commas, every string closed and escaped.'
+    const second = await call(host, v2, a2, kind + '-retry', input + note, callOptions)
+    if (!second.ok) return second
+    const p2 = parse(second.text)
+    if (p2.ok) return { ...second, parsed: p2, retried: true }
+    keepInvalid(host, typeof host.viewOf === 'function' ? host.viewOf(view.taskId) : v2, a2, kind, 2, second, p2.reason)
+    return { ok: false, code: 'ORCHESTRATOR_INVALID', reason: p2.reason, permitId: second.permitId, message: 'The orchestrator reply is not valid twice in a row (' + p2.reason + ').' }
+  }
+  function keepInvalid(host, view, attempt, kind, n, reply, reason) {
+    const text = String(reply.text || '')
+    try { recordObservation(host, view, attempt, 'orchestrator-reply-invalid', 'oc-invalid-' + kind + '-' + attempt.attemptId + '-' + n, { kind, try: n, reason, permitId: reply.permitId || null, model: reply.route ? { provider: reply.route.provider, model: reply.route.model } : null, length: text.length, excerpt: text.slice(0, 4000), tail: text.length > 4000 ? text.slice(-1000) : '' }) } catch { /* evidence is best effort: the retry does not depend on it */ }
+  }
+  return Object.freeze({ call, callParsed, stats, callOutputTokens })
 }
 
 /** A fact the trusted Controller observed (plan, decision, node result, integration). Never an agent claim. */
@@ -84,4 +110,15 @@ function recordObservation(host, view, attempt, kind, opKey, payload) {
 }
 const evidenceOf = (view, kind, attemptId) => view.evidence.filter((e) => e.trusted && e.kind === kind && e.attemptId === attemptId)
 
-module.exports = { createOrchestratorClient, extractJson, recordObservation, evidenceOf, INTERNAL, sha256 }
+/**
+ * Call through `callParsed` when the client has it (one retry on an unreadable reply), keeping each caller's own messages: a reply that is still
+ * unreadable comes back as `ok:true` with `parsed.ok === false`, exactly like a single unreadable reply did before. Clients without it: one call.
+ */
+async function parsedCall(client, host, view, attempt, kind, input, callOptions, parse) {
+  if (typeof client.callParsed !== 'function') { const c = await client.call(host, view, attempt, kind, input, callOptions); return c.ok ? { ...c, parsed: parse(c.text) } : c }
+  const c = await client.callParsed(host, view, attempt, kind, input, callOptions || {}, parse)
+  if (!c.ok && c.code === 'ORCHESTRATOR_INVALID' && c.reason) return { ok: true, permitId: c.permitId, parsed: { ok: false, reason: c.reason }, route: null }
+  return c
+}
+
+module.exports = { parsedCall, createOrchestratorClient, extractJson, recordObservation, evidenceOf, INTERNAL, sha256 }
