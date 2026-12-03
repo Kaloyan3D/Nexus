@@ -133,6 +133,14 @@ async function main() {
     const v = (over) => Plan.validateAssessment(spec, [{ id: 'I1', status: 'met', evidence: [{ path: 'a.js', quote: 'exports.a = 1' }] }], { files: M, base: B, read: () => 'exports.a = 1\n', checks: [], truncated: false, ...over })
     assert.equal(v({}).usable, true); assert.equal(v({}).entries[0].valid, true); assert.equal(v({ truncated: true }).usable, false); assert.deepEqual(v({ truncated: true }).problems, ['truncated'])
     assert.equal(v({}).entries[0].preExisting, false, 'content the feature changed is not pre-existing')
+    // a documentation requirement named only by its title (ft_c9db6799be46: "REQ-019: Local run and project instructions") is proven by the README it asks for
+    { const A = require('../config/nexus/nova-plan-assessment.cjs'); const doc = (text) => ({ text, criteria: [] })
+      assert.equal(A.provesDelivery(doc('REQ-019: Local run and project instructions'), 'README.md'), true)
+      for (const t of ['Usage examples for the CLI', 'Setup guide for new developers', 'How to run the tests locally', 'Getting started section', 'Installation steps']) assert.equal(A.provesDelivery(doc(t), 'README.md'), true, t)
+      for (const t of ['Fix add.js so add(2, 3) returns 5', 'Reduce memory usage of the cache', 'Set up the database connection', 'Run the import every hour']) assert.equal(A.provesDelivery(doc(t), 'NOTES.md'), false, 'prose never proves a code requirement: ' + t)
+      const S2 = { planVersion: 1, planDigest: 'x', items: [{ id: 'I10', digest: 'd', kind: 'change', text: 'REQ-019: Local run and project instructions', criteria: [], mustHold: true }] }
+      const r = Plan.validateAssessment(S2, [{ id: 'I10', status: 'met', evidence: [{ path: 'README.md', quote: 'npm start serves the site' }] }], { files: new Map([['README.md', { blob: 'r2', mode: '100644' }]]), base: new Map([['README.md', { blob: 'r1', mode: '100644' }]]), read: () => '## Run locally\nnpm start serves the site\n', checks: [], truncated: false })
+      assert.equal(r.entries[0].valid, true, JSON.stringify(r.entries[0])) }
     assert.equal(v({ base: M }).entries[0].valid, true, 'code that was already there before the feature proves the item'); assert.equal(v({ base: M }).entries[0].preExisting, true)
     assert.equal(v({ base: null }).entries[0].valid, true, 'an unknown baseline does not hide code that is present'); assert.equal(v({ base: null }).entries[0].preExisting, null)
     assert.equal(Plan.validateAssessment(spec, [{ id: 'I1', status: 'met', evidence: [{ check: 'unit' }] }], { files: M, base: M, read: () => '', checks: [{ checkId: 'unit', outcome: 'pass' }], truncated: false }).entries[0].problem, 'no-code-content-cited', 'a check alone still proves no change item')
