@@ -7,7 +7,8 @@
 # - otherwise the bundled root is cloned (APFS clone when possible) to <target>.new, the previous installation's data/ (credentials, sessions,
 #   settings, Nova records) is carried over untouched, and <target> is replaced atomically (the old tree is kept as <target>.previous);
 # - the home patch (the only install-path-specific file) is regenerated for the new location;
-# - the production Nova configuration is seeded when absent (it never enables Nova).
+# - the production Nova configuration is seeded when absent, and production Nova is enabled by default (owner decision 2026-12-03) unless the
+#   owner turned it off before; an installation that cannot be enabled (configuration not ready) installs anyway with Nova off.
 set -eu
 SRC=$1; DST=$2
 [ -f "$SRC/REVISION" ] || { echo "not a Nexus release root: $SRC" >&2; exit 1; }
@@ -28,4 +29,5 @@ rm -rf "$DST.previous"; [ -d "$DST" ] && mv "$DST" "$DST.previous"; mv "$DST.new
 "$DST/runtime/node/bin/node" "$DST/scripts/Build-NexusHomePatch.cjs" "$DST" >/dev/null
 APPROVED=""; [ -f "$DST/config/nexus/budget-approval.json" ] && APPROVED=$("$DST/runtime/node/bin/node" -e "process.stdout.write(require(process.argv[1]).approvedAt||'')" "$DST/config/nexus/budget-approval.json")
 if [ -n "$APPROVED" ]; then "$DST/runtime/node/bin/node" "$DST/scripts/Seed-NovaProductionConfig.cjs" "$DST" "$DST/data" --budget-approved-at "$APPROVED"; else "$DST/runtime/node/bin/node" "$DST/scripts/Seed-NovaProductionConfig.cjs" "$DST" "$DST/data"; fi
+"$DST/runtime/node/bin/node" "$DST/scripts/Enable-NovaProduction.cjs" "$DST" --install-default || echo "Nexus Nova was not enabled by default (see above); enable it from the Nexus menu" >&2
 echo "installed: $(cat "$DST/REVISION")"

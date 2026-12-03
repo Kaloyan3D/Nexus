@@ -152,6 +152,33 @@ const rewriteRecord = (d, patch) => { const f = P.recordFile(d); const r = { ...
   pass('5. disable removes the record (idempotent); the host is off at its next start')
 }
 
+// ───────────── 5b. Nova on by default at installation (owner decision 2026-12-03) ─────────────
+{
+  const byDefault = (d, extra = {}) => P.enableByInstallDefault({ installRoot: sourceRoot, dataRoot: d, env: {}, hostId: HOST, ...extra })
+  const d = freshData(); writeConfig(d)
+  const first = byDefault(d)
+  assert.equal(first.ok, true); assert.equal(first.data.byDefault, true)
+  assert.equal(resolve(d).active, true, 'a fresh installation is enabled by default')
+  const record = JSON.parse(fs.readFileSync(P.recordFile(d), 'utf8'))
+  assert.equal(record.enabledBy, 'local-owner', 'the same record the owner\'s Enable action writes')
+  assert.equal(byDefault(d).data.skipped, 'already-enabled', 'an upgrade leaves an existing record alone')
+  P.disableProduction({ dataRoot: d })
+  assert.equal(fs.existsSync(P.offMarkerFile(d)), true, 'disable remembers that the owner turned Nova off')
+  assert.equal(byDefault(d).data.skipped, 'owner-disabled'); assert.equal(resolve(d).reason, 'not-enabled', 'the default never turns it back on')
+  enable(d)
+  assert.equal(fs.existsSync(P.offMarkerFile(d)), false, 'the owner enabling again clears the marker')
+  assert.equal(resolve(d).active, true)
+  // every check of enableProduction still applies
+  const bad = freshData(); const cfg = goodConfig(); delete cfg.budget.approvedBy; writeConfig(bad, cfg)
+  assert.equal(byDefault(bad).code, 'CONFIG_INVALID'); assert.equal(fs.existsSync(P.recordFile(bad)), false)
+  const dev = freshData(); writeConfig(dev)
+  assert.equal(byDefault(dev, { env: { [P.DEV_ENV_VAR]: '1' } }).code, 'DEVELOPMENT_ACTIVATION_REQUESTED')
+  assert.equal(byDefault(dev, { hostId: () => null }).code, 'HOST_BINDING_UNAVAILABLE')
+  const neverEnabled = freshData(); writeConfig(neverEnabled); P.disableProduction({ dataRoot: neverEnabled })
+  assert.equal(byDefault(neverEnabled).data.skipped, 'owner-disabled', 'disabling before the first start also keeps it off')
+  pass('5b. installation default: enabled once through enableProduction (same record, same checks); an owner disable is remembered and never overridden')
+}
+
 // ───────────── 6. isolation: the production require graph ─────────────
 {
   const seen = new Set()

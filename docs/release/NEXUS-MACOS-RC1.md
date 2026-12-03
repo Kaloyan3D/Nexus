@@ -7,7 +7,7 @@ Status: release candidate, 2026-12-02. Branch `work/nexus-production-p5` (local,
 | Component | Where | State |
 |---|---|---|
 | Standalone runtime | `scripts/Build-NexusRelease.sh` → release root (pinned Node 24.18.1, PowerShell 7.5.3, DSH 0.2.2 app, Nexus) | built offline from an exact revision; no development checkout needed |
-| Desktop app | `apps/nexus-host-desktop` (Tauri v2) | installs the bundled root into `/Users/Shared/Nexus-<user>/root` (owner-only), starts the one host, shows the Nexus UI, stops the host on quit; owner-confirmed Enable/Disable Nexus Nova |
+| Desktop app | `apps/nexus-host-desktop` (Tauri v2) | installs the bundled root into `/Users/Shared/Nexus-<user>/root` (owner-only), starts the one host, shows the Nexus UI, stops the host on quit; Nexus Nova is on by default (see below), Disable/Enable from the menu |
 | DMG | `apps/nexus-host-desktop/package-macos.sh` → `Nexus-1.0.0-rc.1-arm64.dmg` | ad-hoc signed (Developer ID signing and notarization need the owner's certificate) |
 | Production activation | `config/nexus/nova-production-activation.cjs` | owner-only record bound to installation, machine and configuration digest; never together with a development activation |
 | Public CLI | `nexus nova …` (`nexus.nova-cli/1`), `nexus host start|status|stop` | authenticated Unix-socket IPC; safe-shutdown drain |
@@ -17,6 +17,16 @@ Status: release candidate, 2026-12-02. Branch `work/nexus-production-p5` (local,
 | Completion gate and recovery | Controller feature completion gate, NX-01A linked recovery | unchanged |
 | Conversation Continuity | Controller-built brief carried to worker, orchestrators, reviewer and repairs | merged into the release candidate |
 | Budgets | NX-12 proposal, owner-approved 2026-12-02 | per task: 200 requests, 24M tokens (600k uncached, 22M cached, 1M cache write, 160k output); repair cycle 60 requests / 8M tokens |
+
+## Nexus Nova is the default (owner decision 2026-12-03)
+
+- Installation: after seeding the owner-approved configuration, the installer enables production Nova through the same `enableProduction()` the
+  owner's Enable action uses (same record, same checks: valid approved configuration, macOS host binding, no development activation). If the
+  configuration is not ready, the installation completes with Nova off. "Disable Nexus Nova…" (or `nexus nova disable`) leaves a marker, so later
+  upgrades never turn it back on; enabling again clears it.
+- Chat: a new blank conversation is bound to Nexus Nova whenever the host reports production Nova available. The DSH preset default stays an
+  Engineering mode (a Nova preset never runs without its Controller binding). Choosing an Engineering mode turns the default off for new
+  conversations; choosing Nova turns it back on.
 
 ## Why the installation lives in /Users/Shared/Nexus-&lt;user&gt;
 

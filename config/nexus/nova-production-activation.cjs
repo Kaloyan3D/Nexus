@@ -37,6 +37,8 @@ const MAX_BYTES = 64 * 1024
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const real = (p) => { try { return fs.realpathSync(p) } catch { return null } }
 const recordFile = (dataRoot) => path.join(dataRoot, 'nexus', 'nova-production.json')
+// written by disableProduction: the owner turned production Nova off, so the installer's default never turns it back on (upgrades included)
+const offMarkerFile = (dataRoot) => path.join(dataRoot, 'nexus', 'nova-production.off')
 const configFile = (dataRoot) => path.join(dataRoot, 'nexus', 'nova', 'production-config.json')
 const inactive = (reason, detail, requested = true) => Object.freeze({ active: false, requested, reason, ...(detail ? { detail: String(detail).slice(0, 300) } : {}) })
 
@@ -226,20 +228,38 @@ function enableProduction({ installRoot, dataRoot, interactive = false, env = pr
   if (!cfg.ok) return { ok: false, code: 'CONFIG_INVALID', message: cfg.reason, problems: cfg.problems }
   const record = { schema: RECORD_SCHEMA, environment: 'production', installationId: installationIdOf(installReal, dataReal), installRoot: installReal, dataRoot: dataReal, hostBinding: machine, configDigest: cfg.digest, enabledAt: new Date(now).toISOString(), enabledBy: 'local-owner' }
   writeOwnerFile(recordFile(dataReal), JSON.stringify(record, null, 2) + '\n')
+  try { fs.unlinkSync(offMarkerFile(dataReal)) } catch { /* no marker */ }
   return { ok: true, data: { installationId: record.installationId, configDigest: cfg.digest.slice(0, 16), enabledAt: record.enabledAt, restartRequired: true } }
 }
 
-/** `nexus nova disable`: removes the record (the host turns Nova off at its next start; a running host keeps its state until then). */
+/** `nexus nova disable`: removes the record (the host turns Nova off at its next start; a running host keeps its state until then) and remembers
+ * that the owner turned it off, so the installation default (enableByInstallDefault) leaves it off. */
 function disableProduction({ dataRoot }) {
   const dataReal = real(dataRoot); if (!dataReal) return { ok: false, code: 'ROOTS_UNRESOLVABLE', message: 'the data root must exist' }
   const file = recordFile(dataReal)
-  let st; try { st = fs.lstatSync(file) } catch { return { ok: true, data: { disabled: false, wasEnabled: false } } }
-  if (!st.isFile() && !st.isSymbolicLink()) return { ok: false, code: 'NOT_A_FILE', message: 'the production record is not a file' }
+  let st; try { st = fs.lstatSync(file) } catch { st = null }
+  if (st && !st.isFile() && !st.isSymbolicLink()) return { ok: false, code: 'NOT_A_FILE', message: 'the production record is not a file' }
+  writeOwnerFile(offMarkerFile(dataReal), JSON.stringify({ disabledAt: new Date().toISOString(), disabledBy: 'local-owner' }) + '\n')
+  if (!st) return { ok: true, data: { disabled: false, wasEnabled: false } }
   fs.unlinkSync(file)
   return { ok: true, data: { disabled: true, wasEnabled: true, restartRequired: true } }
 }
 
+/**
+ * Owner decision 2026-12-03: production Nova is ON by default in a desktop installation. The installer (run by the owner's own desktop app, as the
+ * owner) calls this after seeding the configuration: it enables production through enableProduction() exactly as the owner's Enable action does,
+ * unless a record already exists or the owner turned Nova off before (the off marker). Every check of enableProduction still applies (valid
+ * owner-approved configuration, macOS host binding, no development activation).
+ */
+function enableByInstallDefault({ installRoot, dataRoot, env = process.env, uid, hostId = machineBinding, now = Date.now() }) {
+  const dataReal = real(dataRoot); if (!dataReal) return { ok: false, code: 'ROOTS_UNRESOLVABLE', message: 'the data root must exist' }
+  if (fs.existsSync(offMarkerFile(dataReal))) return { ok: true, data: { enabled: false, skipped: 'owner-disabled' } }
+  if (fs.existsSync(recordFile(dataReal))) return { ok: true, data: { enabled: true, skipped: 'already-enabled' } }
+  const r = enableProduction({ installRoot, dataRoot, interactive: true, env, ...(uid !== undefined ? { uid } : {}), hostId, now })
+  return r.ok ? { ok: true, data: { ...r.data, enabled: true, byDefault: true } } : r
+}
+
 module.exports = {
-  resolveProductionActivation, describe, enableProduction, disableProduction, validateProductionConfig, readProductionConfig, machineBinding,
+  resolveProductionActivation, describe, enableProduction, disableProduction, enableByInstallDefault, offMarkerFile, validateProductionConfig, readProductionConfig, machineBinding,
   installationIdOf, recordFile, configFile, canonical, RECORD_SCHEMA, CONFIG_SCHEMA, RECORD_KEYS, CONFIG_KEYS, DEV_ENV_VAR, STRATEGIES,
 }

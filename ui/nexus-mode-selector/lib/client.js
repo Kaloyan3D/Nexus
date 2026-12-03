@@ -98,6 +98,17 @@ window.__ModuleLoader__.load({
     // sent through the ordinary composer starts a Controller-owned lifecycle in that same conversation. The binding lives on the host; this is only its switch.
     const NEXUS_NOVA_OPTION = "__nexus-nova";
     const NOVA_PRESET = "aih-nova-worker";   // never a saved default and never one of the Engineering modes
+    // Owner decision 2026-12-03: Nexus Nova is the default mode of a NEW (blank) conversation whenever the host reports production Nova available.
+    // The DSH preset default stays an Engineering mode (a Nova preset without its Controller binding must never run); instead the blank conversation
+    // is bound to Nova here, exactly as choosing Nova does. Choosing an Engineering mode turns the default off (remembered in this browser profile);
+    // choosing Nova turns it back on. A host without Nova available keeps the Engineering default.
+    const NOVA_DEFAULT_KEY = "nexus.mode.novaDefault";
+    function novaDefaultOn() {
+      try { return typeof localStorage === "undefined" || localStorage.getItem(NOVA_DEFAULT_KEY) !== "off"; } catch { return true; }
+    }
+    function rememberNovaDefault(on) {
+      try { if (typeof localStorage !== "undefined") localStorage.setItem(NOVA_DEFAULT_KEY, on ? "on" : "off"); } catch { /* the default stays as it was */ }
+    }
     const NOVA_CONVERSATION_ROUTE = "/nexus/nova-chat/conversation";
     async function novaConversationRequest(sessionId, enabled) {
       const response = enabled === undefined
@@ -125,6 +136,8 @@ window.__ModuleLoader__.load({
       let engineAutoApplyFailed = false;
       const novaSessions = new Map();      // sessionId -> bound to Nexus Nova (as the host answered)
       const novaLookups = new Set();
+      let novaAvailable = false;              // the host answered that production Nova can run conversations
+      const novaDefaultTried = new Set();     // blank sessions the Nova default was applied to (or refused for): never retried
 
       function shownMode(session) {
         if (session !== void 0 && (novaSessions.get(session.id) === true || presetOf(session) === NOVA_PRESET)) return NEXUS_NOVA_OPTION;
@@ -137,6 +150,7 @@ window.__ModuleLoader__.load({
         novaLookups.add(session.id);
         Promise.resolve(novaRequest(session.id)).then((data) => {
           novaSessions.set(session.id, Boolean(data && data.nova));
+          novaAvailable = Boolean(data && data.available === true);
           if (!disposed && staged === void 0) void applyStaged();
         }).catch(() => {}).finally(() => novaLookups.delete(session.id));
       }
@@ -214,6 +228,15 @@ window.__ModuleLoader__.load({
           lookupNova(session);
           const current = shownMode(session);
           if (current && current !== store.getSnapshot().current) store.patch({ current });
+          // the Nova default: a blank conversation the host has answered for, not yet on Nova, applied once
+          if (session !== void 0 && session.blank && novaAvailable && novaDefaultOn() && novaSessions.get(session.id) === false
+            && presetOf(session) !== NOVA_PRESET && !novaDefaultTried.has(session.id)) {
+            novaDefaultTried.add(session.id);
+            staged = NEXUS_NOVA_OPTION;
+            store.patch({ current: NEXUS_NOVA_OPTION });
+            void applyStaged();
+            return;
+          }
           // Phase M3: engine-derived plane auto-application. The preferred
           // profile's engine decides the agent plane for every NEW (blank)
           // session even without an explicit mode re-selection: a muse
@@ -320,6 +343,9 @@ window.__ModuleLoader__.load({
 
       async function select(id) {
         if (!(SUPPORTED_MODES.has(id) || id === NEXUS_NOVA_OPTION) || store.getSnapshot().busy) return;
+        rememberNovaDefault(id === NEXUS_NOVA_OPTION);
+        const chosenFor = currentSession(scope);
+        if (chosenFor !== void 0) novaDefaultTried.add(chosenFor.id);
         staged = id;
         store.patch({ current: id, error: null });
         await applyStaged();

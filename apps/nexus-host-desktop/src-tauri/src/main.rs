@@ -6,7 +6,8 @@
 //   host's own Nexus UI (dashboard, Nova chat, Model Registry, provider settings). The UI page gets no Tauri IPC.
 // - Quitting stops the host safely (`nexus host stop`: drain, then stop).
 // - "Enable Nexus Nova…" shows the owner what production enables (a native confirmation, Cancel by default) and only then writes the
-//   production record; the host is restarted to apply it. Nothing is enabled implicitly.
+//   production record; the host is restarted to apply it. Production Nova is ON by default (owner decision 2026-12-03): the installer enables it
+//   unless the owner turned it off with "Disable Nexus Nova…", which is remembered across upgrades.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};

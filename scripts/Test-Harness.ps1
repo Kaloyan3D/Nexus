@@ -322,6 +322,7 @@ $suites = @(
     [ordered]@{ name='MuseOpenCodeGo'; script='tests/MuseOpenCodeGo.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='MuseOpenCodeSession'; script='tests/MuseOpenCodeSession.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusModeContract'; script='tests/NexusModeContract.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusModeNovaDefault'; script='tests/NexusModeNovaDefault.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusWorkspaceGuard'; script='tests/NexusWorkspaceGuard.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusComposerSeat'; script='tests/NexusComposerSeat.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusSessionIdentity'; script='tests/NexusSessionIdentity.Tests.cjs'; executable=$layout.Node; kind='node' },
