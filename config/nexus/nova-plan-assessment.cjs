@@ -28,6 +28,7 @@ function renderSpec(spec) {
     'Add "items" to your JSON object, with EXACTLY one entry for EVERY id below and no other id:',
     '"items":[{"id":"I1","status":"met"|"unmet"|"uncertain"|"no-requirement","evidence":[{"path":"<file>","quote":"<exact text copied from that file of the candidate>"} or {"check":"<checkId above>"} or {"deleted":"<path>"}],"note":"<short>"}]',
     'Use "met" only for what THIS candidate really contains, never because someone says it is done. For "met" give 1 to ' + LIMITS.refs + ' references; the Controller checks each one against the candidate, and one wrong reference invalidates the item. A quote is copied exactly, ' + LIMITS.quoteMin + ' to ' + LIMITS.quoteMax + ' characters, from the code or text that implements the item. "no-requirement" only where marked [background].',
+    'An item whose code was ALREADY in the repository before this task (an unchanged file shown below) is "met" too: cite that code. Do not answer "uncertain" only because this task did not change it.',
     ...spec.items.map((i) => i.id + (i.kind === 'residual' ? ' [background]' : i.kind === 'invariant' ? ' [must keep holding]' : '') + ': ' + i.text + (i.criteria.length ? '\n' + i.criteria.map((c) => '   acceptance: ' + c).join('\n') : '')),
   ].join('\n')
 }
@@ -64,8 +65,10 @@ function validateAssessment(spec, raw, { files, base, read, checks, truncated })
       return { type: 'code', path: clip(p, LIMITS.pathChars), quoteDigest: sha256(q), blob: f ? f.blob : null, changed: f && base ? !base.has(p) || base.get(p).blob !== f.blob : null, ok: typeof text === 'string' && text.includes(q) }
     })
     if (out.refs.some((r) => !r.ok)) return { ...out, problem: 'invalid-evidence-reference' }
-    // a delivered change must cite content the feature itself changed (or removed); a check alone never proves one
-    if (item.kind === 'change' && !out.refs.some((r) => r.type === 'deleted' || (r.type === 'code' && r.changed === true && provesDelivery(item, r.path)))) return { ...out, problem: base ? 'no-changed-content-cited' : 'feature-baseline-unavailable' }
+    // a delivered change must cite code (or a removal) in the candidate; a check or prose alone never proves one. Code that already existed before this feature
+    // counts: when the requirement is already in place, the item is met and is marked `preExisting` (the feature did not have to change it).
+    if (item.kind === 'change' && !out.refs.some((r) => r.type === 'deleted' || (r.type === 'code' && provesDelivery(item, r.path)))) return { ...out, problem: 'no-code-content-cited' }
+    if (item.kind === 'change') out.preExisting = !base ? null : !out.refs.some((r) => r.type === 'deleted' || (r.type === 'code' && r.changed === true && provesDelivery(item, r.path)))
     return { ...out, valid: true }
   })
   return { schema: ASSESSMENT_SCHEMA, basis: 'model-assessed, references checked by the Controller', planVersion: spec.planVersion, planDigest: spec.planDigest, usable: problems.length === 0, problems: [...new Set(problems)], entries }

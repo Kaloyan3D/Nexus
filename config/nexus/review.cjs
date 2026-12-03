@@ -180,8 +180,18 @@ function buildReviewInput(snapshot, binding, maxChars = MAX_INPUT_CHARS, context
   } else push('=== CHANGES ===\n(the workspace before this task is not available: every file is shown as it is now)')
   // context: the changed files in full, then the rest, while the budget allows
   const changedSet = new Set(changed.map((x) => x.p))
-  const order = [...[...cand.keys()].filter((p) => changedSet.has(p)), ...[...cand.keys()].filter((p) => !changedSet.has(p))]
-  push('=== FILES OF THE CANDIDATE (changed files first; for context) ===')
+  // unchanged files the plan items refer to come next (the reviewer must be able to cite code that was already there), then the rest
+  const itemText = context && context.plan && Array.isArray(context.plan.items) ? context.plan.items.map((i) => [i.text, ...(i.criteria || [])].join(' ')).join('\n').toLowerCase() : ''
+  const words = new Set(itemText.split(/[^a-z0-9]+/).filter((w) => w.length >= 4))
+  const relevance = (p) => {
+    if (!itemText) return 0
+    const lower = p.toLowerCase(); const name = lower.split('/').pop()
+    if (itemText.includes(lower) || itemText.includes(name)) return 2
+    return lower.split(/[^a-z0-9]+/).some((w) => w.length >= 4 && words.has(w)) ? 1 : 0
+  }
+  const rest = [...cand.keys()].filter((p) => !changedSet.has(p)).map((p, i) => ({ p, i, r: relevance(p) })).sort((a, b) => b.r - a.r || a.i - b.i).map((x) => x.p)
+  const order = [...[...cand.keys()].filter((p) => changedSet.has(p)), ...rest]
+  push('=== FILES OF THE CANDIDATE (changed files first, then files the plan items refer to; for context) ===')
   const omitted = []
   for (const p of order) {
     const e = cand.get(p); if (e.deleted || e.mode === '120000') continue

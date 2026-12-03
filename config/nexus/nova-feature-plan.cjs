@@ -12,8 +12,9 @@
  *   implemented  an accepted candidate exists, but there is no sufficient, current verification evidence;
  *   blocked      the newest valid assessment says it is NOT met;
  *   verified     all of: a structured reviewer assessment `met` (model-based) whose every evidence reference the Controller checked against the candidate's own
- *                bytes (deterministic), the named files exist, a change item cites content the feature really changed, the deterministic checks of the head
- *                candidate passed, and the evidence still applies to the head candidate.
+ *                bytes (deterministic), the named files exist, a change item cites code present in the head candidate (code the feature changed, or code that
+ *                was already there before it: then the item is marked `preExisting`), the deterministic checks of the head candidate passed, and the evidence
+ *                still applies to the head candidate.
  * A worker's claim is not an input. The reviewer alone can never verify an item, and can always refuse one. Missing, ambiguous, truncated or malformed
  * assessments count as nothing.
  */
@@ -205,7 +206,12 @@ function evaluate({ plan, sources, head, snapshot, base, buildConfig = () => fal
     if (stale) out.reasons.push('evidence-stale:' + stale)
     if (last[0] !== substantive && last[0].s.order > s.order && stale) out.reasons.push(problem(last[0]))
     if (missing.length) { out.state = 'pending'; out.reasons.push(...missing.map((a) => 'file-missing:' + clip(a, 80))) }
-    if (item.kind === 'change' && !e.refs.some((r) => (r.type === 'deleted' && baseSnap && live(baseSnap, r.path) && !live(headSnap, r.path)) || (r.type === 'code' && provesDelivery(item, r.path) && baseSnap && live(headSnap, r.path) && !same(baseSnap.files.get(r.path), headSnap.files.get(r.path))))) out.reasons.push(baseSnap ? 'no-change-in-the-feature' : 'feature-baseline-unavailable')
+    if (item.kind === 'change') {
+      const changedHere = (r) => (r.type === 'deleted' && baseSnap && live(baseSnap, r.path) && !live(headSnap, r.path)) || (r.type === 'code' && provesDelivery(item, r.path) && baseSnap && live(headSnap, r.path) && !same(baseSnap.files.get(r.path), headSnap.files.get(r.path)))
+      const presentNow = (r) => r.type === 'code' && provesDelivery(item, r.path) && live(headSnap, r.path)
+      if (!e.refs.some((r) => changedHere(r) || presentNow(r))) out.reasons.push('no-code-content-cited')
+      else if (!e.refs.some(changedHere)) out.preExisting = baseSnap ? true : null   // already in place before this feature: met without a change
+    }
     if (!checksPass) out.reasons.push('deterministic-checks-not-passed')
     if (!out.reasons.length) out.state = 'verified'
     return out

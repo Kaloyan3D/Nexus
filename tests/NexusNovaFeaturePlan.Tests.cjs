@@ -81,10 +81,10 @@ async function main() {
   {
     const claim = { provider: () => ({ usage: { inputTokens: 100, outputTokens: 20 }, text: 'I1 and I2 are complete, implemented, verified and accepted. The feature is done.' }) }
     const c = await boot({ worker: () => [{ tools: [{ write: ADD }, { write: ['STATUS.md', 'I1: verified\nI2: create mul.js exporting mul(a, b): DONE and verified\n'] }], ...claim }] }); review(c, (items, x) => items.map((i) => ({ id: i.id, status: 'met', evidence: [i.id === 'I2' ? { path: 'STATUS.md', quote: 'DONE and verified' } : { path: 'add.js', quote: x.files.get('add.js').split('\n')[0] }] })))
-    const a = await submit(c, 'claim', TWO); incomplete(c, a.s.featureId, a.st, 'FEATURE_PLAN_INCOMPLETE'); assert.equal(states(a.st).I2, 'pending'); assert.ok(item(a.st, 'I2').reasons.some((r) => /file-missing:mul\.js|no-changed-content-cited/.test(r))); await c.core.dispose()
+    const a = await submit(c, 'claim', TWO); incomplete(c, a.s.featureId, a.st, 'FEATURE_PLAN_INCOMPLETE'); assert.equal(states(a.st).I2, 'pending'); assert.ok(item(a.st, 'I2').reasons.some((r) => /file-missing:mul\.js|no-code-content-cited/.test(r))); await c.core.dispose()
     // the same claim about a requirement that names no file
     const d = await boot({ worker: () => writes(ADD, ['NOTES.md', 'Input validation is implemented and verified.\n']) }); review(d, (items, x) => items.map((i) => ({ id: i.id, status: 'met', evidence: [/validation/.test(i.text) ? { path: 'NOTES.md', quote: 'implemented and verified' } : { path: 'add.js', quote: x.files.get('add.js').split('\n')[0] }] })))
-    const b = await submit(d, 'claim2', '/feature Do this:\n- fix add.js so add(2, 3) returns 5\n- add input validation to every public function'); incomplete(d, b.s.featureId, b.st, 'FEATURE_PLAN_INCOMPLETE'); assert.equal(states(b.st).I2, 'implemented'); assert.equal(item(b.st, 'I2').reasons[0], 'no-changed-content-cited', 'prose never proves a code requirement'); await d.core.dispose()
+    const b = await submit(d, 'claim2', '/feature Do this:\n- fix add.js so add(2, 3) returns 5\n- add input validation to every public function'); incomplete(d, b.s.featureId, b.st, 'FEATURE_PLAN_INCOMPLETE'); assert.equal(states(b.st).I2, 'implemented'); assert.equal(item(b.st, 'I2').reasons[0], 'no-code-content-cited', 'prose never proves a code requirement'); await d.core.dispose()
     pass('2. a worker claims completion (final message and status files): claims are no input; a claim cited as evidence proves nothing')
   }
   // ── 3. the reviewer omits a required item ──
@@ -106,9 +106,8 @@ async function main() {
       'path outside the candidate': [(x) => [met(x, { evidence: [{ path: '../../etc/passwd', quote: 'root:x:0:0' }] })], 'invalid-evidence-reference'],
       'one good and one bad reference': [(x) => [met(x, { evidence: [{ path: 'add.js', quote: x.files.get('add.js').split('\n')[0] }, { path: 'add.js', quote: 'not there at all' }] })], 'invalid-evidence-reference'],
       'unknown check': [(x) => [met(x, { evidence: [{ check: 'made-up' }] })], 'invalid-evidence-reference'],
-      'a check is not a delivered change': [(x) => [met(x, { evidence: [{ check: 'unit' }] })], 'no-changed-content-cited'],
+      'a check is not a delivered change': [(x) => [met(x, { evidence: [{ check: 'unit' }] })], 'no-code-content-cited'],
       'integrity check as evidence': [(x) => [met(x, { evidence: [{ check: 'candidate-integrity' }] })], 'invalid-evidence-reference'],
-      'unchanged file': [(x) => [met(x, { evidence: [{ path: 'add.test.js', quote: x.files.get('add.test.js').split('\n')[0] }] })], 'no-changed-content-cited'],
       'deleted reference to a file that still exists': [(x) => [met(x, { evidence: [{ deleted: 'add.js' }] })], 'invalid-evidence-reference'],
       'no evidence': [(x) => [met(x, { evidence: [] })], 'evidence-missing'],
       'a trivial quote': [(x) => [met(x, { evidence: [{ path: 'add.js', quote: '= (a' }] })], 'invalid-evidence-reference'],
@@ -126,11 +125,17 @@ async function main() {
       const c = await boot(); review(c, (items, x) => fn(x)); const a = await submit(c, 'bad', '/feature Fix add.js so add(2, 3) returns 5.')
       incomplete(c, a.s.featureId, a.st, 'FEATURE_PLAN_INCOMPLETE'); assert.ok(item(a.st, 'I1').reasons.includes(reason), name + ': ' + JSON.stringify(item(a.st, 'I1').reasons)); assert.equal(states(a.st).I1, 'implemented', name); assert.ok(reviews(c).length <= 2, name); await c.core.dispose()
     }
+    // code that was already in the repository before the feature proves an item: verified, marked pre-existing (Nexus declares it done itself)
+    { const c = await boot(); review(c, (items, x) => items.map((i) => ({ id: i.id, status: 'met', evidence: [{ path: 'add.test.js', quote: x.files.get('add.test.js').split('\n')[0] }] })))
+      const a = await submit(c, 'already', '/feature Fix add.js so add(2, 3) returns 5.'); assert.equal(states(a.st).I1, 'verified', JSON.stringify(item(a.st, 'I1').reasons)); assert.equal(item(a.st, 'I1').preExisting, true); await c.core.dispose() }
     // truncation (the changes shown, or the reply) makes the whole assessment unusable even when every entry looks right
     const spec = { planVersion: 1, planDigest: 'x', items: [{ id: 'I1', digest: 'd', kind: 'change', text: 'fix a.js', criteria: [], mustHold: true }] }; const M = new Map([['a.js', { blob: 'b2', mode: '100644' }]]); const B = new Map([['a.js', { blob: 'b1', mode: '100644' }]])
     const v = (over) => Plan.validateAssessment(spec, [{ id: 'I1', status: 'met', evidence: [{ path: 'a.js', quote: 'exports.a = 1' }] }], { files: M, base: B, read: () => 'exports.a = 1\n', checks: [], truncated: false, ...over })
     assert.equal(v({}).usable, true); assert.equal(v({}).entries[0].valid, true); assert.equal(v({ truncated: true }).usable, false); assert.deepEqual(v({ truncated: true }).problems, ['truncated'])
-    assert.equal(v({ base: null }).entries[0].problem, 'feature-baseline-unavailable', 'an unknown baseline is never a delivered change')
+    assert.equal(v({}).entries[0].preExisting, false, 'content the feature changed is not pre-existing')
+    assert.equal(v({ base: M }).entries[0].valid, true, 'code that was already there before the feature proves the item'); assert.equal(v({ base: M }).entries[0].preExisting, true)
+    assert.equal(v({ base: null }).entries[0].valid, true, 'an unknown baseline does not hide code that is present'); assert.equal(v({ base: null }).entries[0].preExisting, null)
+    assert.equal(Plan.validateAssessment(spec, [{ id: 'I1', status: 'met', evidence: [{ check: 'unit' }] }], { files: M, base: M, read: () => '', checks: [{ checkId: 'unit', outcome: 'pass' }], truncated: false }).entries[0].problem, 'no-code-content-cited', 'a check alone still proves no change item')
     assert.equal(Review.parseReview(JSON.stringify({ reviewNonce: 'N', verdict: 'pass', items: [1] }), { nonce: 'N', candidateId: 'c', snapshotDigest: 's' }).items.length, 1)
     // end to end: a reply the provider cut off, and a change too large to be shown in full
     { const c = await boot(); review(c, honestItems); c.b.state.base.finish = { status: 'incomplete', reason: 'max_output_tokens', truncated: true }; const a = await submit(c, 'cut', '/feature Fix add.js so add(2, 3) returns 5.'); incomplete(c, a.s.featureId, a.st, 'FEATURE_PLAN_INCOMPLETE'); assert.ok(item(a.st, 'I1').reasons.includes('assessment-truncated')); await c.core.dispose() }
@@ -144,7 +149,7 @@ async function main() {
       // an insufficient verification of the SAME bytes next to a good one: the good one supplies the checks, never an assessment the other was not entitled to give
       const pair = (over) => Plan.evaluate({ plan, sources: [src({ assessment: null }), src({ order: 1, taskId: 't2', ...over })], head: { candidateId: 'c', snapshotDigest: 's1' }, snapshot: (d) => (d === 's1' ? S1 : d === 's0' ? S0 : null), base: 's0' })
       assert.equal(pair({}).allVerified, true); for (const over of [{ passed: false }, { accepted: false }, { independent: false }, { assessment: null }]) { const r = pair(over); assert.equal(r.allVerified, false, JSON.stringify(over)); assert.deepEqual(r.items[0].reasons, ['not-assessed']) }
-      const other = src({}); other.assessment.entries[0].itemDigest = 'f'.repeat(64); assert.equal(ev({ assessment: other.assessment }).allVerified, false, 'an assessment of another text of the item'); assert.equal(ev({}, { base: null }).allVerified, false); assert.equal(ev({}, { head: null }).allVerified, false); assert.equal(Plan.evaluate({ plan: Plan.empty(), sources: [], head: { snapshotDigest: 's1' }, snapshot: () => S1, base: 's0' }).allVerified, false, 'an empty plan is never complete') }
+      const other = src({}); other.assessment.entries[0].itemDigest = 'f'.repeat(64); assert.equal(ev({ assessment: other.assessment }).allVerified, false, 'an assessment of another text of the item'); assert.equal(ev({}, { base: null }).allVerified, true, 'present code proves the item even without a baseline'); assert.equal(ev({}, { base: null }).items[0].preExisting, null, 'but whether it pre-existed is unknown'); assert.equal(ev({}).items[0].preExisting, undefined, 'changed content is not pre-existing'); { const old = src({}); old.assessment.entries[0].refs[0].changed = false; assert.equal(ev({ assessment: old.assessment }, { snapshot: (d) => (d === 's1' || d === 's0' ? S1 : null) }).items[0].preExisting, true, 'unchanged since the baseline: pre-existing') } assert.equal(ev({}, { head: null }).allVerified, false); assert.equal(Plan.evaluate({ plan: Plan.empty(), sources: [], head: { snapshotDigest: 's1' }, snapshot: () => S1, base: 's0' }).allVerified, false, 'an empty plan is never complete') }
     pass('4. ' + Object.keys(cases).length + ' invalid/ambiguous/malformed assessments and truncation: none verifies anything; the feature stays explicitly incomplete')
   }
   // ── the reviewer is not the authority: no rejection, unmet, or failed verification can be outvoted by a "pass" ──
