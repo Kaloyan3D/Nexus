@@ -165,6 +165,23 @@ async function main() {
     pass('crash recovery: a durably claimed submission is started once by the next host, in the same node')
   }
 
+  // ── 4b. a slow start (Sentry readiness can take minutes) never leaves the conversation blank (incident 2026-12-03) ──
+  {
+    const { c, sessions, open } = await boot()
+    const conv = open('conv-slow')
+    let release; const gate = new Promise((r) => { release = r })
+    const slow = { dataRoot: c.dataRoot, nova: c.core.nova, lifecycle: c.core.lifecycle, tasks: { ...c.core.tasks, novaLifecycleStart: async () => { await gate; return { ok: false, error: { code: 'MODEL_SETTINGS_INVALID', message: 'the Sentry runtime is not connected', retryable: false } } } } }
+    const adapter = adapterFor(slow, sessions); assert.equal(adapter.setMode(conv.id, true).ok, true)
+    await submit(adapter, conv, [userMessage(PROMPT, 'rpc-slow')])
+    const blocked = await Promise.race([adapter.sync(conv.id).then(() => false), new Promise((r) => setTimeout(() => r(true), 5000))])
+    assert.equal(blocked, false, 'one sync pass does not wait for the start'); assert.equal(latest(conv)[0].body.state, 'routing', 'the run is shown at once')
+    release(); for (let i = 0; i < 50 && adapter.view(conv.id).runs[0].state === 'claimed'; i += 1) await new Promise((r) => setTimeout(r, 20))
+    await adapter.sync(conv.id)
+    assert.equal(latest(conv)[0].body.state, 'refused', 'the refusal replaces it as soon as it is known'); assert.match(latest(conv)[0].body.message, /Sentry runtime is not connected/)
+    await c.core.dispose()
+    pass('a start that waits shows the run at once and its refusal as soon as it is known (the conversation is never blank)')
+  }
+
   // ── 5. nodes are never appended into an open turn ──
   {
     const { c, open, adapter } = await boot()

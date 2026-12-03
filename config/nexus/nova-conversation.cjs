@@ -24,6 +24,7 @@ const { sessionEvents } = require('../Dsh-SessionEvents.cjs')
 const Brief = require('./nova-conversation-brief.cjs')
 
 const SCHEMA = 'nexus.nova.conversation-binding/1'
+const START_WAIT_MS = 1500   // how long one sync pass waits for a start before showing the conversation as it is
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/
 const WORKER_SESSION = /^nova_[0-9a-f]{32}$/
 const SYSTEM_HEAD = 'This conversation runs in Nexus Nova mode. Requests sent here are executed by the Nexus Nova Controller in separate worker sessions; no agent answers in this conversation.'
@@ -353,7 +354,13 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
   async function syncOnce(sessionId) {
     const record = read(sessionId)
     if (!record || !record.nova || record.damaged) return
-    for (const run of record.runs.filter((r) => r.state === 'claimed')) if (available()) await startRun(sessionId, run)
+    // a start may wait minutes (Sentry readiness): the conversation shows its claimed run meanwhile, and the outcome as soon as it is known
+    for (const run of record.runs.filter((r) => r.state === 'claimed')) {
+      if (!available()) continue
+      const pending = startRun(sessionId, run)
+      const settledNow = await Promise.race([pending.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), START_WAIT_MS))])
+      if (!settledNow) pending.then(() => { void sync(sessionId) })
+    }
     const session = getSession(sessionId)
     if (!session) return          // the log is appended only while DSH has the conversation loaded; opening it loads it and the next pass catches up
     for (const run of read(sessionId).runs) {

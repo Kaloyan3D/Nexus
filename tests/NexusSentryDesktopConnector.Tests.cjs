@@ -144,6 +144,30 @@ async function main() {
     await c.core.dispose(); await close(srv)
     pass('laziness end to end: a deterministic-only task never starts or checks Sentry; the first risk-escalated task starts it once and is verified')
   }
+  // ── stuck app (owner decision 2026-12-03): restarted once, only when it has really lost its background service ──
+  {
+    const state = { version: '2.0.4', connected: () => true, hellos: [] }; let srv = null; const calls = []
+    let procs = [{ pid: 4242, elapsedMs: 5 * 60000 }]   // the window process runs, its broker socket is gone
+    const c = mk({ appProcesses: async () => procs, quitter: async (pids) => { calls.push('quit:' + pids.join(',')); procs = [] }, opener: async () => { calls.push('open'); procs = [{ pid: 4343, elapsedMs: 0 }]; setTimeout(async () => { srv = await fakeBroker(sock, state) }, 100) } })
+    const r = await c.ensureReady()
+    assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.restarted, true); assert.deepEqual(calls, ['quit:4242', 'open'], 'quit the stuck app, then reopen it')
+    await close(srv)
+    // a window that only just started is given time: never quit
+    const young = []; const s2 = { version: '2.0.4', connected: () => true, hellos: [] }; let srv2 = null
+    const c2 = mk({ appProcesses: async () => [{ pid: 5, elapsedMs: 3000 }], quitter: async () => { young.push('quit') }, opener: async () => { young.push('open'); setTimeout(async () => { srv2 = await fakeBroker(sock, s2) }, 100) } })
+    assert.equal((await c2.ensureReady()).ok, true); assert.deepEqual(young, ['open'], 'an app that is still starting is not restarted')
+    await close(srv2)
+    // running but never connected for the whole deadline: one restart, then ready
+    let connected = false; const s3 = { version: '2.0.4', connected: () => connected, hellos: [] }; const srv3 = await fakeBroker(sock, s3); const seen = []
+    const c3 = mk({ appProcesses: async () => [{ pid: 7, elapsedMs: 10 * 60000 }], quitter: async (p) => { seen.push('quit:' + p) }, opener: async () => { seen.push('open'); connected = true } })
+    const r3 = await c3.ensureReady(); assert.equal(r3.ok, true); assert.equal(r3.restarted, true); assert.deepEqual(seen, ['quit:7', 'open'])
+    // with auto-restart off, an unready app is reported, never quit
+    connected = false; const off = []
+    const c4 = mk({ autoRestart: false, appProcesses: async () => [{ pid: 7, elapsedMs: 10 * 60000 }], quitter: async () => { off.push('quit') }, opener: async () => { off.push('open') } })
+    const r4 = await c4.ensureReady(); assert.equal(r4.ok, false); assert.equal(r4.reason, 'READINESS_TIMEOUT'); assert.deepEqual(off, [])
+    await close(srv3)
+    pass('a stuck app (window without its service, or unready for the whole deadline) is quit and reopened once; a starting app and auto-restart off are left alone')
+  }
   fs.rmSync(tmpRoot, { recursive: true, force: true })
   console.log('NexusSentryDesktopConnector: ' + passed + ' groups passed.')
 }

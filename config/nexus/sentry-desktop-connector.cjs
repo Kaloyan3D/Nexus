@@ -15,7 +15,11 @@
  * approved product version) AND its runtime reports `connected`; otherwise, when allowed, it starts the installed app in the background
  * (`open -g -b io.sentry.qa.desktop`, LaunchServices, no shell) and waits for that verified readiness with a deadline. It is LAZY: the verifier
  * never calls the CLI for a deterministic-only plan, so a genuinely deterministic task never starts Sentry. It never starts a second instance
- * (LaunchServices re-activates a running app), never stops or restarts the app, and a failure stops the work with SENTRY_UNAVAILABLE and the reason.
+ * (LaunchServices re-activates a running app), and a failure stops the work with SENTRY_UNAVAILABLE and the reason.
+ * Stuck app (owner decision 2026-12-03, `autoRestart`, on by default): an app whose window process has run for more than `stuckAfterMs` without its
+ * broker socket, or that stays unready for the whole readiness deadline, has lost its background service (re-opening it only re-activates the
+ * window). It is quit (Apple Event, then SIGTERM to the app's own verified executable, this user only), reopened, and waited for once more. At most
+ * one restart per readiness attempt.
  */
 
 const childProcess = require('node:child_process')
@@ -31,7 +35,7 @@ const BUNDLE_ID = 'io.sentry.qa.desktop'
 const APP_PATH = '/Applications/Sentry.app'
 const PIPE_TAG = 'sentry-cli-v1'
 const PROTOCOL = 1
-const DEFAULTS = Object.freeze({ handshakeMs: 3000, readyTimeoutMs: 120000, pollMs: 1500, readyCacheMs: 30000 })
+const DEFAULTS = Object.freeze({ handshakeMs: 3000, readyTimeoutMs: 120000, pollMs: 1500, readyCacheMs: 30000, stuckAfterMs: 60000, quitTimeoutMs: 30000 })
 
 /** Sentry's own broker socket path for an operator home and temp directory (cli-ipc.ts cliPipeScope/cliPipePath, macOS). */
 function socketPathFor({ home, tmpdir }) {
@@ -91,6 +95,9 @@ function brokerSession(socketPath, requests = [], { timeoutMs = DEFAULTS.handsha
  * @param {Function} [options.opener] async () => void : starts the app (default: `open -g -b io.sentry.qa.desktop`)
  * @param {string} [options.appPath] the installed app (to tell "not installed" from "not running")
  * @param {string[]} [options.productVersions] approved product versions (default: the contract's)
+ * @param {boolean} [options.autoRestart=true] quit and reopen an app that runs without a working background service
+ * @param {Function} [options.appProcesses] async () => [{ pid, elapsedMs }] : this user's processes of the app's own main executable
+ * @param {Function} [options.quitter] async (pids) => void : quits the app (default: Apple Event quit, then SIGTERM, bounded)
  */
 function createDesktopConnector(options) {
   const home = options.home; const tmpdir = options.tmpdir
@@ -106,7 +113,29 @@ function createDesktopConnector(options) {
     const child = childProcess.spawn('/usr/bin/open', ['-g', '-b', BUNDLE_ID], { shell: false, stdio: 'ignore', env: { PATH: '/usr/bin:/bin', HOME: home } })
     child.on('error', reject); child.on('close', (code) => (code === 0 ? resolve() : reject(new Error('open exited ' + code))))
   }))
-  const stats = { checks: 0, starts: 0, reused: 0, failures: 0 }
+  const autoRestart = options.autoRestart !== false && autoStart   // never restarted when starting it is not allowed
+  const mainExecutable = path.join(appPath, 'Contents', 'MacOS', 'Sentry')
+  // an injected opener or broker socket (a test, a fake app) never lets the default process scan or quit reach the operator's real Sentry app
+  const appProcesses = options.appProcesses || (options.opener || options.socketPath ? (async () => []) : async () => {
+    // only this user's processes whose executable is exactly the installed app's main binary (never a helper, never another app)
+    const uid = typeof process.getuid === 'function' ? process.getuid() : -1
+    const r = childProcess.spawnSync('/bin/ps', ['-axo', 'pid=,uid=,etime=,comm='], { encoding: 'utf8', env: { LANG: 'C', LC_ALL: 'C' } })
+    const out = []
+    for (const line of String(r.stdout || '').split('\n')) {
+      const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line); if (!m || Number(m[2]) !== uid || m[4] !== mainExecutable) continue
+      const t = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(m[3]); if (!t) continue
+      out.push({ pid: Number(m[1]), elapsedMs: ((Number(t[1] || 0) * 24 + Number(t[2] || 0)) * 3600 + Number(t[3]) * 60 + Number(t[4])) * 1000 })
+    }
+    return out
+  })
+  const quitter = options.quitter || (async (pids) => {
+    childProcess.spawnSync('/usr/bin/osascript', ['-e', 'tell application id "' + BUNDLE_ID + '" to quit'], { stdio: 'ignore', timeout: 15000, env: { PATH: '/usr/bin:/bin', HOME: home } })
+    const gone = async (ms) => { const end = now() + ms; for (;;) { const left = (await appProcesses()).filter((p) => pids.includes(p.pid)); if (!left.length) return true; if (now() >= end) return false; await sleep(500) } }
+    if (await gone(timing.quitTimeoutMs)) return
+    for (const p of (await appProcesses()).filter((x) => pids.includes(x.pid))) { try { process.kill(p.pid, 'SIGTERM') } catch { /* gone */ } }
+    if (!(await gone(10000))) throw new Error('the Sentry app did not quit')
+  })
+  const stats = { checks: 0, starts: 0, reused: 0, failures: 0, restarts: 0 }
   let readyUntil = 0; let starting = null
 
   /** One readiness observation (read-only). */
@@ -129,17 +158,31 @@ function createDesktopConnector(options) {
       const first = await observe()
       if (first.ready) { stats.reused += 1; readyUntil = now() + timing.readyCacheMs; return { ok: true, reused: true, ...first } }
       if (first.code === 'VERSION_NOT_APPROVED' || first.code === 'HANDSHAKE_REFUSED' || first.code === 'PROTOCOL') { stats.failures += 1; return { ok: false, code: 'SENTRY_UNAVAILABLE', reason: first.code, message: first.message } }
-      if (!first.running) {
+      let restarted = false
+      const restart = async (reason) => {
+        const procs = await appProcesses(); if (!procs.length) return false
+        log({ event: 'sentry-desktop-restart-requested', reason })
+        try { await quitter(procs.map((p) => p.pid)); await opener() } catch (error) { log({ event: 'sentry-desktop-restart-failed', reason, error: String(error && error.message || error).slice(0, 120) }); return false }
+        stats.restarts += 1; restarted = true; return true
+      }
+      // the window process has run for a while without its broker socket: its background service is gone (re-opening only re-activates the window)
+      if (!first.running && autoRestart && (await appProcesses()).some((p) => p.elapsedMs >= timing.stuckAfterMs)) await restart('broker-missing')
+      else if (!first.running) {
         if (!autoStart) { stats.failures += 1; return { ok: false, code: 'SENTRY_UNAVAILABLE', reason: 'NOT_RUNNING', message: 'Sentry is not running and automatic start is disabled' } }
         if (!options.opener && !fs.existsSync(appPath)) { stats.failures += 1; return { ok: false, code: 'SENTRY_UNAVAILABLE', reason: 'APP_NOT_INSTALLED', message: 'the Sentry app is not installed at ' + appPath } }
         try { await opener(); stats.starts += 1; log({ event: 'sentry-desktop-start-requested' }) } catch (error) { stats.failures += 1; return { ok: false, code: 'SENTRY_UNAVAILABLE', reason: 'START_FAILED', message: 'the Sentry app could not be started: ' + String(error && error.message || error).slice(0, 120) } }
       }
-      const deadline = now() + timing.readyTimeoutMs; let last = first
-      while (now() < deadline) {
-        await sleep(timing.pollMs)
-        last = await observe()
-        if (last.ready) { readyUntil = now() + timing.readyCacheMs; log({ event: 'sentry-desktop-ready', version: last.version }); return { ok: true, started: !first.running, ...last } }
-        if (last.code === 'VERSION_NOT_APPROVED') break
+      let deadline = now() + timing.readyTimeoutMs; let last = first
+      for (;;) {
+        while (now() < deadline) {
+          await sleep(timing.pollMs)
+          last = await observe()
+          if (last.ready) { readyUntil = now() + timing.readyCacheMs; log({ event: 'sentry-desktop-ready', version: last.version, ...(restarted ? { restarted: true } : {}) }); return { ok: true, started: !first.running, ...(restarted ? { restarted: true } : {}), ...last } }
+          if (last.code === 'VERSION_NOT_APPROVED') break
+        }
+        // still unready after the whole deadline: one restart, then one more deadline
+        if (last.code === 'VERSION_NOT_APPROVED' || restarted || !autoRestart || !(await restart('not-ready:' + (last.code || 'unknown')))) break
+        deadline = now() + timing.readyTimeoutMs
       }
       stats.failures += 1
       return { ok: false, code: 'SENTRY_UNAVAILABLE', reason: last.code === 'VERSION_NOT_APPROVED' ? last.code : 'READINESS_TIMEOUT', message: last.code === 'VERSION_NOT_APPROVED' ? last.message : 'Sentry did not become ready within ' + Math.round(timing.readyTimeoutMs / 1000) + ' s (' + (last.code || 'not ready') + ')' }

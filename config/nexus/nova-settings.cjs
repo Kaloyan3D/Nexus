@@ -251,7 +251,7 @@ function createNovaSettings({ file, document, knownAgents, verification = 'requi
   function agentProblems(selected, agents) {
     if (!Array.isArray(selected) || selected.length === 0) return ['select at least one Sentry verification agent']
     if (new Set(selected).size !== selected.length || selected.some((id) => !knownAgents.includes(id))) return ['the Sentry selection names an unknown or repeated agent']
-    if (!agents || agents.connected !== true) return ['the Sentry runtime is not connected, so agent readiness cannot be checked']
+    if (!agents || agents.connected !== true) return ['the Sentry runtime is not connected, so agent readiness cannot be checked (open the Sentry app, or quit and reopen it)']
     return selected.map((id) => { const a = agents.agents.find((x) => x.id === id); return !a ? 'the Sentry runtime does not offer the agent `' + id + '`' : (a.ready !== true ? a.name + ' is not ready in Sentry' : null) }).filter(Boolean)
   }
 
