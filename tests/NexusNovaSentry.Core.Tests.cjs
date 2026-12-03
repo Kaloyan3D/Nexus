@@ -340,7 +340,11 @@ async function main() {
     refuse({ ...t, paths: ['a', 'a'] }, 'ARG_PATHS_DUPLICATE')
     const targeted = mutating._runStartArgs({ ...t, paths: ['src/a.js', 'src/b'] }); assert.equal(targeted[targeted.indexOf('--paths') + 1], 'src/a.js,src/b')
     assert.throws(() => mutating.projectAdd('relative/dir'), (e) => e.code === 'ARG_PATH'); assert.throws(() => mutating.projectUpdate('proj_x', '/abs'), (e) => e.code === 'ARG_PROJECT'); assert.throws(() => mutating.runShow('nope'), (e) => e.code === 'ARG_RUN')
-    assert.deepEqual(Object.keys(mutating).filter((k) => /wait|export|delete|settings|toolchain/i.test(k)), [], 'no wait, export, delete, settings or toolchain call exists')
+    assert.deepEqual(Object.keys(mutating).filter((k) => /wait|export|delete|settings|remove|custom/i.test(k)), [], 'no wait, export, delete, settings, toolchain removal or custom add-on call exists')
+    // Project Setup (owner request 2026-12-03): exactly the five Setup calls, with validated arguments
+    assert.deepEqual(Object.keys(mutating).filter((k) => /toolchain/i.test(k)).sort(), ['toolchainAssess', 'toolchainInstall', 'toolchainNeeds', 'toolchainSelection', 'toolchainStatus'])
+    assert.throws(() => mutating.toolchainAssess(ok.projectId, ['evil']), (e) => e.code === 'ARG_AGENTS'); assert.throws(() => mutating.toolchainAssess(ok.projectId, []), (e) => e.code === 'ARG_AGENTS'); assert.throws(() => mutating.toolchainNeeds('proj_x'), (e) => e.code === 'ARG_PROJECT')
+    for (const [p, v] of [['go;rm', '1.22'], ['--tools', '1'], ['go', ''], ['go', '1 2'], ['', '1']]) assert.throws(() => mutating.toolchainInstall(p, v), (e) => e.code === 'ARG_TOOLCHAIN', p + ' ' + v)
     pass('cli: run start is expressible only as allowlisted, validated arguments (explicit revision, depth, agents, nonce; no retest/web/tools/wait; commas and traversal in paths refused)')
 
     // an output over the adapter's bound is evidence that could not be retrieved: the child is killed and the answer is `too-large`

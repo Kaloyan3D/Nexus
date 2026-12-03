@@ -14,13 +14,15 @@ const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const clip = (v, n = 300) => (v === undefined || v === null ? null : String(v).slice(0, n))
 const json = (v, n = 1800) => { try { return JSON.stringify(v).slice(0, n) } catch { return null } }
 
-const RECORDED = ['runStart', 'runRetest', 'runResult', 'runShow', 'runCancel', 'projectAdd', 'projectUpdate']
+const RECORDED = ['runStart', 'runRetest', 'runResult', 'runShow', 'runCancel', 'projectAdd', 'projectUpdate', 'toolchainAssess', 'toolchainInstall']
 
 /** Summarize a call's request without any prompt text or credential. */
 function summarizeArgs(method, args) {
   const o = args && args[0]
   if (method === 'runRetest' && o) return { projectId: clip(o.projectId, 60), items: (o.findings || []).map((f) => ({ runId: f.runId, findingId: f.findingId })), who: o.who, timeoutMs: o.timeoutMs, agents: o.agents || null }
   if (method === 'runStart' && o) return { projectId: clip(o.projectId, 60), mode: o.mode, depth: o.depth || null, revisionId: clip(o.revisionId, 60), paths: Array.isArray(o.paths) ? o.paths.length : null, agents: o.agents || null, timeoutMs: o.timeoutMs || null, instructionsDigest: o.instructions ? sha256(String(o.instructions)).slice(0, 16) : null }
+  if (method === 'toolchainAssess') return { projectId: clip(o, 60), agents: Array.isArray(args[1]) ? args[1] : null }
+  if (method === 'toolchainInstall') return { packId: clip(o, 40), version: clip(args[1], 40) }
   if (typeof o === 'string') return { id: clip(o, 80) }
   return {}
 }

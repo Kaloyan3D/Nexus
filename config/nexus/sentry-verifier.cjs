@@ -30,6 +30,7 @@ const Scope = require('./sentry-scope.cjs')
 const Policy = require('./sentry-policy.cjs')
 const Ledger = require('./sentry-ledger.cjs')
 const Triage = require('./sentry-triage.cjs')
+const Toolchains = require('./sentry-toolchains.cjs')
 
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex')
 const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n)
@@ -71,6 +72,10 @@ function createSentryVerifier(options) {
   if (skipAgentReadiness && !allowFakeEvidence) throw new Error('skipAgentReadiness is a development option and needs allowFakeEvidence (fake agents) to be enabled')
   const runtimeProbe = options.runtimeProbe || null
   const stats = { plans: 0, imports: 0, reuses: 0, runsStarted: 0, retests: 0, reconciliations: 0, holds: 0, evidence: 0, cliCalls: 0 }
+  // Sentry Project Setup (toolchains) before every start and retest; memoized per project + revision + agents. A CLI without the Setup
+  // commands (test doubles) or `prepareToolchains: false` skips it.
+  const toolchains = options.prepareToolchains !== false && typeof cli.toolchainNeeds === 'function' ? Toolchains.createToolchainPreparer({ cli, sleep, ...(options.toolchainTiming || {}) }) : null
+  const prepareToolchains = async (projectId, revisionId, agents) => (toolchains ? toolchains.prepare({ projectId, revisionId, agents }) : ok({ skipped: 'disabled' }))
   let seqCounter = 0
   const treeCache = new Map()
 
@@ -485,6 +490,8 @@ function createSentryVerifier(options) {
     const rl = await read(() => cli.runList(v.projectId))
     if (rl.kind !== 'ok') return fail('SENTRY_UNAVAILABLE', 'the run list could not be read', {}, true)
     if ((rl.data.runs || []).some((r) => !C.TERMINAL_RUN.includes(r.status))) return fail('SENTRY_BUSY', 'a Sentry run is already active in this project', {}, true)
+    const prep = await prepareToolchains(v.projectId, a.revisionId, a.plan.agents)
+    if (!prep.ok) return prep
     const tries = effectCount(v, a, 'run-start')
     const opKey = 'sr-' + sha256(a.key).slice(0, 16) + '-' + tries
     const nonce = C.newNonce(a.key + ':' + tries)
@@ -799,6 +806,8 @@ function createSentryVerifier(options) {
     const rl = await read(() => cli.runList(v.projectId))
     if (rl.kind !== 'ok') return fail('SENTRY_UNAVAILABLE', 'the run list could not be read', {}, true)
     if ((rl.data.runs || []).some((r) => !C.TERMINAL_RUN.includes(r.status))) return fail('SENTRY_BUSY', 'a Sentry run is already active in this project', {}, true)
+    const prep = await prepareToolchains(v.projectId, t.revisionId, t.agents || a.plan.agents)
+    if (!prep.ok) return prep
     const tries = effectCount(v, a, 'run-retest')
     const opKey = 'rr-' + sha256(t.retestKey).slice(0, 16) + '-' + tries
     const call = { projectId: v.projectId, findings: t.items.map((x) => ({ runId: x.runId, findingId: x.findingId })), who: t.who, ...(t.who === 'all' ? { agents: t.agents } : {}), timeoutMs: t.timeoutMs || timing.runTimeoutMs }
@@ -1015,7 +1024,7 @@ function createSentryVerifier(options) {
     const m = materialOf(candidateOf(candidate))
     return { tree: m.tree, graph: m.graph, treeDigest: m.treeDigest, modeDigest: m.modeDigest, expectedHash: m.expectedHash, readBlob: m.opened.readBlob }
   }
-  return Object.freeze({ linkRecovery, supersedeByRecovery, isStandalone: (featureId) => featureStandalone(featureId), registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
+  return Object.freeze({ linkRecovery, supersedeByRecovery, isStandalone: (featureId) => featureStandalone(featureId), registerFeature, registerTask, plan, verify, accept, reject, completeFeature, verifyFinal, recover, inspectCandidate, acceptanceBlockers, retest, resumeRetest, triageRun, acknowledge, clearHold, startRepairCycle, bindRepairTask, recordRepairCandidate, endRepairCycle, abandonRepairTask, escalate, resolveEscalation, bindOwner, reopenFeature, rejectFeature, acceptFeature, featureStatus, retestSummary, repairLimits, triagePolicy: { version: triageNorm.config.version, digest: triageNorm.digest, config: triageNorm.config }, classifyHeldEffect, observeEffect, operatorResolve, view: (id) => ledger.view(id), summary, stats: () => ({ ...stats, ...(toolchains ? { toolchains: toolchains.stats() } : {}) }), policyVersion: policyNorm.config.version, policyDigest: policyNorm.digest })
 }
 
 module.exports = { createSentryVerifier, KINDS, DEFAULT_TIMING }

@@ -6,7 +6,8 @@
  * It is the ONLY place a Sentry process is started. Guarantees:
  *   - the executable is a single, absolute, allowlisted path (basename `sentry`, regular executable file, optionally pinned by sha256);
  *   - arguments are built from validated parts and passed as an argv ARRAY (never a shell string); only allowlisted subcommands exist;
- *     retest, web access, tool downloads, profiles and `--wait` are not expressible here;
+ *     web access, run-time tool downloads (`--tools`), profiles and `--wait` are not expressible here; the Project Setup toolchain
+ *     commands are (needs, selection, assess, status, and `toolchain install` of a validated pack id and version from Sentry's own library);
  *   - the child environment is built from an ALLOWLIST (PATH, HOME, TMPDIR, locale + an informational client name): the development-only
  *     transport and pipe overrides, the data root, the Lima instance and every other SENTRY_* variable can never reach the child;
  *   - output is bounded, every call has a deadline, and a mutating call that ends in anything other than a definite refusal is reported
@@ -122,6 +123,8 @@ function createSentryCli(options) {
   const projectId = (v) => { need(typeof v === 'string' && C.ID.project.test(v), 'ARG_PROJECT', 'invalid project id'); return v }
   const runId = (v) => { need(typeof v === 'string' && C.ID.run.test(v), 'ARG_RUN', 'invalid run id'); return v }
   const revisionId = (v) => { need(typeof v === 'string' && C.ID.revision.test(v), 'ARG_REVISION', 'invalid revision id'); return v }
+  const agentList = (v) => { need(Array.isArray(v) && v.length >= 1 && v.every((a) => C.AGENTS.includes(a)) && new Set(v).size === v.length, 'ARG_AGENTS', 'agents must be a non-empty allowlisted set'); return v.join(',') }
+  const packPart = (v, what) => { need(typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/.test(v), 'ARG_TOOLCHAIN', 'invalid toolchain ' + what); return v }
   const absDir = (v) => { need(typeof v === 'string' && path.isAbsolute(v) && !/[\0\n\r]/.test(v), 'ARG_PATH', 'the source path must be absolute'); return v }
 
   function runStartArgs(o) {
@@ -175,6 +178,12 @@ function createSentryCli(options) {
     runShow: (id) => call('run.show', ['run', 'show', runId(id)]),
     runStatus: (id) => call('run.status', ['run', 'status', runId(id)]),
     runResult: (id) => call('run.result', ['run', 'result', runId(id)], { timeoutMs: timeouts.mutate }),
+    // Project Setup (what Sentry's Setup tab does): assess and install return at once; progress is read back with needs and status
+    toolchainNeeds: (id) => call('project.toolchain-needs', ['project', 'toolchain-needs', projectId(id)]),
+    toolchainSelection: (id) => call('project.toolchain-selection', ['project', 'toolchain-selection', projectId(id)]),
+    toolchainAssess: (id, agents) => call('project.toolchain-assess', ['project', 'toolchain-assess', projectId(id), '--agents', agentList(agents)]),
+    toolchainStatus: () => call('toolchain.status', ['toolchain', 'status']),
+    toolchainInstall: (packId, version) => call('toolchain.install', ['toolchain', 'install', packPart(packId, 'pack id'), packPart(version, 'version')]),
     runCancel: (id) => call('run.cancel', ['run', 'cancel', runId(id)], { mutating: true }),
     // exposed for tests: the exact argv a start would use
     _runStartArgs: runStartArgs, _retestArgs: retestArgs,
