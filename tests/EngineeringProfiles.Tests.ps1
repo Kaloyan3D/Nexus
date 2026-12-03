@@ -233,22 +233,6 @@ try{
  Assert-Aih ($state.executionClass -eq 'engineer_normal' -and $state.role -eq 'primaryEngineer' -and $state.profile -eq 'deepseek-codex' -and $state.provider -eq 'flash-high-direct') '16: persisted routing state reports class/role/profile/provider'
 }finally{if(Test-Path $recordRoot){Remove-Item -LiteralPath $recordRoot -Recurse -Force}}
 
-# -- 17. DEEPSEEK-ONLY FAILS CLOSED WHEN REVIEW IS UNAVAILABLE ------------
-$dsRoot=New-Fixture deepseekonly
-try{
- $blocked=$false;try{Invoke-AihRoutingDecision 'audit the boundary' $InstallRoot $layout.RoutingPolicy $dsRoot 'ds-review' 'aih-deepseek' -ReviewRequested}catch{$blocked=$true}
- Assert-Aih $blocked '17: DeepSeek-only preset fails closed on explicit review'
- $blocked=$false;try{Invoke-AihRoutingDecision 'ordinary' $InstallRoot $layout.RoutingPolicy $dsRoot 'ds-user' 'aih-deepseek' '' '' 'user-codex'}catch{$blocked=$true}
- Assert-Aih $blocked '17: DeepSeek-only preset fails closed on user-codex signal'
- With-AihProfile 'glm-codex' {
-  $d=Invoke-AihRoutingDecision 'implement ordinary change' $InstallRoot $layout.RoutingPolicy $dsRoot 'ds-lock' 'aih-deepseek'
-  Assert-Aih ($d.profile -eq 'deepseek-codex' -and $d.model -eq 'deepseek-v4-flash') '17: DeepSeek-only preset is profile-locked (override ignored)'
- }
- Invoke-AihRoutingDecision 'implement ordinary change' $InstallRoot $layout.RoutingPolicy $dsRoot 'ds-esc' 'aih-deepseek' '' '' 'attempt-failure' 'same ds expected 1 actual 2'|Out-Null
- $d2=Invoke-AihRoutingDecision 'implement ordinary change' $InstallRoot $layout.RoutingPolicy $dsRoot 'ds-esc' 'aih-deepseek' '' '' 'attempt-failure' 'same ds expected 3 actual 4'
- Assert-Aih ($d2.executionClass -eq 'engineer_deep') '17: DeepSeek-only repeated failure stays in engineer_deep (no reviewer fallback)'
-}finally{if(Test-Path $dsRoot){Remove-Item -LiteralPath $dsRoot -Recurse -Force}}
-
 # -- 18. VERIFICATION / ATTEMPT / EVIDENCE BEHAVIOR UNCHANGED -------------
 $verifyRoot=New-Fixture verif
 try{
@@ -270,7 +254,11 @@ $delegation=Get-Content -Raw -Encoding UTF8 -LiteralPath $delegationPath
 Assert-Aih ($delegation -match 'toolName: deepseek_normal') '19: deepseek_normal subagent tool registration unchanged (compat alias)'
 Assert-Aih ($delegation -match 'toolName: deepseek_deep') '19: deepseek_deep subagent tool registration unchanged (compat alias)'
 Assert-Aih ($delegation -match 'tool-subagent-codex[\s\S]*?disabled: true') '19: Codex subagent remains disabled by default'
-$engPreset=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $InstallRoot 'data/.agent-presets/aih-engineering/agent.cordis.yml')
+# DSH 0.2.x: the planes are preset rows in the generated home patch.
+$engHomePatch=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $InstallRoot 'data/cordis.patch.yml')
+$engPresetMatch=[regex]::Match($engHomePatch,'(?ms)^[ \t]*- id: preset-aih-engineering[ \t]*$(.*?)(?=^[ \t]*- id: preset-aih-|^# ---- END NEXUS GENERATED|\z)')
+Assert-Aih $engPresetMatch.Success '19: engineering plane is declared in the home patch'
+$engPreset=$engPresetMatch.Groups[1].Value
 Assert-Aih ($engPreset -match '- id: tool-subagent-codex[\s\S]*?disabled: true') '19: engineering preset keeps the Codex subagent disabled'
 Assert-Aih ($engPreset -match '- id: aih-engineering-isolation') '19: engineering preset keeps its isolation plugin'
 Assert-Aih ($engPreset -match '- id: aih-controller') '19: engineering preset keeps the controller bridge'

@@ -1,0 +1,47 @@
+{
+ "schema": "nexus.continuum-bench-plan/1",
+ "status": "PREPARED, NOT RUN. Real inference needs the owner's separate approval, of this plan and of the budget change below.",
+ "comparison": ["native: Nova with DSH tuned compaction", "continuum: the same, plus nova-continuum.enabled"],
+ "identicalInBothArms": {
+  "provider": "opencode-go only (all other egress blocked)",
+  "workerModel": "muse-spark-1.3-contributor",
+  "reasoningEffort": "medium",
+  "otherRoles": "the host's configured Nova routes, unchanged between arms",
+  "tools": "the Phase 0 Nova worker tools; the continuum arm additionally has recall",
+  "settings": { "nova-compaction": { "thresholdRatio": 0.019, "retainRatio": 0.004 } },
+  "thresholdNote": "About 20,000 tokens of the route's configured 1,048,576-token window. Chosen only so that these ~19k-token repositories compact during a run; it is not a recommended production threshold.",
+  "acceptance": "tests/live/continuum-bench/bench.cjs accept (hidden from the worker, independent of Nova's own verification)"
+ },
+ "armDifference": { "native": { "nova-continuum": { "enabled": false } }, "continuum": { "nova-continuum": { "enabled": true } } },
+ "hostModes": { "simple tasks": "--nova-provider", "multi-round": "--nova-simulated-sentry force-complex (real orchestrator and worker, fake Sentry runtime)" },
+ "tasks": ["early-rule", "one-shot-evidence", "constraints", "test-failures", "changed-source", "multi-round"],
+ "stages": [
+  { "stage": 1, "repetitions": 1, "runs": 12, "purpose": "does compaction happen, does the harness hold, how large are real runs" },
+  { "stage": 2, "repetitions": 2, "runs": 24, "purpose": "only after reviewing stage 1; new seeds" }
+ ],
+ "order": "pairs run back to back with the same seed; which arm goes first alternates by task",
+ "perRunCaps": { "requests": 60, "totalTokensIncludingCached": 1200000, "wallClockMinutes": 40 },
+ "proposedBudgetChange": {
+  "needsOwnerApproval": true,
+  "what": "For the benchmark hosts only, raise the provider-mode default task budget from 60 requests / 800,000 tokens to 60 requests / 1,200,000 tokens. The existing limit (100 requests / 2,000,000) stays. No other budget changes.",
+  "why": "Since Phase 0, cached input counts against budgets (5.07x on recorded real tasks). A run that compacts several times at ~20k tokens is estimated at 0.5-0.8M counted tokens; 800k would leave a thin margin and could end a run for budget reasons in either arm.",
+  "notDone": "No budget was changed in this milestone."
+ },
+ "estimatedAndCappedUsage": {
+  "estimatedPerRun": "25-45 worker requests, 2-5 compactions, 0.5-0.8 million input tokens counting cached ones (an estimate from replay sizes, not a measurement)",
+  "stage1": { "estimatedTokens": "6-10 million", "hardCapRequests": 720, "hardCapTokens": 14400000 },
+  "stage2": { "estimatedTokens": "12-20 million", "hardCapRequests": 1440, "hardCapTokens": 28800000 },
+  "subscription": "How OpenCode Go counts cached tokens against the allowance is unknown, so allowance consumption cannot be stated in advance. Check the allowance before stage 1 and after it."
+ },
+ "measures": {
+  "primary": ["tasks whose every hidden criterion passes", "constraint criteria violated"],
+  "secondary": ["criteria passed", "requests", "input tokens: uncached, cache read, cache write (unknown stays unknown)", "compactions", "recall-related requests", "edit denials", "wall time"]
+ },
+ "decisionRuleFixedInAdvance": "Continuum counts as an improvement only if, over the counted pairs, it passes at least as many instances of every task as native, strictly more in total, and uses at most 1.15 times native's total input tokens. Anything else is 'no demonstrated improvement'. With 6 to 18 pairs this is a directional result, not a statistical one.",
+ "rules": [
+  "A pair in which neither arm compacted is reported but not counted: it cannot test the claim.",
+  "Every run is reported. A run is repeated only for a provider or host failure, and both attempts are listed.",
+  "No threshold, prompt, acceptance or code change between the two arms or between runs of one stage.",
+  "Stop at once if a request reaches any host other than opencode.ai, if a task is held with an uncertain effect twice, or if the cap is reached."
+ ]
+}

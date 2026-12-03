@@ -1,0 +1,52 @@
+{
+ "task": "PX",
+ "expect": "parallel",
+ "strategy": "parallel",
+ "stage": "B",
+ "classification": {
+  "outcome": "valid",
+  "reason": null,
+  "model": "opencode-go/glm-5.3"
+ },
+ "classifierCalls": [
+  {
+   "ok": true,
+   "billing": "go",
+   "usage": {
+    "input": 2336,
+    "output": 443,
+    "total": 2779,
+    "source": "provider"
+   },
+   "shape": {
+    "recommended": "parallel",
+    "difficulty": "high",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:l:",
+     "c2:l:",
+     "c3:l:",
+     "c4:l:",
+     "c5:l:",
+     "c6:xs:c1+c2+c3+c4+c5"
+    ],
+    "parallelOpportunities": [
+     [
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5"
+     ]
+    ]
+   }
+  }
+ ],
+ "rationale": [
+  "Model-assisted structure assessment evaluated by the policy: 6 components, width 5, coupling low, difficulty high, planning helpful.",
+  "parallel is the cheapest admissible strategy: ~174500 tokens, ~240 s, cost 327.3 (0.5 s per 1,000 tokens).",
+  "complex was admissible but costlier (413.5).",
+  "simple was admissible but costlier (585.8)."
+ ]
+}

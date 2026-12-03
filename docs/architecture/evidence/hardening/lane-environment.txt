@@ -1,0 +1,15 @@
+Final production lane on the hardened sources (label hlane, fresh disposable root from the pinned 0.2.2 test install; sources = the work/nova-parallel worktree at the moment of launch).
+started  2026-11-15T20:51:53Z
+finished 2026-11-15T21:18:20Z
+harness exit: exit=0
+
+Machine state before the lane (top, 3 s sample; uptime):
+CPU usage: 11.8% user, 8.8% sys, 80.84% idle 
+22:51  up 13:17, 4 users, load averages: 2.93 9.80 13.15
+
+Background applications present (none were started or stopped for the lane): Claude desktop app (this session), ChatGPT desktop app with its Codex CLI (about 10% CPU), Google Chrome (about 2%). No other build, test or media workload. The earlier lane (see ../parallel/lane.json) ran while an unrelated desktop application was holding the CPU.
+
+Machine state after the lane:
+CPU usage: 22.80% user, 12.48% sys, 64.71% idle 
+CPU usage: 21.60% user, 9.36% sys, 69.3% idle 
+During the lane nothing else of mine ran (only a status poll every ~9 minutes).

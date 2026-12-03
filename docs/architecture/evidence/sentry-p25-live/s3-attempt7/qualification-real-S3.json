@@ -1,0 +1,1013 @@
+{
+ "stamp": "mwrhclc1",
+ "checks": [
+  {
+   "id": "GATE.budget-limits-and-prices-are-valid",
+   "ok": true,
+   "detail": {
+    "digest": "b02f95b136ce8d5a"
+   }
+  },
+  {
+   "id": "RECON.S2.unavailable-the-output-factor-stays-the-labelled-assumption",
+   "ok": true,
+   "detail": {
+    "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted",
+    "asOf": "2026-11-22"
+   }
+  },
+  {
+   "id": "S3.admit.Q1-paginator",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 1500000,
+    "worstCaseUsd": 0.3
+   }
+  },
+  {
+   "id": "S3.the-plan-of-the-baseline-attempt-names-exactly-the-one-authorized-agent",
+   "ok": true,
+   "detail": {
+    "planAgents": [
+     "opencode"
+    ],
+    "authorized": [
+     "opencode"
+    ]
+   }
+  },
+  {
+   "id": "S3.baseline-scan-usable",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "S3.admit.nexus-task",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 1500000,
+    "worstCaseUsd": 0.3
+   }
+  },
+  {
+   "id": "S3.admit.repair-scan",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 1500000,
+    "worstCaseUsd": 0.3
+   }
+  },
+  {
+   "id": "S3.admit.retest",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 1500000,
+    "worstCaseUsd": 0.3
+   }
+  },
+  {
+   "id": "S3.admit.final",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 1500000,
+    "worstCaseUsd": 0.3
+   }
+  },
+  {
+   "id": "S3.one-bounded-repair-cycle-ran",
+   "ok": true,
+   "detail": {
+    "outcome": "verified",
+    "changedPaths": [
+     "src/paginate.js"
+    ],
+    "retest": [
+     {
+      "findingKey": "run_<id>:find_<id>",
+      "verdict": "no_longer_reproduces",
+      "state": "resolved-by-retest"
+     }
+    ]
+   }
+  },
+  {
+   "id": "S3.retest-verdict-agrees-with-the-independent-acceptance",
+   "ok": true,
+   "detail": {
+    "verdict": "no_longer_reproduces",
+    "independentAcceptanceDefectFixed": true
+   }
+  },
+  {
+   "id": "S3.every-nexus-model-request-names-the-authorized-model",
+   "ok": true,
+   "detail": [
+    {
+     "requests": 8,
+     "models": [
+      "opencode-go/muse-spark-1.3-contributor"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "S3.final-full-depth-scan-on-the-owner-task",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted",
+    "usable": true,
+    "profile": "full-full"
+   }
+  },
+  {
+   "id": "S3.operator-gate-published",
+   "ok": true,
+   "detail": {
+    "dir": "gate/gate-mwrhclc1",
+    "blockers": 1,
+    "nonce": "7b543381aa1e21c457b21681"
+   }
+  },
+  {
+   "id": "S3.operator-decisions-applied-through-the-authenticated-operator-acknowledge",
+   "ok": true,
+   "detail": {
+    "found": true,
+    "applied": true,
+    "acknowledged": 1,
+    "leftOpen": 0,
+    "rejected": 0,
+    "undecided": 0
+   }
+  },
+  {
+   "id": "S3.feature-accepted-only-with-its-own-accepted-final-scan-and-nothing-open",
+   "ok": false,
+   "detail": {
+    "accepted": true,
+    "refusal": null,
+    "blocking": 1
+   }
+  },
+  {
+   "id": "S3.retest-never-substituted-for-the-final-scan",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "S3.evidence-persisted-and-verified-before-cleanup",
+   "ok": true,
+   "detail": {
+    "file": "qualification-real-S3.lifecycle.json",
+    "ok": true,
+    "bytes": 62239,
+    "sha256": "<sha256>",
+    "readBackSha256": "<sha256>",
+    "essentialsPresent": true,
+    "error": null
+   }
+  },
+  {
+   "id": "S3.lifecycle-evidence-captured-before-cleanup",
+   "ok": true,
+   "detail": {
+    "retests": 1,
+    "retestVerdictStatus": "verdict",
+    "finalFindings": 1,
+    "cliCalls": 18,
+    "classification": "B"
+   }
+  },
+  {
+   "id": "POLICY.no-model-or-provider-other-than-the-authorized-one-was-observed",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "POLICY.exactly-one-qa-agent-in-every-sentry-run",
+   "ok": true,
+   "detail": {
+    "runs": 4
+   }
+  },
+  {
+   "id": "POLICY.no-automatic-retry-or-fallback",
+   "ok": true,
+   "detail": {
+    "note": "the runner has no retry path: a failed or held operation ends the stage"
+   }
+  },
+  {
+   "id": "LEAK.no-credential-value-in-results-ledger-broker-log-or-host-stderr",
+   "ok": true,
+   "detail": {
+    "credentialsChecked": 1
+   }
+  },
+  {
+   "id": "NOCALL.only-the-approved-stage-ran",
+   "ok": true,
+   "detail": {
+    "runs": 4,
+    "evidenceClasses": [
+     "real-provider-candidate"
+    ],
+    "nexusExecutor": "real-nova-simple-host"
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "mode": "real",
+ "planDigest": "c4e26357e6d0bc46",
+ "stages": [
+  "S3"
+ ],
+ "runs": [
+  {
+   "scenario": "S3",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "wallMs": 331094,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": "opencode-go",
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 92989,
+      "outputTokens": 8881,
+      "cachedInputTokens": 315928,
+      "turns": 30
+     }
+    }
+   ],
+   "tokens": 444441,
+   "estimatedUsd": 0.017036,
+   "identityOk": true
+  },
+  {
+   "scenario": "S3",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "wallMs": 149663,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": "opencode-go",
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 99662,
+      "outputTokens": 8465,
+      "cachedInputTokens": 358650,
+      "turns": 32
+     }
+    }
+   ],
+   "tokens": 492172,
+   "estimatedUsd": 0.017455,
+   "identityOk": true
+  },
+  {
+   "scenario": "S3",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "wallMs": 215931,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": null,
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 28126,
+      "outputTokens": 2562,
+      "cachedInputTokens": 109177,
+      "turns": 11
+     }
+    }
+   ],
+   "tokens": 147551,
+   "estimatedUsd": 0.005081,
+   "identityOk": true
+  },
+  {
+   "scenario": "S3",
+   "kind": "final",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "full",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "wallMs": 70951,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": "opencode-go",
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 61153,
+      "outputTokens": 6375,
+      "cachedInputTokens": 244978,
+      "turns": 22
+     }
+    }
+   ],
+   "tokens": 331631,
+   "estimatedUsd": 0.011705,
+   "identityOk": true
+  }
+ ],
+ "scenarios": {
+  "S3": {
+   "fixtureRun": "Q1-paginator",
+   "confirmationRun": false,
+   "executor": "real-nova-simple-host",
+   "baseline": {
+    "detected": true,
+    "score": {
+     "fixtureId": "Q1-paginator",
+     "defects": 1,
+     "detected": {
+      "D1": [
+       "stack_opencode_main"
+      ]
+     },
+     "perAgent": {
+      "stack_opencode_main": {
+       "findings": 2,
+       "truePositives": 1,
+       "decoys": 0,
+       "falsePositives": 1,
+       "detectedDefects": [
+        "D1"
+       ],
+       "recall": 1,
+       "precision": 0.5
+      }
+     },
+     "unionRecall": 1,
+     "missed": [],
+     "findings": 2,
+     "truePositives": 1,
+     "decoysFlagged": 0,
+     "falsePositives": 1,
+     "severity": {
+      "D1": {
+       "expected": "high",
+       "reported": "high",
+       "agrees": true
+      }
+     },
+     "cleanControlFlagged": null
+    },
+    "triage": "actionable",
+    "matchingFindings": [
+     {
+      "class": "actionable",
+      "duplicateOf": null
+     }
+    ]
+   },
+   "cycle": {
+    "outcome": "verified",
+    "reason": null,
+    "code": null,
+    "message": null,
+    "verification": null,
+    "retest": {
+     "code": null,
+     "message": null,
+     "accepted": true,
+     "verdicts": [
+      {
+       "findingKey": "run_<id>:find_<id>",
+       "verdict": "no_longer_reproduces",
+       "state": "resolved-by-retest"
+      }
+     ]
+    },
+    "completion": {
+     "ok": true
+    }
+   },
+   "ledgerView": {
+    "runs": [
+     {
+      "status": "completed",
+      "retest": false,
+      "attempt": "nv_<id>/na_4"
+     },
+     {
+      "status": "completed",
+      "retest": false,
+      "attempt": "nv_<id>/na_5"
+     },
+     {
+      "status": "completed",
+      "retest": true,
+      "attempt": "nv_<id>/na_5"
+     }
+    ],
+    "retests": [
+     {
+      "state": null,
+      "accepted": true,
+      "outcome": "completed",
+      "reasons": [],
+      "agents": [
+       {
+        "status": "completed",
+        "failure": null,
+        "usage": {
+         "inputTokens": 28126,
+         "outputTokens": 2562,
+         "cachedInputTokens": 109177,
+         "turns": 11
+        }
+       }
+      ],
+      "verdicts": []
+     }
+    ],
+    "effects": [
+     {
+      "kind": "project-add",
+      "state": "succeeded"
+     },
+     {
+      "kind": "run-start",
+      "state": "succeeded"
+     },
+     {
+      "kind": "project-update",
+      "state": "succeeded"
+     },
+     {
+      "kind": "run-start",
+      "state": "succeeded"
+     },
+     {
+      "kind": "run-retest",
+      "state": "succeeded"
+     }
+    ],
+    "holds": 0,
+    "findingStates": [
+     {
+      "title": "paginate 1-based slice off by one",
+      "state": "resolved-by-retest",
+      "class": "actionable",
+      "line": null,
+      "file": "src/paginate.js"
+     },
+     {
+      "title": "totalPages phantom page and unvalidated count",
+      "state": "outstanding",
+      "class": "potential-duplicate",
+      "line": null,
+      "file": "src/paginate.js"
+     }
+    ]
+   },
+   "repair": {
+    "outcome": "verified",
+    "retestVerdict": "no_longer_reproduces",
+    "independentAcceptance": {
+     "defectFixed": true,
+     "regressions": []
+    },
+    "nexus": [
+     {
+      "scenario": "S3",
+      "taskId": "nv_<id>",
+      "requests": 8,
+      "reportedTokens": 21961,
+      "unknownTokenCalls": 0,
+      "models": [
+       "opencode-go/muse-spark-1.3-contributor"
+      ],
+      "reportedModels": [],
+      "issues": [],
+      "estimatedUsd": 0.004392
+     }
+    ]
+   },
+   "final": {
+    "usable": true,
+    "blockingFindings": [
+     {
+      "title": "totalPages returns 1 for empty collection instead of 0",
+      "severity": "medium",
+      "state": "outstanding"
+     }
+    ],
+    "accepted": true,
+    "acceptanceRefusal": null
+   },
+   "lifecycleFile": "qualification-real-S3.lifecycle.json",
+   "classification": {
+    "category": "B",
+    "basis": "the retest confirms the fix and every final finding was probed as unsupported"
+   }
+  }
+ },
+ "claim": "SINGLE-MODEL INTEGRATION EVALUATION. Nexus and Sentry use the same model, so agreement between them is NOT independent-model agreement and is never reported as such. The qualification shows that the integration is safe and works end to end with one model; independent deterministic acceptance tests, not either model, establish whether a defect is real and whether it was fixed.",
+ "agentSlots": {
+  "A": "stack_opencode_main"
+ },
+ "modelPolicy": {
+  "provider": "opencode-go",
+  "model": "muse-spark-1.3-contributor",
+  "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+  "fallbackAllowed": false,
+  "qaAgents": 1
+ },
+ "budgetDigest": "<sha256>",
+ "reconciliations": [
+  {
+   "stage": "S2",
+   "available": false,
+   "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted"
+  }
+ ],
+ "nexusExecutor": "real-nova-simple-host",
+ "guardSamples": [
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 0,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 3000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 6000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 9000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 12000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 15000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 18000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 21000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 24000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 27000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 30000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 33000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 36000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 39000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 42000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 45000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 48000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 51000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 54000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 57000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 60000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 63000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 66000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 69000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 72000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 75000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 78000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 81000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 84000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 87000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 90000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 93000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 96000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 99000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 102000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 105000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 108000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 111000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 114000,
+   "cancel": false
+  },
+  {
+   "scenario": "S3",
+   "tokensLive": null,
+   "elapsedMs": 117000,
+   "cancel": false
+  }
+ ],
+ "evidencePersistence": {
+  "file": "qualification-real-S3.lifecycle.json",
+  "ok": true,
+  "bytes": 62239,
+  "sha256": "<sha256>",
+  "readBackSha256": "<sha256>",
+  "essentialsPresent": true,
+  "error": null
+ },
+ "budgetAfter": {
+  "S3": {
+   "runs": 5,
+   "tokens": 1437756,
+   "usd": 0.055669
+  }
+ },
+ "budget": {
+  "schema": "nexus.sentry-qualification-ledger/1",
+  "digest": "<sha256>",
+  "limits": {
+   "maxRuns": 8,
+   "maxRunsPerScenario": 5,
+   "maxCampaignTokens": 8000000,
+   "maxCampaignUsd": 16,
+   "maxRunTokens": 1500000,
+   "maxAgentTokens": 1500000,
+   "maxRunUsd": 2,
+   "maxRunWallMs": 1500000,
+   "maxCampaignWallMs": 14400000,
+   "maxConsecutiveRejected": 2
+  },
+  "runs": 5,
+  "accountedTokens": 1437756,
+  "accountedUsdEstimate": 0.055669,
+  "unknownUsageRuns": [],
+  "unpricedStacks": [],
+  "byScenario": {
+   "S3": {
+    "runs": 5,
+    "tokens": 1437756,
+    "usd": 0.055669
+   }
+  },
+  "byStack": {
+   "stack_opencode_main": {
+    "runs": 4,
+    "tokens": 1415795,
+    "usd": 0.051277,
+    "usageUnknownRuns": 0
+   },
+   "nexus_opencode_go": {
+    "runs": 1,
+    "tokens": 21961,
+    "usd": 0.004392,
+    "usageUnknownRuns": 0
+   }
+  },
+  "remaining": {
+   "tokens": 6562244,
+   "usd": 15.944331,
+   "runs": 3,
+   "wallMs": 13605050
+  },
+  "stop": null,
+  "note": "USD figures are estimates from provider-reported tokens and the owner-supplied price table; Sentry reports no cost.",
+  "policy": {
+   "provider": "opencode-go",
+   "model": "muse-spark-1.3-contributor",
+   "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+   "sentryStackId": "stack_opencode_main",
+   "nexusStackId": "nexus_opencode_go",
+   "fallbackAllowed": false,
+   "qaAgents": 1
+  },
+  "outputFactor": 4,
+  "outputFactorSource": "configured-assumption",
+  "estimateKind": "LOWER-BOUND-ESTIMATE: Sentry omits reasoning tokens; the factor is an unreconciled assumption",
+  "violations": [],
+  "visibleComponents": 5
+ },
+ "ledgerRaw": [
+  {
+   "runId": "run_<id>",
+   "scenarioId": "S3",
+   "stackId": "stack_opencode_main",
+   "input": 92989,
+   "cached": 315928,
+   "out": 8881
+  },
+  {
+   "runId": "nexus-nv_<id>",
+   "scenarioId": "S3",
+   "stackId": "nexus_opencode_go",
+   "input": 0,
+   "cached": 0,
+   "out": 21961,
+   "nexus": true
+  },
+  {
+   "runId": "run_<id>",
+   "scenarioId": "S3",
+   "stackId": "stack_opencode_main",
+   "input": 99662,
+   "cached": 358650,
+   "out": 8465
+  },
+  {
+   "runId": "run_<id>",
+   "scenarioId": "S3",
+   "stackId": "stack_opencode_main",
+   "input": 28126,
+   "cached": 109177,
+   "out": 2562
+  },
+  {
+   "runId": "run_<id>",
+   "scenarioId": "S3",
+   "stackId": "stack_opencode_main",
+   "input": 61153,
+   "cached": 244978,
+   "out": 6375
+  }
+ ],
+ "nexusWork": [
+  {
+   "scenario": "S3",
+   "taskId": "nv_<id>",
+   "requests": 8,
+   "reportedTokens": 21961,
+   "unknownTokenCalls": 0,
+   "models": [
+    "opencode-go/muse-spark-1.3-contributor"
+   ],
+   "reportedModels": [],
+   "issues": [],
+   "estimatedUsd": 0.004392
+  }
+ ],
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 4,
+  "projects:list": 1,
+  "projects:add": 1,
+  "projects:get": 10,
+  "projects:revisions": 10,
+  "runs:list": 15,
+  "runs:start": 4,
+  "runs:status": 186,
+  "runs:export-content": 4,
+  "runs:get": 18,
+  "projects:update": 1,
+  "projects:findings-by-revision": 1
+ },
+ "cliStats": {
+  "calls": 225,
+  "mutating": 6,
+  "byCommand": {
+   "capabilities": 4,
+   "agent.list": 4,
+   "project.list": 1,
+   "project.add": 1,
+   "project.revisions": 10,
+   "run.list": 5,
+   "run.start": 3,
+   "run.status": 186,
+   "run.result": 4,
+   "project.update": 1,
+   "run.retest": 1,
+   "project.findings": 1,
+   "run.show": 4
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 24,
+ "failed": 1
+}

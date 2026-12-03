@@ -1,0 +1,171 @@
+{
+ "replays": [
+  {
+   "label": "C1 (difficulty medium)",
+   "recorded": {
+    "simple": 156,
+    "complex": 179,
+    "chose": "simple"
+   },
+   "replayed": {
+    "simple": 156,
+    "complex": 179,
+    "parallel": 176.8,
+    "chose": "simple"
+   },
+   "reproduces": true,
+   "relativeMargin": "14.7%"
+  },
+  {
+   "label": "C2 (difficulty medium)",
+   "recorded": {
+    "simple": 207,
+    "complex": 230,
+    "chose": "simple"
+   },
+   "replayed": {
+    "simple": 207,
+    "complex": 230,
+    "parallel": 235.8,
+    "chose": "simple"
+   },
+   "reproduces": true,
+   "relativeMargin": "11.1%"
+  },
+  {
+   "label": "C2 (difficulty high)",
+   "recorded": {
+    "simple": 310.5,
+    "complex": 230,
+    "chose": "complex"
+   },
+   "replayed": {
+    "simple": 310.5,
+    "complex": 230,
+    "parallel": 235.8,
+    "chose": "complex"
+   },
+   "reproduces": true,
+   "relativeMargin": "35%"
+  }
+ ],
+ "difficultySweep": [
+  {
+   "difficulty": "low",
+   "planningNeed": "none",
+   "choice": "simple",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "adequate"
+  },
+  {
+   "difficulty": "low",
+   "planningNeed": "helpful",
+   "choice": "simple",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "adequate"
+  },
+  {
+   "difficulty": "low",
+   "planningNeed": "required",
+   "choice": "complex",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "inadequate"
+  },
+  {
+   "difficulty": "medium",
+   "planningNeed": "none",
+   "choice": "simple",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "adequate"
+  },
+  {
+   "difficulty": "medium",
+   "planningNeed": "helpful",
+   "choice": "simple",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "adequate"
+  },
+  {
+   "difficulty": "medium",
+   "planningNeed": "required",
+   "choice": "complex",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "inadequate"
+  },
+  {
+   "difficulty": "high",
+   "planningNeed": "none",
+   "choice": "complex",
+   "simple": 310.5,
+   "complex": 230,
+   "simpleQuality": "risky"
+  },
+  {
+   "difficulty": "high",
+   "planningNeed": "helpful",
+   "choice": "complex",
+   "simple": 310.5,
+   "complex": 230,
+   "simpleQuality": "risky"
+  },
+  {
+   "difficulty": "high",
+   "planningNeed": "required",
+   "choice": "complex",
+   "simple": 207,
+   "complex": 230,
+   "simpleQuality": "inadequate"
+  }
+ ],
+ "planningSweep": [],
+ "multiplierSweep": [
+  {
+   "riskyMultiplier": 1,
+   "choiceForDifficultyHigh": "simple"
+  },
+  {
+   "riskyMultiplier": 1.05,
+   "choiceForDifficultyHigh": "simple"
+  },
+  {
+   "riskyMultiplier": 1.1,
+   "choiceForDifficultyHigh": "simple"
+  },
+  {
+   "riskyMultiplier": 1.11,
+   "choiceForDifficultyHigh": "simple"
+  },
+  {
+   "riskyMultiplier": 1.12,
+   "choiceForDifficultyHigh": "complex"
+  },
+  {
+   "riskyMultiplier": 1.25,
+   "choiceForDifficultyHigh": "complex"
+  },
+  {
+   "riskyMultiplier": 1.5,
+   "choiceForDifficultyHigh": "complex"
+  },
+  {
+   "riskyMultiplier": 2,
+   "choiceForDifficultyHigh": "complex"
+  }
+ ],
+ "inputDeterminism": {
+  "constructions": 50,
+  "distinctStageASignalDigests": 1,
+  "distinctClassifierInputs": 1,
+  "distinctStageAChoices": [
+   "simple"
+  ],
+  "stageADigest": "2091a9eea9028f9bdbcb475c0601f7fdd2c3246e796eb3432ede54153168e440",
+  "classifierInputDigest": "af6c49080f802e0bfc10d7945dc67920c2dffe89f2e929f7a9a9d39b3bf7bc73"
+ }
+}

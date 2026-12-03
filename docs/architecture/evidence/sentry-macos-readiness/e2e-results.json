@@ -1,0 +1,624 @@
+{
+ "stamp": "mwjox9j9",
+ "checks": [
+  {
+   "id": "isolation.socket-distinct",
+   "ok": true,
+   "detail": {
+    "disposable": "sentry-cli-v1-b61739932151.soc",
+    "differsFromOperator": true
+   }
+  },
+  {
+   "id": "isolation.runtime-data-root-disposable",
+   "ok": true,
+   "detail": {
+    "platform": "linux",
+    "node": "v24.18.1"
+   }
+  },
+  {
+   "id": "broker.started",
+   "ok": true,
+   "detail": {
+    "started": true
+   }
+  },
+  {
+   "id": "1.capabilities",
+   "ok": true,
+   "detail": {
+    "cliContractVersion": 1,
+    "ipc": 1,
+    "productVersion": "2.0.1"
+   }
+  },
+  {
+   "id": "3.capabilities-carries-broker-welcome-product-version",
+   "ok": true,
+   "detail": {
+    "productVersion": "2.0.1",
+    "note": "productVersion is only filled from the broker welcome frame"
+   }
+  },
+  {
+   "id": "3.negative-control-no-broker-no-direct-fallback",
+   "ok": true,
+   "detail": {
+    "code": 1,
+    "error": "SENTRY_DESKTOP_NOT_RUNNING",
+    "directDataCreated": false
+   }
+  },
+  {
+   "id": "3.no-direct-env",
+   "ok": true,
+   "detail": {
+    "inheritedDirectEnv": null
+   }
+  },
+  {
+   "id": "2.import-A1",
+   "ok": true,
+   "detail": {
+    "brokerCommands": [
+     "projects:add"
+    ]
+   }
+  },
+  {
+   "id": "3.import-went-through-broker",
+   "ok": true,
+   "detail": {
+    "brokerRequests": 1
+   }
+  },
+  {
+   "id": "2.revisions-after-import",
+   "ok": true,
+   "detail": {
+    "count": 1
+   }
+  },
+  {
+   "id": "3.update-A2",
+   "ok": true,
+   "detail": {
+    "newRevision": true
+   }
+  },
+  {
+   "id": "4.R1-retained-R2-current",
+   "ok": true,
+   "detail": {
+    "count": 2
+   }
+  },
+  {
+   "id": "4.retained-bytes-on-guest",
+   "ok": true,
+   "detail": {
+    "r1": [
+     "a-v1",
+     "b-present"
+    ],
+    "r2": [
+     "a-v2",
+     "b-absent"
+    ]
+   }
+  },
+  {
+   "id": "5.targeted-run-R2",
+   "ok": true,
+   "detail": {
+    "status": "completed",
+    "code": 5
+   }
+  },
+  {
+   "id": "6.full-R1-and-R2",
+   "ok": true,
+   "detail": {
+    "r1": "completed",
+    "r2": "completed"
+   }
+  },
+  {
+   "id": "6.runs-created-no-revision-and-current-unchanged",
+   "ok": true,
+   "detail": {
+    "count": 2
+   }
+  },
+  {
+   "id": "7.result-identity",
+   "ok": true,
+   "detail": {
+    "targetedRev": "R2",
+    "fullR1": "R1",
+    "fullR2": "R2"
+   }
+  },
+  {
+   "id": "7.result-hash-matches-revision-list",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "7.targeted-spec-bound-to-snapshot",
+   "ok": true,
+   "detail": {
+    "includePaths": [
+     "src/a.txt",
+     "src/c.txt"
+    ]
+   }
+  },
+  {
+   "id": "7.snapshot-differs-R1-vs-R2",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "7.fake-agent-is-detectable",
+   "ok": true,
+   "detail": {
+    "exportKind": "sentry.agent-run",
+    "executionKind": "production",
+    "adapterIds": [
+     "fake-harness"
+    ],
+    "resultBytes": 15337
+   }
+  },
+  {
+   "id": "7.run-status-has-no-revision-field",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "8.async-start-returns-identity",
+   "ok": true,
+   "detail": {
+    "status": "agents_running"
+   }
+  },
+  {
+   "id": "8.update-rejected-during-run",
+   "ok": true,
+   "detail": {
+    "code": 4,
+    "error": "ACTIVE_RUN_EXISTS"
+   }
+  },
+  {
+   "id": "8.no-revision-created-during-run",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "8.second-run-rejected",
+   "ok": true,
+   "detail": {
+    "error": "ACTIVE_RUN_EXISTS"
+   }
+  },
+  {
+   "id": "9.cancel-is-asynchronous",
+   "ok": true,
+   "detail": {
+    "status": "cancellation_requested"
+   }
+  },
+  {
+   "id": "9.run-terminal-cancelled",
+   "ok": true,
+   "detail": {
+    "status": "cancelled"
+   }
+  },
+  {
+   "id": "9.lock-released-update-works",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "10.identical-update-new-revision-same-hash",
+   "ok": true,
+   "detail": {
+    "sameHashAsR2": true,
+    "count": 3
+   }
+  },
+  {
+   "id": "11.NOWAIT-invalid-path-start-looks-successful",
+   "ok": true,
+   "detail": {
+    "exit": 0,
+    "status": "agents_running"
+   }
+  },
+  {
+   "id": "11.NOWAIT-invalid-path-fails-asynchronously",
+   "ok": true,
+   "detail": {
+    "finalStatus": "failed"
+   }
+  },
+  {
+   "id": "11.deleted-path-WAIT-terminal-failed",
+   "ok": true,
+   "detail": {
+    "exit": 6,
+    "status": "failed",
+    "detail": {
+     "status": "failed",
+     "summary": "null",
+     "agents": {
+      "configured": 1,
+      "queued": 0,
+      "starting": 0,
+      "planning": 0,
+      "running": 0,
+      "completed": 0,
+      "failed": 0,
+      "cancelled": 0,
+      "timedOut": 0,
+      "interrupted": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "11.failed-target-reason-visibility-recorded",
+   "ok": true,
+   "detail": {
+    "resultExit": 0,
+    "reasonStringsPresentInCanonicalResult": [],
+    "activities": 0,
+    "harnessEvents": 0,
+    "agentRuns": 0,
+    "targetSpecs": 0,
+    "qaRunKeys": [
+     "schemaVersion",
+     "id",
+     "projectId",
+     "snapshotId",
+     "projectContextSnapshotId",
+     "runtimeInstanceId",
+     "executionKind",
+     "status",
+     "configuration",
+     "createdAt",
+     "startedAt",
+     "completedAt",
+     "mode"
+    ],
+    "summary": null,
+    "status": "failed"
+   }
+  },
+  {
+   "id": "11.same-path-accepted-on-older-revision",
+   "ok": true,
+   "detail": {
+    "status": "completed"
+   }
+  },
+  {
+   "id": "11.traversal-absolute-excluded-never-complete",
+   "ok": true,
+   "detail": [
+    {
+     "kind": "dotdot",
+     "exit": 6,
+     "status": "failed",
+     "error": null
+    },
+    {
+     "kind": "absolute",
+     "exit": 6,
+     "status": "failed",
+     "error": null
+    },
+    {
+     "kind": "embedded-dotdot",
+     "exit": 6,
+     "status": "failed",
+     "error": null
+    },
+    {
+     "kind": "excluded-dir",
+     "exit": 6,
+     "status": "failed",
+     "error": null
+    }
+   ]
+  },
+  {
+   "id": "11.unknown-revision-rejected",
+   "ok": true,
+   "detail": {
+    "code": 2,
+    "error": "INVALID_ARGUMENT"
+   }
+  },
+  {
+   "id": "11.malformed-revision-rejected",
+   "ok": true,
+   "detail": {
+    "code": 2
+   }
+  },
+  {
+   "id": "11.scope-mode-mismatch-rejected",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "11.rejected-engine-validation-leaves-failed-row",
+   "ok": true,
+   "detail": {
+    "failedRows": 6
+   }
+  },
+  {
+   "id": "11.lock-free-after-rejections",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "12.transport-cut-yields-no-run-id",
+   "ok": true,
+   "detail": {
+    "code": 1,
+    "error": "INTERNAL_ERROR",
+    "brokerSawStart": true
+   }
+  },
+  {
+   "id": "12.reconcile-by-nonce-finds-exactly-one-run",
+   "ok": true,
+   "detail": {
+    "newRuns": 1,
+    "matched": 1
+   }
+  },
+  {
+   "id": "12.blind-retry-blocked-by-active-run-lock",
+   "ok": true,
+   "detail": {
+    "error": "ACTIVE_RUN_EXISTS"
+   }
+  },
+  {
+   "id": "12.cleanup-cancel",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "13.update-reports-error-but-revision-committed",
+   "ok": true,
+   "detail": {
+    "error": "INTERNAL_ERROR",
+    "exit": 1,
+    "newRevisions": 1
+   }
+  },
+  {
+   "id": "13.set-difference-reconciliation-unambiguous",
+   "ok": true,
+   "detail": {
+    "newRevisions": 1
+   }
+  },
+  {
+   "id": "13.project-usable-after-fault",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "13.fault-was-one-shot",
+   "ok": true,
+   "detail": {
+    "leftover": ""
+   }
+  },
+  {
+   "id": "14.foreign-revision-rejected",
+   "ok": true,
+   "detail": {
+    "code": 2
+   }
+  },
+  {
+   "id": "14.runs-and-revisions-do-not-cross-projects",
+   "ok": true,
+   "detail": {
+    "p1Runs": 12,
+    "p2Runs": 1,
+    "p2Revisions": 1
+   }
+  },
+  {
+   "id": "14.run-list-scoped-to-project",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "14.cross-project-retest-rejected",
+   "ok": true,
+   "detail": {
+    "code": 2
+   }
+  },
+  {
+   "id": "R.retest-combinations-rejected-by-cli",
+   "ok": true,
+   "detail": {
+    "codes": [
+     2,
+     2,
+     2,
+     2
+    ],
+    "brokerRequests": [
+     0,
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "id": "R.retest-runs-on-current-revision",
+   "ok": true,
+   "detail": {
+    "status": "completed"
+   }
+  },
+  {
+   "id": "R.retest-result-revision-is-current",
+   "ok": true,
+   "detail": {
+    "isCurrent": true
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1",
+     "rows": 9
+    },
+    "after": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1",
+     "rows": 9
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtimeHello": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "isElectron": false,
+   "dataRootIsDisposable": true,
+   "execPath": "/usr/bin/node"
+  },
+  "cli": {
+   "versionLine": "qa 2.0.1",
+   "launcher": "sentry cli -> node apps/cli/dist/index.js",
+   "entrySha": "7e1e873b1226436a",
+   "contractVersion": 1,
+   "ipcProtocolVersion": 1,
+   "productVersion": "2.0.1"
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1",
+  "rows": 9
+ },
+ "fakeMarkers": {
+  "exportKind": "sentry.agent-run",
+  "executionKind": "production",
+  "adapterIds": [
+   "fake-harness"
+  ],
+  "resultBytes": 15337
+ },
+ "invalidTargetFailure": {
+  "status": "failed",
+  "summary": "null",
+  "agents": {
+   "configured": 1,
+   "queued": 0,
+   "starting": 0,
+   "planning": 0,
+   "running": 0,
+   "completed": 0,
+   "failed": 0,
+   "cancelled": 0,
+   "timedOut": 0,
+   "interrupted": 0
+  }
+ },
+ "failedRunDiagnostics": {
+  "resultExit": 0,
+  "reasonStringsPresentInCanonicalResult": [],
+  "activities": 0,
+  "harnessEvents": 0,
+  "agentRuns": 0,
+  "targetSpecs": 0,
+  "qaRunKeys": [
+   "schemaVersion",
+   "id",
+   "projectId",
+   "snapshotId",
+   "projectContextSnapshotId",
+   "runtimeInstanceId",
+   "executionKind",
+   "status",
+   "configuration",
+   "createdAt",
+   "startedAt",
+   "completedAt",
+   "mode"
+  ],
+  "summary": null,
+  "status": "failed"
+ },
+ "invalidTargetMatrix": [
+  {
+   "kind": "dotdot",
+   "exit": 6,
+   "status": "failed",
+   "error": null
+  },
+  {
+   "kind": "absolute",
+   "exit": 6,
+   "status": "failed",
+   "error": null
+  },
+  {
+   "kind": "embedded-dotdot",
+   "exit": 6,
+   "status": "failed",
+   "error": null
+  },
+  {
+   "kind": "excluded-dir",
+   "exit": 6,
+   "status": "failed",
+   "error": null
+  }
+ ],
+ "operatorAfter": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1",
+  "rows": 9
+ },
+ "brokerCommandCounts": {
+  "projects:add": 2,
+  "projects:get": 11,
+  "projects:revisions": 10,
+  "runs:list": 14,
+  "projects:update": 5,
+  "runs:start": 19,
+  "runs:status": 25,
+  "runs:get": 75,
+  "runs:export-content": 5,
+  "runs:cancel": 2
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 57,
+ "failed": 0
+}

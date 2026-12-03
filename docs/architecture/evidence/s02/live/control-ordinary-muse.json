@@ -1,0 +1,112 @@
+{
+ "mode": "control",
+ "route": "opencode-go/muse-spark-1.3-contributor",
+ "results": [
+  {
+   "control": true,
+   "run": 1,
+   "turnEnds": [
+    "completed"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "muse_update_reasoning_state",
+    "edit",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": true,
+   "agentErrors": []
+  },
+  {
+   "control": true,
+   "run": 2,
+   "turnEnds": [
+    "error"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "glob",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": false,
+   "agentErrors": [
+    "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=mu"
+   ]
+  },
+  {
+   "control": true,
+   "run": 3,
+   "turnEnds": [
+    "error"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": false,
+   "agentErrors": [
+    "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=mu"
+   ]
+  },
+  {
+   "control": true,
+   "run": 4,
+   "turnEnds": [
+    "error"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "glob",
+    "working_directory",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": false,
+   "agentErrors": [
+    "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=mu"
+   ]
+  },
+  {
+   "control": true,
+   "run": 5,
+   "turnEnds": [
+    "error"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": false,
+   "agentErrors": [
+    "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=mu"
+   ]
+  },
+  {
+   "control": true,
+   "run": 6,
+   "turnEnds": [
+    "error"
+   ],
+   "modelRequests": 0,
+   "toolCalls": [
+    "glob",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "acceptance": false,
+   "agentErrors": [
+    "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=mu"
+   ]
+  }
+ ]
+}

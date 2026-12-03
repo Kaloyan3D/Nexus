@@ -1,0 +1,18 @@
+{
+ "schema": "nexus.operator-decisions/1",
+ "gateNonce": "7b543381aa1e21c457b21681",
+ "operatorId": "op_owner_delegate",
+ "decisions": [
+  {
+   "findingKey": "run_01M810ZXKYR298ZE4MY91AJ39M:find_01M8111XJ6RBRY057B5FT5YTP9",
+   "decision": "acknowledge",
+   "verdict": "reproduced-by-design",
+   "reason": "Covered by the owner decision recorded in evidence/sentry-p25-live/owner-decision-attempt5-totalpages.md (commit 2f5ecd1f): totalPages(0, size) returning 1 is accepted-by-design for the synthetic Q1 fixture. Re-verified here against this run's own final source: the claim reproduces, the project smoke test (sha256 d02c4358…, identical in initial and final source) asserts totalPages(0, 3) === 1, the README (4deb0641…) defines no zero case, the repair changed only the offset line of paginate, and the independent oracle checks D1:* and KEEP:total-pages pass. This is an adjudication of this one observation, not a clean QA result.",
+   "probe": {
+    "command": "cd source && node -e \"const {totalPages,paginate}=require('./src');console.log(JSON.stringify([totalPages(0,3),totalPages(0,1),totalPages(1,3),paginate([],1,3),paginate([],2,3)]))\" && node test/smoke.test.js",
+    "output": "[1,1,1,[],[]]; smoke ok (the unchanged project smoke test asserts assert.equal(totalPages(0, 3), 1))",
+    "reproduced": true
+   }
+  }
+ ]
+}

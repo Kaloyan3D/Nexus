@@ -1,0 +1,250 @@
+{
+ "mode": "live",
+ "route": "opencode-go/muse-spark-1.3-contributor",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_21b83efa24c15c5b8e029cf91bc7fdf5",
+   "workerModelRequests": 10,
+   "reviewerModelRequests": 1,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "rev:settled"
+   ],
+   "toolInvocations": 10,
+   "toolCalls": [
+    "working_directory",
+    "glob",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "bash",
+    "muse_update_reasoning_state",
+    "edit",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 2,
+   "workerRanTests": true,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 20297,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 22248,
+   "filesChanged": [
+    "add.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 4 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "turnEnd": "end",
+    "modelRequests": 10
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "sessionEvents": {
+    "turnEnds": [
+     "completed"
+    ],
+    "usages": 10
+   },
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "B",
+   "title": "multi-step implementation",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_7153764b5b45d8f2b18b06ec472e8218",
+   "workerModelRequests": 13,
+   "reviewerModelRequests": 1,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "rev:settled"
+   ],
+   "toolInvocations": 13,
+   "toolCalls": [
+    "read",
+    "read",
+    "glob",
+    "read",
+    "todo_write",
+    "muse_update_reasoning_state",
+    "write",
+    "todo_write",
+    "edit",
+    "todo_write",
+    "bash",
+    "muse_update_reasoning_state",
+    "todo_write"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 1,
+   "workerRanTests": true,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 13298,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 46077,
+   "filesChanged": [
+    "index.js",
+    "inventory.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 2 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "turnEnd": "end",
+    "modelRequests": 13
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "sessionEvents": {
+    "turnEnds": [
+     "completed"
+    ],
+    "usages": 13
+   },
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "C",
+   "title": "budget-bounded failure",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_5330cda0d1993417788b055128e5c79b",
+   "workerModelRequests": 1,
+   "reviewerModelRequests": 0,
+   "permits": [
+    "eng:settled"
+   ],
+   "toolInvocations": 1,
+   "toolCalls": [
+    "read"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 8008,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 4935,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './inventory.js'"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "details": {
+     "turnEnd": "error",
+     "cancel": null,
+     "modelRequests": 1,
+     "sessionId": "nova_5330cda0d1993417788b055128e5c79b"
+    }
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": {
+    "code": "ADMISSION_REFUSED",
+    "message": "N02 refused the model request: budget-exhausted:requests-exhausted",
+    "at": "2026-11-15T10:30:39.146Z"
+   },
+   "agentErrors": [
+    {
+     "session": "nova_5330cda0d1993417788b055128e5c79b",
+     "message": "ADMISSION_REFUSED: N02 refused the model request: budget-exhausted:requests-exhausted",
+     "code": "ADMISSION_REFUSED"
+    }
+   ],
+   "sessionEvents": {
+    "turnEnds": [
+     "error"
+    ],
+    "usages": 1
+   },
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "not-complete",
+   "outcomeVsExpectation": "as expected: stopped without completion"
+  }
+ ]
+}

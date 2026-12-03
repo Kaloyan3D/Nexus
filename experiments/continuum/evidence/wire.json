@@ -1,0 +1,29 @@
+{
+  "schema": "nexus.continuum-wire/1",
+  "adapter": "@deepseek-ai/dsh-llm-pi-ai, openai-completions, to a local fake server",
+  "requests": 8,
+  "boundaries": 1,
+  "historyRewritesOnWire": 1,
+  "recallSchemaBytes": 333,
+  "bodyBytesPlain": [
+    662,
+    6292,
+    11922,
+    17554,
+    23185,
+    28816,
+    34446,
+    34685
+  ],
+  "bodyBytesContinuum": [
+    995,
+    6625,
+    12255,
+    17887,
+    23518,
+    29149,
+    14600,
+    20468
+  ],
+  "groupsPassed": 7
+}

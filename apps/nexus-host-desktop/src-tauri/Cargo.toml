@@ -1,0 +1,21 @@
+[package]
+name = "nexus-host-desktop"
+version = "1.0.0-rc.1"
+edition = "2021"
+description = "Nexus for macOS: the standalone DSH-hosted Nexus (Nova, Continuum, Sentry verification) in a Tauri v2 window"
+license = "MIT"
+publish = false
+
+# Standalone workspace (never joins another Cargo workspace).
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", default-features = false, features = ["wry", "compression", "common-controls-v6"] }
+serde_json = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

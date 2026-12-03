@@ -1,0 +1,143 @@
+{
+ "baseURL": "http://127.0.0.1:51875/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "good-candidate",
+   "at": "2026-11-14T17:44:16.667Z",
+   "providerCalls": 2,
+   "verify": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass",
+    "awaiting": null
+   },
+   "reviewOutcome": "pass",
+   "expectedReviewerVerdict": "pass",
+   "substantiveVerdict": "appropriate",
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "finalStatus": "completed",
+   "candidateBound": {
+    "candidateId": "cand_d4439ef60cd96d224ffa28d36f7d3bd7ae9388f042a550b0e226e4a90f3fec5b",
+    "snapshotDigest": "c371064c50856517f7955998fb49fcfd797ce98f6466b97c98d9eac17c66fcec"
+   },
+   "budget": [
+    {
+     "owner": "controller",
+     "remaining": {
+      "requests": 0,
+      "tokens": 0,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 0
+    },
+    {
+     "owner": "engineer-1",
+     "remaining": {
+      "requests": 0,
+      "tokens": 19170,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 830
+    },
+    {
+     "owner": "reviewer-1",
+     "remaining": {
+      "requests": 0,
+      "tokens": 19170,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 830
+    }
+   ],
+   "permits": [
+    "settled",
+    "settled"
+   ]
+  },
+  {
+   "scenario": "defective-candidate",
+   "at": "2026-11-14T17:44:17.176Z",
+   "providerCalls": 2,
+   "verify": {
+    "verdict": "failed",
+    "reviewDisposition": "not-required",
+    "awaiting": null
+   },
+   "reviewOutcome": "fail",
+   "expectedReviewerVerdict": "fail",
+   "substantiveVerdict": "appropriate",
+   "completion": "not-attempted",
+   "finalStatus": "failed",
+   "candidateBound": {
+    "candidateId": "cand_dff514b1ed098064b0401e776da32bfbea64ea94773e8554316b8aecfb5547c9",
+    "snapshotDigest": "0f1b4e2e27429bd410b01cfb0a4a5102ae4fce4c60bd0db201b4ba5c023bc3d8"
+   },
+   "budget": [
+    {
+     "owner": "controller",
+     "remaining": {
+      "requests": 0,
+      "tokens": 0,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 0
+    },
+    {
+     "owner": "engineer-1",
+     "remaining": {
+      "requests": 0,
+      "tokens": 19170,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 830
+    },
+    {
+     "owner": "reviewer-1",
+     "remaining": {
+      "requests": 0,
+      "tokens": 19170,
+      "costMicros": null,
+      "concurrent": null,
+      "retries": null
+     },
+     "reportedTokens": 830
+    }
+   ],
+   "permits": [
+    "settled",
+    "settled"
+   ]
+  },
+  {
+   "scenario": "budget-refusal-zero-calls",
+   "at": "2026-11-14T17:44:17.246Z",
+   "providerCalls": 0,
+   "runOk": false,
+   "error": {
+    "code": "ADMISSION_REFUSED",
+    "decision": "budget-exhausted",
+    "reason": "tokens-exhausted",
+    "providerContacted": false
+   }
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T17:44:17.246Z",
+   "totalProviderCalls": 4,
+   "bound": 5
+  }
+ ]
+}

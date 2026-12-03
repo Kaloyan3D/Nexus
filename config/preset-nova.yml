@@ -1,0 +1,3 @@
+name: Nexus Nova
+description: Nexus Nova conversations and Controller-owned Nova worker sessions. The Nova Controller selects the model and authorizes every request; independent of the Engineering modes and their profiles.
+order: 3

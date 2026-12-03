@@ -1,0 +1,13 @@
+{"task":"audit-table","arm":"native","seed":"v31-gate","steps":25,"stepsOver24000":20,"largestStep":50893,"compactions":3,"largestCompaction":47909,"refused":0}
+{"task":"audit-table","arm":"native","seed":"v31-audit-table","steps":29,"stepsOver24000":20,"largestStep":52501,"compactions":0,"largestCompaction":0,"refused":0}
+{"task":"audit-table","arm":"recall-only","seed":"v31-audit-table","steps":32,"stepsOver24000":23,"largestStep":49751,"compactions":4,"largestCompaction":42675,"refused":0}
+{"task":"audit-table","arm":"full","seed":"v31-audit-table","steps":30,"stepsOver24000":24,"largestStep":51259,"compactions":4,"largestCompaction":48622,"refused":0}
+{"task":"incident-ledger","arm":"recall-only","seed":"v31-incident-ledger","steps":25,"stepsOver24000":19,"largestStep":51688,"compactions":3,"largestCompaction":52062,"refused":0}
+{"task":"incident-ledger","arm":"full","seed":"v31-incident-ledger","steps":26,"stepsOver24000":19,"largestStep":50101,"compactions":3,"largestCompaction":50475,"refused":0}
+{"task":"incident-ledger","arm":"native","seed":"v31-incident-ledger","steps":22,"stepsOver24000":16,"largestStep":49191,"compactions":3,"largestCompaction":49565,"refused":0}
+{"task":"layered-spec","arm":"full","seed":"v31-layered-spec","steps":35,"stepsOver24000":17,"largestStep":51647,"compactions":4,"largestCompaction":52021,"refused":0}
+{"task":"layered-spec","arm":"native","seed":"v31-layered-spec","steps":30,"stepsOver24000":20,"largestStep":54395,"compactions":3,"largestCompaction":54769,"refused":0}
+{"task":"layered-spec","arm":"recall-only","seed":"v31-layered-spec","steps":32,"stepsOver24000":23,"largestStep":54539,"compactions":3,"largestCompaction":54913,"refused":0}
+{"task":"moving-target","arm":"native","seed":"v31-moving-target","steps":22,"stepsOver24000":16,"largestStep":56008,"compactions":4,"largestCompaction":53501,"refused":0}
+{"task":"moving-target","arm":"recall-only","seed":"v31-moving-target","steps":25,"stepsOver24000":17,"largestStep":49920,"compactions":3,"largestCompaction":50294,"refused":0}
+{"task":"moving-target","arm":"full","seed":"v31-moving-target","steps":25,"stepsOver24000":21,"largestStep":46617,"compactions":3,"largestCompaction":46991,"refused":0}

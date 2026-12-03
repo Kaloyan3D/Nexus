@@ -1,0 +1,237 @@
+{
+  "schema": "nexus.nova-models/1",
+  "description": "Provider-neutral model and role registry for Nexus Nova strategies. Eligibility (which routes MAY serve a role) is data here and is enforced by N02 (model-eligibility + admission); which route a role actually uses is the separate `roleRouting` selection. Only models whose availability is `verified` against the live provider connection may be routed. Adding a provider later = register it under `providers`, list its models with capabilities/accounting, authorize it for roles and strategies, and pass N02 admission; no strategy code changes.",
+  "providers": {
+    "opencode-go": {
+      "displayName": "OpenCode Go (existing subscription)",
+      "protocol": "openai-responses",
+      "baseURL": "https://opencode.ai/zen/go/v1",
+      "credentialRef": "OPENCODE_API_KEY",
+      "billing": "subscription",
+      "usageReporting": "provider",
+      "authorizedRoles": [
+        "classifier",
+        "orchestrator",
+        "primaryWorker",
+        "secondaryWorker",
+        "reviewer"
+      ],
+      "authorizedStrategies": [
+        "simple",
+        "complex",
+        "parallel"
+      ]
+    }
+  },
+  "activeProviders": {
+    "simple": [
+      "opencode-go"
+    ],
+    "complex": [
+      "opencode-go"
+    ],
+    "parallel": [
+      "opencode-go"
+    ]
+  },
+  "models": [
+    {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "roles": [
+        "classifier",
+        "orchestrator",
+        "primaryWorker",
+        "secondaryWorker",
+        "reviewer"
+      ],
+      "capabilities": [
+        "tool-calling",
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": 1048576,
+        "maxOutputTokens": 131072
+      },
+      "reasoning": {
+        "configurable": true,
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json; live Nova Simple campaigns (S02)"
+      },
+      "notes": "The only model with verified tool calling, so the only worker-eligible one. A worker runs on the Nova worker preset with the route, reasoning effort and output cap configured under roleRouting; another model needs verified tool calling here and a model entry on the provider route in DSH (llm-pi-ai), but no Engineering profile and no new preset."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3",
+      "roles": [
+        "classifier",
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": true,
+        "levels": [
+          "low"
+        ],
+        "evidence": "docs/architecture/evidence/parallel/plan-probe.json ; docs/architecture/evidence/hardening/review-probe.json"
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Listed by the provider and answered on the Responses route. Limits are not published by /models: unknown stays unknown (N02 reservation still bounds each call). Tool use not verified: no worker role. `reasoning.effort: low` verified on the Responses route (Parallel plan probe): the same valid task graph in ~8 s / ~900 output tokens instead of 54-110 s / 6000-12000+ (default effort; one default run was truncated at a 12288 cap). Strategy classifier (default route): `reasoning.effort: low` + json_object, 4 tasks x 1 run in the classifier probe (docs/architecture/evidence/router/classifier-probe.json): 4/4 valid, 3.1-7.1 s, 201-566 output tokens; glm-5.3-flash (7-21 s, 166-697 tokens) and kimi-k3 low (2.9-23.5 s, 240-593 tokens) were also valid 4/4 but slower."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "glm-5.3-flash",
+      "roles": [
+        "classifier",
+        "orchestrator"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Fast; suitable for bounded classification/planning calls. No worker role."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "kimi-k3",
+      "roles": [
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": true,
+        "levels": [
+          "low"
+        ],
+        "evidence": "docs/architecture/evidence/hardening/review-probe.json"
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      },
+      "notes": "Slower on the probe (~7 s for a trivial answer); answered on the Responses route. N03 reviewer: `reasoning.effort: low` + json_object verified on the Responses route (reviewer probe: 20/20 valid and substantively correct reviews in a median 4.6 s / ~420 output tokens, max 19.6 s / 815, versus 28-55 s / 3300-6700 output tokens at default effort; the 4096 default cap truncated 2/2 reviews of a 9.6K-char candidate)."
+    },
+    {
+      "provider": "opencode-go",
+      "model": "qwen3.8-max",
+      "roles": [
+        "orchestrator",
+        "reviewer"
+      ],
+      "capabilities": [
+        "reasoning",
+        "json-object"
+      ],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "verified",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json"
+      }
+    },
+    {
+      "provider": "opencode-go",
+      "model": "deepseek-v4-pro",
+      "roles": [],
+      "capabilities": [],
+      "limits": {
+        "contextTokens": null,
+        "maxOutputTokens": null
+      },
+      "reasoning": {
+        "configurable": false,
+        "levels": []
+      },
+      "pricing": null,
+      "availability": {
+        "status": "unavailable",
+        "verifiedAt": "2026-11-15",
+        "evidence": "docs/architecture/evidence/complex/model-probe.json (HTTP 400 invalid_request_error on the Responses route)"
+      },
+      "notes": "Listed by the provider but refused on the Responses route: recorded so it is not mistaken for an available model."
+    }
+  ],
+  "roleRouting": {
+    "classifier": {
+      "provider": "opencode-go",
+      "model": "glm-5.3"
+    },
+    "orchestrator": {
+      "provider": "opencode-go",
+      "model": "glm-5.3"
+    },
+    "primaryWorker": {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "reasoningEffort": "medium",
+      "maxOutputTokens": 32768
+    },
+    "secondaryWorker": {
+      "provider": "opencode-go",
+      "model": "muse-spark-1.3-contributor",
+      "reasoningEffort": "medium",
+      "maxOutputTokens": 32768
+    },
+    "reviewer": {
+      "provider": "opencode-go",
+      "model": "kimi-k3"
+    }
+  }
+}

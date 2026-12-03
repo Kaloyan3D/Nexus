@@ -1,0 +1,91 @@
+diff --git a/src/money.js b/src/money.js
+index d54a507..da1ba4b 100644
+--- a/src/money.js
++++ b/src/money.js
+@@ -1,12 +1,80 @@
+ 'use strict'
+ // Amounts are integer cents. Adding is exact; splitting distributes the remainder one cent at a time.
+-function assertCents(n) { if (!Number.isInteger(n)) throw new TypeError('amount must be integer cents') }
+-function add(a, b) { assertCents(a); assertCents(b); return a + b }
++function assertCents(n) {
++  if (typeof n === 'bigint') return
++  if (!Number.isInteger(n)) throw new TypeError('amount must be integer cents')
++  if (!Number.isSafeInteger(n)) throw new RangeError('amount must be a safe integer')
++}
++function toBigInt(n) { return typeof n === 'bigint' ? n : BigInt(n) }
++function add(a, b) {
++  assertCents(a); assertCents(b);
++  if (typeof a === 'bigint' || typeof b === 'bigint') return toBigInt(a) + toBigInt(b)
++  const r = BigInt(a) + BigInt(b)
++  if (r > BigInt(Number.MAX_SAFE_INTEGER) || r < BigInt(Number.MIN_SAFE_INTEGER)) throw new RangeError('amount must be a safe integer')
++  return Number(r)
++}
+ function split(total, parts) {
+   assertCents(total)
+   if (!Number.isInteger(parts) || parts < 1) throw new RangeError('parts must be a positive integer')
+-  const q = Math.floor(total / parts)
+-  const r = total - q * parts
+-  return Array.from({ length: parts }, (_, i) => (i < r ? q + 1 : q))
++  const isBig = typeof total === 'bigint'
++  const bigTotal = toBigInt(total)
++  const bigParts = BigInt(parts)
++  let q = bigTotal / bigParts
++  let r = bigTotal % bigParts
++  if (r < 0n) {
++    q -= 1n
++    r += bigParts
++  }
++  const rn = Number(r)
++  if (isBig) {
++    return Array.from({ length: parts }, (_, i) => (i < rn ? q + 1n : q))
++  }
++  const qn = Number(q)
++  return Array.from({ length: parts }, (_, i) => (i < rn ? qn + 1 : qn))
++}
++function splitWeighted(total, weights) {
++  assertCents(total)
++  if (!Array.isArray(weights) || weights.length === 0) throw new RangeError('weights must be a non-empty array')
++  for (const w of weights) {
++    if (!Number.isInteger(w) || w < 0) throw new RangeError('weights must be non-negative integers')
++  }
++  const bigSum = weights.reduce((a, b) => a + BigInt(b), 0n)
++  if (bigSum === 0n) throw new RangeError('weights must not all be zero')
++  const isBig = typeof total === 'bigint'
++  const bigTotal = toBigInt(total)
++  const floored = new Array(weights.length)
++  const remainders = new Array(weights.length)
++  let flooredSum = 0n
++  for (let i = 0; i < weights.length; i++) {
++    if (weights[i] === 0) {
++      floored[i] = 0n
++      remainders[i] = -1n
++      continue
++    }
++    const num = bigTotal * BigInt(weights[i])
++    let q = num / bigSum
++    let r = num % bigSum
++    if (r < 0n) {
++      q -= 1n
++      r += bigSum
++    }
++    floored[i] = q
++    remainders[i] = r
++    flooredSum += q
++  }
++  let leftover = Number(bigTotal - flooredSum)
++  const order = floored
++    .map((_, i) => i)
++    .filter((i) => weights[i] !== 0)
++    .sort((a, b) => {
++      if (remainders[b] > remainders[a]) return 1
++      if (remainders[b] < remainders[a]) return -1
++      return a - b
++    })
++  const result = isBig ? floored.slice() : floored.map(Number)
++  for (let k = 0; k < leftover; k++) {
++    result[order[k]] += isBig ? 1n : 1
++  }
++  return result
+ }
+-module.exports = { add, split }
++module.exports = { add, split, splitWeighted }

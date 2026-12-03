@@ -1,0 +1,198 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage.",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "LIVE real inference (orchestrator, worker with confined shell, independent reviewer)",
+   "routes": {
+    "orchestrator": "opencode-go/glm-5.3",
+    "worker": "opencode-go/muse-spark-1.3-contributor",
+    "reviewer": "opencode-go/kimi-k3"
+   },
+   "orchestration": {
+    "plan": null,
+    "rounds": 0,
+    "decisions": []
+   },
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "maxOutputTokens": 4096,
+     "inputChars": 909,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 4252,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 237,
+       "output": 1644,
+       "total": 1881,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":4252,\"reasoningTokens\":670,\"hasOutputTextField\":false}",
+      "ms": 15039
+     }
+    }
+   ],
+   "orchestratorOnlyAfterTurnEnd": true,
+   "permits": [
+    "orc:settled"
+   ],
+   "ledgers": {
+    "orchestrator": {
+     "reportedTokens": 1881,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 1,
+     "remainingRequests": 3,
+     "remainingTokens": 38119
+    },
+    "worker": {
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 0,
+     "remainingRequests": 15,
+     "remainingTokens": 250000
+    },
+    "reviewer": {
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    }
+   },
+   "worker": null,
+   "durationMs": 15218,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL add 2 3"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "ORCHESTRATOR_INVALID",
+    "details": {
+     "reason": "unparseable-json",
+     "permitId": "nop_b14f61ddfafbb5d7bbe21887d6fd99c3"
+    }
+   },
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "complete",
+   "outcomeVsExpectation": "NOT AS EXPECTED"
+  },
+  {
+   "task": "B",
+   "title": "multi-step implementation",
+   "mode": "LIVE real inference (orchestrator, worker with confined shell, independent reviewer)",
+   "routes": {
+    "orchestrator": "opencode-go/glm-5.3",
+    "worker": "opencode-go/muse-spark-1.3-contributor",
+    "reviewer": "opencode-go/kimi-k3"
+   },
+   "orchestration": {
+    "plan": null,
+    "rounds": 0,
+    "decisions": []
+   },
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "maxOutputTokens": 4096,
+     "inputChars": 1240,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 5503,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 307,
+       "output": 3922,
+       "total": 4229,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":5503,\"reasoningTokens\":2686,\"hasOutputTextField\":false}",
+      "ms": 30594
+     }
+    }
+   ],
+   "orchestratorOnlyAfterTurnEnd": true,
+   "permits": [
+    "orc:settled"
+   ],
+   "ledgers": {
+    "orchestrator": {
+     "reportedTokens": 4229,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 1,
+     "remainingRequests": 3,
+     "remainingTokens": 35771
+    },
+    "worker": {
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 0,
+     "remainingRequests": 15,
+     "remainingTokens": 250000
+    },
+    "reviewer": {
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    }
+   },
+   "worker": null,
+   "durationMs": 30773,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './inventory.js'"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "ORCHESTRATOR_INVALID",
+    "details": {
+     "reason": "unparseable-json",
+     "permitId": "nop_c53825258a8edfd130091b6b03aaaca0"
+    }
+   },
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "complete",
+   "outcomeVsExpectation": "NOT AS EXPECTED"
+  }
+ ]
+}

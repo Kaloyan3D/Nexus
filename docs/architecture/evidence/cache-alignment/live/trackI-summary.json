@@ -1,0 +1,346 @@
+{
+ "runs": [
+  {
+   "runId": "quota-matrix-native-1795986995816",
+   "task": "quota-matrix",
+   "arm": "native",
+   "phase": "accepted",
+   "hidden": "72/72",
+   "passed": true,
+   "seconds": 123,
+   "controllerCompactions": [
+    {
+     "uncachedInput": 39528,
+     "cacheRead": null,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 1037
+    },
+    {
+     "uncachedInput": 44913,
+     "cacheRead": 113,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2435
+    },
+    {
+     "uncachedInput": 31948,
+     "cacheRead": 3057,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 3179
+    }
+   ],
+   "compactions": [
+    {
+     "ms": 5492,
+     "ok": true,
+     "summaryChars": 3618,
+     "requirementsKept": 35,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 39528,
+      "outputTokens": 1037,
+      "totalTokens": 40565
+     }
+    },
+    {
+     "ms": 9420,
+     "ok": true,
+     "summaryChars": 5846,
+     "requirementsKept": 112,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 44913,
+      "outputTokens": 2435,
+      "totalTokens": 47461,
+      "cacheReadTokens": 113
+     }
+    },
+    {
+     "ms": 10690,
+     "ok": true,
+     "summaryChars": 6743,
+     "requirementsKept": 123,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 31948,
+      "outputTokens": 3179,
+      "totalTokens": 38184,
+      "cacheReadTokens": 3057
+     }
+    }
+   ],
+   "started": null
+  },
+  {
+   "runId": "quota-matrix-aligned-1795987124721",
+   "task": "quota-matrix",
+   "arm": "aligned",
+   "phase": "accepted",
+   "hidden": "72/72",
+   "passed": true,
+   "seconds": 89,
+   "controllerCompactions": [
+    {
+     "uncachedInput": 437,
+     "cacheRead": 45681,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2119
+    }
+   ],
+   "compactions": [
+    {
+     "ms": 8303,
+     "ok": true,
+     "summaryChars": 4800,
+     "requirementsKept": 47,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 437,
+      "outputTokens": 2119,
+      "totalTokens": 48237,
+      "cacheReadTokens": 45681
+     }
+    }
+   ],
+   "started": null
+  },
+  {
+   "runId": "drifting-config-aligned-1795987219652",
+   "task": "drifting-config",
+   "arm": "aligned",
+   "phase": "accepted",
+   "hidden": "141/141",
+   "passed": true,
+   "seconds": 95,
+   "controllerCompactions": [
+    {
+     "uncachedInput": 425,
+     "cacheRead": 44145,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 1287
+    },
+    {
+     "uncachedInput": 489,
+     "cacheRead": 52977,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2771
+    }
+   ],
+   "compactions": [
+    {
+     "ms": 6030,
+     "ok": true,
+     "summaryChars": 4296,
+     "requirementsKept": 48,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 425,
+      "outputTokens": 1287,
+      "totalTokens": 45857,
+      "cacheReadTokens": 44145
+     }
+    },
+    {
+     "ms": 9365,
+     "ok": true,
+     "summaryChars": 7037,
+     "requirementsKept": 129,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 489,
+      "outputTokens": 2771,
+      "totalTokens": 56237,
+      "cacheReadTokens": 52977
+     }
+    }
+   ],
+   "started": null
+  },
+  {
+   "runId": "drifting-config-native-1795987319422",
+   "task": "drifting-config",
+   "arm": "native",
+   "phase": "accepted",
+   "hidden": "141/141",
+   "passed": true,
+   "seconds": 137,
+   "controllerCompactions": [
+    {
+     "uncachedInput": 40993,
+     "cacheRead": 113,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2098
+    },
+    {
+     "uncachedInput": 44370,
+     "cacheRead": 113,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2157
+    },
+    {
+     "uncachedInput": 31865,
+     "cacheRead": 3057,
+     "cacheWrite": null,
+     "reasoning": null,
+     "output": 2813
+    }
+   ],
+   "compactions": [
+    {
+     "ms": 10339,
+     "ok": true,
+     "summaryChars": 5069,
+     "requirementsKept": 129,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 40993,
+      "outputTokens": 2098,
+      "totalTokens": 43204,
+      "cacheReadTokens": 113
+     }
+    },
+    {
+     "ms": 7957,
+     "ok": true,
+     "summaryChars": 5747,
+     "requirementsKept": 129,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 44370,
+      "outputTokens": 2157,
+      "totalTokens": 46640,
+      "cacheReadTokens": 113
+     }
+    },
+    {
+     "ms": 10661,
+     "ok": true,
+     "summaryChars": 6241,
+     "requirementsKept": 129,
+     "requirements": 129,
+     "usage": {
+      "inputTokens": 31865,
+      "outputTokens": 2813,
+      "totalTokens": 37735,
+      "cacheReadTokens": 3057
+     }
+    }
+   ],
+   "started": null
+  }
+ ],
+ "arms": {
+  "native": {
+   "runs": 2,
+   "passed": 2,
+   "compaction": {
+    "requests": 6,
+    "effort": {
+     "xhigh": 6
+    },
+    "medianCachedShare": 0.0027489904150245705,
+    "cachedShares": [
+     0,
+     0.003,
+     0.087,
+     0.003,
+     0.003,
+     0.088
+    ],
+    "input": 240070,
+    "cached": 6453,
+    "output": 13719,
+    "reasoning": 3035,
+    "reasoningReported": 6,
+    "medianTotalMs": 10280,
+    "medianFirstByteMs": 1388,
+    "controller": {
+     "records": 6,
+     "uncached": 233617,
+     "cacheRead": 6453,
+     "output": 13719
+    },
+    "sessions": {
+     "ok": 6,
+     "failed": 0,
+     "medianMs": 10339,
+     "medianSummaryChars": 5846,
+     "requirementsKeptShare": 0.849
+    }
+   },
+   "steps": {
+    "requests": 63,
+    "effort": {
+     "medium": 63
+    },
+    "medianCachedShare": 0.8707677222126089,
+    "input": 1972387,
+    "cached": 1602669,
+    "output": 22303,
+    "reasoning": 7301,
+    "medianTotalMs": 2123
+   }
+  },
+  "aligned": {
+   "runs": 2,
+   "passed": 2,
+   "compaction": {
+    "requests": 3,
+    "effort": {
+     "medium": 3
+    },
+    "medianCachedShare": 0.9905243072119346,
+    "cachedShares": [
+     0.991,
+     0.99,
+     0.991
+    ],
+    "input": 144154,
+    "cached": 142803,
+    "output": 6177,
+    "reasoning": 1254,
+    "reasoningReported": 3,
+    "medianTotalMs": 8244,
+    "medianFirstByteMs": 1612,
+    "controller": {
+     "records": 3,
+     "uncached": 1351,
+     "cacheRead": 142803,
+     "output": 6177
+    },
+    "sessions": {
+     "ok": 3,
+     "failed": 0,
+     "medianMs": 8303,
+     "medianSummaryChars": 4800,
+     "requirementsKeptShare": 0.579
+    }
+   },
+   "steps": {
+    "requests": 39,
+    "effort": {
+     "medium": 39
+    },
+    "medianCachedShare": 0.9178658642944357,
+    "input": 1084935,
+    "cached": 847061,
+    "output": 17849,
+    "reasoning": 5877,
+    "medianTotalMs": 2647
+   }
+  }
+ },
+ "verdict": {
+  "rule": "aligned compaction median cached share >= 0.5, native <= 0.2, every aligned summary accepted, no hidden-check loss",
+  "holds": true,
+  "aligned": 0.9905243072119346,
+  "native": 0.0027489904150245705
+ }
+}

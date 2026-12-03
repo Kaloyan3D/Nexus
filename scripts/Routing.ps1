@@ -91,7 +91,7 @@ function Get-AihRoutingPolicy {
 function Resolve-AihPreset {
     param([object]$Policy,[string]$Preset)
     $requested=if(-not[string]::IsNullOrWhiteSpace($Preset)){$Preset.Trim().ToLowerInvariant()}elseif(-not[string]::IsNullOrWhiteSpace($env:DSH_AIH_PRESET)){$env:DSH_AIH_PRESET.Trim().ToLowerInvariant()}elseif(-not[string]::IsNullOrWhiteSpace($env:AIH_ACTIVE_PRESET)){$env:AIH_ACTIVE_PRESET.Trim().ToLowerInvariant()}else{[string]$Policy.defaultPreset}
-    switch($requested){'normal'{$requested='aih-engineering'}'engineering'{$requested='aih-engineering'}'deepseek'{$requested='aih-deepseek'}}
+    switch($requested){'normal'{$requested='aih-engineering'}'engineering'{$requested='aih-engineering'}}
     $property=$Policy.presets.PSObject.Properties[$requested];if($null-eq $property){throw "Unknown preset '$Preset'."}
     [pscustomobject]@{Id=$requested;Config=$property.Value}
 }
@@ -99,10 +99,8 @@ function Resolve-AihPreset {
 # Resolve the ACTIVE engineering profile for a routing decision.
 # Priority: DSH_AIH_PROFILE env -> AIH_ACTIVE_PROFILE env -> settings.yaml
 # `engineering-profile:` key -> the preset's own profile binding -> policy
-# defaultProfile. Presets that declare profileOverrideAllowed:false (the
-# DeepSeek-only preset) are locked to their own binding and ignore the
-# global overrides, so DeepSeek-only can never silently route engineer roles
-# to another vendor.
+# defaultProfile. Presets that declare profileOverrideAllowed:false are
+# locked to their own binding and ignore the global overrides.
 function Resolve-AihProfile {
     param([object]$Policy,[object]$Preset,[object]$Profiles,[string]$SettingsPath,[string]$ProfileId)
     $overrideAllowed=$true
@@ -564,10 +562,8 @@ function Invoke-AihRoutingDecision {
         $reason=[string]$initial.Reason;$escalatedFrom=$null;$reviewRequired=[bool]$initial.ReviewRequired;$risk=[string]$initial.Risk
         if($null -ne $state){if($null -ne $state.PSObject.Properties['reviewRequired']){$reviewRequired=$reviewRequired -or [bool]$state.reviewRequired};if($null -ne $state.PSObject.Properties['risk'] -and [string]$state.risk -ne 'normal'){$risk=[string]$state.risk}}
         if($null-ne$forced){$reason="Manual operator override selected $current."}
-        elseif($ReviewRequested -and $resolved.Id -eq 'aih-deepseek'){throw 'Codex is disabled by the DeepSeek-only preset.'}
         elseif($ReviewRequested){$escalatedFrom=$current;$current='reviewer';$reviewRequired=$true;$reason='Explicit user-requested independent review (reviewRequested metadata; controller-owned, fresh, read-only).'}
         elseif($Signal-eq'review-findings'-and$current-eq'reviewer'){$escalatedFrom='reviewer';$current='engineer_deep';$sameCount=0;$reason='Independent review findings return to the deep engineer for implementation; the reviewer does not remain the parent.'}
-        elseif($resolved.Id-eq'aih-deepseek'-and$Signal-eq'user-codex'){throw 'Codex is disabled by the DeepSeek-only preset.'}
         elseif(@($policy.escalation.immediateReviewSignals)-contains$Signal){$escalatedFrom=$current;$current='reviewer';$reviewRequired=$true;$reason="Evidence-based independent review signal: $Signal."}
         elseif($sameCount-ge[int]$policy.escalation.sameFailureThreshold){$escalatedFrom=$current;if($current-eq'engineer_normal'){$current='engineer_deep'}elseif($current-eq'engineer_deep'){$current=if($resolved.Config.allowCodexSubagent){'reviewer'}else{'engineer_deep'}};$sameCount=0;$reason='The same meaningful failure repeated at the configured threshold; escalation is scoped to that failure.'}
         $route=$policy.executionClasses.PSObject.Properties[$current].Value;if($current-eq'solver'-and-not$UserApprovedCodexSolve){throw 'solver requires the explicit -UserApprovedCodexSolve operator flag.'}

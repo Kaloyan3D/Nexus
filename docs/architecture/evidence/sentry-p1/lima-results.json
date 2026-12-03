@@ -1,0 +1,383 @@
+{
+ "stamp": "mwjwtre6",
+ "checks": [
+  {
+   "id": "L1.real-capabilities-satisfy-the-contract",
+   "ok": true,
+   "detail": {
+    "cliContractVersion": 1,
+    "ipcProtocolVersion": 1,
+    "productVersion": "2.0.1"
+   }
+  },
+  {
+   "id": "L1.guest-runtime-import-config-is-unset",
+   "ok": true,
+   "detail": {
+    "includeAllImport": "unset",
+    "via": "limactl"
+   }
+  },
+  {
+   "id": "L1.no-broker-means-refused-never-direct",
+   "ok": true,
+   "detail": {
+    "kind": "refused",
+    "code": "SENTRY_DESKTOP_NOT_RUNNING"
+   }
+  },
+  {
+   "id": "L2.A1-full-fast",
+   "ok": true,
+   "detail": {
+    "profile": "full-fast",
+    "disposition": "evidence-accepted",
+    "evidenceClass": "fake-agent"
+   }
+  },
+  {
+   "id": "L2.nexus-computed-hash-equals-real-sentry-contentHash",
+   "ok": true,
+   "detail": {
+    "hashMatches": true
+   }
+  },
+  {
+   "id": "L2.real-revision-list-matches-ledger",
+   "ok": true,
+   "detail": {
+    "count": 1
+   }
+  },
+  {
+   "id": "L2.A2-targeted-fast-exact-diff",
+   "ok": true,
+   "detail": {
+    "profile": "targeted-fast",
+    "disposition": "evidence-accepted",
+    "paths": [
+     "src/m3.js",
+     "src/new.js"
+    ]
+   }
+  },
+  {
+   "id": "L2.A2-real-canonical-result-bound-to-A2-revision-and-scope",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "L2.A3-next-revision-targeted-fast",
+   "ok": true,
+   "detail": {
+    "profile": "targeted-fast"
+   }
+  },
+  {
+   "id": "L2.feature-completed-by-trusted-authority",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "L2.final-full-full-without-an-unnecessary-revision",
+   "ok": true,
+   "detail": {
+    "before": 3,
+    "after": 3,
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "L2.four-runs-three-revisions-bound",
+   "ok": true,
+   "detail": {
+    "runs": 4
+   }
+  },
+  {
+   "id": "L2.real-run-depths-match-the-profiles",
+   "ok": true,
+   "detail": [
+    "fast",
+    "fast",
+    "fast",
+    "full"
+   ]
+  },
+  {
+   "id": "L3.shared-interface-escalates-to-full",
+   "ok": true,
+   "detail": {
+    "profile": "full-fast"
+   }
+  },
+  {
+   "id": "L3.deleted-path-never-targeted",
+   "ok": true,
+   "detail": {
+    "paths": [
+     "src/m1.js"
+    ]
+   }
+  },
+  {
+   "id": "L3.excluded-only-change-reuses-the-real-revision",
+   "ok": true,
+   "detail": {
+    "revsBefore": 3,
+    "revsAfter": 3
+   }
+  },
+  {
+   "id": "L3.unchanged-candidate-makes-no-redundant-update",
+   "ok": true,
+   "detail": {
+    "revsFinal": 3
+   }
+  },
+  {
+   "id": "L4.real-sentry-accepts-an-invalid-path-start",
+   "ok": true,
+   "detail": {
+    "kind": "ok",
+    "status": "agents_running"
+   }
+  },
+  {
+   "id": "L4.it-then-fails-with-zero-agents-and-is-classified-pre-execution",
+   "ok": true,
+   "detail": {
+    "status": "failed",
+    "outcome": "pre-execution-failure",
+    "agents": 0
+   }
+  },
+  {
+   "id": "L5.external-hold-run-started",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "L5.update-never-overlaps-an-active-real-run",
+   "ok": true,
+   "detail": {
+    "code": "SENTRY_BUSY"
+   }
+  },
+  {
+   "id": "L5.cancel-is-asynchronous",
+   "ok": true,
+   "detail": {
+    "status": "cancellation_requested"
+   }
+  },
+  {
+   "id": "L5.terminal-cancelled-then-lock-released",
+   "ok": true,
+   "detail": {
+    "status": "cancelled"
+   }
+  },
+  {
+   "id": "L5.update-and-scan-proceed-after-release",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "L5.nexus-cancels-after-the-deadline-and-waits-for-the-terminal-state",
+   "ok": true,
+   "detail": {
+    "runStatus": "cancelled"
+   }
+  },
+  {
+   "id": "L6a.lost-response-after-dispatch-is-reconciled-by-nonce",
+   "ok": true,
+   "detail": {
+    "code": "TASK_HELD",
+    "reconciled": "done"
+   }
+  },
+  {
+   "id": "L6a.continues-with-exactly-one-real-run",
+   "ok": true,
+   "detail": {
+    "runs": 1
+   }
+  },
+  {
+   "id": "L6b.request-that-never-arrived-is-held-for-the-operator",
+   "ok": true,
+   "detail": {
+    "code": "HELD_FOR_OPERATOR",
+    "runs": 0
+   }
+  },
+  {
+   "id": "L6c.update-committed-then-error-is-reconciled-by-set-difference",
+   "ok": true,
+   "detail": {
+    "code": "TASK_HELD",
+    "reconciled": "done",
+    "newRevisions": 1
+   }
+  },
+  {
+   "id": "L6c.continues-without-a-second-update",
+   "ok": true,
+   "detail": {
+    "revisions": 2
+   }
+  },
+  {
+   "id": "L7.nexus-crashed-after-the-start-call",
+   "ok": true,
+   "detail": {
+    "runs": 1
+   }
+  },
+  {
+   "id": "L7.recovery-adopts-the-existing-real-run-and-concludes",
+   "ok": true,
+   "detail": {
+    "reconciled": 1,
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "L8.real-EXPORT_TOO_LARGE-is-evidence-unavailable-never-success",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-unavailable",
+    "reasons": [
+     "canonical-result-not-retrievable:EXPORT_TOO_LARGE"
+    ]
+   }
+  },
+  {
+   "id": "L8.candidate-cannot-be-accepted",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "L9a.orphaned-run-stays-non-terminal-after-a-fast-restart",
+   "ok": true,
+   "detail": {
+    "runStatus": "agents_running",
+    "resumed": {
+     "attemptKey": "nv_<id>/na_<id>",
+     "ok": false,
+     "code": "CANCEL_NOT_TERMINAL",
+     "disposition": null
+    }
+   }
+  },
+  {
+   "id": "L9a.nothing-is-accepted-and-the-attempt-stays-open-for-the-operator",
+   "ok": true,
+   "detail": {
+    "holds": 1
+   }
+  },
+  {
+   "id": "L9b.after-the-stale-window-the-next-boot-terminalizes-the-run",
+   "ok": true,
+   "detail": {
+    "status": "partial"
+   }
+  },
+  {
+   "id": "L9b.nexus-concludes-it-as-rejected-non-clean-evidence",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-rejected"
+   }
+  },
+  {
+   "id": "L10.real-snapshot-materialization-is-imported-by-the-real-sentry",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted",
+    "hashMatches": true
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1"
+    },
+    "after": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  },
+  "cli": {
+   "launcherSha": "4ce4a38702ca38c6",
+   "executable": "sentry cli (macOS launcher, broker transport)",
+   "scrubbedEnvironment": [],
+   "envNames": [
+    "HOME",
+    "PATH",
+    "SENTRY_CLI_CLIENT_NAME",
+    "SENTRY_CLI_CLIENT_VERSION",
+    "TMPDIR"
+   ]
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1"
+ },
+ "operatorAfter": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 27,
+  "projects:list": 13,
+  "projects:add": 12,
+  "projects:get": 68,
+  "projects:revisions": 68,
+  "runs:list": 114,
+  "runs:start": 23,
+  "runs:status": 43,
+  "runs:export-content": 21,
+  "runs:get": 92,
+  "projects:update": 6,
+  "runs:cancel": 3
+ },
+ "cliStats": {
+  "calls": 289,
+  "mutating": 44,
+  "byCommand": {
+   "capabilities": 28,
+   "agent.list": 27,
+   "project.list": 13,
+   "project.add": 12,
+   "project.revisions": 68,
+   "run.list": 46,
+   "run.start": 23,
+   "run.status": 40,
+   "run.result": 21,
+   "project.update": 6,
+   "run.cancel": 3,
+   "run.show": 2
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 40,
+ "failed": 0
+}

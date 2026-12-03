@@ -30,7 +30,7 @@ async function main() {
   fs.cpSync(path.join(repo, 'config'), path.join(root, 'config'), { recursive: true })
   fs.cpSync(path.join(repo, 'scripts'), path.join(root, 'scripts'), { recursive: true })
   fs.mkdirSync(path.join(root, 'data'))
-  fs.writeFileSync(path.join(root, 'data/settings.yaml'), 'engineering-profile: glm-codex\nllm-pi-ai:\n  providers:\n    opencode-go:\n      baseUrl: https://blocked.invalid\n      apiKeyEnv: BLOCKED\n    meta-model-api:\n      baseUrl: https://blocked.invalid\n      apiKeyEnv: BLOCKED\n')
+  fs.writeFileSync(path.join(root, 'data/nexus-settings.yaml'), 'engineering-profile: glm-codex\nllm-pi-ai:\n  providers:\n    opencode-go:\n      baseUrl: https://blocked.invalid\n      apiKeyEnv: BLOCKED\n    meta-model-api:\n      baseUrl: https://blocked.invalid\n      apiKeyEnv: BLOCKED\n')
   const savedEnv = { ...process.env }
   process.env.DSH_HOME = path.join(root, 'data')
   process.env.AIH_INSTALL_ROOT = root
@@ -79,9 +79,9 @@ async function main() {
     if (process.env.NEXUS_BOOTSTRAP_LIVE_PROBE === '1') {
       // Final provider-blocked production call on a fresh real blank DSH session.
       const blank = session(host, 'live-' + crypto.randomUUID())
-      const count = blank.events.length
+      const count = blank.seq
       const authority = await host.api.prepareSession(request(blank))
-      assert.equal(blank.events.length, count)
+      assert.equal(blank.seq, count)
       assert.equal(networkAttempts, 0)
       console.log('LIVE_PROBE: ' + JSON.stringify({ ...authority, binding: bindingsFile, routingState: stateOf(blank.id), promptCalls: 0, providerNetworkAttempts: networkAttempts }))
       return
@@ -94,7 +94,7 @@ async function main() {
     })
     const s = session(host, 'bootstrap-muse')
     assert.equal(fs.existsSync(bindingsFile), false)
-    const eventsBefore = s.events.length
+    const eventsBefore = s.seq
     const first = await host.api.prepareSession(request(s))
     assert.deepEqual(Object.keys(first).sort(), ['engine', 'model', 'profile', 'provider', 'sessionId', 'taskId', 'taskInstanceId'].sort())
     assert.equal(first.provider, 'opencode-go')
@@ -104,7 +104,7 @@ async function main() {
     assert.match(first.taskInstanceId, /^task_[0-9a-f]{32}$/)
     assert.equal(read(ledgerFile).tasks.length, 1)
     assert.equal(read(stateOf(s.id)).taskInstanceId, first.taskInstanceId)
-    assert.equal(s.events.length, eventsBefore)
+    assert.equal(s.seq, eventsBefore)
     assert.equal(networkAttempts, 0)
     pass('new session produces task/binding/routing authority without prompts, providers or counters')
     const warmTurn = await warmListeners['agent/pre-step']({ agent: { session: s }, step: 1, turn: 'warm-first', messages: [{ role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Implement the change' }] }] }, () => 'next')
@@ -219,6 +219,12 @@ async function main() {
         const { SessionStore } = await import(${JSON.stringify(pathToFileURL(path.join(modules, 'dsh-session/lib/index.js')).href)});
         const ctx = new Context(); new SessionStore(ctx); ctx.provide('shellEnv', { list() { return [] }, register() {} });
         const session = ctx.get('sessions').create(${JSON.stringify(killedSessionId)}, { meta: { cwd: ${JSON.stringify(workspace)}, agentPreset: 'aih-muse' } });
+        // P1 composition: the trusted host Nexus Controller row precedes the plane bridge.
+        await ctx.plugin(require(${JSON.stringify(path.join(repo, 'config/nexus/controller.cjs'))}));
+        // P2-B1: the host is an authority only once it owns the installation.
+        const host = ctx.get('nexusController');
+        for (let i = 0; i < 400 && host.ownership.state === 'not-acquired'; i += 1) await new Promise((r) => setTimeout(r, 10));
+        if (host.ownership.state !== 'held') { console.error('ownership ' + host.ownership.state + ' ' + host.ownership.reason); process.exit(3) }
         require(${JSON.stringify(path.join(repo, 'config/AihController.cjs'))}).apply(ctx);
         const rename = fs.renameSync;
         fs.renameSync = (from, to) => { if (to === ${JSON.stringify(bindingsFile)}) process.exit(77); return rename(from, to) };
@@ -234,14 +240,15 @@ async function main() {
     assert.equal((await host.api.prepareSession(request(killedRestored))).taskInstanceId, killedInstance)
     assert.equal(read(ledgerFile).tasks.filter(task => task.taskInstanceId === killedInstance).length, 1)
     pass('actual creator process exit before binding commit restarts with one original task instance')
-    const deep = session(host, 'deepseek', 'aih-deepseek')
-    const deepAuthority = await host.api.prepareSession(request(deep, 'deepseek-codex'))
-    assert.equal(deepAuthority.provider, profiles.resolveTarget(root, 'deepseek-codex', 'primaryEngineer').provider)
-    assert.equal(deepAuthority.model, 'deepseek-v4-flash')
-    await reject(host.api, request(deep, 'glm-codex'), 'DeepSeek locked profile cannot drift')
-    pass('DeepSeek target selection remains exact')
+    const retired = session(host, 'retired-deepseek', 'aih-deepseek')
+    await reject(host.api, request(retired, 'deepseek-codex'), 'the removed DeepSeek Only preset cannot be prepared')
+    const exact = session(host, 'engineering-exact', 'aih-engineering')
+    const exactAuthority = await host.api.prepareSession(request(exact, 'deepseek-codex'))
+    assert.equal(exactAuthority.provider, profiles.resolveTarget(root, 'deepseek-codex', 'primaryEngineer').provider)
+    assert.equal(exactAuthority.model, 'deepseek-v4-flash')
+    pass('removed DeepSeek Only preset is refused; Engineering target selection remains exact')
     // Exercise unchanged enforcement plugins on their real prepared files.
-    for (const [s2, plugin, expected] of [[deep, isolation, deepAuthority], [resumed, museIsolation, crashFirst]]) {
+    for (const [s2, plugin, expected] of [[exact, isolation, exactAuthority], [resumed, museIsolation, crashFirst]]) {
       const isolationCtx = createPresetCtx()
       plugin.apply(isolationCtx)
       const response = await isolationCtx.handlers['agent/request']({ agent: { session: s2 }, step: 1, turn: 'isolation' }, () => ({ provider: 'untrusted', model: 'untrusted' }))

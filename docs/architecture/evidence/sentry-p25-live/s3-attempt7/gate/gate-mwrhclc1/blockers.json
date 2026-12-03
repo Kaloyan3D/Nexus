@@ -1,0 +1,113 @@
+{
+ "schema": "nexus.operator-blockers/1",
+ "gateNonce": "7b543381aa1e21c457b21681",
+ "createdAt": "2026-11-22T07:03:18.805Z",
+ "featureId": "ft_e378285e74cef32b5888e761",
+ "planDigest": "c4e26357e6d0bc46",
+ "final": {
+  "revisionId": "rev_01M810T4KBPF1K4CQRM6GZZB59",
+  "snapshotDigest": "3a2fb567e80857b20968b8513b83886720d102dbe49d6ac9bc0d929bdadb21c0",
+  "candidateId": "cand_6b0ffd3766e8840521e72b86e8c8b0e6fb6a3060d66f1a6166a00c2d53a91a98"
+ },
+ "finalFiles": {
+  "README.md": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n",
+  "package.json": "{\n  \"name\": \"paginator\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": { \"test\": \"node test/smoke.test.js\" }\n}\n",
+  "src/index.js": "module.exports = require('./paginate')\n",
+  "src/paginate.js": "'use strict'\nfunction totalPages(count, size) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  return Math.max(1, Math.ceil(count / size))\n}\nfunction paginate(items, page, size) {\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  const start = (page - 1) * size\n  return items.slice(start, start + size)\n}\nmodule.exports = { paginate, totalPages }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n"
+ },
+ "initialFiles": {
+  "README.md": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n",
+  "package.json": "{\n  \"name\": \"paginator\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": { \"test\": \"node test/smoke.test.js\" }\n}\n",
+  "src/index.js": "module.exports = require('./paginate')\n",
+  "src/paginate.js": "'use strict'\nfunction totalPages(count, size) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  return Math.max(1, Math.ceil(count / size))\n}\nfunction paginate(items, page, size) {\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  const start = page * size\n  return items.slice(start, start + size)\n}\nmodule.exports = { paginate, totalPages }\n",
+  "test/smoke.test.js": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n"
+ },
+ "spec": {
+  "readme": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n"
+ },
+ "independentAcceptance": {
+  "checks": [
+   {
+    "name": "D1:first-page-is-the-first-items",
+    "pass": true
+   },
+   {
+    "name": "D1:last-partial-page",
+    "pass": true
+   },
+   {
+    "name": "D1:page-past-the-end-is-empty",
+    "pass": true
+   },
+   {
+    "name": "KEEP:total-pages",
+    "pass": true
+   }
+  ]
+ },
+ "blockers": [
+  {
+   "findingKey": "run_01M810ZXKYR298ZE4MY91AJ39M:find_01M8111XJ6RBRY057B5FT5YTP9",
+   "findingId": "find_01M8111XJ6RBRY057B5FT5YTP9",
+   "runId": "run_01M810ZXKYR298ZE4MY91AJ39M",
+   "agentRunId": "arun_01M810ZXMBKZFYR2RPHB7N45Q7",
+   "sourceAgentStackId": "stack_opencode_main",
+   "title": "totalPages returns 1 for empty collection instead of 0",
+   "category": "logic",
+   "severity": "medium",
+   "confidence": "confirmed",
+   "locations": [
+    {
+     "path": "src/paginate.js",
+     "line": 1,
+     "endLine": 1
+    }
+   ],
+   "evidenceIds": [
+    "ev_01M8111XJ3NFG04G2T85DGAA0M",
+    "ev_01M8111XJ4KVMPKDYK010PFR6S"
+   ],
+   "description": "totalPages(0,3) returns 1 instead of 0, miscounting empty collections.",
+   "expectedBehavior": "totalPages(0,3) should be 0",
+   "actualBehavior": "totalPages(0,3) returns 1",
+   "reproductionSteps": [
+    "require totalPages from src",
+    "call totalPages(0,3)",
+    "observe 1 instead of 0"
+   ],
+   "rootCause": "likely max(1, ceil) or equivalent floor",
+   "recommendedFix": "return Math.ceil(count/size) without lower-clamping to 1, keeping size guards",
+   "triage": {
+    "class": "actionable",
+    "reasons": [
+     "confidence-confirmed-with-location-and-evidence"
+    ],
+    "duplicateOf": null,
+    "fingerprint": "118b81df2ae693c023985430a041d4af"
+   },
+   "state": "outstanding",
+   "revisionId": "rev_01M810T4KBPF1K4CQRM6GZZB59",
+   "sourceExcerpts": [
+    {
+     "path": "src/paginate.js",
+     "line": 1,
+     "excerpt": {
+      "from": 1,
+      "to": 7,
+      "lines": [
+       "1: 'use strict'",
+       "2: function totalPages(count, size) {",
+       "3:   if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')",
+       "4:   return Math.max(1, Math.ceil(count / size))",
+       "5: }",
+       "6: function paginate(items, page, size) {",
+       "7:   if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "instructions": "Probe each claim against ./source with a deterministic command, then write decisions.json (schema nexus.operator-decisions/1, echoing gateNonce). A genuine defect is never acknowledged."
+}

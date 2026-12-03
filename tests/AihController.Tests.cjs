@@ -7,7 +7,7 @@ function userMessage(text) {
   return { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }
 }
 function pluginMessage(text, form) {
-  return { role: 'user', source: { kind: 'plugin', plugin: 'aih-controller', form }, content: [{ type: 'text', text }] }
+  return { role: 'user', source: { kind: 'aih-controller', plugin: 'aih-controller', form }, content: [{ type: 'text', text }] }
 }
 
 async function main() {
@@ -89,10 +89,11 @@ async function main() {
   assert.throws(() => controller.assertEngineBinding({ engine: 'muse' }, 'aih-engineering'), (error) => error.code === 'engine-binding-violation')
   assert.throws(() => controller.assertEngineBinding({ engine: 'dual' }, 'aih-muse'), (error) => error.code === 'engine-binding-violation')
 
-  // 5. Controller messages are plugin-owned user-role messages (visible, no model source)
+  // 5. Controller messages are producer-owned user-role messages (visible, no
+  // model source). DSH 0.2 format v4 refuses the retired `plugin` kind on read.
   const message = controller.createControllerMessage('Controller: task bound', 'controller-binding')
   assert.equal(message.role, 'user')
-  assert.equal(message.source.kind, 'plugin')
+  assert.equal(message.source.kind, 'aih-controller')
   assert.equal(message.source.plugin, 'aih-controller')
   assert.equal(message.source.form, 'controller-binding')
   assert.equal(message.content[0].type, 'text')
@@ -145,12 +146,12 @@ async function main() {
   fs.cpSync(path.join(sourceRoot, 'scripts'), path.join(bridgeInstallRoot, 'scripts'), { recursive: true })
   fs.cpSync(path.join(sourceRoot, 'config'), path.join(bridgeInstallRoot, 'config'), { recursive: true })
   fs.mkdirSync(path.join(bridgeInstallRoot, 'data', 'routing'), { recursive: true })
-  if (fs.existsSync(path.join(sourceRoot, 'data', 'settings.yaml'))) {
-    fs.copyFileSync(path.join(sourceRoot, 'data', 'settings.yaml'), path.join(bridgeInstallRoot, 'data', 'settings.yaml'))
+  if (fs.existsSync(path.join(sourceRoot, 'data', 'nexus-settings.yaml'))) {
+    fs.copyFileSync(path.join(sourceRoot, 'data', 'nexus-settings.yaml'), path.join(bridgeInstallRoot, 'data', 'nexus-settings.yaml'))
   } else {
-    fs.copyFileSync(path.join(sourceRoot, 'config', 'settings.yaml'), path.join(bridgeInstallRoot, 'data', 'settings.yaml'))
+    fs.copyFileSync(path.join(sourceRoot, 'config', 'settings.yaml'), path.join(bridgeInstallRoot, 'data', 'nexus-settings.yaml'))
   }
-  const bridgeSettingsPath = path.join(bridgeInstallRoot, 'data', 'settings.yaml')
+  const bridgeSettingsPath = path.join(bridgeInstallRoot, 'data', 'nexus-settings.yaml')
   const bridgeSettings = fs.readFileSync(bridgeSettingsPath, 'utf8')
   fs.writeFileSync(bridgeSettingsPath, bridgeSettings.replace(/^engineering-profile:\s*[^\r\n]+/m, 'engineering-profile: deepseek-codex'))
   process.once('exit', () => {

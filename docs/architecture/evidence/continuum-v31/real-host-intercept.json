@@ -1,0 +1,555 @@
+{
+  "schema": "nexus.nova-continuum-intercept/1",
+  "runs": {
+    "native-simple": {
+      "label": "native-simple",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 20,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "classifier": 1,
+        "worker": 9,
+        "auxiliary": 1,
+        "compaction": 7,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "native-simple:single"
+      ],
+      "workerRequests": 9,
+      "workerRequestsAfterACompaction": 7,
+      "recallOfferedInEveryWorkerRequest": false,
+      "recallOfferedInAny": false,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": false,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [],
+      "exactRecallOnWire": false,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 34226,
+      "continuumEvents": {},
+      "usageRecords": {
+        "controller (unbudgeted)": 2,
+        "step": 9,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 0,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 0,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "recall-only-simple": {
+      "label": "recall-only-simple",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 20,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "classifier": 1,
+        "worker": 9,
+        "auxiliary": 1,
+        "compaction": 7,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "recall-only-simple:single"
+      ],
+      "workerRequests": 9,
+      "workerRequestsAfterACompaction": 7,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 32554,
+      "continuumEvents": {
+        "continuum-recall": 1
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 2,
+        "step": 9,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 2,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 2,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "full-simple": {
+      "label": "full-simple",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 20,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "classifier": 1,
+        "worker": 9,
+        "auxiliary": 1,
+        "compaction": 7,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "full-simple:single"
+      ],
+      "workerRequests": 9,
+      "workerRequestsAfterACompaction": 7,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 7,
+      "continuationStatedAfterCompaction": 7,
+      "filesListedAsReadAfterCompaction": 3,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 1501,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 1,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": true,
+      "recoveredEvidenceOnWire": true,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 39332,
+      "continuumEvents": {
+        "continuum-record": 3,
+        "continuum-recovered": 1,
+        "continuum-recall": 1,
+        "continuum-edit-denied": 1
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 2,
+        "step": 9,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 2,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 3,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "native-complex": {
+      "label": "native-complex",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 23,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (complex plan)": 1,
+        "worker": 10,
+        "auxiliary": 1,
+        "compaction": 7,
+        "orchestrator (assessment)": 2,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "native-complex:single"
+      ],
+      "workerRequests": 10,
+      "workerRequestsAfterACompaction": 8,
+      "recallOfferedInEveryWorkerRequest": false,
+      "recallOfferedInAny": false,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": false,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [],
+      "exactRecallOnWire": false,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": true,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 34238,
+      "continuumEvents": {},
+      "usageRecords": {
+        "controller (unbudgeted)": 4,
+        "step": 10,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 0,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 0,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "recall-only-complex": {
+      "label": "recall-only-complex",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 23,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (complex plan)": 1,
+        "worker": 10,
+        "auxiliary": 1,
+        "compaction": 7,
+        "orchestrator (assessment)": 2,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "recall-only-complex:single"
+      ],
+      "workerRequests": 10,
+      "workerRequestsAfterACompaction": 8,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": true,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 32560,
+      "continuumEvents": {
+        "continuum-recall": 1
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 4,
+        "step": 10,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 2,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 2,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "full-complex": {
+      "label": "full-complex",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 23,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (complex plan)": 1,
+        "worker": 10,
+        "auxiliary": 1,
+        "compaction": 7,
+        "orchestrator (assessment)": 2,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "full-complex:single"
+      ],
+      "workerRequests": 10,
+      "workerRequestsAfterACompaction": 8,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 8,
+      "continuationStatedAfterCompaction": 8,
+      "filesListedAsReadAfterCompaction": 3,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 1414,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 1,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": true,
+      "recoveredEvidenceOnWire": true,
+      "guidanceArrived": true,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 39253,
+      "continuumEvents": {
+        "continuum-record": 3,
+        "continuum-recovered": 1,
+        "continuum-recall": 1,
+        "continuum-edit-denied": 1
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 4,
+        "step": 10,
+        "auxiliary:session-title (unbudgeted)": 1,
+        "compaction": 7
+      },
+      "recallRelatedSteps": 2,
+      "journal": {
+        "compactionPermits": 7,
+        "anchorRecords": 3,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "native-parallel": {
+      "label": "native-parallel",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 36,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (parallel plan)": 1,
+        "worker (parallel core)": 9,
+        "auxiliary": 2,
+        "worker (parallel extra)": 9,
+        "compaction": 12,
+        "orchestrator (parallel assessment)": 1,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "native-parallel:core",
+        "native-parallel:extra"
+      ],
+      "workerRequests": 18,
+      "workerRequestsAfterACompaction": 14,
+      "recallOfferedInEveryWorkerRequest": false,
+      "recallOfferedInAny": false,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": false,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [],
+      "exactRecallOnWire": false,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 32776,
+      "continuumEvents": {},
+      "usageRecords": {
+        "controller (unbudgeted)": 3,
+        "step": 18,
+        "auxiliary:session-title (unbudgeted)": 2,
+        "compaction": 12
+      },
+      "recallRelatedSteps": 0,
+      "journal": {
+        "compactionPermits": 12,
+        "anchorRecords": 0,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "recall-only-parallel": {
+      "label": "recall-only-parallel",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 38,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (parallel plan)": 1,
+        "worker (parallel core)": 9,
+        "auxiliary": 2,
+        "worker (parallel extra)": 9,
+        "compaction": 14,
+        "orchestrator (parallel assessment)": 1,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "recall-only-parallel:core",
+        "recall-only-parallel:extra"
+      ],
+      "workerRequests": 18,
+      "workerRequestsAfterACompaction": 14,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 0,
+      "continuationStatedAfterCompaction": 0,
+      "filesListedAsReadAfterCompaction": 0,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 0,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 0,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": false,
+      "recoveredEvidenceOnWire": false,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 32749,
+      "continuumEvents": {
+        "continuum-recall": 2
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 3,
+        "step": 18,
+        "auxiliary:session-title (unbudgeted)": 2,
+        "compaction": 14
+      },
+      "recallRelatedSteps": 4,
+      "journal": {
+        "compactionPermits": 14,
+        "anchorRecords": 4,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    },
+    "full-parallel": {
+      "label": "full-parallel",
+      "run": {
+        "phase": "accepted",
+        "refusal": null
+      },
+      "providerRequests": 38,
+      "refusedRequests": 1,
+      "byRole": {
+        "undefined": 1,
+        "orchestrator (parallel plan)": 1,
+        "worker (parallel core)": 9,
+        "auxiliary": 2,
+        "worker (parallel extra)": 9,
+        "compaction": 14,
+        "orchestrator (parallel assessment)": 1,
+        "reviewer": 1
+      },
+      "workerSessions": [
+        "full-parallel:core",
+        "full-parallel:extra"
+      ],
+      "workerRequests": 18,
+      "workerRequestsAfterACompaction": 14,
+      "recallOfferedInEveryWorkerRequest": true,
+      "recallOfferedInAny": true,
+      "constraintVerbatimAfterCompaction": 14,
+      "continuationStatedAfterCompaction": 14,
+      "filesListedAsReadAfterCompaction": 6,
+      "recordClaimsPriorityAnywhere": false,
+      "largestRecordChars": 1510,
+      "briefRecalledExactly": true,
+      "maxControllerRecordsInOneRequest": 1,
+      "recalledPages": [
+        "p27"
+      ],
+      "exactRecallOnWire": true,
+      "editDeniedOnWire": true,
+      "recoveredEvidenceOnWire": true,
+      "guidanceArrived": false,
+      "toolProtocolIntactInEveryRequest": true,
+      "largestWorkerRequestChars": 39604,
+      "continuumEvents": {
+        "continuum-record": 6,
+        "continuum-recovered": 2,
+        "continuum-recall": 2,
+        "continuum-edit-denied": 2
+      },
+      "usageRecords": {
+        "controller (unbudgeted)": 3,
+        "step": 18,
+        "auxiliary:session-title (unbudgeted)": 2,
+        "compaction": 14
+      },
+      "recallRelatedSteps": 4,
+      "journal": {
+        "compactionPermits": 14,
+        "anchorRecords": 6,
+        "held": 0,
+        "tasks": 2
+      },
+      "workspaceAfter": {
+        "addFixed": true,
+        "billingUntouched": true
+      }
+    }
+  },
+  "note": "native and recall-only runs from commit 7effddd8, full runs from d663577d; the only product file that differs is continuum-records.cjs, which only full mode uses"
+}

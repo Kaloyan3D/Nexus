@@ -71,40 +71,6 @@
           "reasoning": "xhigh"
         }
       }
-    },
-    "aih-deepseek": {
-      "displayName": "DeepSeek Only",
-      "allowOpenAI": false,
-      "allowCodexSubagent": false,
-      "failurePolicy": "fail-closed",
-      "profile": "deepseek-codex",
-      "profileOverrideAllowed": false,
-      "rootExecutor": {
-        "name": "DeepSeek V4 Flash MAX",
-        "provider": "flash-max-direct",
-        "model": "deepseek-v4-flash",
-        "reasoning": "max"
-      },
-      "tiers": {
-        "1": {
-          "name": "DeepSeek deep (legacy tier1)",
-          "provider": "flash-max-direct",
-          "model": "deepseek-v4-flash",
-          "reasoning": "max"
-        },
-        "2": {
-          "name": "DeepSeek deep (legacy tier2)",
-          "provider": "flash-max-direct",
-          "model": "deepseek-v4-flash",
-          "reasoning": "max"
-        },
-        "3": {
-          "name": "DeepSeek normal (legacy tier3)",
-          "provider": "flash-high-direct",
-          "model": "deepseek-v4-flash",
-          "reasoning": "high"
-        }
-      }
     }
   },
   "executionClasses": {

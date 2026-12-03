@@ -1,0 +1,751 @@
+{
+ "schema": "nexus.nova-settings-intercept/1",
+ "phases": {
+  "defaults": {
+   "checks": [
+    "the DSH catalog fills Settings: 11 models; glm-5.3 from two providers is two separate routes; the qualified defaults are valid",
+    "development policy: every DSH model is selectable for every role; models without a verification record are labelled unverified",
+    "saving is still refused for a model DSH does not declare, a reasoning level DSH does not offer, an empty or unready Sentry selection and a stale page",
+    "Simple with one Sentry agent: defect, repair, retest, final QA and acceptance; settings changed mid-run changed neither its models (repair included) nor its Sentry agents",
+    "a new task uses the saved settings (effort high, other reviewer, three Sentry agents on every run and retest); an Engineering profile switch changed nothing",
+    "a selected agent that stopped being ready refuses the next task before any model or Sentry call; coverage is not reduced",
+    "all five agents the runtime offers: every run, retest and final QA names exactly those five"
+   ],
+   "lifecycles": {
+    "one-agent": {
+     "featureId": "ft_cf34f50ab4a6fe846cfa9259",
+     "settingsRevision": 0,
+     "pinnedAgents": [
+      "opencode"
+     ],
+     "repairCycles": 1,
+     "requests": [
+      "auxiliary (no tools) | opencode.ai | muse-spark-1.3-contributor | minimal | 4096 | opencode placeholder",
+      "reviewer | opencode.ai | kimi-k3 | low | 8192 | opencode placeholder",
+      "worker (repair) | opencode.ai | muse-spark-1.3-contributor | medium | 32768 | opencode placeholder",
+      "worker | opencode.ai | muse-spark-1.3-contributor | medium | 32768 | opencode placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_253683ada58c2bb34584e69c1d940170/na_212e3d48cef2cf24d9bc98e0c5333c42",
+       "profile": "full-fast",
+       "agents": [
+        "opencode"
+       ]
+      },
+      {
+       "key": "nv_b03c2be92acd26b80d2761d3043badc0/na_392f2627d3cc1090d7a730981d6fac4c",
+       "profile": "targeted-fast",
+       "agents": [
+        "opencode"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode"
+       ]
+      }
+     ],
+     "sentryRetests": [
+      {
+       "who": "all",
+       "agents": [
+        "opencode"
+       ]
+      }
+     ],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode"
+       ],
+       "refused": false
+      }
+     ]
+    },
+    "several-agents": {
+     "featureId": "ft_f5b7ec13bad7e8fb0b7d42e8",
+     "settingsRevision": 1,
+     "pinnedAgents": [
+      "opencode",
+      "deepseek",
+      "glm"
+     ],
+     "repairCycles": 1,
+     "requests": [
+      "auxiliary (no tools) | opencode.ai | muse-spark-1.3-contributor | minimal | 4096 | opencode placeholder",
+      "reviewer | opencode.ai | glm-5.3 | low | 8192 | opencode placeholder",
+      "worker (repair) | opencode.ai | muse-spark-1.3-contributor | high | 32768 | opencode placeholder",
+      "worker | opencode.ai | muse-spark-1.3-contributor | high | 32768 | opencode placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_0b360eaca0abbaecea27d50e27a0a436/na_32db5709e7b6a7a06abe41935802e027",
+       "profile": "full-fast",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ]
+      },
+      {
+       "key": "nv_76eb2e83ec4779689fc09cd23491d370/na_a558ad7b42ed4ab020bd18966bbc8519",
+       "profile": "targeted-fast",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ]
+      }
+     ],
+     "sentryRetests": [
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ]
+      },
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ]
+      }
+     ],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm"
+       ],
+       "refused": false
+      }
+     ]
+    },
+    "all-agents": {
+     "featureId": "ft_591bab265df7c3bc8e891d6d",
+     "settingsRevision": 2,
+     "pinnedAgents": [
+      "opencode",
+      "deepseek",
+      "glm",
+      "chatgpt",
+      "claude"
+     ],
+     "repairCycles": 1,
+     "requests": [
+      "auxiliary (no tools) | opencode.ai | muse-spark-1.3-contributor | minimal | 4096 | opencode placeholder",
+      "reviewer | opencode.ai | glm-5.3 | low | 8192 | opencode placeholder",
+      "worker (repair) | opencode.ai | muse-spark-1.3-contributor | high | 32768 | opencode placeholder",
+      "worker | opencode.ai | muse-spark-1.3-contributor | high | 32768 | opencode placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_3d5c0ad1e16fd9d5da0be471279cf375/na_d382460435435f8298d648bf847e130d",
+       "profile": "full-fast",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ]
+      },
+      {
+       "key": "nv_aea4b47c2561d23d962a1c2fc2f9cb23/na_0ab390d6fcba7afcebcf35459349c5bf",
+       "profile": "targeted-fast",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ]
+      }
+     ],
+     "sentryRetests": [
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ]
+      },
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ]
+      }
+     ],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "deepseek",
+        "glm",
+        "chatgpt",
+        "claude"
+       ],
+       "refused": false
+      }
+     ]
+    }
+   },
+   "unavailableAgentRefusal": {
+    "code": "MODEL_SETTINGS_INVALID",
+    "message": "Nexus Nova cannot start with the current settings (Settings, Model Registry): DeepSeek QA Agent is not ready in Sentry"
+   },
+   "settingsAtEnd": {
+    "schema": "nexus.nova-model-settings/1",
+    "revision": 2,
+    "updatedAt": "2026-11-27T21:43:53.031Z",
+    "assignments": {
+     "simple": {
+      "primaryWorker": {
+       "provider": "opencode-go",
+       "model": "muse-spark-1.3-contributor",
+       "reasoningEffort": "high",
+       "maxOutputTokens": 32768
+      }
+     },
+     "complex": {
+      "orchestrator": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      },
+      "primaryWorker": {
+       "provider": "opencode-go",
+       "model": "muse-spark-1.3-contributor",
+       "reasoningEffort": "medium",
+       "maxOutputTokens": 32768
+      }
+     },
+     "parallel": {
+      "orchestrator": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      },
+      "primaryWorker": {
+       "provider": "opencode-go",
+       "model": "muse-spark-1.3-contributor",
+       "reasoningEffort": "medium",
+       "maxOutputTokens": 32768
+      },
+      "secondaryWorker": {
+       "provider": "opencode-go",
+       "model": "muse-spark-1.3-contributor",
+       "reasoningEffort": "medium",
+       "maxOutputTokens": 32768
+      }
+     },
+     "shared": {
+      "classifier": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      },
+      "reviewer": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    },
+    "sentry": {
+     "agents": [
+      "opencode",
+      "deepseek",
+      "glm",
+      "chatgpt",
+      "claude"
+     ]
+    }
+   },
+   "settingsRepliesScanned": 17,
+   "providerHosts": [
+    "api.deepseek.com",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  },
+  "newmodel": {
+   "checks": [
+    "saved assignments and Sentry selection survived a host restart",
+    "a newly configured DSH provider lists no model until its key is stored; then, with no restart, its models are selectable for every role, labelled unverified",
+    "Simple runs on the new model: worker, repair and review at its provider with its key; \"Default\" was pinned as medium and the 16000 limit DSH declares; nova-models.json and Engineering profiles are untouched"
+   ],
+   "lifecycles": {
+    "new-model-simple": {
+     "featureId": "ft_ad46e1c9c6931a7a9d23e7b8",
+     "settingsRevision": 3,
+     "pinnedAgents": [
+      "opencode",
+      "glm"
+     ],
+     "repairCycles": 1,
+     "requests": [
+      "auxiliary (no tools) | api.acme.invalid | acme-coder | low | 4096 | acme placeholder",
+      "reviewer | api.acme.invalid | acme-coder | high | 8192 | acme placeholder",
+      "worker (repair) | api.acme.invalid | acme-coder | medium | 16000 | acme placeholder",
+      "worker | api.acme.invalid | acme-coder | medium | 16000 | acme placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_c6f7fad1c40e9a91fbf0483a80bd86a0/na_9cb1eab9d295cb26aec5910deda9e1e8",
+       "profile": "full-fast",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      },
+      {
+       "key": "nv_46c2d60453cf440caa0511eb1a5c7558/na_588a9a8198f7f250b534edae5ddf6234",
+       "profile": "targeted-fast",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      }
+     ],
+     "sentryRetests": [
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      },
+      {
+       "who": "all",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      }
+     ],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runRetest",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "who": "all",
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      }
+     ]
+    }
+   },
+   "novaModelsDigest": "b8d37f94bec8019d1dd5d91ddf93225ad76038668a91846eadc8b7c62ddbb1df",
+   "settingsRepliesScanned": 4,
+   "providerHosts": [
+    "api.acme.invalid",
+    "api.deepseek.com",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  },
+  "complex": {
+   "checks": [
+    "Complex with unverified models: orchestrator on the new model (Default pinned as low), worker on zai-direct, reviewer on opencode-go, each at its own provider with its own key"
+   ],
+   "lifecycles": {
+    "complex": {
+     "featureId": "ft_04c7670847a19d18db831709",
+     "settingsRevision": 4,
+     "pinnedAgents": [
+      "opencode",
+      "glm"
+     ],
+     "repairCycles": 0,
+     "requests": [
+      "auxiliary (no tools) | api.z.ai | glm-5.3-flash | thinking:disabled | 4096 | zai placeholder",
+      "orchestrator (assessment) | api.acme.invalid | acme-coder | low | 16000 | acme placeholder",
+      "orchestrator (complex plan) | api.acme.invalid | acme-coder | low | 16000 | acme placeholder",
+      "reviewer | opencode.ai | kimi-k3 | low | 8192 | opencode placeholder",
+      "worker | api.z.ai | glm-5.3-flash | thinking:enabled | 32768 | zai placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_9ce01ede56ddd76147bdf21a7b23b8b9/na_4e9f314fcb1d0ce5358841800e55bc8c",
+       "profile": "full-fast",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      }
+     ],
+     "sentryRetests": [],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      }
+     ]
+    }
+   },
+   "settingsRepliesScanned": 2,
+   "providerHosts": [
+    "api.acme.invalid",
+    "api.deepseek.com",
+    "api.z.ai",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  },
+  "parallel": {
+   "checks": [
+    "Parallel with unverified models: its own orchestrator, primary and secondary worker; a model without reasoning levels is sent none"
+   ],
+   "lifecycles": {
+    "parallel": {
+     "featureId": "ft_fdecad2a54531dfa04a7ec8a",
+     "settingsRevision": 5,
+     "pinnedAgents": [
+      "opencode",
+      "glm"
+     ],
+     "repairCycles": 0,
+     "requests": [
+      "auxiliary (no tools) | api.acme.invalid | acme-coder | low | 4096 | acme placeholder",
+      "auxiliary (no tools) | api.acme.invalid | acme-small |  | 4096 | acme placeholder",
+      "orchestrator (assessment) | api.acme.invalid | acme-small |  | 24576 | acme placeholder",
+      "orchestrator (parallel plan) | api.acme.invalid | acme-small |  | 24576 | acme placeholder",
+      "reviewer | opencode.ai | kimi-k3 | low | 8192 | opencode placeholder",
+      "worker (parallel step core) | api.acme.invalid | acme-coder | high | 16000 | acme placeholder",
+      "worker (parallel step extra) | api.acme.invalid | acme-small |  | 32768 | acme placeholder"
+     ],
+     "sentryPlans": [
+      {
+       "key": "nv_83de991dd2bde0391baa59e6d71d4f05/na_1b46543ff112084e023ba354c64a98c8",
+       "profile": "full-fast",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      },
+      {
+       "key": "final/0",
+       "profile": "full-full",
+       "agents": [
+        "opencode",
+        "glm"
+       ]
+      }
+     ],
+     "sentryRetests": [],
+     "sentryCalls": [
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      },
+      {
+       "method": "runStart",
+       "agents": [
+        "opencode",
+        "glm"
+       ],
+       "refused": false
+      }
+     ]
+    }
+   },
+   "settingsRepliesScanned": 2,
+   "providerHosts": [
+    "api.acme.invalid",
+    "api.deepseek.com",
+    "api.z.ai",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  },
+  "failure": {
+   "checks": [
+    "a model that cannot do a worker's job fails the task and says why; no other model is tried, nothing is reviewed or sent to Sentry"
+   ],
+   "lifecycles": {
+    "provider-refuses-tools": {
+     "featureId": "ft_da16e3d66b43e346605bb3c9",
+     "phase": "failed",
+     "notes": [
+      {
+       "outcome": "refused",
+       "code": "SESSION_FAILED",
+       "message": "The agent session ended without completing its turn (error) on acme-direct/acme-no-tools: 400: {\"message\":\"acme-no-tools does not support tool calling\",\"type\":\"invalid_request_error\"}."
+      }
+     ],
+     "requests": [
+      "auxiliary (no tools) | api.acme.invalid | acme-no-tools |  | 4096 | acme placeholder",
+      "worker | api.acme.invalid | acme-no-tools |  | 32768 | acme placeholder"
+     ],
+     "sentryRuns": 0
+    },
+    "model-never-uses-tools": {
+     "featureId": "ft_75a744da0467b650683e7adf",
+     "phase": "failed",
+     "notes": [
+      {
+       "outcome": "failed",
+       "code": "NO_WORKSPACE_CHANGE",
+       "message": "The session finished without changing the workspace; there is no candidate to verify."
+      }
+     ],
+     "requests": [
+      "auxiliary (no tools) | api.acme.invalid | acme-chat-only |  | 4096 | acme placeholder",
+      "worker | api.acme.invalid | acme-chat-only |  | 32768 | acme placeholder"
+     ],
+     "sentryRuns": 0
+    }
+   },
+   "settingsRepliesScanned": 4,
+   "providerHosts": [
+    "api.acme.invalid",
+    "api.deepseek.com",
+    "api.z.ai",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  },
+  "removed": {
+   "checks": [
+    "a saved model removed from DSH is named on the page and refuses new tasks with no model request; reset restores the defaults"
+   ],
+   "lifecycles": {},
+   "removedProblems": {
+    "complex.orchestrator": "Acme does not declare the model `acme-coder` in DSH",
+    "parallel.primaryWorker": "Acme does not declare the model `acme-coder` in DSH"
+   },
+   "removedRefusal": {
+    "code": "MODEL_SETTINGS_INVALID",
+    "message": "Nexus Nova cannot start with the current settings (Settings, Model Registry): complex.orchestrator (acme-direct/acme-coder): Acme does not declare the model `acme-coder` in DSH; parallel.primaryWorker (acme-direct/acme-coder): Acme does not declare the model `acme-coder` in DSH"
+   },
+   "settingsRepliesScanned": 2,
+   "providerHosts": [
+    "api.acme.invalid",
+    "api.deepseek.com",
+    "api.z.ai",
+    "opencode.ai"
+   ],
+   "refusedOutbound": [
+    "api.deepseek.com/models"
+   ]
+  }
+ }
+}

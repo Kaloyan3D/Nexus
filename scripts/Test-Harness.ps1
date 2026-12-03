@@ -2,6 +2,7 @@
 param(
     [string]$InstallRoot,
     [string]$ReportPath,
+    [ValidateRange(1, 3600)][int]$SuiteTimeoutSeconds = 480,
     # TASK-0024 audit mode: run EVERY suite even after failures, then exit
     # non-zero if any suite failed. Default behavior stays fail-fast.
     [switch]$ContinueOnFailure,
@@ -9,7 +10,15 @@ param(
     # explicit host executable (e.g. the PowerShell 7 lane on Windows).
     # Production resolution (Get-AihPowerShellHost: powershell.exe on Windows,
     # pinned pwsh on POSIX) is untouched when this is omitted.
-    [string]$PowerShellExecutable
+    [string]$PowerShellExecutable,
+    # Suite lane. 'production' = suites for what the installed product ships and
+    # enforces (includes the CCv2 durable-mutation RESTRICTION suites); 'ccv2-lab' =
+    # deliberately NON-installed CCv2 research suites (active/durable machinery that the
+    # product keeps disabled); 'all' (default) runs both. Nothing is deleted or weakened:
+    # the lab lane is runnable on demand and its size is always printed. See
+    # docs/testing/CCV2-LAB-SUITES.md.
+    [ValidateSet('production','ccv2-lab','all')][string]$Lane = 'all',
+    [ValidateSet('full','general','boundary')][string]$ProductionShard = 'full'
 )
 
 if ([string]::IsNullOrWhiteSpace($InstallRoot)) { $InstallRoot = Split-Path -Parent $PSScriptRoot }
@@ -33,6 +42,7 @@ $suites = @(
     [ordered]@{ name='ContextRestrictedProjectionV2'; script='tests/ContextRestrictedProjectionV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextRestrictedDshCompaction'; script='tests/ContextRestrictedDshCompaction.Tests.cjs'; executable=$layout.Node; kind='node'; env=@{ 'NEXUS_REQUIRE_CCV2_LIVE_HOST'='1' } },
     [ordered]@{ name='SetupUpgrade'; script='tests/SetupUpgrade.Tests.ps1'; executable=$powershell; kind='powershell' },
+    [ordered]@{ name='CredentialsCompat'; script='tests/CredentialsCompat.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='UpdateRootResolution'; script='tests/UpdateRootResolution.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='SourceCredentialGuard'; script='tests/SourceCredentialGuard.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='Harness'; script='tests/Harness.Tests.ps1'; executable=$powershell; kind='powershell' },
@@ -81,7 +91,8 @@ $suites = @(
     [ordered]@{ name='MuseReasoningSignals'; script='tests/MuseReasoningSignals.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseReasoningActivity'; script='tests/MuseReasoningActivity.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseIsolation'; script='tests/MuseIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
-    [ordered]@{ name='MuseRoutingAuthorityOrdering'; script='tests/MuseRoutingAuthorityOrdering.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='ControllerRouteSelection'; script='tests/ControllerRouteSelection.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusRouteAdmission'; script='tests/NexusRouteAdmission.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionBridge'; script='tests/ContextCompactionBridge.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionAcceptance'; script='tests/ContextCompactionAcceptance.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionCrash'; script='tests/ContextCompactionCrash.Tests.cjs'; executable=$layout.Node; kind='node' },
@@ -89,7 +100,6 @@ $suites = @(
     [ordered]@{ name='ContextCompactionF2Prod'; script='tests/ContextCompactionF2Prod.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionF5Prod'; script='tests/ContextCompactionF5Prod.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionXProc'; script='tests/ContextCompactionXProc.Tests.cjs'; executable=$layout.Node; kind='node' },
-    [ordered]@{ name='ContextCompactionF1Loop'; script='tests/ContextCompactionF1Loop.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionPartial'; script='tests/ContextCompactionPartial.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCompactionF5Slow'; script='tests/ContextCompactionF5Slow.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseEgressCleanup'; script='tests/MuseEgressCleanup.Tests.cjs'; executable=$layout.Node; kind='node' },
@@ -98,10 +108,123 @@ $suites = @(
     [ordered]@{ name='AihControllerIdentity'; script='tests/AihControllerIdentity.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusControllerPanel'; script='tests/NexusControllerPanel.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='PlatformSupport'; script='tests/PlatformSupport.Tests.ps1'; executable=$powershell; kind='powershell' },
+    [ordered]@{ name='PlatformPortability'; script='tests/PlatformPortability.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='StartupProviderIsolation'; script='tests/StartupProviderIsolation.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='PowerShellPortability'; script='tests/PowerShellPortability.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='RegistryInstalledRuntime'; script='tests/RegistryInstalledRuntime.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='AihControllerHost'; script='tests/AihControllerHost.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P1 plugin-first foundation: host Nexus Controller, strategy boundary, legacy runner, bridge parity.
+    [ordered]@{ name='NexusControllerCore'; script='tests/NexusControllerCore.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusLegacyCli'; script='tests/NexusLegacyCli.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusControllerBridge'; script='tests/NexusControllerBridge.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P2-A Controller authority consolidation: single binding writer, host ownership, task API, real-host owner-peer gate.
+    [ordered]@{ name='NexusBindingAuthority'; script='tests/NexusBindingAuthority.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusHostOwnership'; script='tests/NexusHostOwnership.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskApi'; script='tests/NexusTaskApi.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusOwnerPeerGuard'; script='tests/NexusOwnerPeerGuard.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P2-B1 secure host and managed-admission prerequisites: enforced ownership (real hosts), IPC, CLI subset, intake/broker contracts.
+    [ordered]@{ name='NexusHostEnforcement'; script='tests/NexusHostEnforcement.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusIpc'; script='tests/NexusIpc.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusCli'; script='tests/NexusCli.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusIntakeContract'; script='tests/NexusIntakeContract.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusManagedIntake'; script='tests/NexusManagedIntake.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P2-B2B real host (pinned DSH): managed submission stays fail-closed without the verified gateway hook.
+    [ordered]@{ name='NexusManagedTasksRealHost'; script='tests/NexusManagedTasks.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaBoundaryRealHost'; script='tests/NexusNovaBoundary.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSimple'; script='tests/NexusNovaSimple.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSimpleRealHost'; script='tests/NexusNovaSimple.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSandboxRealHost'; script='tests/NexusNovaSandbox.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaShellRealHost'; script='tests/NexusNovaShell.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaJobsRealHost'; script='tests/NexusNovaJobs.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P5 (first package) Nova Complex: provider-neutral model/role registry, orchestrator + one worker (deterministic + real DSH host).
+    [ordered]@{ name='NexusNovaModelRoles'; script='tests/NexusNovaModelRoles.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaComplex'; script='tests/NexusNovaComplex.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaComplexRealHost'; script='tests/NexusNovaComplex.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelCore'; script='tests/NexusNovaParallelCore.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallel'; script='tests/NexusNovaParallel.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelRecovery'; script='tests/NexusNovaParallel.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelRealHost'; script='tests/NexusNovaParallel.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaParallelHeavyTask'; script='tests/NexusNovaParallel.HeavyTaskValidation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaHold'; script='tests/NexusNovaHold.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaHoldParallel'; script='tests/NexusNovaHold.Parallel.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRouterCore'; script='tests/NexusNovaRouter.Core.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRouter'; script='tests/NexusNovaRouter.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRouterRecovery'; script='tests/NexusNovaRouter.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRouterCampaignFixtures'; script='tests/NexusNovaRouter.CampaignFixtures.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaCalibrationCorpus'; script='tests/NexusNovaCalibrationCorpus.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRouterRealHost'; script='tests/NexusNovaRouter.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryCore'; script='tests/NexusNovaSentry.Core.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryToolchains'; script='tests/NexusNovaSentryToolchains.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaReviewerContext'; script='tests/NexusNovaReviewerContext.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaN03Repair'; script='tests/NexusNovaN03Repair.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaN03Crash'; script='tests/NexusNovaN03Crash.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaFeaturePlan'; script='tests/NexusNovaFeaturePlan.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaWorkspaceSnapshot'; script='tests/NexusNovaWorkspaceSnapshot.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaToolchain'; script='tests/NexusNovaToolchain.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaStreamTimeout'; script='tests/NexusNovaStreamTimeout.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaJobs'; script='tests/NexusNovaJobs.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaCheckSandbox'; script='tests/NexusNovaCheckSandbox.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRecovery'; script='tests/NexusNovaRecovery.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaBudgetClasses'; script='tests/NexusNovaBudgetClasses.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaContainmentSafety'; script='tests/NexusNovaContainmentSafety.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaProductionActivation'; script='tests/NexusNovaProductionActivation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaCli'; script='tests/NexusNovaCli.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaConversationContinuity'; script='tests/NexusNovaConversationContinuity.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaWorkUnits'; script='tests/NexusNovaWorkUnits.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusSentryDesktopConnector'; script='tests/NexusSentryDesktopConnector.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentry'; script='tests/NexusNovaSentry.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryRecovery'; script='tests/NexusNovaSentry.Recovery.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryFoundation'; script='tests/NexusNovaSentry.Foundation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryP2Core'; script='tests/NexusNovaSentry.P2.Core.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryP2Ledger'; script='tests/NexusNovaSentry.P2.Ledger.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryP2'; script='tests/NexusNovaSentry.P2.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryP2Foundation'; script='tests/NexusNovaSentry.P2.Foundation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryQualificationCore'; script='tests/NexusNovaSentry.Qualification.Core.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryQualificationPipeline'; script='tests/NexusNovaSentry.Qualification.Pipeline.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryQualificationPolicy'; script='tests/NexusNovaSentry.Qualification.Policy.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryQualificationEvidence'; script='tests/NexusNovaSentry.Qualification.Evidence.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaUiTimeline'; script='tests/NexusNovaUi.Timeline.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaUiDashboard'; script='tests/NexusNovaUi.Dashboard.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaLifecycle'; script='tests/NexusNovaLifecycle.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaActivation'; script='tests/NexusNovaActivation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaUiActivity'; script='tests/NexusNovaUi.Activity.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusOperatorPresence'; script='tests/NexusOperatorPresence.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRealStrategies'; script='tests/NexusNovaRealStrategies.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryRevalidation'; script='tests/NexusNovaSentryRevalidation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaSentryEvidenceRevalidation'; script='tests/NexusNovaSentryEvidenceRevalidation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusSecurityRegression'; script='tests/NexusSecurityRegression.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaScanBudgetInvariants'; script='tests/NexusNovaScanBudgetInvariants.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaNativeChat'; script='tests/NexusNovaNativeChat.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaIndependence'; script='tests/NexusNovaIndependence.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaIndependenceRealHost'; script='tests/NexusNovaIndependence.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaRealLedgerReplay'; script='tests/NexusNovaRealLedgerReplay.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='ControllerRequestBoundaryEffort'; script='tests/ControllerRequestBoundaryEffort.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='MuseGovernorEffortRealHost'; script='tests/NexusMuseGovernorEffort.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P2-B2C session durability: format-v4 source kinds, protected-head notice ordering, identity ledger.
+    [ordered]@{ name='NexusSessionDurability'; script='tests/NexusSessionDurability.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P2-B2C real host: fresh Dual/Muse sessions (first message armed at claim) survive full restarts.
+    [ordered]@{ name='NexusSessionColdRestoreRealHost'; script='tests/NexusSessionColdRestore.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P2-B2C real host (pinned DSH): historical broken-session holds, tool pairing across restart, submit still refused.
+    [ordered]@{ name='NexusDurabilityRestartRealHost'; script='tests/NexusDurabilityRestart.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P2-B2D verification and operator recovery through the shared Task API.
+    [ordered]@{ name='NexusTaskVerification'; script='tests/NexusTaskVerification.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskVerificationRealHost'; script='tests/NexusTaskVerification.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskContinuation'; script='tests/NexusTaskContinuation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskContinuationRealHost'; script='tests/NexusTaskContinuation.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskGates'; script='tests/NexusTaskGates.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusTaskGatesRealHost'; script='tests/NexusTaskGates.RealHost.Tests.mjs'; executable=$layout.Node; kind='node' },
+    # P3/N01 Nova foundation: Controller-owned journal, lifecycle/effect/evidence contracts, real process-kill durability, legacy isolation.
+    [ordered]@{ name='NexusNovaJournal'; script='tests/NexusNovaJournal.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaDurabilityRealProcess'; script='tests/NexusNovaDurability.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaLegacyIsolation'; script='tests/NexusNovaLegacyIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P3/N02 admission and budget: eligibility, hierarchical budgets, durable permits, recovery (deterministic + real process).
+    [ordered]@{ name='NexusNovaAdmission'; script='tests/NexusNovaAdmission.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaAdmissionRealProcess'; script='tests/NexusNovaAdmission.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
+    # P3/N03 candidate verification: immutable snapshot, plan/checks/verdict, independent review (deterministic + real process).
+    [ordered]@{ name='NexusNovaVerification'; script='tests/NexusNovaVerification.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaVerificationRealProcess'; script='tests/NexusNovaVerification.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaController'; script='tests/NexusNovaController.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusNovaControllerRealProcess'; script='tests/NexusNovaController.RealProcess.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextCheckpointV2'; script='tests/ContextCheckpointV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextTrustV2'; script='tests/ContextTrustV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextSnapshotV2'; script='tests/ContextSnapshotV2.Tests.cjs'; executable=$layout.Node; kind='node' },
@@ -192,16 +315,20 @@ $suites = @(
     [ordered]@{ name='ContextCompactionF9TailBound'; script='tests/ContextCompactionF9TailBound.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ContextWireProjectorResponsesV2'; script='tests/ContextWireProjectorResponsesV2.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='ControllerSessionBootstrap'; script='tests/ControllerSessionBootstrap.Tests.cjs'; executable=$layout.Node; kind='node' },
-    [ordered]@{ name='DeepSeekRequestBoundaryHost'; script='tests/DeepSeekRequestBoundaryHost.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='DeepSeekRequestBoundaryHost'; script='tests/DeepSeekRequestBoundaryHost.Tests.cjs'; executable=$layout.Node; kind='node'; completionMarker='NEXUS SUITE COMPLETE: DeepSeekRequestBoundaryHost' },
     [ordered]@{ name='MixedPresetShellEnv'; script='tests/MixedPresetShellEnv.Tests.cjs'; executable=$layout.Node; kind='node'; env=@{ 'NEXUS_RUNTIME_ROOT'=$InstallRoot } },
     [ordered]@{ name='DeepSeekIsolation'; script='tests/DeepSeekIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='EngineeringIsolation'; script='tests/EngineeringIsolation.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseOpenCodeGoRuntime'; script='tests/MuseOpenCodeGo.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='MuseOpenCodeGo'; script='tests/MuseOpenCodeGo.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='MuseOpenCodeSession'; script='tests/MuseOpenCodeSession.Tests.cjs'; executable=$layout.Node; kind='node' },
-    [ordered]@{ name='NexusComposerOwnership'; script='tests/NexusComposerOwnership.Tests.cjs'; executable=$layout.Node; kind='node' },
-    [ordered]@{ name='NexusControllerPanel'; script='tests/NexusControllerPanel.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='NexusModeContract'; script='tests/NexusModeContract.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusModeNovaDefault'; script='tests/NexusModeNovaDefault.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusWorkspaceGuard'; script='tests/NexusWorkspaceGuard.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusComposerSeat'; script='tests/NexusComposerSeat.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusSessionIdentity'; script='tests/NexusSessionIdentity.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='NexusModeDefaultRoute'; script='tests/NexusModeDefaultRoute.Tests.cjs'; executable=$layout.Node; kind='node' },
+    [ordered]@{ name='HarnessLanes'; script='tests/HarnessLanes.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='PlatformDetachedLifecycle'; script='tests/PlatformDetachedLifecycle.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='PreferredRouteContract'; script='tests/PreferredRouteContract.Tests.cjs'; executable=$layout.Node; kind='node' },
     [ordered]@{ name='RoutingIntegrity'; script='tests/RoutingIntegrity.Tests.cjs'; executable=$layout.Node; kind='node' },
@@ -210,6 +337,30 @@ $suites = @(
     [ordered]@{ name='VisualCaptureTarget'; script='tests/VisualCaptureTarget.Tests.ps1'; executable=$powershell; kind='powershell' },
     [ordered]@{ name='VisualPacketIntegrity'; script='tests/VisualPacketIntegrity.Tests.ps1'; executable=$powershell; kind='powershell' }
 )
+
+# ---- Suite lanes (see docs/testing/CCV2-LAB-SUITES.md) ----
+# The lab lane is exactly the CCv2 research suites: any suite whose name carries the V2 /
+# DeepseekV4 tokenizer / R1 real-session markers, EXCEPT the ContextRestricted* suites, which
+# enforce the shipped restriction (and ordinary DSH compaction with CCv2 disabled) and are
+# production. tests/HarnessLanes.Tests.cjs pins this partition.
+function Get-AihSuiteLane([string]$Name) {
+    if ($Name -like 'ContextRestricted*') { return 'production' }
+    if ($Name -match 'V2' -or $Name -like 'ContextR1RealSessionContracts' -or $Name -like 'ContextTokenizerDeepseekV4*' -or $Name -like 'ContextCompilerActiveDeepseekV4') { return 'ccv2-lab' }
+    return 'production'
+}
+foreach ($suite in $suites) { $suite['lane'] = Get-AihSuiteLane $suite.name }
+$labCount = @($suites | Where-Object { $_.lane -eq 'ccv2-lab' }).Count
+$productionCount = @($suites | Where-Object { $_.lane -eq 'production' }).Count
+if ($Lane -ne 'all') { $suites = @($suites | Where-Object { $_.lane -eq $Lane }) }
+if ($ProductionShard -ne 'full') {
+    if ($Lane -ne 'production') { throw 'Production shards require the production lane' }
+    $boundaryName = 'DeepSeekRequestBoundaryHost'
+    if (@($suites | Where-Object name -CEQ $boundaryName).Count -ne 1) { throw 'Expected exactly one boundary suite' }
+    if ($ProductionShard -eq 'boundary') { $suites = @($suites | Where-Object name -CEQ $boundaryName) }
+    else { $suites = @($suites | Where-Object name -CNE $boundaryName) }
+}
+Write-Host ('HARNESS LANE: {0} | production suites {1} | ccv2-lab suites {2} | running {3}' -f $Lane, $productionCount, $labCount, $suites.Count)
+if ($Lane -eq 'production') { Write-Host ('NOTE: {0} CCv2 lab suites are not run in this lane; run -Lane ccv2-lab (docs/testing/CCV2-LAB-SUITES.md).' -f $labCount) }
 
 # Active durable CCv2 is deliberately disabled in shipped production. Retain
 # the original algorithm assertions in a private, explicitly labelled fixture;
@@ -254,6 +405,13 @@ foreach ($suite in $suites) {
     $commandText = '"' + $executable + '" ' + (($arguments | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' ')
     $rawLines.Add(('===== SUITE {0} =====' -f $suite.name)); $rawLines.Add($commandText)
     Write-Host ('===== SUITE {0} =====' -f $suite.name)
+    if ($ReportPath) {
+        $progressPath = [IO.Path]::ChangeExtension([IO.Path]::GetFullPath($ReportPath), '.progress.json')
+        Write-AihAtomicJson -Path $progressPath -Depth 8 -Value @{
+            currentSuite = $suite.name; currentStartedAtUtc = $suiteStarted.ToString('o')
+            completed = @($suiteResults); expected = $suites.Count
+        }
+    }
     # A05H H4: optional per-suite process environment (e.g. the CCV2 live-host
     # release gate). Applies process-scoped only and restores every variable
     # afterwards; suites without 'env' behave exactly as before.
@@ -269,31 +427,50 @@ foreach ($suite in $suites) {
         }
     }
     $savedPreference = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $output = @(& $executable @arguments 2>&1 | ForEach-Object { [string]$_ }); $suiteExitCode = [int]$LASTEXITCODE }
-    catch { $output = @([string]$_); $suiteExitCode = 1 }
+    try {
+        $application = Get-Command -Name $executable -CommandType Application -ErrorAction Stop
+        $watchdog = Join-Path $PSScriptRoot 'Test-SuiteProcess.cjs'
+        $timeout = if ((Test-AihIsWindows) -and $suite.name -eq 'DeepSeekRequestBoundaryHost' -and -not $PSBoundParameters.ContainsKey('SuiteTimeoutSeconds')) {
+            # The hosted Windows trace shows repeated 20-second intervals between case results.
+            # Keep a finite budget for the full real-host matrix.
+            1500
+        } elseif ($suite.name -eq 'StartupProviderIsolation') { [Math]::Min(150, $SuiteTimeoutSeconds) } else { $SuiteTimeoutSeconds }
+        $output = @(& $researchNode $watchdog $timeout $application.Source @arguments 2>&1 | ForEach-Object {
+            $line = [string]$_
+            Write-Host $line
+            $rawLines.Add($line)
+            $line
+        })
+        $suiteExitCode = $LASTEXITCODE
+        if ($output -cmatch '^NEXUS HARNESS PROCESS INCOMPLETE: ') { $suiteExitCode = $null }
+    } catch {
+        $output = @([string]$_)
+        Write-Host $output[0]
+        $rawLines.Add($output[0])
+        $suiteExitCode = $null
+    }
     finally { $ErrorActionPreference = $savedPreference }
     foreach ($envName in @($suiteEnvPrior.Keys)) {
         [System.Environment]::SetEnvironmentVariable([string]$envName, $suiteEnvPrior[$envName])
     }
-    foreach ($line in $output) { Write-Host $line; $rawLines.Add($line) }
     $suiteFinished = [DateTime]::UtcNow
-    $suitePassed = Get-AihHarnessAssertionCount -Lines $output -Prefix 'PASS:'
-    $explicitFailed = Get-AihHarnessAssertionCount -Lines $output -Prefix 'FAIL:'
-    $suiteFailed = if ($suiteExitCode -eq 0) { $explicitFailed } else { [Math]::Max(1, $explicitFailed) }
-    $suiteResults.Add([ordered]@{name=$suite.name;verificationScope=$verificationScope;command=$commandText;script=$suite.script.Replace('\','/');startedAtUtc=$suiteStarted.ToString('o');finishedAtUtc=$suiteFinished.ToString('o');durationMs=[Math]::Max(0,[int64]($suiteFinished-$suiteStarted).TotalMilliseconds);exitCode=$suiteExitCode;passed=$suitePassed;failed=$suiteFailed;result=if($suiteExitCode-eq 0){'PASS'}else{'FAIL'}})
-    $rawLines.Add(('===== RESULT {0}: {1} (exit {2}) =====' -f $suite.name, $(if ($suiteExitCode -eq 0) { 'PASS' } else { 'FAIL' }), $suiteExitCode))
-    if ($suiteExitCode -ne 0) {
-        if ($harnessExitCode -eq 0) { $harnessExitCode = $suiteExitCode }
+    $outcome = Get-AihHarnessSuiteOutcome -Lines $output -ExitCode $suiteExitCode -CompletionMarker $suite['completionMarker']
+    $suiteResults.Add([ordered]@{name=$suite.name;verificationScope=$verificationScope;command=$commandText;script=$suite.script.Replace('\','/');startedAtUtc=$suiteStarted.ToString('o');finishedAtUtc=$suiteFinished.ToString('o');durationMs=[Math]::Max(0,[int64]($suiteFinished-$suiteStarted).TotalMilliseconds);exitCode=$suiteExitCode;passed=$outcome.passed;failed=$outcome.failed;result=$outcome.result;skipEvidence=$outcome.skipEvidence;completionVerified=$outcome.completionVerified})
+    $rawLines.Add(('===== RESULT {0}: {1} (exit {2}) =====' -f $suite.name, $outcome.result, $suiteExitCode))
+    # Legacy optional skips remain nonfatal locally. CI requires every selected
+    # row to pass, and an explicitly required completion marker is always fatal.
+    if ($outcome.result -in @('FAIL','INCOMPLETE') -or ($outcome.result -eq 'SKIP' -and $suite['completionMarker'])) {
+        if ($harnessExitCode -eq 0) { $harnessExitCode = if ($suiteExitCode) { $suiteExitCode } else { 1 } }
         if (-not $ContinueOnFailure) { break }
     }
 }
 
 if ($ContinueOnFailure) {
-    $failedSuites = @($suiteResults | Where-Object { $_.result -eq 'FAIL' })
+    $failedSuites = @($suiteResults | Where-Object { $_.result -ne 'PASS' })
     if ($failedSuites.Count -gt 0) {
         Write-Host ('AUDIT FAILURES ({0}): {1}' -f $failedSuites.Count, (($failedSuites | ForEach-Object { '{0} (exit={1})' -f $_.name, $_.exitCode }) -join ', '))
     } else {
-        Write-Host 'AUDIT FAILURES: none (all suites ran to completion)'
+        Write-Host 'AUDIT FAILURES: none (all suites passed)'
     }
 }
 

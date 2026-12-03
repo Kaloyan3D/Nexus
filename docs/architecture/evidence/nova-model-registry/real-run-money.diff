@@ -1,0 +1,36 @@
+diff --git a/src/money.js b/src/money.js
+index d54a507..dfcf4c6 100644
+--- a/src/money.js
++++ b/src/money.js
+@@ -1,12 +1,26 @@
+ 'use strict'
+ // Amounts are integer cents. Adding is exact; splitting distributes the remainder one cent at a time.
+ function assertCents(n) { if (!Number.isInteger(n)) throw new TypeError('amount must be integer cents') }
+-function add(a, b) { assertCents(a); assertCents(b); return a + b }
++function add(a, b) {
++  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) throw new RangeError('amount must be a safe integer number of cents')
++  const sum = a + b
++  if (!Number.isSafeInteger(sum)) throw new RangeError('addition result is outside the safe-integer range')
++  return sum
++}
+ function split(total, parts) {
+   assertCents(total)
+   if (!Number.isInteger(parts) || parts < 1) throw new RangeError('parts must be a positive integer')
+-  const q = Math.floor(total / parts)
+-  const r = total - q * parts
+-  return Array.from({ length: parts }, (_, i) => (i < r ? q + 1 : q))
++  // Exact integer arithmetic via BigInt: Number arithmetic for
++  // `q * parts` can round past MAX_SAFE_INTEGER (e.g. total=-MAX_SAFE_INTEGER),
++  // corrupting the remainder. BigInt keeps floor-division exact.
++  const bTotal = BigInt(total)
++  const bParts = BigInt(parts)
++  let q = bTotal / bParts
++  let r = bTotal % bParts
++  if (r < 0n) { q -= 1n; r += bParts }
++  const qNum = Number(q)
++  const rNum = Number(r)
++  return Array.from({ length: parts }, (_, i) => (i < rNum ? qNum + 1 : qNum))
+ }
+-module.exports = { add, split }
++function formatCents(cents) { assertCents(cents); const sign = cents < 0 ? '-' : ''; const abs = Math.abs(cents); return sign + Math.floor(abs / 100) + '.' + String(abs % 100).padStart(2, '0') }
++module.exports = { add, split, formatCents }

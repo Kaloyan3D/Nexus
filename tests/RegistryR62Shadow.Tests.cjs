@@ -96,21 +96,20 @@ await check('R6.2 revoked connection fails closed with the exact auth code', asy
   const codes = out.errors.map((e) => e.code);
   assert.ok(codes.indexOf('connection-auth-required') !== -1, JSON.stringify(codes));
 });
-await check('R6.2 locked aih-deepseek preset is reported and preserved', async () => {
+await check('R6.2 the removed aih-deepseek preset is refused by routing, never mapped to another one', async () => {
   const ws = tmpDir('r62-ws-deepseek-');
-  const decision = await runRouteDryRun(['-Description', 'Fix null handling in workspace resolver', '-Workspace', ws, '-InstallRoot', repoRoot, '-Preset', 'aih-deepseek', '-DryRun'], 'deepseek');
-  assert.equal(decision.preset, 'aih-deepseek'); assert.equal(decision.engine, 'dual');
-  const out = shadow.runShadowComparison(decision, { installRoot: repoRoot, dataRoot: tmpDir('r62-store-ds-') });
-  assert.equal(out.shadowOk, true); assert.equal(out.lockedPreset, true);
-  assert.ok(out.code === 'shadow-parity' || out.code === 'shadow-mismatch', 'structured outcome, never silent: ' + out.code);
-  if (out.code === 'shadow-mismatch') assert.ok(out.mismatches.length > 0, 'mismatch carries reasons');
+  // read PowerShell's whole answer: the shared helper clips it, and a long checkout path pushes the reason past the clip
+  const run = require('node:child_process').spawnSync('pwsh', ['-NoProfile', '-NoLogo', '-File', path.join(repoRoot, 'scripts', 'Route.ps1'), '-Description', 'Fix null handling in workspace resolver', '-Workspace', ws, '-InstallRoot', repoRoot, '-Preset', 'aih-deepseek', '-DryRun'], { cwd: repoRoot, env: cleanEnv(), encoding: 'utf8', timeout: 120000 });
+  assert.ifError(run.error); assert.notEqual(run.status, 0);
+  const said = (run.stdout + run.stderr).replace(/\x1b\[[0-9;]*m/g, '').replace(/\r?\n(?:\s*\|)?/g, ' ').replace(/\s+/g, ' ');
+  assert.match(said, /Unknown preset 'aih-deepseek'/);
 });
 await check('R6.2 real muse boundary decision reaches shadow parity in isolation', async () => {
   const root = tmpDir('r62-root-muse-');
   try { fs.symlinkSync(path.join(repoRoot, 'config'), path.join(root, 'config'), 'dir'); }
   catch (e) { await skip('R6.2 muse isolation fixture', 'config symlink unavailable: ' + String((e && e.message) || e)); return; }
   fs.mkdirSync(path.join(root, 'data'), { recursive: true });
-  fs.copyFileSync(path.join(repoRoot, 'config', 'settings.yaml'), path.join(root, 'data', 'settings.yaml'));
+  fs.copyFileSync(path.join(repoRoot, 'config', 'settings.yaml'), path.join(root, 'data', 'nexus-settings.yaml'));
   const ws = tmpDir('r62-ws-muse-');
   const decision = await runRouteDryRun(['-Description', 'Harden contributor tool boundary', '-Workspace', ws, '-InstallRoot', root, '-Preset', 'aih-muse', '-ProfileId', 'muse-spark-1.3-contributor', '-DryRun'], 'muse');
   assert.equal(decision.engine, 'muse'); assert.equal(decision.role, null);

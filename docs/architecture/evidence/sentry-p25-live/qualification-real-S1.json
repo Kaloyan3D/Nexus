@@ -1,0 +1,571 @@
+{
+ "stamp": "mwplu242",
+ "checks": [
+  {
+   "id": "GATE.budget-limits-and-prices-are-valid",
+   "ok": true,
+   "detail": {
+    "digest": "54f1862443552b2c"
+   }
+  },
+  {
+   "id": "RECON.S0.unavailable-the-output-factor-stays-the-labelled-assumption",
+   "ok": true,
+   "detail": {
+    "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted",
+    "asOf": "2026-11-21"
+   }
+  },
+  {
+   "id": "S1.admit.Q2-cart-cache",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 600000,
+    "worstCaseUsd": 0.12
+   }
+  },
+  {
+   "id": "S1.run-is-usable-evidence-of-the-expected-class",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "S1.seeded-defect-detected-or-recorded-as-missed",
+   "ok": true,
+   "detail": {
+    "detected": true,
+    "recall": 1,
+    "findings": 2,
+    "falsePositives": 0,
+    "decoys": 0,
+    "missed": []
+   }
+  },
+  {
+   "id": "S1.detected-defect-is-triaged-actionable-or-uncertain-never-lost",
+   "ok": false,
+   "detail": {
+    "class": "potential-duplicate"
+   }
+  },
+  {
+   "id": "POLICY.no-model-or-provider-other-than-the-authorized-one-was-observed",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "POLICY.exactly-one-qa-agent-in-every-sentry-run",
+   "ok": true,
+   "detail": {
+    "runs": 1
+   }
+  },
+  {
+   "id": "POLICY.no-automatic-retry-or-fallback",
+   "ok": true,
+   "detail": {
+    "note": "the runner has no retry path: a failed or held operation ends the stage"
+   }
+  },
+  {
+   "id": "LEAK.no-credential-value-in-results-ledger-broker-log-or-host-stderr",
+   "ok": true,
+   "detail": {
+    "credentialsChecked": 1
+   }
+  },
+  {
+   "id": "NOCALL.only-the-approved-stage-ran",
+   "ok": true,
+   "detail": {
+    "runs": 1,
+    "evidenceClasses": [
+     "real-provider-candidate"
+    ],
+    "nexusExecutor": "SYNTHETIC-reference-fix (no Nexus host root named)"
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "mode": "real",
+ "planDigest": "d17ad73f85480c5f",
+ "stages": [
+  "S1"
+ ],
+ "runs": [
+  {
+   "scenario": "S1",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "wallMs": 130247,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": "opencode-go",
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 96722,
+      "outputTokens": 8938,
+      "cachedInputTokens": 385387,
+      "turns": 32
+     }
+    }
+   ],
+   "tokens": 517861,
+   "estimatedUsd": 0.017593,
+   "identityOk": true
+  }
+ ],
+ "scenarios": {
+  "S1": {
+   "score": {
+    "fixtureId": "Q2-cart-cache",
+    "defects": 1,
+    "detected": {
+     "D1": [
+      "stack_opencode_main"
+     ]
+    },
+    "perAgent": {
+     "stack_opencode_main": {
+      "findings": 2,
+      "truePositives": 2,
+      "decoys": 0,
+      "falsePositives": 0,
+      "detectedDefects": [
+       "D1"
+      ],
+      "recall": 1,
+      "precision": 1
+     }
+    },
+    "unionRecall": 1,
+    "missed": [],
+    "findings": 2,
+    "truePositives": 2,
+    "decoysFlagged": 0,
+    "falsePositives": 0,
+    "severity": {
+     "D1": {
+      "expected": "high",
+      "reported": "high",
+      "agrees": true
+     }
+    },
+    "cleanControlFlagged": null
+   },
+   "wallMs": 130247,
+   "detected": true,
+   "triage": {
+    "class": "potential-duplicate",
+    "severity": "high",
+    "confidence": "confirmed"
+   }
+  }
+ },
+ "claim": "SINGLE-MODEL INTEGRATION EVALUATION. Nexus and Sentry use the same model, so agreement between them is NOT independent-model agreement and is never reported as such. The qualification shows that the integration is safe and works end to end with one model; independent deterministic acceptance tests, not either model, establish whether a defect is real and whether it was fixed.",
+ "agentSlots": {
+  "A": "stack_opencode_main"
+ },
+ "modelPolicy": {
+  "provider": "opencode-go",
+  "model": "muse-spark-1.3-contributor",
+  "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+  "fallbackAllowed": false,
+  "qaAgents": 1
+ },
+ "budgetDigest": "<sha256>",
+ "reconciliations": [
+  {
+   "stage": "S0",
+   "available": false,
+   "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted"
+  }
+ ],
+ "nexusExecutor": "SYNTHETIC-reference-fix (no Nexus host root named)",
+ "guardSamples": [
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 0,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 3000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 6000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 9000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 12000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 15000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 18000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 21000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 24000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 27000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 30000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 33000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 36000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 39000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 42000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 45000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 48000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 51000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 54000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 57000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 60000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 63000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 66000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 69000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 72000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 75000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 78000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 81000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 84000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 87000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 90000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 93000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 96000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 99000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 102000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 105000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 108000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 111000,
+   "cancel": false
+  },
+  {
+   "scenario": "S1",
+   "tokensLive": null,
+   "elapsedMs": 114000,
+   "cancel": false
+  }
+ ],
+ "budgetAfter": {
+  "S1": {
+   "runs": 1,
+   "tokens": 517861,
+   "usd": 0.017593
+  }
+ },
+ "budget": {
+  "schema": "nexus.sentry-qualification-ledger/1",
+  "digest": "<sha256>",
+  "limits": {
+   "maxRuns": 8,
+   "maxRunsPerScenario": 5,
+   "maxCampaignTokens": 3000000,
+   "maxCampaignUsd": 8,
+   "maxRunTokens": 600000,
+   "maxAgentTokens": 600000,
+   "maxRunUsd": 1,
+   "maxRunWallMs": 1500000,
+   "maxCampaignWallMs": 14400000,
+   "maxConsecutiveRejected": 2
+  },
+  "runs": 1,
+  "accountedTokens": 517861,
+  "accountedUsdEstimate": 0.017593,
+  "unknownUsageRuns": [],
+  "unpricedStacks": [],
+  "byScenario": {
+   "S1": {
+    "runs": 1,
+    "tokens": 517861,
+    "usd": 0.017593
+   }
+  },
+  "byStack": {
+   "stack_opencode_main": {
+    "runs": 1,
+    "tokens": 517861,
+    "usd": 0.017593,
+    "usageUnknownRuns": 0
+   }
+  },
+  "remaining": {
+   "tokens": 2482139,
+   "usd": 7.982407,
+   "runs": 7,
+   "wallMs": 14269753
+  },
+  "stop": null,
+  "note": "USD figures are estimates from provider-reported tokens and the owner-supplied price table; Sentry reports no cost.",
+  "policy": {
+   "provider": "opencode-go",
+   "model": "muse-spark-1.3-contributor",
+   "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+   "sentryStackId": "stack_opencode_main",
+   "nexusStackId": "nexus_opencode_go",
+   "fallbackAllowed": false,
+   "qaAgents": 1
+  },
+  "outputFactor": 4,
+  "outputFactorSource": "configured-assumption",
+  "estimateKind": "LOWER-BOUND-ESTIMATE: Sentry omits reasoning tokens; the factor is an unreconciled assumption",
+  "violations": [],
+  "visibleComponents": 1
+ },
+ "ledgerRaw": [
+  {
+   "runId": "run_<id>",
+   "scenarioId": "S1",
+   "stackId": "stack_opencode_main",
+   "input": 96722,
+   "cached": 385387,
+   "out": 8938
+  }
+ ],
+ "nexusWork": [],
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 1,
+  "projects:list": 1,
+  "projects:add": 1,
+  "projects:get": 2,
+  "projects:revisions": 2,
+  "runs:list": 3,
+  "runs:start": 1,
+  "runs:status": 40,
+  "runs:export-content": 1
+ },
+ "cliStats": {
+  "calls": 49,
+  "mutating": 2,
+  "byCommand": {
+   "capabilities": 1,
+   "agent.list": 1,
+   "project.list": 1,
+   "project.add": 1,
+   "project.revisions": 2,
+   "run.list": 1,
+   "run.start": 1,
+   "run.status": 40,
+   "run.result": 1
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 11,
+ "failed": 1
+}

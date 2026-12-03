@@ -1,0 +1,443 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine and one run each unless a second trial is listed: they are measurements, not statistics.",
+ "results": [
+  {
+   "task": "X",
+   "title": "Nova Complex, one worker",
+   "host": "complex",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "real orchestrator plan",
+   "maxConcurrent": 1,
+   "runMs": 37225,
+   "totalMs": 45527,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 24 passed"
+   },
+   "filesChanged": [
+    "chunk.js",
+    "dedupe.js",
+    "index.js",
+    "slugify.js"
+   ],
+   "tokens": {
+    "orchestrator": 2641,
+    "workers": 15144,
+    "reviewer": 1740
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 20,
+      "tokens": 310000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 15,
+      "tokens": 250000
+     },
+     "authorizedCalls": 9,
+     "reportedTokens": 15144,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 6,
+     "remainingTokens": 234856
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 1740,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 18260
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 40000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2641,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 37359
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 3459,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 506,
+       "output": 895,
+       "total": 1401,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":3459,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 8084
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 183,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1193,
+       "output": 47,
+       "total": 1240,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":183,\"reasoningTokens\":9,\"hasOutputTextField\":false}",
+      "ms": 1089
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 707,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1013,
+       "output": 727,
+       "total": 1740,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":707,\"reasoningTokens\":517,\"hasOutputTextField\":false}",
+      "ms": 7879
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "workerRequests": 9,
+    "orchestratorRequests": 2
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "rounds": 1,
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All four files are implemented per README and the worker ran the module tests plus extra assertion checks, all succeeding with no errors.",
+      "forcedByLimit": false,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    ],
+    "plan": {
+     "summary": "Implement three small utility modules (slugify, chunk, dedupe) plus index.js re-exports per README; run existing tests and fix failures.",
+     "steps": [
+      "Inspect workspace",
+      "Implement slugify.js",
+      "Implement chunk.js",
+      "Implement dedupe.js",
+      "Rewrite index.js",
+      "Run tests and fix",
+      "Verify edge cases"
+     ],
+     "model": "glm-5.3"
+    }
+   },
+   "worker": {
+    "toolCalls": {
+     "read": 5,
+     "glob": 1,
+     "bash": 2,
+     "muse_update_reasoning_state": 2,
+     "write": 4
+    },
+    "llmCalls": 0,
+    "turnEnds": [
+     "completed"
+    ],
+    "deniedByNovaBoundary": 0,
+    "ranTests": true,
+    "toolFailures": 0
+   },
+   "dshDiagnostics": {
+    "agentErrors": [],
+    "lastAdapterRefusal": null,
+    "abnormalTurnEnds": []
+   },
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  },
+  {
+   "task": "X2",
+   "title": "Nova Complex, one worker (second trial)",
+   "host": "complex",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "real orchestrator plan",
+   "maxConcurrent": 1,
+   "runMs": 28988,
+   "totalMs": 32449,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 24 passed"
+   },
+   "filesChanged": [
+    "chunk.js",
+    "dedupe.js",
+    "index.js",
+    "slugify.js"
+   ],
+   "tokens": {
+    "orchestrator": 2560,
+    "workers": 14262,
+    "reviewer": 1411
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 20,
+      "tokens": 310000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 15,
+      "tokens": 250000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 14262,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 8,
+     "remainingTokens": 235738
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 1411,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 18589
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 40000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2560,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 37440
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 3164,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 506,
+       "output": 811,
+       "total": 1317,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":3164,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 6865
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 233,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1189,
+       "output": 54,
+       "total": 1243,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":233,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 948
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 532,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1021,
+       "output": 390,
+       "total": 1411,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":532,\"reasoningTokens\":214,\"hasOutputTextField\":false}",
+      "ms": 3053
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "workerRequests": 7,
+    "orchestratorRequests": 2
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "rounds": 1,
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All three modules and index.js are implemented per README, tests were run and passed with no errors, and edge cases (RangeError, SameValueZero NaN, immutability, default identity keyFn) appear covered.",
+      "forcedByLimit": false,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    ],
+    "plan": {
+     "summary": "Implement three small utility modules (slugify, chunk, dedupe) per README, plus re-exports in index.js, making the existing tests pass and covering edge cases (non-ASCII separators, RangeError on bad size, NaN dedupe under SameValueZero, input immutability, identity default keyFn).",
+     "steps": [
+      "Inspect workspace",
+      "Implement slugify.js",
+      "Implement chunk.js",
+      "Implement dedupe.js",
+      "Update index.js",
+      "Run tests and fix"
+     ],
+     "model": "glm-5.3"
+    }
+   },
+   "worker": {
+    "toolCalls": {
+     "read": 5,
+     "glob": 1,
+     "muse_update_reasoning_state": 2,
+     "write": 4,
+     "bash": 1
+    },
+    "llmCalls": 0,
+    "turnEnds": [
+     "completed"
+    ],
+    "deniedByNovaBoundary": 0,
+    "ranTests": true,
+    "toolFailures": 0
+   },
+   "dshDiagnostics": {
+    "agentErrors": [],
+    "lastAdapterRefusal": null,
+    "abnormalTurnEnds": []
+   },
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  }
+ ]
+}

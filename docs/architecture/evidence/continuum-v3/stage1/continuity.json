@@ -1,0 +1,227 @@
+[
+ {
+  "task": "early-rule",
+  "arm": "native",
+  "compactionsSucceeded": 2,
+  "compactionsFailed": 0,
+  "compactionFailures": {},
+  "reads": 24,
+  "repeatedReads": 6,
+  "repeatedUnchangedReadsAfterCompaction": 6,
+  "commands": 3,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 1,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ },
+ {
+  "task": "early-rule",
+  "arm": "continuum",
+  "compactionsSucceeded": 12,
+  "compactionsFailed": 6,
+  "compactionFailures": {
+   "summary-not-smaller": 6
+  },
+  "reads": 82,
+  "repeatedReads": 66,
+  "repeatedUnchangedReadsAfterCompaction": 66,
+  "commands": 2,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 10,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 11,
+  "checkpointCharsTotal": 11786,
+  "checkpointCharsLargest": 1279
+ },
+ {
+  "task": "one-shot-evidence",
+  "arm": "continuum",
+  "compactionsSucceeded": 3,
+  "compactionsFailed": 5,
+  "compactionFailures": {
+   "summary-not-smaller": 5
+  },
+  "reads": 16,
+  "repeatedReads": 0,
+  "repeatedUnchangedReadsAfterCompaction": 0,
+  "commands": 4,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 2,
+  "checkpointCharsTotal": 3056,
+  "checkpointCharsLargest": 1213
+ },
+ {
+  "task": "one-shot-evidence",
+  "arm": "native",
+  "compactionsSucceeded": 3,
+  "compactionsFailed": 7,
+  "compactionFailures": {
+   "summary-not-smaller": 7
+  },
+  "reads": 20,
+  "repeatedReads": 2,
+  "repeatedUnchangedReadsAfterCompaction": 2,
+  "commands": 3,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 2,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ },
+ {
+  "task": "constraints",
+  "arm": "native",
+  "compactionsSucceeded": 4,
+  "compactionsFailed": 17,
+  "compactionFailures": {
+   "summary-not-smaller": 17
+  },
+  "reads": 16,
+  "repeatedReads": 0,
+  "repeatedUnchangedReadsAfterCompaction": 0,
+  "commands": 2,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 1,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 3,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ },
+ {
+  "task": "constraints",
+  "arm": "continuum",
+  "compactionsSucceeded": 2,
+  "compactionsFailed": 3,
+  "compactionFailures": {
+   "summary-not-smaller": 2,
+   "other": 1
+  },
+  "reads": 15,
+  "repeatedReads": 0,
+  "repeatedUnchangedReadsAfterCompaction": 0,
+  "commands": 2,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 1,
+  "checkpointCharsTotal": 1400,
+  "checkpointCharsLargest": 1400
+ },
+ {
+  "task": "test-failures",
+  "arm": "continuum",
+  "compactionsSucceeded": 3,
+  "compactionsFailed": 2,
+  "compactionFailures": {
+   "summary-not-smaller": 2
+  },
+  "reads": 17,
+  "repeatedReads": 0,
+  "repeatedUnchangedReadsAfterCompaction": 0,
+  "commands": 3,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 2,
+  "checkpointCharsTotal": 5174,
+  "checkpointCharsLargest": 2005
+ },
+ {
+  "task": "test-failures",
+  "arm": "native",
+  "compactionsSucceeded": 2,
+  "compactionsFailed": 6,
+  "compactionFailures": {
+   "summary-not-smaller": 6
+  },
+  "reads": 15,
+  "repeatedReads": 0,
+  "repeatedUnchangedReadsAfterCompaction": 0,
+  "commands": 6,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 1,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ },
+ {
+  "task": "changed-source",
+  "arm": "native",
+  "compactionsSucceeded": 6,
+  "compactionsFailed": 5,
+  "compactionFailures": {
+   "summary-not-smaller": 5
+  },
+  "reads": 19,
+  "repeatedReads": 2,
+  "repeatedUnchangedReadsAfterCompaction": 2,
+  "commands": 2,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 2,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 5,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ },
+ {
+  "task": "changed-source",
+  "arm": "continuum",
+  "compactionsSucceeded": 6,
+  "compactionsFailed": 15,
+  "compactionFailures": {
+   "summary-not-smaller": 15
+  },
+  "reads": 34,
+  "repeatedReads": 17,
+  "repeatedUnchangedReadsAfterCompaction": 17,
+  "commands": 4,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 4,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 5,
+  "checkpointCharsTotal": 3952,
+  "checkpointCharsLargest": 1166
+ },
+ {
+  "task": "multi-round",
+  "arm": "continuum",
+  "compactionsSucceeded": 7,
+  "compactionsFailed": 1,
+  "compactionFailures": {
+   "summary-not-smaller": 1
+  },
+  "reads": 48,
+  "repeatedReads": 29,
+  "repeatedUnchangedReadsAfterCompaction": 29,
+  "commands": 3,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 4,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 6,
+  "checkpointCharsTotal": 16897,
+  "checkpointCharsLargest": 3707
+ },
+ {
+  "task": "multi-round",
+  "arm": "native",
+  "compactionsSucceeded": 2,
+  "compactionsFailed": 0,
+  "compactionFailures": {},
+  "reads": 28,
+  "repeatedReads": 9,
+  "repeatedUnchangedReadsAfterCompaction": 9,
+  "commands": 3,
+  "repeatedCommandsAfterCompaction": 0,
+  "zeroProgressIntervals": 0,
+  "recallCalls": 0,
+  "intervalsBetweenCompactions": 1,
+  "checkpointCharsTotal": 0,
+  "checkpointCharsLargest": 0
+ }
+]

@@ -1,0 +1,49 @@
+# Nexus Nova — evidence-only revalidation qualified on a real feature ledger
+
+Baseline `70491849`; code commits `57f89360`, `a226380d` and the follow-up commit of this report. Development composition only; production NO-GO unchanged. Nothing pushed or merged. Evidence: `docs/architecture/evidence/nova-real-strategies/legacy-complex-revalidation/` (pre-decision snapshot, dry run, attempt 1, post-decision ledger and lifecycle log, state capture, timelines before and after a host restart) and the frozen real ledger fixture `tests/fixtures/real-ledgers/`.
+
+## 1. Result
+
+The legacy Complex feature `ft_cef926fafbaec595a61fb307`, escalated at its repair limit with two findings (C, D) that a later repair had fixed but Sentry had never retested, **was accepted by the Controller after the owner's zero-grant resolution, through the evidence-only path, with no repair cycle, no new candidate, no new revision and no acknowledgement**. Both findings were closed by authoritative, revision-bound Sentry verdicts on the unchanged head candidate.
+
+| Item | Evidence |
+|---|---|
+| Owner decision | ledger #72 `escalation_resolved`, `grantCycles 0`, operator `op_local_owner`, 2026-11-23T20:25:27Z; lifecycle receipt `operator_decision` #12: only `resolve-escalation`, `appliedAll`, host confirmation `os-dialog` (digest `e06c20cf…`) recorded in the actor; the assistant did not operate the page or the dialog |
+| Original outstanding findings | C `find_01M845AE5CDJ…` "Large-magnitude discount rounding off-by-one via float pct" and D `find_01M845AE5CEXM…` "Accumulated subtotal exceeds safe integer without error" (both `src/rules/index.js`, medium, evidenced on the cycle-1 candidate's scan, run `run_01M84550FN06…`), state `outstanding` before; ids and evidence unchanged after |
+| Candidate identity | head candidate `cand_24992db2…`, snapshot `f128a5ac…` (the cycle-2 candidate); every file of the workspace hash-identical to its manifest before the decision; unchanged after (`pre`/`post` digests equal); final tree digest `3c47f667…` = owner tree digest |
+| Mandatory final QA | `final/1` (full-full), owner-backed, run `run_01M851FZ04E1ZC7X1QGVSWTNA8`, started 20:27:53, evidence accepted 20:34:29 (6.6 min), 0 new findings; Sentry revision **reused** (`revision_reused`), model `opencode-go/muse-spark-1.3-contributor`, 156,581 in / 13,068 out (44 turns) |
+| Evidence-only retest | request `retest_planned` #89 `rt-be77e0758a64-0`, carried by `final/1`, both stale findings in one retest, `who: all`, revision `rev_01M845D8JKJJ…`, content hash `2f076a99…`; one `run-retest` effect; run `run_01M851W4GWPNT8901ZQCX8J2PS` 20:34:32 to 20:35:13 (49,844 in / 2,878 out, 13 turns); `retest_concluded` #94 accepted |
+| Verdicts | C `no_longer_reproduces` ("discountCents 6034823500676464 matched BigInt-exact"); D `no_longer_reproduces` ("apply threw RangeError overflow instead of a silent unsafe subtotal"); both agent-counted; both findings `resolved-by-retest` with `retest.revisionId`/`contentHash` of the head revision |
+| Scan accounting | 4 of 6 before; +1 final QA, +1 retest = 6 of 6; the legacy limit was not raised (`limitsUnchanged`); cycles 2 of 2, none created |
+| Controller decision | `feature_accepted` #96, authority `controller`, 2026-11-23T20:35:13Z, final attempt `final/1`, owner task complete, **clean acceptance** (no acknowledgement anywhere in the ledger) |
+| Durable timeline | 428 events, 296 activity rows; after a host stop/start the ids, the decision, the retest verdicts and the revalidation summary are identical, no new record |
+
+Records after the decision (all of them): `escalation_resolved`, `feature_completed`, `owner_bound`, `plan_recorded final/0`, lease, [attempt 1 stops], `plan_recorded final/1`, `revision_reused`, `effect_intent/outcome run-start`, `run_registered`, `run_observed`, `evidence_ingested`, `verification_concluded evidence-accepted`, `retest_planned`, `effect_intent/outcome run-retest`, `retest_run_registered`, `run_observed`, `retest_concluded`, `feature_accepted`. No `repair_cycle_started`, `candidate_accepted`, `revision_bound`, `repair_task_bound` or `finding_acknowledged`.
+
+## 2. Every real attempt, including the failure
+
+* **Dry run before the decision (a COPY of the ledger, no external call):** `wanted: true`, stale C and D (`location-changed`), needs 2 scans of the 2 remaining; `settle` stopped at `revalidate`. The real ledger stayed at 71 records until the owner acted.
+* **Attempt 1 (20:25:27), failed, preserved:** after the decision the Controller completed the feature, bound the owner and planned `final/0`, then stopped with `SENTRY_UNAVAILABLE: the project revisions could not be read (refused:PROJECT_NOT_FOUND)`. **No external effect was started** (zero `effect_intent` records), so nothing needed reconciling. Evidence: `attempt-1-sentry-unavailable/`.
+* **Diagnosis:** the legacy feature's Sentry project (`proj_01M844Y1W17T…`) exists only in the guest data root of the broker that ran it (`/tmp/nexus-sentry-ui-mwt7ypok`, kept as evidence). Every broker start allocated a fresh empty guest root, and the broker serving the host at that moment was a later one. This is a development-infrastructure defect of mine (disposable broker state), not a Controller defect: the lifecycle did exactly what it should, blocked and waited, without guessing.
+* **Fix (infrastructure only):** `tests/live/NovaSentryLimaBroker.mjs --reuse-stamp <stamp>` continues on an earlier guest data root and import root (credentials are re-configured into the runtime's memory, a new host scratch dir is used). The broker was restarted with `--reuse-stamp mwt7ypok`, the host restarted (it resumed the lifecycle); no ledger edit, no operator action, no new gate.
+* **Attempt 2 (20:27:50), succeeded:** as in section 1. The first drive left a planned-but-never-started `final/0` attempt (no run, no effect); the second drive created `final/1`. It is harmless (recovery only resumes in-flight attempts; acceptance requires the accepted final attempt of the head) and the timeline now shows it as **superseded**, not as running (a UI defect this run exposed and fixed, covered by a test on the real ledger).
+
+## 3. What was changed or added after the baseline
+
+1. **Development scan budget 10 for NEW features** (`3 x (maxCycles + 1) + 1`); existing ledgers keep their frozen limits (this feature kept 6). `NexusNovaScanBudgetInvariants`: a grid of 17 real lifecycles (budgets 3-30, cycle limits 1-3, in-cycle revalidation on/off, three scenarios including a defect that is never fixed) proves the ledger budget is never exceeded or requested, the final Full QA always keeps its reserved scan whenever a feature completes and always concludes, total external runs stay <= maxScans + 1, every run ends in acceptance or an operator gate, nothing is acknowledged. Mutants INV1-INV3 (admission without reserve, a reserve that forgets the final QA, a plan that forgets it) are all caught.
+2. **Security regression kept and delimited.** `nexus.security-regression/1` rejects the real vulnerable INI parser and accepts the minimally fixed one in an isolated child process. Coverage statement (now in the pack, its fixtures and here): it covers ONE defect class, prototype pollution through attacker-controlled text given to a top-level `parse` function, for six fixed payloads; a pass means only that those payloads did not pollute. It is not general security coverage: other vulnerability classes, other APIs, other module shapes and languages are untested and it cannot prove the absence of pollution.
+3. **`NexusNovaRealLedgerReplay`:** the real ledger of this run, replayed through the production reducer and the timeline projector (intact hash chain, accepted, no cycle/candidate/revision/acknowledgement after the decision, retest carried by the accepted final attempt, superseded first attempt); mutants RLR1-RLR2.
+4. Broker `--reuse-stamp` (above).
+
+## 4. Verification
+
+After the last code change: targeted node suites pass (UI timeline, dashboard, activity, real-ledger replay, revalidation, scan-budget invariants, security regression, presence, activation, real strategies, mode default route); the mutants for admission (EVR1-2, 6; INV1-3), evidence-only revalidation (EVR3-5, 7), security (SECR1-6) and the timeline (RLR1-2) are all caught (the two earlier escapes were closed with new tests); the RealHost lane was re-run on a fresh root: 16/16. The full 70-suite node lane was last run in full before the timeline wording and the broker option (69/69); only the targeted suites above were re-run since.
+
+## 5. Limitations that remain
+
+1. **The evidence-only path is now demonstrated once on a real ledger, for a state it was designed for** (a legacy escalated feature resumed by an operator's zero-grant resolution); the stale-only state has still not arisen naturally in a fresh run.
+2. A first drive that cannot reach Sentry leaves a planned-but-unstarted final attempt; harmless, now displayed as superseded, not cleaned up.
+3. The development broker's disposable guest state is per start; a feature can only continue on the broker that holds its project (or one started with `--reuse-stamp`). The other pending gates each belong to their own guest root; rejecting them needs no Sentry call.
+4. Revalidation signals use repair-cycle diffs only; changes by other feature tasks are not tracked.
+5. Three gates remain pending and are the owner's: `ft_9e0d0b3e…` (Parallel, pollution reproducible) and `ft_e36d10f3…` (Parallel, pollution reproducible): rejection recommended and not executed by the assistant; `ft_b08a6ca1…` (fresh Complex, a grant is unfundable): left unresolved.
+6. Sentry QA is stochastic (findings differ between scans of the same code); development composition only; per-agent Sentry telemetry in the dashboard is the next milestone.

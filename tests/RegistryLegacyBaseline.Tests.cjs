@@ -49,7 +49,12 @@ try {
   for (const name of configNames) {
     fs.copyFileSync(path.join(sourceRoot, 'config', name), path.join(fixtureRoot, 'config', name))
   }
-  fs.writeFileSync(path.join(fixtureRoot, 'data', 'settings.yaml'), 'engineering-profile: deepseek-codex\n')
+  // no shipped preset is locked any more; the rule stays, so this fixture COPY of the policy declares one
+  const lockedPolicyFile = path.join(fixtureRoot, 'config', 'routing-policy.json')
+  const lockedPolicy = JSON.parse(fs.readFileSync(lockedPolicyFile, 'utf8'))
+  lockedPolicy.presets['fixture-locked'] = { ...lockedPolicy.presets['aih-engineering'], profile: 'deepseek-codex', profileOverrideAllowed: false }
+  fs.writeFileSync(lockedPolicyFile, JSON.stringify(lockedPolicy, null, 2))
+  fs.writeFileSync(path.join(fixtureRoot, 'data', 'nexus-settings.yaml'), 'engineering-profile: deepseek-codex\n')
 
   check('fixture format and legacy profile catalog', () => {
     assert.equal(golden.schemaVersion, 1)
@@ -115,7 +120,8 @@ try {
     assert.equal(policy.executionClasses.reviewer.writable, false)
     assert.equal(policy.executionClasses.solver.requiresUserApproval, true)
     assert.equal(policy.executionClasses.solver.writable, true)
-    assert.equal(policy.presets['aih-deepseek'].profileOverrideAllowed, false)
+    assert.equal(policy.presets['aih-deepseek'], undefined, 'the removed preset is not declared')
+    assert.equal(policy.presets['fixture-locked'].profileOverrideAllowed, false)
     assert.equal(policy.executionClassAliases.codex_review, 'reviewer')
     assert.equal(policy.executionClassAliases.codex_solve, 'solver')
   })
@@ -126,7 +132,7 @@ try {
     assert.equal(nexus.resolveActiveNexusProfile(fixtureRoot, 'aih-engineering').id, 'glm-codex')
     process.env.DSH_AIH_PROFILE = 'muse-spark-1.3-contributor-opencode'
     assert.equal(nexus.resolveActiveNexusProfile(fixtureRoot, 'aih-engineering').id, 'muse-spark-1.3-contributor-opencode')
-    assert.equal(nexus.resolveActiveNexusProfile(fixtureRoot, 'aih-deepseek').id, 'deepseek-codex')
+    assert.equal(nexus.resolveActiveNexusProfile(fixtureRoot, 'fixture-locked').id, 'deepseek-codex')
     process.env.DSH_AIH_PROFILE = 'invalid-profile'
     assert.equal(nexus.resolveActiveNexusProfile(fixtureRoot, 'aih-engineering'), null)
   })

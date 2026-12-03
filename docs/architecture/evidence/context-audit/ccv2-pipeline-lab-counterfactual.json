@@ -1,0 +1,111 @@
+{
+  "route": "flash-max-direct/deepseek-v4-flash",
+  "producer": {
+    "events": 57,
+    "sealedGeneration": 3,
+    "pages": 11,
+    "decisions": 14,
+    "tiers": {
+      "PINNED": 2,
+      "HOT": 1,
+      "WARM": 11
+    },
+    "checkpointConstraints": [],
+    "checkpointDecisions": [],
+    "checkpointObjective": {
+      "status": "implementing",
+      "text": "Fix the flaky limiter."
+    },
+    "produced": [
+      "producer",
+      "result"
+    ]
+  },
+  "native": {
+    "messages": 18,
+    "serializedBytes": 142147,
+    "textChars": 137793,
+    "deepseekTokens": 42070,
+    "charsDiv4": 34449,
+    "facts": {
+      "CONSTRAINT-A": true,
+      "CONSTRAINT-B": true,
+      "CONSTRAINT-NODE18": true,
+      "CONSTRAINT-NODE20": true,
+      "DECISION-MUTEX": true,
+      "ATTEMPT-FAILED": true,
+      "FACT-SIGNATURE": true,
+      "FACT-FAILURE": true,
+      "FACT-QUEUE": true,
+      "FACT-ROUTE": true,
+      "FINAL-REPORT": true,
+      "NEXT-REQUEST": true
+    }
+  },
+  "diagnosis": {
+    "asBuilt": {
+      "liveTurn": "found",
+      "coverageCheck": "live-message-uncovered",
+      "uncoveredRoles": [
+        "0:system:system-prompt",
+        "17:user:user"
+      ],
+      "exactMaterial": "ok"
+    },
+    "olderShape": {
+      "liveTurn": "found",
+      "coverageCheck": null,
+      "uncoveredRoles": [
+        "16:user:user"
+      ],
+      "exactMaterial": "ok"
+    }
+  },
+  "asDshBuildsIt": {
+    "label": "the request exactly as the pinned DSH built it",
+    "mode": "LEGACY",
+    "fallbackReason": "active-current-turn-invalid",
+    "ms": 116,
+    "request": null,
+    "compiledText": null
+  },
+  "olderShape": {
+    "label": "system prompt moved to request.system (the pre-0.2 shape)",
+    "mode": "CCV2_COMPILED",
+    "fallbackReason": null,
+    "ms": 94,
+    "request": {
+      "messages": 2,
+      "serializedBytes": 8349,
+      "textChars": 7793,
+      "deepseekTokens": 1606,
+      "charsDiv4": 1949,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "compiledText": "requirement AC-1 [active]: Tests pass.\nobjective [implementing]: Fix the flaky limiter.\n[user-message source=user]\nFix the flaky limiter. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. CONSTRAINT-A never change the public API of api.ts. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. Background: the service rate-limits requests per tenant. CONSTRAINT-B use pnpm, never npm.\n[tool-call read id=call_0_1]\n{\"target\":\"limiter.ts\"}\n[tool-call bash id=call_0_2]\n{\"target\":\"test\"}\n[tool-call read id=call_0_3]\n{\"target\":\"limiter.ts\"}\n[assistant]\nDECISION-MUTEX use a mutex, not a queue, because the queue is shared. ATTEMPT-FAILED a retry loop made the test flakier.\n[user-message source=user]\nContinue. CONSTRAINT-NODE18 the code must keep running on Node 18.\n[tool-call read id=call_1_1]\n{\"target\":\"queue.ts\"}\n[assistant]\nQueue reviewed.\n[user-message source=user]\nCorrection: CONSTRAINT-NODE20 Node 20 is the minimum now; drop the Node 18 requirement.\n[tool-call read id=call_2_1]\n{\"target\":\"server.ts\"}\n[assistant]\nFINAL-REPORT the limiter is fixed and tests pass.\nNEXT-REQUEST add rate limiting to /login."
+  },
+  "olderShapeTrace": [
+    "ContextCompilerV2.cjs failIfPendingProtocol: [object Object]",
+    "ContextCompilerV2.cjs failIfPendingProtocol: [object Object]"
+  ],
+  "cacheReuseBetweenCompiledRequests": {
+    "previousCompiledChars": 7610,
+    "nextCompiledChars": 7793,
+    "commonPrefixChars": 7523,
+    "previousMessages": 2
+  },
+  "counterfactualToolResultShape": true
+}

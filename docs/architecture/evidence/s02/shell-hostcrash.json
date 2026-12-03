@@ -1,0 +1,13 @@
+{
+  "mode": "production",
+  "platform": "darwin",
+  "arch": "arm64",
+  "dsh": "0.2.2-rc.1",
+  "gatewayDigest": "91abae7edfaa2bf3154680829e77b1f341aa01ba9094795aa70b96ff3e15f52b",
+  "scenarios": {},
+  "hostCrash": {
+    "survivingAfterHostDeath": 1,
+    "orphanProbeLines": 4,
+    "leaks": 0
+  }
+}

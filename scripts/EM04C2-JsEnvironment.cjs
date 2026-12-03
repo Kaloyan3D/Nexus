@@ -14,7 +14,7 @@
 //        native/target -> this checkout's native/target (the suites that run the built binaries)
 //      NOTHING is downloaded or installed from a network;
 //   3. runs the repository's own installer steps inside the copy with HOME=<out>/home:
-//        MusePresetDependencyClosure.cjs prepare (muse, engineering, deepseek), Complete-Install.ps1;
+//        MusePresetDependencyClosure.cjs prepare (muse, engineering), Complete-Install.ps1;
 //   4. makes the copy a git repository (several suites assert "protected trees clean") and runs
 //      tests/{Muse,Registry,Native,Controller,Aih,EM04C2Gate}*.Tests.cjs;
 //   5. classifies every non-passing suite: `env:*` (a named missing prerequisite) or `REAL`.
@@ -98,7 +98,7 @@ fs.appendFileSync(path.join(root, '.git', 'info', 'exclude'), 'app\nruntime/node
 git('add', '-A')
 git('commit', '-qm', 'disposable copy of the working tree')
 const steps = []
-for (const profile of ['', 'engineering', 'deepseek']) {
+for (const profile of ['', 'engineering', 'nova']) {
   const r = run(nodeBin, ['scripts/MusePresetDependencyClosure.cjs', 'prepare', root, root, ...(profile ? [profile] : [])], { cwd: root, env })
   steps.push({ step: 'closure prepare ' + (profile || 'muse'), status: r.status })
 }
@@ -109,6 +109,7 @@ steps.push({ step: 'Complete-Install.ps1', status: inst.status })
 if (steps.some((s) => s.status !== 0)) unavailable('an installer step failed: ' + JSON.stringify(steps) + ' ' + (inst.stderr || '').slice(0, 300))
 // RegistryR2Compatibility asserts that a SOURCE checkout holds no live settings file; the presets the
 // other suites need live elsewhere under data/, so only this generated file is removed
+fs.rmSync(path.join(root, 'data', 'nexus-settings.yaml'), { force: true })
 fs.rmSync(path.join(root, 'data', 'settings.yaml'), { force: true })
 git('add', '-A')
 git('commit', '-qm', 'installed state')
@@ -124,7 +125,7 @@ link(appSrc, path.join(dest, 'app'))
 link(path.join(rtSrc, 'node'), path.join(dest, 'runtime', 'node'))
 link(path.join(rtSrc, 'pwsh'), path.join(dest, 'runtime', 'pwsh'))
 for (const d of ['data', 'logs']) fs.mkdirSync(path.join(dest, d), { recursive: true })
-for (const profile of ['', 'engineering', 'deepseek']) {
+for (const profile of ['', 'engineering', 'nova']) {
   steps.push({ step: 'tmp/install closure ' + (profile || 'muse'), status: run(nodeBin, ['scripts/MusePresetDependencyClosure.cjs', 'prepare', root, dest, ...(profile ? [profile] : [])], { cwd: root, env }).status })
 }
 steps.push({ step: 'tmp/install Complete-Install.ps1', status: run('pwsh', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(dest, 'scripts', 'Complete-Install.ps1'), '-InstallRoot', dest], { cwd: root, env }).status })

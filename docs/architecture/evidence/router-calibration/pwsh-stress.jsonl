@@ -1,0 +1,4 @@
+{"concurrency":6,"total":60,"burners":0,"ok":60,"aborted":0,"otherFailure":0,"newCrashReports":0,"medianMs":806,"maxMs":1043}
+{"concurrency":12,"total":120,"burners":0,"ok":120,"aborted":0,"otherFailure":0,"newCrashReports":0,"medianMs":1116,"maxMs":2196}
+{"concurrency":24,"total":240,"burners":0,"ok":240,"aborted":0,"otherFailure":0,"newCrashReports":0,"medianMs":3376,"maxMs":8002}
+{"concurrency":12,"total":120,"burners":8,"ok":120,"aborted":0,"otherFailure":0,"newCrashReports":0,"medianMs":1720,"maxMs":2714}

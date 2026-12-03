@@ -1,0 +1,22 @@
+PASS: model eligibility: unknown, unavailable, revoked, restricted, role-scoped, capability and limit checks; registry-bound route check; accounting facts stay unknown; no selection API
+PASS: budget contract: limit validation, carve-out rule, usage normalization and charge rules (provider vs estimate vs unknown never conflated)
+PASS: admitted request: durable reservation in the N01 journal, scoped permit, remaining capacity projected from the journal
+PASS: every denial is typed, has a stable reason, and leaves the journal byte-identical (no reservation, no effect, zero provider calls)
+PASS: lifecycle gates: a held task, a cancelling task and an unknown task are refused with their own decisions
+PASS: duplicate operation ids: replay returns the original permit and consumes nothing; a different request conflicts; running and settled operations answer as duplicates
+PASS: reservation lifecycle: reserved, running, settled trusted/incomplete, provider-error, interrupted, cancelled (released), overrun, uncertain (held and charged); accounting kinds stay separate
+PASS: budget hierarchy: carve-outs, no capacity from nothing, workers cannot allocate or spend another scope, exhaustion is local, concurrency is shared up the chain
+PASS: property: 400 random admit/start/settle/cancel steps never exceed any carved limit, any concurrency bound, or the root in total
+PASS: concurrent workers reserving one parent budget: one winner per revision, total reservations equal the limit exactly
+PASS: permits: forgery, tampering, cross-task/agent/role/model/provider/workspace/operation/budget reuse, other process, expiry, single use, replay after settlement, host generation change and unstarted release are all refused
+PASS: closing an attempt with unreleased permits holds them as uncertain and charged; their late results are not admitted
+PASS: host fencing: lost lock, changed generation, read-only open and a superseded generation all refuse admission with admission-unavailable and reserve nothing
+PASS: SIMULATED crash before/during/after the durable reservation: nothing durable is lost or doubled, a never-started reservation is released on restart, the retried operation id is not reused
+PASS: host restart with unsettled reservations: reserved-never-started is released, started-without-settlement is uncertain/held and charged, settled work is untouched, recovery is idempotent
+PASS: corrupted budget state: a reservation naming no budget makes admission unavailable; a forged over-allocation is refused by the journal reducer (task corrupt); nothing is admitted
+PASS: budget exhaustion in a multi-step task: an explicit refusal, no change to committed work
+PASS: trusted adapter on a synthetic transport: start-before-contact, output cap enforced, spent/forged/mismatched permits make no provider call, errors and ambiguity settle correctly and are never retried
+PASS: Muse/Dual compatibility: the admission modules load only N01 modules and touch no routing, registry or profile configuration
+PERF(ms, 150 operations, journal fsync included): {"admit":{"p50":17.67,"p95":20.49,"last":18.22},"begin":{"p50":16.88,"p95":18.97,"last":17.9},"settle":{"p50":16.99,"p95":19.02,"last":18.03},"status":{"p50":1.41,"p95":3.16,"last":1.77}} journalBytes=470648
+PASS: performance recorded (admit/begin/settle/status latency, journal growth)
+NexusNovaAdmission: 20 assertion groups passed.

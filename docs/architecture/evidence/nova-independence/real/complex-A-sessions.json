@@ -1,0 +1,13 @@
+{
+ "nova_3bf40808d6eb67d84dd6f99870219562": {
+  "requestConfigs": [
+   "opencode-go/muse-spark-1.3-contributor effort=medium max=32768"
+  ],
+  "auxRoutes": [
+   "opencode-go/muse-spark-1.3-contributor"
+  ],
+  "reasoningBlocks": 6,
+  "reasoningWithText": 0,
+  "preset": null
+ }
+}

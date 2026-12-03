@@ -1,0 +1,2 @@
+commit=f0ca8e2be49d00bd33ebd8a24f41d303027373c6 digest=c4e26357e6d0bc46 fixture=Q8-wordcount
+exit=0

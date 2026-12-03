@@ -2705,13 +2705,9 @@ function ConnectionsPanel() {
 
 function EngineeringEditor({ sessionId }) {
 	const editor = useEngineeringEditor(sessionId);
-	// R3: the Registry panel is independent of the legacy editor state, so it
-	// renders in every branch below. The legacy editor keeps its exact
-	// previous states (unavailable / loading / fields) as the second section:
-	// it stays the authoritative runtime control until R6.
-	const legacyPreferred = editor.state && editor.state.preferredProfile
-		? String(editor.state.preferredProfile.displayName || editor.state.preferredProfile.id || "none")
-		: "none";
+	// The old Registry panels (RegistryPanel, ModelsProvidersPanel, ConnectionsPanel) are no longer mounted: it never became authoritative for web
+	// inference, and Nexus Nova's models are configured in DSH Settings, Model Registry. Their code and host routes remain for existing consumers.
+	// The Engineering profile editor below is unchanged and stays the authoritative Engineering control.
 	let legacyBody;
 	if (editor.failed) {
 		legacyBody = react_jsx_runtime.jsx("div", { className: "nx-eng-notice nx-eng-notice-err", children: "Engineering configuration is unavailable right now." });
@@ -2727,9 +2723,6 @@ function EngineeringEditor({ sessionId }) {
 	}
 	return react_jsx_runtime.jsxs(react.Fragment, {
 		children: [
-			react_jsx_runtime.jsx(RegistryPanel, { sessionId, legacyRuntimeName: legacyPreferred }),
-		react_jsx_runtime.jsx(ModelsProvidersPanel, {}), 
-		react_jsx_runtime.jsx(ConnectionsPanel, {}),
 			react_jsx_runtime.jsx(Section, {
 				label: "Engineering Profile",
 				children: legacyBody,
@@ -2812,12 +2805,27 @@ function ControlRoom({ sessionId, running, onClose }) {
 * The overlay layer is click-through; only the drawer surface opts into pointer
 * events, so the app stays usable around it.
 */
+// DSH 0.2.x: the sessions state has no `current`; the displayed (main-view) session is
+// the one retained by the main view (the same rule upstream's DocumentTitle uses). A
+// legacy `current` is honoured only when it names a known session.
+function currentSessionIdOf(state) {
+	if (!state || !state.byId) return undefined;
+	if (typeof state.current === "string" && state.byId[state.current]) return state.current;
+	for (const id of Object.keys(state.byId)) {
+		const entry = state.byId[id];
+		if (entry && entry.retainedBy && (entry.retainedBy.mainView || 0) > 0) return id;
+	}
+	return undefined;
+}
 function ControllerDrawer({ useSessions }) {
-	const sessionId = useSessions ? useSessions((s) => s && s.current) : undefined;
-	const running = useSessions ? useSessions((s) => !!s && !!(s.byId && s.byId[s.current] && s.byId[s.current].running === true)) : false;
+	const sessionId = useSessions ? useSessions((s) => currentSessionIdOf(s)) : undefined;
+	const running = useSessions ? useSessions((s) => { const id = currentSessionIdOf(s); return !!id && s.byId[id].running === true; }) : false;
 	const pressure = useSessions ? useSessions((s) => {
-		if (!s || !s.byId || !s.byId[s.current] || !s.byId[s.current].projections) return undefined;
-		const value = s.byId[s.current].projections.values ? s.byId[s.current].projections.values.contextPressure : undefined;
+		const id = currentSessionIdOf(s);
+		if (!id) return undefined;
+		const entry = s.byId[id];
+		const values = entry.projectionValues || (entry.projections && entry.projections.values);
+		const value = values ? values.contextPressure : undefined;
 		if (value === undefined) return undefined;
 		if (typeof value === "string") {
 			try { return JSON.parse(value); } catch { return undefined; }
@@ -2878,6 +2886,28 @@ function ControllerDrawer({ useSessions }) {
 	}, [open, close]);
 
 	if (!open) return null;
+	// A Nova session has no Engineering task, profile or controller state: the Engineering drawer and Control Room are not shown for it.
+	const novaSession = composerModeOfSession(null, null, null, sessionId).mode === "nova" || Boolean(snapshot && snapshot.composer && snapshot.composer.mode === "nova");
+	if (novaSession) {
+		return react_jsx_runtime.jsx("div", {
+			className: "nx-drawer",
+			"data-nexus-drawer": true,
+			"data-nexus-nova-drawer": true,
+			"aria-label": "Controller panel",
+			style: { width: "min(" + DRAWER_WIDTH + "px, calc(100vw - 40px))" },
+			children: react_jsx_runtime.jsxs("div", {
+				className: "nx-panel",
+				"data-nexus-controller": true,
+				children: [
+					react_jsx_runtime.jsxs("div", { className: "nx-head", children: [
+						react_jsx_runtime.jsx("div", { className: "nx-title", children: "NEXUS NOVA" }),
+						react_jsx_runtime.jsx("button", { type: "button", className: "nx-close", "aria-label": "Close controller panel", onClick: close, children: "\u00d7" }),
+					] }),
+					react_jsx_runtime.jsx("div", { className: "nx-body", children: react_jsx_runtime.jsx("div", { className: "nx-empty", children: "Nexus Nova runs this session. Its strategy, workers, verification and decision appear in the conversation. The Engineering Profile and Engineering controller do not apply." }) }),
+				],
+			}),
+		});
+	}
 	if (roomOpen && bound) {
 		return react_jsx_runtime.jsx("div", {
 			className: "nx-drawer nx-drawer--room",
@@ -2951,7 +2981,7 @@ function ControllerToggle({ sessionId }) {
  * The contract is a real shared client-state service, not DOM scraping:
  * @nexus/mode-selector publishes its mode store as the `nexusModeState`
  * cordis service; `current` carries the STABLE agent-preset id
- * ("aih-engineering" / "aih-deepseek") — never a display label and never a
+ * ("aih-engineering") — never a display label and never a
  * model id. This bridge is the controller's late-binding consumer: the
  * composition boots the controller row before the mode-selector row, so the
  * service arrives through ctx.inject(["nexusModeState"], ...) after apply;
@@ -3122,7 +3152,19 @@ function composerPreferredEngineer(snapshot, editor) {
 	return composer.preferredEngineer && typeof composer.preferredEngineer === "object" ? composer.preferredEngineer : null;
 }
 
-function executorChipContent(snapshot, editor, composerMode) {
+// DSH 0.2 keeps the model choice PER SESSION (`modelSelection`: pending ?? lastUsed),
+// while the controller snapshot's `preference` still reads the global agent-default-model.
+// In a legacy-composer session the two can disagree after the operator picks a
+// model; a stale PREFERRED label would contradict the chooser, so it is only shown while
+// it names the session's actual selection (the chooser itself is the authoritative display).
+function sessionModelSelectionOf(session) {
+	const projection = session && typeof session === "object" ? session.modelSelection : null;
+	if (!projection || typeof projection !== "object") return null;
+	const chosen = projection.pending || projection.lastUsed;
+	return chosen && typeof chosen.provider === "string" && typeof chosen.model === "string" ? chosen : null;
+}
+function executorChipContent(snapshot, editor, composerMode, sessionSelection) {
+	if (composerMode === "nova" || (snapshot && snapshot.composer && snapshot.composer.mode === "nova")) return null;
 	if (!snapshot || snapshot.error) return null;
 	const composer = snapshot.composer && typeof snapshot.composer === "object" ? snapshot.composer : null;
 	// TASK-0038: the pills obey the SAME authoritative mode the chip derived
@@ -3150,6 +3192,10 @@ function executorChipContent(snapshot, editor, composerMode) {
 	} else {
 		preference = snapshot.preference && typeof snapshot.preference.label === "string" && snapshot.preference.label ? snapshot.preference.label : null;
 		preferenceReasoning = snapshot.preference && typeof snapshot.preference.reasoning === "string" && snapshot.preference.reasoning ? snapshot.preference.reasoning : null;
+		if (preference !== null && sessionSelection && snapshot.preference && (snapshot.preference.provider !== sessionSelection.provider || snapshot.preference.modelId !== sessionSelection.model)) {
+			preference = null;
+			preferenceReasoning = null;
+		}
 	}
 	const reasoning = reasoningBadgeVisible(modelName, effectiveReasoning) ? effectiveReasoning : null;
 	// PREFERRED adds information only when it differs from RUNNING (or when
@@ -3274,8 +3320,12 @@ function EngineeringSelector({ editor }) {
 const NEXUS_COMPOSER_PRESET_MODES = Object.freeze({
 	"aih-engineering": "engineering",
 	"aih-muse": "engineering",
-	"aih-deepseek": "legacy",
+	// Nexus Nova (its preset, and the mode selector's staged Nova choice): the Engineering Profile and controller do not apply.
+	"aih-nova-worker": "nova",
+	"__nexus-nova": "nova",
 });
+/** A Controller-owned Nova worker session (the host derives the same id shape); recognised before the first snapshot arrives. */
+const NOVA_WORKER_SESSION = /^nova_[0-9a-f]{32}$/;
 /** Classify a preset id, or return null when it is not a known Nexus mode. */
 function classifyNexusPreset(preset) {
 	if (typeof preset !== "string" || preset === "") return null;
@@ -3303,7 +3353,7 @@ function classifyNexusPreset(preset) {
  *      ConversationSnapshot carries agentPreset / projectionValues.agentPreset,
  *      and a composer-less snapshot still names the preset on its binding)
  *      classifies the boot: aih-engineering/aih-muse -> engineering,
- *      aih-deepseek -> legacy;
+ *      any other preset is not a mode;
  *   3. PRE-SESSION (hero, including a session object without a preset yet) —
  *      the mode selector's authoritative client state (nexusPreset: the
  *      staged selection or the persisted default) classifies the posture;
@@ -3317,9 +3367,12 @@ function classifyNexusPreset(preset) {
  * it describes the persisted DEFAULT mode, which a staged hero selection
  * outranks until a session is created.
  */
-function composerModeOfSession(session, snapshot, nexusPreset) {
+function composerModeOfSession(session, snapshot, nexusPreset, sessionId) {
+	if (typeof sessionId === "string" && NOVA_WORKER_SESSION.test(sessionId)) return { mode: "nova", source: "nova-worker-session" };
 	if (session) {
 		const composer = snapshot && snapshot.composer && typeof snapshot.composer === "object" ? snapshot.composer : null;
+		// the host knows which conversations Nova bound, whatever preset they were created on
+		if (composer && composer.mode === "nova") return { mode: "nova", source: "snapshot" };
 		if (composer && composer.mode === "engineering") return { mode: "engineering", source: "snapshot" };
 		if (composer && composer.mode === "legacy") return { mode: "legacy", source: "snapshot" };
 		let preset = typeof session.agentPreset === "string" ? session.agentPreset : "";
@@ -3350,7 +3403,7 @@ function useComposerState(session, explicitSessionId) {
 	// nexusModeState service (subscription re-renders synchronously with the
 	// mode picker's store, so a hero mode change updates immediately).
 	const nexusPreset = react.useSyncExternalStore(subscribeNexusMode, currentNexusModePreset, currentNexusModePreset);
-	const derivedMode = composerModeOfSession(session, snapshot, nexusPreset);
+	const derivedMode = composerModeOfSession(session, snapshot, nexusPreset, sessionId);
 	const engineeringMode = derivedMode.mode === "engineering";
 	// The global profile catalog loads whenever the Engineering surface is
 	// enabled — hero included (no sessionId gate; the endpoint is global).
@@ -3372,17 +3425,43 @@ function useComposerState(session, explicitSessionId) {
 }
 
 // Additive execution status has no responsibility for the preference control.
-function ExecutorChip({ session }) {
+// The per-session model directory (DSH 0.2 `ctx.modelDirectories`), captured when the
+// service is provided (see the model seat registration). Absent in hosts/tests that do not
+// provide it; the chip then falls back to the session's own `modelSelection` projection.
+let modelDirectoriesService = null;
+const NO_DIRECTORY_STORE = { subscribe: () => () => {}, getSnapshot: () => null };
+function ExecutorChip({ session, sessionId: slotSessionId }) {
     const { snapshot, editor, derivedMode } = useComposerState(session);
+    // A blank hero session has no session object yet, but the slot still names its id.
+    const sessionId = typeof slotSessionId === "string" ? slotSessionId : session && typeof session.sessionId === "string" ? session.sessionId : undefined;
+    let store = NO_DIRECTORY_STORE;
+    try { if (modelDirectoriesService && sessionId) store = modelDirectoriesService.directoryFor(sessionId).store; } catch { store = NO_DIRECTORY_STORE; }
+    const directoryState = react.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+    const directorySelection = directoryState && directoryState.current && typeof directoryState.current.provider === "string" && typeof directoryState.current.model === "string" ? directoryState.current : null;
     return react_jsx_runtime.jsx(ExecutorPill, {
-        content: executorChipContent(snapshot, derivedMode.mode === "engineering" ? editor : null, derivedMode.mode),
+        content: executorChipContent(snapshot, derivedMode.mode === "engineering" ? editor : null, derivedMode.mode, directorySelection || sessionModelSelectionOf(session)),
     });
 }
 
+/** The text of the model seat in a Nova session: a worker names the provider, model and effort of its OWN session record; anything else says who selects. */
+function novaSeatText(sessionId, session, selected) {
+    if (!NOVA_WORKER_SESSION.test(String(sessionId || ""))) return "Nexus Nova \u00b7 models chosen by the Controller";
+    const ran = (selected && selected.provider && selected.model ? selected : null) || sessionModelSelectionOf(session);
+    if (!ran || !ran.provider || !ran.model) return "Nexus Nova worker";
+    return "Nexus Nova worker \u00b7 " + ran.provider + " / " + ran.model + (ran.reasoningEffort ? " \u00b7 " + ran.reasoningEffort : "");
+}
+/** Read-only: for a worker session, DSH's per-session model directory holds the selection recorded in that session (the one the Controller applied). */
+function NovaSeatLabel({ sessionId, session, directory, load }) {
+    const worker = NOVA_WORKER_SESSION.test(String(sessionId || ""));
+    const store = directory || NO_DIRECTORY_STORE;
+    const state = react.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+    react.useEffect(() => { if (worker && typeof load === "function") load(); }, [worker, load]);
+    return novaSeatText(sessionId, session, state && state.current);
+}
 // Installed into the pinned model seat by Patch-NexusComposer.ps1. The original
 // upstream component is supplied as a React element, so its hooks run ONLY in
 // legacy mode. No DOM mutation, slot priority race, or copied Model/Effort UI.
-function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
+function ComposerPreference({ sessionId, useSession, useSessions, legacy, directory, load }) {
     const session = useSession ? useSession((value) => value) : null;
     const sessions = useSessions ? useSessions((value) => value) : null;
     const summary = sessions && sessions.byId ? sessions.byId[sessionId] : null;
@@ -3390,6 +3469,17 @@ function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
     // outranks a polled snapshot of the previous preset during mode switching.
     const current = !sessionId || (summary && summary.blank) ? null : session;
     const { editor, derivedMode, nexusPreset } = useComposerState(current, sessionId);
+    if (derivedMode.mode === "nova") {
+        // no profile and no model picker: the Nova Controller selects models. A worker session shows the model its own record says it ran.
+        return react_jsx_runtime.jsx("span", {
+            "data-nexus-preference-owner": "nova-controller",
+            "data-nexus-composer-mode": "nova",
+            "data-nexus-mode-source": derivedMode.source,
+            className: "nx-eng-meta",
+            title: "Nexus Nova selects the model for every role. The Engineering Profile does not apply here.",
+            children: react_jsx_runtime.jsx(NovaSeatLabel, { sessionId, session, directory, load }),
+        });
+    }
     if (derivedMode.mode === "legacy" && !legacy) return null;
     return react_jsx_runtime.jsx("span", {
         "data-nexus-preference-owner": derivedMode.mode === "engineering" ? "profiles" : "upstream-model",
@@ -3400,6 +3490,48 @@ function ComposerPreference({ sessionId, useSession, useSessions, legacy }) {
             ? react_jsx_runtime.jsx(EngineeringSelector, { editor })
             : legacy,
     });
+}
+// DSH 0.2.x composer preference seat. The seat is the supported single-occupant
+// slot `conversation.input.model`; the Nexus registration outranks upstream's
+// ModelSelect by priority (slot shadowing is ascending: the LOWEST priority renders) (supported election, no DOM mutation, no bundle patch).
+// Engineering sessions get the Engineering profile selector (the Controller owns
+// routing, so an upstream model picker would advertise a choice the Controller
+// overrides). Legacy-composer sessions keep a real model chooser over the
+// SAME per-session ModelDirectory upstream uses, so choosing a model still works.
+function LegacyModelChooser({ directory, load, select, locked, available }) {
+    const state = react.useSyncExternalStore(directory.subscribe, directory.getSnapshot, directory.getSnapshot);
+    react.useEffect(() => { load(); }, [load]);
+    if (available === false) return null;
+    const groups = Array.isArray(state.groups) ? state.groups : [];
+    const options = [];
+    for (const group of groups) for (const model of group.models || []) options.push({ key: group.id + "\u0000" + model.id, provider: group.id, model: model.id, label: group.name + " · " + model.name });
+    const current = state.current ? state.current.provider + "\u0000" + state.current.model : "";
+    const busy = state.status === "selecting" || state.status === "loading";
+    // The saved selection stays visible even when the catalog does not list it (no
+    // credentials, provider offline): the control never renders empty or hides state.
+    if (current !== "" && !options.some((option) => option.key === current)) {
+        options.unshift({ key: current, provider: state.current.provider, model: state.current.model, label: state.current.provider + " · " + state.current.model + " (not in catalog)" });
+    }
+    return react_jsx_runtime.jsx("select", {
+        "data-nexus-legacy-model": "true",
+        "aria-label": "Model",
+        className: "nx-eng-trigger",
+        value: current,
+        disabled: !!locked || busy || options.length <= 1 && current !== "" && state.groups.length === 0,
+        title: state.error ? String(state.error) : "Model for this session",
+        onChange: (event) => {
+            const picked = options.find((option) => option.key === event.target.value);
+            if (picked) select({ provider: picked.provider, model: picked.model });
+        },
+        children: [
+            current === "" ? react_jsx_runtime.jsx("option", { value: "", children: busy ? "Loading models…" : options.length === 0 ? "No models available" : "Model" }, "none") : null,
+            ...options.map((option) => react_jsx_runtime.jsx("option", { value: option.key, children: option.label }, option.key)),
+        ],
+    });
+}
+function NexusModelSeat(props) {
+    const legacy = react_jsx_runtime.jsx(LegacyModelChooser, { directory: props.directory, load: props.load, select: props.select, locked: props.locked, available: props.available });
+    return react_jsx_runtime.jsx(ComposerPreference, { sessionId: props.sessionId, useSession: props.useSession, useSessions: props.useSessions, legacy, directory: props.directory, load: props.load });
 }
 //#region styles
 /**
@@ -3582,7 +3714,7 @@ const PANEL_CSS = [
 
 //#region apply
 /** Required client service: the UI slot registry. */
-const inject = ["slots", "workspaces"];
+const inject = ["slots", "workspaces", "uiWorkspace"];
 function apply(ctx) {
 	ctx.provide("nexusComposerPreference", { Component: ComposerPreference });
 	// Phase M3 (TASK-0040): the shared engine mapping service consumed by the
@@ -3654,7 +3786,12 @@ function apply(ctx) {
 				const key = requestedPath.replaceAll("/", "\\").replace(/[\\]+$/g, "").toLocaleLowerCase();
 				let workspace = snapshot.items.find((item) => item.path.replaceAll("/", "\\").replace(/[\\]+$/g, "").toLocaleLowerCase() === key);
 				if (workspace === void 0) workspace = await ctx.workspaces.create({ path: requestedPath });
-				if (!disposed) ctx.workspaces.startSession(workspace.workspaceId);
+				if (!disposed) {
+					// DSH 0.2.x: session navigation lives on the uiWorkspace service
+					// (ctx.workspaces is the Remote workspace store and has no startSession).
+					if (!ctx.uiWorkspace || typeof ctx.uiWorkspace.startSession !== "function") throw new Error("uiWorkspace.startSession is unavailable");
+					ctx.uiWorkspace.startSession(workspace.workspaceId);
+				}
 			} catch (reason) {
 				console.warn("Nexus workspace handoff failed:", reason);
 			} finally {
@@ -3709,6 +3846,7 @@ function apply(ctx) {
 		id: "nexus-controller",
 		order: 90,
 		label: "Task executor",
+		inject: (sessionId) => ({ sessionId }),
 	}, ExecutorChip));
 	// Phase M2.1 (TASK-0038): consume the mode selector's authoritative client
 	// state (see the nexus mode bridge region). The nested inject is
@@ -3719,6 +3857,26 @@ function apply(ctx) {
 	// controller still boots.
 	ctx.inject(["nexusModeState"], (scope) => {
 		attachNexusModeState(scope.nexusModeState);
+	});
+	// Scopes carry only the names listed here; the slot registry is the apply
+	// context's own (declared above), never `scope.slots`.
+	ctx.inject(["modelDirectories", "sessions"], (scope) => {
+		modelDirectoriesService = scope.modelDirectories;
+		ctx.slots.inject("conversation.input.model", () => ctx.slots.register({
+			name: "conversation.input.model",
+			priority: -100,
+			label: "Nexus model preference",
+			inject: (sessionId) => {
+				const directory = scope.modelDirectories.directoryFor(sessionId);
+				const available = typeof scope.sessions.subagentAddress !== "function" || scope.sessions.subagentAddress(sessionId) === undefined;
+				return {
+					available,
+					directory: directory.store,
+					load: () => { if (available) directory.load().catch(() => {}); },
+					select: (selection) => available ? directory.select(selection) : Promise.resolve(undefined),
+				};
+			},
+		}, NexusModelSeat));
 	});
 }
 //#endregion
@@ -3736,6 +3894,7 @@ exports.executorChipContent = executorChipContent;
 exports.composerModeOfSession = composerModeOfSession;
 exports.classifyNexusPreset = classifyNexusPreset;
 exports.ComposerPreference = ComposerPreference;
+exports.currentSessionIdOf = currentSessionIdOf;
 exports.attachNexusModeState = attachNexusModeState;
 exports.subscribeNexusMode = subscribeNexusMode;
 exports.currentNexusModePreset = currentNexusModePreset;

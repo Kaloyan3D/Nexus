@@ -1,0 +1,211 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [],
+ "tasks": [],
+ "summary": [],
+ "runs": [],
+ "excludedAttempts": [],
+ "scenarios": [
+  {
+   "task": "C1",
+   "label": "D1.router",
+   "mode": "LIVE real inference",
+   "arm": "router",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "policyConfigDigest": "58fdc572462acdae0281d85d47c00eda5872f590bad4172e2a3263e2ece0f474",
+   "strategy": "simple",
+   "routing": {
+    "stage": "B",
+    "forced": false,
+    "classifierUsed": true,
+    "classifierOutcome": "valid",
+    "fallback": null,
+    "rationale": [
+     "Model-assisted structure assessment evaluated by the policy: 4 components, width 3, coupling low, difficulty medium, planning helpful.",
+     "simple is the cheapest admissible strategy: ~40000 tokens, ~136 s, cost 156 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (179).",
+     "Parallel was considered (width 3): budget-insufficient: parallel needs at least 37 requests (incl. the reviewer), 29 remain"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "budget-insufficient: parallel needs at least 37 requests (incl. the reviewer), 29 remain"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 28,
+      "tokens": 342000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": {
+     "requests": 1,
+     "tokens": 18000
+    }
+   },
+   "routingState": "routed",
+   "classification": {
+    "outcome": "valid",
+    "reason": null,
+    "permitId": "nop_50ef4224a0abe24d3e927e04cc854185",
+    "model": "opencode-go/glm-5.3",
+    "usage": {
+     "state": "settled",
+     "chargedRequests": 1,
+     "chargedTokens": 2073,
+     "tokensSource": "provider-reported"
+    },
+    "recommendedStrategy": "parallel"
+   },
+   "runMs": 119451,
+   "verifyMs": 14866,
+   "totalMs": 134353,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 122 passed"
+   },
+   "completed": true,
+   "filesChanged": [
+    "csv.js",
+    "index.js",
+    "lru.js",
+    "semver.js"
+   ],
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass",
+    "reasons": []
+   },
+   "runResult": {
+    "strategy": "simple",
+    "modelRequests": 26
+   },
+   "modelCalls": {
+    "classifier": 1,
+    "orchestrator": 0,
+    "workers": 25,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 2073,
+    "orchestrator": 0,
+    "workers": 57523,
+    "reviewer": 5762,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 27,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 1,
+   "overhead": {
+    "classificationMs": 4638,
+    "orchestratorCallMs": 0,
+    "reviewMs": 14526
+   },
+   "providerCalls": [
+    {
+     "kind": "classify",
+     "model": "glm-5.3",
+     "ms": 4638,
+     "usage": {
+      "input": 1512,
+      "output": 561,
+      "total": 2073,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 14526,
+     "usage": {
+      "input": 5346,
+      "output": 416,
+      "total": 5762,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "scenario": "D1 budget fits only a cheaper strategy"
+  },
+  {
+   "scenario": "D2 nothing fits",
+   "task": "C1",
+   "arm": "router",
+   "refusal": {
+    "code": "STRATEGY_REFUSED",
+    "reasons": [
+     "simple: budget-insufficient: simple needs at least 13 requests (incl. the reviewer), 5 remain",
+     "complex: budget-insufficient: complex needs at least 16 requests (incl. the reviewer), 5 remain",
+     "parallel: budget-insufficient: parallel needs at least 37 requests (incl. the reviewer), 5 remain"
+    ],
+    "classifierCalled": false
+   },
+   "providerCallsMade": 0,
+   "dshEventsDuringRun": 0,
+   "routingState": "refused",
+   "scopes": 1,
+   "status": "running",
+   "completed": false
+  },
+  {
+   "scenario": "E1 protection not attested (every strategy unavailable)",
+   "forced": null,
+   "refusal": {
+    "code": "STRATEGY_REFUSED",
+    "reasons": [
+     "simple: unavailable: protection-not-verified",
+     "complex: unavailable: protection-not-verified",
+     "parallel: unavailable: protection-not-verified"
+    ]
+   },
+   "providerCallsMade": 0,
+   "dshEventsDuringRun": 0,
+   "routingState": "refused",
+   "status": "running",
+   "verifyRefused": true,
+   "completed": false
+  },
+  {
+   "scenario": "E2 forced Parallel on a host that did not compose it",
+   "forced": "parallel",
+   "refusal": {
+    "code": "STRATEGY_REFUSED",
+    "reasons": [
+     "simple: not chosen",
+     "complex: not chosen",
+     "parallel: unavailable: strategy-not-composed"
+    ]
+   },
+   "providerCallsMade": 0,
+   "dshEventsDuringRun": 0,
+   "routingState": "refused",
+   "status": "running",
+   "verifyRefused": true,
+   "completed": false
+  }
+ ]
+}

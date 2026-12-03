@@ -1,0 +1,10 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { Cart } = require('../src')
+const c = new Cart()
+c.addItem('a', 250, 2)
+c.addItem('b', 100)
+assert.equal(c.total, 600)
+c.addItem('a', 250)
+assert.equal(c.total, 850)
+console.log('smoke ok')

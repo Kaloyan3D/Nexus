@@ -1,0 +1,214 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage.",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "LIVE real inference (orchestrator, worker with confined shell, independent reviewer)",
+   "routes": {
+    "orchestrator": "opencode-go/glm-5.3",
+    "worker": "opencode-go/muse-spark-1.3-contributor",
+    "reviewer": "opencode-go/kimi-k3"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "The add(a, b) function in add.js returns an incorrect result instead of the sum of its two arguments (per README: 'add(a, b) returns the sum of two numbers'). The worker will inspect add.js and add.test.js, capture the failing baseline of `node add.test.js`, fix add.js to return a + b while preserving the existing export style, and re-run the project test until it exits 0 with no failures.",
+     "steps": [
+      "Inspect files",
+      "Run baseline test",
+      "Fix add.js",
+      "Re-run project test",
+      "Fix residual failures"
+     ],
+     "acceptance": [
+      "`node add.test.js` completes with exit code 0 and reports zero failing tests.",
+      "add.js exports add(a, b) that returns a + b (e.g., test asserts add(2,3) === 5).",
+      "add.test.js and README.md are unmodified; only add.js was changed."
+     ],
+     "model": "glm-5.3"
+    },
+    "rounds": 1,
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "add.js now returns a + b per the README spec, and the worker ran the project test plus a direct assertion (all 3 shell commands ended without error, last reported 'ok'), so the candidate is ready for independent verification.",
+      "forcedByLimit": false,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    ]
+   },
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 909,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 3132,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 269,
+       "output": 1947,
+       "total": 2216,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":3132,\"reasoningTokens\":1159,\"hasOutputTextField\":false,\"billingSource\":\"go\",\"reportedCost\":0}",
+      "ms": 15381
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 2769,
+     "sawChange": true,
+     "workerTurnsEndedBefore": 1,
+     "outcome": {
+      "ok": true,
+      "replyChars": 340,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 816,
+       "output": 729,
+       "total": 1545,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":340,\"reasoningTokens\":658,\"hasOutputTextField\":false,\"billingSource\":\"go\",\"reportedCost\":0}",
+      "ms": 8774
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 983,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 1,
+     "outcome": {
+      "ok": true,
+      "replyChars": 321,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 454,
+       "output": 151,
+       "total": 605,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":321,\"reasoningTokens\":25,\"hasOutputTextField\":false,\"billingSource\":\"go\",\"reportedCost\":0}",
+      "ms": 3039
+     }
+    }
+   ],
+   "orchestratorOnlyAfterTurnEnd": true,
+   "permits": [
+    "orc:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "orc:settled",
+    "rev:settled"
+   ],
+   "ledgers": {
+    "orchestrator": {
+     "reportedTokens": 3761,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 2,
+     "remainingRequests": 2,
+     "remainingTokens": 36239
+    },
+    "worker": {
+     "reportedTokens": 10234,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 6,
+     "remainingRequests": 9,
+     "remainingTokens": 239766
+    },
+    "reviewer": {
+     "reportedTokens": 605,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 1,
+     "remainingRequests": 0,
+     "remainingTokens": 19395
+    }
+   },
+   "worker": {
+    "toolCalls": [
+     "read",
+     "read",
+     "read",
+     "bash",
+     "edit",
+     "bash",
+     "bash"
+    ],
+    "turnEnds": [
+     "completed"
+    ],
+    "llmCalls": 0,
+    "deniedByNovaBoundary": 0,
+    "ranTests": true,
+    "toolFailures": 0
+   },
+   "durationMs": 37204,
+   "filesChanged": [
+    "add.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 4 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "rounds": 1,
+    "decision": "ready",
+    "turnEnd": "end",
+    "workerRequests": 6,
+    "orchestratorRequests": 2
+   },
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  }
+ ]
+}

@@ -1,0 +1,7 @@
+(version 1)
+(allow default)
+(deny network*)
+(allow network* (remote ip "localhost:*"))
+(allow network* (local ip "localhost:*"))
+(allow network* (remote unix-socket))
+(allow network* (local unix-socket))

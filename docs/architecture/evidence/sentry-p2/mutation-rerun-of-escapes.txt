@@ -1,0 +1,22 @@
+CAUGHT  L3 ledger: a project update may overlap an active run  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L4 ledger: a run is registered without a succeeded run-start  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L5 ledger: the final QA is planned before the feature is completed  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L7 ledger: a candidate is accepted without a usable verification  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L8 ledger: a candidate is accepted without the N03 verdict  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  L9 ledger: a hash-mismatched revision binds the attempt  by NexusNovaSentry.Core.Tests.cjs
+CAUGHT  T4 triage: a probable high-severity finding needs no evidence  by NexusNovaSentry.P2.Core.Tests.cjs
+CAUGHT  M2 mode identity: the ledger accepts reuse across mode digests  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L3 ledger: an unaccepted retest resolves findings  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L4 ledger: anyone may acknowledge a finding  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L5 ledger: an uncertain finding is repaired automatically  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L7 ledger: the repair cycle limit is not enforced  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L8 ledger: the external scan budget is not enforced  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L9 ledger: acceptance of a candidate that is not the final one  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L14 ledger: a resolved finding is retested again  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  L15 ledger: a retest overlaps an active run  by NexusNovaSentry.P2.Ledger.Tests.cjs
+CAUGHT  W1 verifier: a retest skips the exclusive-ownership check  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W3 verifier: a retest start is reconciled without its item set  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  W6 verifier: a verified-retest outcome ignores the revision proof before the start  by NexusNovaSentry.P2.Tests.cjs
+CAUGHT  X3 repair: reached limits do not escalate  by NexusNovaSentry.P2.Foundation.Tests.cjs
+CAUGHT  X7 integration: the owner completes on other workspace content  by NexusNovaSentry.P2.Foundation.Tests.cjs
+mutants caught: 21, escaped: 0, stale anchors: 0

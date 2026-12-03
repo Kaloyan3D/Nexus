@@ -1,0 +1,53 @@
+{
+ "task": "C2",
+ "expect": "parallel",
+ "strategy": "complex",
+ "stage": "B",
+ "classification": {
+  "outcome": "valid",
+  "reason": null,
+  "model": "opencode-go/glm-5.3"
+ },
+ "classifierCalls": [
+  {
+   "ok": true,
+   "billing": "go",
+   "usage": {
+    "input": 2292,
+    "output": 620,
+    "total": 2912,
+    "source": "provider"
+   },
+   "shape": {
+    "recommended": "parallel",
+    "difficulty": "high",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m:",
+     "c2:m:",
+     "c3:m:",
+     "c4:m:",
+     "c5:m:",
+     "c6:xs:c1+c2+c3+c4+c5",
+     "c7:s:c1+c2+c3+c4+c5"
+    ],
+    "parallelOpportunities": [
+     [
+      "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5"
+     ]
+    ]
+   }
+  }
+ ],
+ "rationale": [
+  "Model-assisted structure assessment evaluated by the policy: 7 components, width 5, coupling low, difficulty high, planning helpful.",
+  "complex is the cheapest admissible strategy: ~75000 tokens, ~244 s, cost 281.5 (0.5 s per 1,000 tokens).",
+  "simple was admissible but costlier (387.8).",
+  "Parallel was considered (width 5): inadequate: more components (7) than the Parallel plan can hold (6)"
+ ]
+}

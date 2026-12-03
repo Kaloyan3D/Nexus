@@ -1,0 +1,943 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "complex"
+ ],
+ "tasks": [
+  "A",
+  "B",
+  "C1",
+  "C2"
+ ],
+ "summary": [
+  {
+   "task": "A",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex",
+    "complex"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10650,
+    10632
+   ],
+   "medianTotalMs": 10641,
+   "runMs": [
+    10650,
+    10632
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10541,
+    10528
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex",
+    "complex"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10636,
+    10622
+   ],
+   "medianTotalMs": 10629,
+   "runMs": [
+    10636,
+    10622
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10529,
+    10522
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex",
+    "complex"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10635,
+    10627
+   ],
+   "medianTotalMs": 10631,
+   "runMs": [
+    10635,
+    10627
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10533,
+    10523
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "complex",
+   "n": 2,
+   "strategies": [
+    "complex",
+    "complex"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10629,
+    10619
+   ],
+   "medianTotalMs": 10624,
+   "runMs": [
+    10629,
+    10619
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10522,
+    10517
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "A",
+   "label": "A.complex.1",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~16000 tokens, ~67 s, cost 75 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (52)."
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "inadequate: fewer than two genuinely concurrent components (width 1)"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10650,
+   "verifyMs": null,
+   "totalMs": 10650,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_01a08933750c2029403845d4e8efa056",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10541,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10541
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "A",
+   "label": "A.complex.2",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~16000 tokens, ~67 s, cost 75 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (52)."
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "inadequate: fewer than two genuinely concurrent components (width 1)"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10632,
+   "verifyMs": null,
+   "totalMs": 10632,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_51bfe5dbfa1f313f18f9f5785956934c",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10528,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10528
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "B",
+   "label": "B.complex.1",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~37000 tokens, ~133 s, cost 151.5 (0.5 s per 1,000 tokens).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10636,
+   "verifyMs": null,
+   "totalMs": 10636,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_a4d799507bdf4d2404a8a91274f4f12b",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10529,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10529
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "B",
+   "label": "B.complex.2",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~37000 tokens, ~133 s, cost 151.5 (0.5 s per 1,000 tokens).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10622,
+   "verifyMs": null,
+   "totalMs": 10622,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_816325555bb6e5668869e7c320a654f4",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10522,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10522
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "C1",
+   "label": "C1.complex.1",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~76000 tokens, ~247 s, cost 285 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (262).",
+     "Parallel was considered (width 3): expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10635,
+   "verifyMs": null,
+   "totalMs": 10635,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_b2c707069e536a8f8f0940f8ec9c209f",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10533,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10533
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "C1",
+   "label": "C1.complex.2",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~76000 tokens, ~247 s, cost 285 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (262).",
+     "Parallel was considered (width 3): expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10627,
+   "verifyMs": null,
+   "totalMs": 10627,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_eee5a4c39e94a4f686270c368e16d8a0",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10523,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10523
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "C2",
+   "label": "C2.complex.1",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~116000 tokens, ~367 s, cost 425 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (402).",
+     "Parallel was considered (width 5): expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10629,
+   "verifyMs": null,
+   "totalMs": 10629,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_b6501468a3f84a390fb050fde73f4433",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10522,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10522
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "C2",
+   "label": "C2.complex.2",
+   "mode": "LIVE real inference",
+   "arm": "complex",
+   "strategy": "complex",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): complex",
+     "Hard constraints checked for the forced strategy.",
+     "complex is the cheapest admissible strategy: ~116000 tokens, ~367 s, cost 425 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (402).",
+     "Parallel was considered (width 5): expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "simple": [],
+     "parallel": [
+      "expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10619,
+   "verifyMs": null,
+   "totalMs": 10619,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_c84132f822ef35201100826d12cd9e0f",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "complex"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10517,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "complex",
+     "model": "glm-5.3",
+     "ms": 10517
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  }
+ ],
+ "scenarios": []
+}

@@ -1,0 +1,758 @@
+{
+ "note": "Medians over valid runs that completed and passed the hidden acceptance; failures and infrastructure runs are listed, never dropped. Pareto over (success rate, median total time, median tokens). Equivalent API cost and billed cost are unknown by design.",
+ "runs": 26,
+ "validity": {
+  "valid": 26,
+  "infrastructure": 0
+ },
+ "table": [
+  {
+   "task": "T01",
+   "family": "F1-small-localized-defect",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 22.802500000000002,
+   "medianTotalS": 24.414,
+   "medianTokens": 23303,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 22432.5,
+    "reviewer": 870.5
+   },
+   "medianWorkerRequests": 9.5,
+   "medianToolCalls": 10.5,
+   "perRunTotalS": [
+    27,
+    22
+   ],
+   "perRunTokens": [
+    23900,
+    22706
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T03",
+   "family": "F2-multi-file-simple",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 31.299999999999997,
+   "medianTotalS": 36.1425,
+   "medianTokens": 22317,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 21015,
+    "reviewer": 1302
+   },
+   "medianWorkerRequests": 13.5,
+   "medianToolCalls": 17.5,
+   "perRunTotalS": [
+    43,
+    29
+   ],
+   "perRunTokens": [
+    27708,
+    16926
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T05",
+   "family": "F3-coupled-refactor",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 37.542,
+   "medianTotalS": 39.463,
+   "medianTokens": 23056.5,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 21814.5,
+    "reviewer": 1242
+   },
+   "medianWorkerRequests": 12,
+   "medianToolCalls": 16,
+   "perRunTotalS": [
+    34,
+    45
+   ],
+   "perRunTokens": [
+    17625,
+    28488
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 1,
+   "failures": [
+    "verification-failed"
+   ],
+   "medianRunS": 68.75,
+   "medianTotalS": 75.72,
+   "medianTokens": 35633,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 33382,
+    "reviewer": 2251
+   },
+   "medianWorkerRequests": 16,
+   "medianToolCalls": 20,
+   "perRunTotalS": [
+    76
+   ],
+   "perRunTokens": [
+    35633
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T09",
+   "family": "F5-misleading-complexity",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 22.363,
+   "medianTotalS": 23.9755,
+   "medianTokens": 13812,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 12869,
+    "reviewer": 943
+   },
+   "medianWorkerRequests": 9.5,
+   "medianToolCalls": 14,
+   "perRunTotalS": [
+    23,
+    25
+   ],
+   "perRunTokens": [
+    13613,
+    14011
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T11",
+   "family": "F6-constrained-or-error-prone",
+   "set": "dev",
+   "strategy": "simple",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 48.678,
+   "medianTotalS": 54.441,
+   "medianTokens": 18466,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 0,
+    "workers": 17152,
+    "reviewer": 1314
+   },
+   "medianWorkerRequests": 9.5,
+   "medianToolCalls": 10.5,
+   "perRunTotalS": [
+    47,
+    62
+   ],
+   "perRunTokens": [
+    17888,
+    19044
+   ],
+   "budgetDeclared": {
+    "totalRequests": 40,
+    "totalTokens": 400000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T01",
+   "family": "F1-small-localized-defect",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 35.252,
+   "medianTotalS": 42.045,
+   "medianTokens": 29822.5,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 1810,
+    "workers": 27145,
+    "reviewer": 867.5
+   },
+   "medianWorkerRequests": 8,
+   "medianToolCalls": 9,
+   "perRunTotalS": [
+    44,
+    40
+   ],
+   "perRunTokens": [
+    34845,
+    24800
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T03",
+   "family": "F2-multi-file-simple",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 37.326499999999996,
+   "medianTotalS": 46.6175,
+   "medianTokens": 26192.5,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 2759.5,
+    "workers": 22099.5,
+    "reviewer": 1333.5
+   },
+   "medianWorkerRequests": 9,
+   "medianToolCalls": 16,
+   "perRunTotalS": [
+    52,
+    41
+   ],
+   "perRunTokens": [
+    31711,
+    20674
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T05",
+   "family": "F3-coupled-refactor",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 52.2545,
+   "medianTotalS": 58.5505,
+   "medianTokens": 20136.5,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 2621.5,
+    "workers": 16252,
+    "reviewer": 1263
+   },
+   "medianWorkerRequests": 8,
+   "medianToolCalls": 16,
+   "perRunTotalS": [
+    51,
+    66
+   ],
+   "perRunTokens": [
+    19620,
+    20653
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 0,
+   "failures": [
+    "verification-failed",
+    "verification-failed"
+   ],
+   "medianRunS": null,
+   "medianTotalS": null,
+   "medianTokens": null,
+   "tokensByStage": {
+    "classifier": null,
+    "planner": null,
+    "workers": null,
+    "reviewer": null
+   },
+   "medianWorkerRequests": null,
+   "medianToolCalls": null,
+   "perRunTotalS": [],
+   "perRunTokens": [],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T09",
+   "family": "F5-misleading-complexity",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 42.2305,
+   "medianTotalS": 44.0855,
+   "medianTokens": 28571,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 2180.5,
+    "workers": 25441.5,
+    "reviewer": 949
+   },
+   "medianWorkerRequests": 9.5,
+   "medianToolCalls": 16,
+   "perRunTotalS": [
+    31,
+    57
+   ],
+   "perRunTokens": [
+    26584,
+    30558
+   ],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T11",
+   "family": "F6-constrained-or-error-prone",
+   "set": "dev",
+   "strategy": "complex",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 2,
+   "failures": [],
+   "medianRunS": 40.586,
+   "medianTotalS": 45.228,
+   "medianTokens": 16465.5,
+   "tokensByStage": {
+    "classifier": 0,
+    "planner": 2472.5,
+    "workers": 12699.5,
+    "reviewer": 1293.5
+   },
+   "medianWorkerRequests": 6,
+   "medianToolCalls": 8,
+   "perRunTotalS": [
+    56,
+    35
+   ],
+   "perRunTokens": [
+    16447,
+    16484
+   ],
+   "budgetDeclared": {
+    "totalRequests": 40,
+    "totalTokens": 400000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  },
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "strategy": "parallel",
+   "runs": 2,
+   "valid": 2,
+   "infrastructure": 0,
+   "success": 0,
+   "failures": [
+    "verification-failed",
+    "verification-failed"
+   ],
+   "medianRunS": null,
+   "medianTotalS": null,
+   "medianTokens": null,
+   "tokensByStage": {
+    "classifier": null,
+    "planner": null,
+    "workers": null,
+    "reviewer": null
+   },
+   "medianWorkerRequests": null,
+   "medianToolCalls": null,
+   "perRunTotalS": [],
+   "perRunTokens": [],
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokens": "provider-reported",
+    "equivalentApiCostUsd": null,
+    "billedCostUsd": null
+   }
+  }
+ ],
+ "perTask": {
+  "T01": {
+   "family": "F1-small-localized-defect",
+   "paretoStrategies": [
+    "simple"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": "simple",
+    "1": "simple",
+    "2": "simple",
+    "5": "simple",
+    "0.05": "simple",
+    "0.1": "simple",
+    "0.25": "simple",
+    "0.5": "simple"
+   },
+   "simpleVsComplexTests": [
+    {
+     "metric": "total time (s)",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 24.414,
+     "complexMedian": 42.045,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "total tokens",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 23303,
+     "complexMedian": 29822.5,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "worker requests",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 9.5,
+     "complexMedian": 8,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    }
+   ]
+  },
+  "T03": {
+   "family": "F2-multi-file-simple",
+   "paretoStrategies": [
+    "simple"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": "simple",
+    "1": "simple",
+    "2": "simple",
+    "5": "simple",
+    "0.05": "simple",
+    "0.1": "simple",
+    "0.25": "simple",
+    "0.5": "simple"
+   },
+   "simpleVsComplexTests": [
+    {
+     "metric": "total time (s)",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 36.1425,
+     "complexMedian": 46.6175,
+     "exactPermutationP": 0.667,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "total tokens",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 22317,
+     "complexMedian": 26192.5,
+     "exactPermutationP": 0.667,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "worker requests",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 13.5,
+     "complexMedian": 9,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    }
+   ]
+  },
+  "T05": {
+   "family": "F3-coupled-refactor",
+   "paretoStrategies": [
+    "simple",
+    "complex"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": "simple",
+    "1": "simple",
+    "2": "simple",
+    "5": "simple",
+    "0.05": "simple",
+    "0.1": "simple",
+    "0.25": "simple",
+    "0.5": "simple"
+   },
+   "simpleVsComplexTests": [
+    {
+     "metric": "total time (s)",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 39.463,
+     "complexMedian": 58.5505,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "total tokens",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 23056.5,
+     "complexMedian": 20136.5,
+     "exactPermutationP": 1,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "worker requests",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 12,
+     "complexMedian": 8,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    }
+   ]
+  },
+  "T07": {
+   "family": "F4-independent-modules-shared-contract",
+   "paretoStrategies": [
+    "simple",
+    "complex",
+    "parallel"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": null,
+    "1": null,
+    "2": null,
+    "5": null,
+    "0.05": null,
+    "0.1": null,
+    "0.25": null,
+    "0.5": null
+   },
+   "simpleVsComplexTests": []
+  },
+  "T09": {
+   "family": "F5-misleading-complexity",
+   "paretoStrategies": [
+    "simple"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": "simple",
+    "1": "simple",
+    "2": "simple",
+    "5": "simple",
+    "0.05": "simple",
+    "0.1": "simple",
+    "0.25": "simple",
+    "0.5": "simple"
+   },
+   "simpleVsComplexTests": [
+    {
+     "metric": "total time (s)",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 23.9755,
+     "complexMedian": 44.0855,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "total tokens",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 13812,
+     "complexMedian": 28571,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "worker requests",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 9.5,
+     "complexMedian": 9.5,
+     "exactPermutationP": 1,
+     "smallestAchievableP": 0.167
+    }
+   ]
+  },
+  "T11": {
+   "family": "F6-constrained-or-error-prone",
+   "paretoStrategies": [
+    "complex"
+   ],
+   "cheapestStrategyByExchangeRate_secondsPerKiloToken": {
+    "0": "complex",
+    "1": "complex",
+    "2": "complex",
+    "5": "complex",
+    "0.05": "complex",
+    "0.1": "complex",
+    "0.25": "complex",
+    "0.5": "complex"
+   },
+   "simpleVsComplexTests": [
+    {
+     "metric": "total time (s)",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 54.441,
+     "complexMedian": 45.228,
+     "exactPermutationP": 0.667,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "total tokens",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 18466,
+     "complexMedian": 16465.5,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    },
+    {
+     "metric": "worker requests",
+     "nSimple": 2,
+     "nComplex": 2,
+     "simpleMedian": 9.5,
+     "complexMedian": 6,
+     "exactPermutationP": 0.333,
+     "smallestAchievableP": 0.167
+    }
+   ]
+  }
+ }
+}

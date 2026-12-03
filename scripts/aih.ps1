@@ -5,6 +5,8 @@ param(
     [switch]$Open,
     [switch]$EnableCodexSubagent,
     [switch]$Restart,
+    # Server port for this launch (default: config/versions.json, normally 3080). Equivalent to AIH_PORT.
+    [ValidateRange(0, 65535)][int]$Port = 0,
     [Parameter(Position = 0)][string]$WorkspacePath
 )
 
@@ -20,7 +22,10 @@ $env:AIH_INSTALL_ROOT = $InstallRoot
 . (Join-Path $PSScriptRoot 'Routing.ps1')
 . (Join-Path $PSScriptRoot 'ControlRoom.ps1')
 . (Join-Path $PSScriptRoot 'Workspace.ps1')
+if ($Port -gt 0) { $env:AIH_PORT = [string]$Port }
 $layout = Get-AihLayout $InstallRoot
+# P2-B2A: serialize launchers of this installation (held until this process exits).
+$launchLock = Enter-AihLaunchLock -Layout $layout
 $versions = Get-AihVersions $InstallRoot
 $routingPolicy = Get-AihRoutingPolicy $layout.RoutingPolicy
 $presetSource = 'command line'
@@ -98,19 +103,24 @@ if ($null -ne $runningState -and $null -ne $runningState.Pid) {
         Write-AihState -Path $layout.State -State $runningState
         throw "Refusing to reuse or stop PID $($runningState.Pid): the saved process identity is stale or does not match DSH."
     }
+    # P2-B2A: one host per installation. A live, verified host serving another
+    # address is never resumed or replaced by a launch on a different port.
+    if ($null -ne $existing -and $existingIdentityMatches -and $null -ne $runningState.PSObject.Properties['Url'] -and -not [string]::IsNullOrWhiteSpace([string]$runningState.Url) -and [string]$runningState.Url -ne $webUrl -and -not $Restart) {
+        throw "Nexus is already running for this installation at $($runningState.Url) (PID $($runningState.Pid)). Use that address, or stop it with aih-stop before starting on $webUrl."
+    }
     if ($null -eq $existing -and $runningState.Status -eq 'READY') {
         $runningState.Status = 'STOPPED'
         $runningState | Add-Member -NotePropertyName StopReason -NotePropertyValue 'Tracked Web UI process is absent.' -Force
         $runningState.UpdatedAtUtc = [DateTime]::UtcNow.ToString('o')
         Write-AihState -Path $layout.State -State $runningState
     }
-    if ($null -ne $existing -and (Test-AihEndpoint -Uri $webUrl -TimeoutSec 2)) {
+    if ($null -ne $existing -and (Test-AihEndpoint -Uri $webUrl -TimeoutSec 2 -AcceptAuthRequired)) {
         if (Test-AihReusableUniversalRuntimeState -State $runningState -Restart:$Restart) {
             $runningState.Status = 'READY'
             $runningState.Preset = $Preset
             $runningState.DefaultMode = $Preset
             $runningState.UpdatedAtUtc = [DateTime]::UtcNow.ToString('o')
-            $runningState.ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable; DeepSeekOnly = $true }
+            $runningState.ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable }
             $runningState | Add-Member -NotePropertyName ReadyAtUtc -NotePropertyValue ([DateTime]::UtcNow.ToString('o')) -Force
             $runningState | Add-Member -NotePropertyName ReadinessEvidence -NotePropertyValue ([ordered]@{ TcpReachable = $true; HttpReady = $true; HttpStatus = 200; StdoutMarker = $true }) -Force
             Write-AihState -Path $layout.State -State $runningState
@@ -135,7 +145,7 @@ if ($null -ne $runningState -and $null -ne $runningState.Pid) {
         $null = Stop-AihTrackedProcess -Process $existing
     }
 }
-elseif ((Test-AihEndpoint -Uri $webUrl -TimeoutSec 2) -and -not $Restart) {
+elseif ((Test-AihEndpoint -Uri $webUrl -TimeoutSec 2 -AcceptAuthRequired) -and -not $Restart) {
     throw "$webUrl is already in use by an untracked process. Stop it or rerun with -Restart after confirming ownership."
 }
 
@@ -149,9 +159,6 @@ if ($EnableCodexSubagent) { Write-Warning '-EnableCodexSubagent is deprecated; C
 $env:AIH_PERSONA = @"
 You are the DeepSeek implementation agent for the workspace captured by the current session. The immutable session cwd is the only execution-root authority; never infer a repository from the Nexus server process cwd or prompt text. Complete the supplied bounded task. Use repository-local instructions and relevant context. Respect scope, use targeted verification, and return structured evidence. The deterministic controller owns task state, routing, retries, budgets, escalation, completion, and automatic Visual Review. Never discover or invoke Visual Review through the skill catalog. If blocked, return one scoped escalation with a stable failure signature.
 "@
-$env:AIH_PERSONA_DEEPSEEK = @"
-You are the DeepSeek implementation agent for the workspace captured by the current session. The immutable session cwd is the only execution-root authority; never infer a repository from the Nexus server process cwd or prompt text. Complete the supplied bounded task. Use repository-local instructions and relevant context. Respect scope, use targeted verification, and return structured evidence. The deterministic controller owns task state, routing, retries, budgets, escalation, completion, and automatic Visual Review. Never discover or invoke Visual Review through the skill catalog. Codex is unavailable in this preset. If blocked, return one scoped escalation with a stable failure signature.
-"@
 # Phase M3 (TASK-0040): the Muse Agent Plane persona. Minimal Muse-native
 # engineering identity — NOT the DeepSeek implementation agent, no routing
 # policy or completion authority, no subagents/reviewers.
@@ -163,7 +170,17 @@ $stdoutLog = Join-Path $layout.Logs 'dsh.out.log'
 $stderrLog = Join-Path $layout.Logs 'dsh.err.log'
 $launchTime = [DateTime]::UtcNow
 if (-not $resumingStartup) {
-    $arguments = @($layout.Dsh, 'web', '--port', '3080')
+    # P2-B1 single-host election: one host per canonical installation data
+    # root, whatever its port. A live owner is never displaced; an unusable
+    # probe only warns because the host Controller enforces ownership itself.
+    $ownershipProbe = Get-AihHostOwnership -Layout $layout
+    if ($ownershipProbe.State -eq 'owned') {
+        $holderPid = if ($null -ne $ownershipProbe.Holder) { $ownershipProbe.Holder.pid } else { 'unknown' }
+        throw "Another Nexus host already owns this installation (data root $($layout.Data), PID $holderPid). Reuse it, or stop it with aih-stop before starting a new one."
+    }
+    if ($ownershipProbe.State -eq 'unavailable') { Write-Warning "Nexus host ownership could not be probed ($($ownershipProbe.Reason)); the host Controller will enforce ownership at startup." }
+
+    $arguments = @($layout.Dsh, 'web', '--no-open', '--port', [string]([uri]$webUrl).Port)
     # The server has a neutral runtime directory. Every actual command/file/git
     # operation resolves its cwd from the immutable session header; Nexus never
     # uses process.chdir() or launch-directory switching.
@@ -179,7 +196,7 @@ if (-not $resumingStartup) {
         RuntimeRoot = $layout.Data
         Preset = $Preset
         DefaultMode = $Preset
-        ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable; DeepSeekOnly = $true }
+        ModeCapabilities = [ordered]@{ NormalEngineering = $oauthAvailable }
         Url = $webUrl
         StartedAtUtc = [DateTime]::UtcNow.ToString('o')
         UpdatedAtUtc = [DateTime]::UtcNow.ToString('o')
@@ -241,7 +258,7 @@ if ($startup.Status -eq 'STARTING') {
 # which exited during the final probe.
 $readyProcess = Get-Process -Id ([int]$state['Pid']) -ErrorAction SilentlyContinue
 $readyIdentity = $null -ne $readyProcess -and (Test-AihTrackedProcessIdentity -Process $readyProcess -State ([pscustomobject]$state) -ExpectedExecutable $layout.Node)
-$readyEndpoint = Test-AihEndpoint -Uri $webUrl -TimeoutSec 2
+$readyEndpoint = Test-AihEndpoint -Uri $webUrl -TimeoutSec 2 -AcceptAuthRequired
 if (-not $readyIdentity -or -not $readyEndpoint) {
     $state['Status'] = 'FAILED'
     $state['UpdatedAtUtc'] = [DateTime]::UtcNow.ToString('o')
@@ -250,6 +267,26 @@ if (-not $readyIdentity -or -not $readyEndpoint) {
     Write-AihState -Path $layout.State -State $state
     throw "Nexus Web UI FAILED: $($state['FailureReason'])"
 }
+
+# P2-B1: the process we started must be the installation owner. A host that
+# lost the election refuses every engineering turn; never report it READY.
+$ownershipAtReady = $null
+for ($attempt = 0; $attempt -lt 10; $attempt++) {
+    $ownershipAtReady = Get-AihHostOwnership -Layout $layout
+    if ($ownershipAtReady.State -ne 'free') { break }
+    Start-Sleep -Milliseconds 500
+}
+$ownerPid = if ($ownershipAtReady.State -eq 'owned' -and $null -ne $ownershipAtReady.Holder) { [int]$ownershipAtReady.Holder.pid } else { $null }
+if ($ownershipAtReady.State -eq 'free' -or ($ownershipAtReady.State -eq 'owned' -and $ownerPid -ne [int]$state['Pid'])) {
+    $state['Status'] = 'FAILED'
+    $state['UpdatedAtUtc'] = [DateTime]::UtcNow.ToString('o')
+    $state['FailureReason'] = if ($ownershipAtReady.State -eq 'free') { 'The started host did not acquire installation ownership.' } else { "Installation ownership belongs to PID $ownerPid, not the started host." }
+    Write-AihState -Path $layout.State -State $state
+    if (-not $resumingStartup -and $null -ne $readyProcess) { $null = Stop-AihTrackedProcess -Process $readyProcess }
+    throw "Nexus Web UI FAILED: $($state['FailureReason'])"
+}
+if ($ownershipAtReady.State -eq 'unavailable') { Write-Warning "Nexus host ownership could not be confirmed ($($ownershipAtReady.Reason))." }
+else { $state['OwnershipEvidence'] = [ordered]@{ State = 'owned'; Pid = $ownerPid; Generation = $ownershipAtReady.Holder.generation } }
 
 $state['Status'] = 'READY'
 $state['ReadyAtUtc'] = [DateTime]::UtcNow.ToString('o')
@@ -261,5 +298,13 @@ Write-AihState -Path $layout.State -State $state
 Write-Host 'Nexus status: READY (universal runtime)'
 Write-Host "Default mode for new sessions: $Preset ($($mode.DisplayName); source: $presetSource)"
 if ($null -ne $preselected) { Write-Host "Preselected workspace: $($preselected.executionRoot)" }
+# DSH 0.2.x protects the Web UI with a per-process token printed in its stdout
+# banner; open that exact URL (plus the optional workspace preselection).
+$loggedUrl = Get-AihDshWebUrlFromLog -StdoutLog $stdoutLog -NotBeforeUtc $launchTime
+if ($null -ne $loggedUrl) {
+    $separator = if ($loggedUrl.Contains('?')) { '&' } else { '?' }
+    $openUrl = if ($null -eq $preselected -or [string]::IsNullOrWhiteSpace([string]$preselected.executionRoot)) { $loggedUrl }
+               else { $loggedUrl + $separator + 'nexus-open=' + [Uri]::EscapeDataString([IO.Path]::GetFullPath([string]$preselected.executionRoot)) }
+}
 Write-Host $openUrl
 if ($Open) { Open-AihUrlInBrowser -Url $openUrl }

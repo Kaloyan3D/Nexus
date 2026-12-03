@@ -1,0 +1,8 @@
+guest_node=v24.18.1 /usr/bin/node
+guest_node_sha=a990a8ae388fc285
+guest_kernel=Linux 6.8.0-149-generic aarch64
+guest_runtime_js_sha=57c35be3598e3895
+guest_host_js_sha=120a98c584df140d
+guest_pkg_version=  "version": "2.0.1",
+guest_source_is_git=no
+guest_host_js_mtime=2026-11-12

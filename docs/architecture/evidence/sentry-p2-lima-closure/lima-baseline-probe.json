@@ -1,0 +1,143 @@
+{
+ "stamp": "mwouky44",
+ "checks": [
+  {
+   "id": "BASE.real-capabilities-satisfy-the-nexus-sentry-revision-1-contract",
+   "ok": true,
+   "detail": {
+    "cliContractVersion": 1,
+    "ipcProtocolVersion": 1,
+    "productVersion": "2.0.1"
+   }
+  },
+  {
+   "id": "BASE.capabilities-come-from-the-broker-not-a-direct-transport",
+   "ok": true,
+   "detail": {
+    "productVersion": "2.0.1"
+   }
+  },
+  {
+   "id": "BASE.guest-runtime-import-configuration-is-unset",
+   "ok": true,
+   "detail": {
+    "includeAllImport": "unset",
+    "via": "limactl"
+   }
+  },
+  {
+   "id": "BASE.without-the-broker-the-cli-is-refused-and-never-falls-back-to-a-direct-transport",
+   "ok": true,
+   "detail": {
+    "kind": "refused",
+    "code": "SENTRY_DESKTOP_NOT_RUNNING"
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  },
+  "cli": {
+   "launcherSha": "4ce4a38702ca38c6",
+   "scrubbedEnvironment": [],
+   "envNames": [
+    "HOME",
+    "PATH",
+    "SENTRY_CLI_CLIENT_NAME",
+    "SENTRY_CLI_CLIENT_VERSION",
+    "TMPDIR"
+   ]
+  },
+  "sentrySourceCommit": "c054f1a"
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "capabilities": {
+  "cliContractVersion": 1,
+  "ipcProtocolVersion": 1,
+  "productVersion": "2.0.1",
+  "asyncRunStart": true,
+  "runResultExport": true,
+  "features": {
+   "projectLifecycle": true,
+   "runInspection": true,
+   "fakeRunSimulation": true,
+   "realAgentExecution": true,
+   "runCancellation": true,
+   "targetedExecution": true,
+   "retest": true,
+   "findingsByRevision": true,
+   "runDepth": true,
+   "settings": true,
+   "projectProfile": true,
+   "toolchains": true
+  },
+  "productionCommands": {
+   "runSimulation": false,
+   "realRunExecution": true,
+   "runResult": true,
+   "runExport": true
+  }
+ },
+ "agents": [
+  {
+   "id": "opencode",
+   "configured": false
+  },
+  {
+   "id": "deepseek",
+   "configured": false
+  },
+  {
+   "id": "glm",
+   "configured": false
+  },
+  {
+   "id": "chatgpt",
+   "configured": false
+  }
+ ],
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 1
+ },
+ "cliStats": {
+  "calls": 2,
+  "mutating": 0,
+  "byCommand": {
+   "capabilities": 1,
+   "agent.list": 1
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 5,
+ "failed": 0
+}

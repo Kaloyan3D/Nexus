@@ -1,0 +1,1574 @@
+{
+ "stamp": "mwpfslqt",
+ "checks": [
+  {
+   "id": "GATE.budget-limits-and-prices-are-valid",
+   "ok": true,
+   "detail": {
+    "digest": "042c8ec32f95f3e4"
+   }
+  },
+  {
+   "id": "S0.admit.Q0-clean.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S0.run-reaches-a-terminal-status-and-is-usable-evidence-of-the-expected-class",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted",
+    "evidenceClass": "fake-agent"
+   }
+  },
+  {
+   "id": "S0.usage-is-reported-for-every-agent-run",
+   "ok": true,
+   "detail": [
+    {
+     "inputTokens": 100,
+     "outputTokens": 40,
+     "cachedInputTokens": 10,
+     "turns": 2,
+     "durationMs": 90
+    }
+   ]
+  },
+  {
+   "id": "S0.recorded-whether-run-status-shows-tokens-while-running",
+   "ok": true,
+   "detail": {
+    "tokensLive": false,
+    "samples": 0
+   }
+  },
+  {
+   "id": "S0.clean-control-findings-recorded-as-false-positives",
+   "ok": true,
+   "detail": {
+    "findings": 0,
+    "decoysFlagged": 0,
+    "falsePositives": 0
+   }
+  },
+  {
+   "id": "S1.admit.Q1-paginator.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S1.defect-reported-and-classified",
+   "ok": true,
+   "detail": {
+    "class": "actionable",
+    "severity": "high"
+   }
+  },
+  {
+   "id": "S1.retest-of-a-cosmetic-non-fix-is-still-reproduces-and-agrees-with-the-acceptance",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "still-reproduces",
+     "verdict": "still_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "S1.retest-of-the-reference-fix-is-no_longer_reproduces-and-agrees-with-the-acceptance",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "resolved-by-retest",
+     "verdict": "no_longer_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "S2.admit.Q2-cart-cache.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S2.Q2-cart-cache.A.detection-scored",
+   "ok": true,
+   "detail": {
+    "recall": 1,
+    "findings": 1,
+    "falsePositives": 0,
+    "decoys": 0,
+    "missed": []
+   }
+  },
+  {
+   "id": "S2.Q2-cart-cache.D1.retest-agrees-with-the-independent-acceptance",
+   "ok": true,
+   "detail": {
+    "verdict": "no_longer_reproduces",
+    "acceptanceFixed": true
+   }
+  },
+  {
+   "id": "S2.admit.Q3-static-files.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S2.Q3-static-files.A.detection-scored",
+   "ok": true,
+   "detail": {
+    "recall": 1,
+    "findings": 1,
+    "falsePositives": 0,
+    "decoys": 0,
+    "missed": []
+   }
+  },
+  {
+   "id": "S2.Q3-static-files.D1.retest-agrees-with-the-independent-acceptance",
+   "ok": true,
+   "detail": {
+    "verdict": "no_longer_reproduces",
+    "acceptanceFixed": true
+   }
+  },
+  {
+   "id": "S3.admit.Q4-rate-limiter.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S3.Q4-rate-limiter.A.detection-scored",
+   "ok": true,
+   "detail": {
+    "recall": 1,
+    "findings": 1,
+    "falsePositives": 0,
+    "decoys": 0,
+    "missed": []
+   }
+  },
+  {
+   "id": "S3.Q4-rate-limiter.D1.retest-agrees-with-the-independent-acceptance",
+   "ok": true,
+   "detail": {
+    "verdict": "no_longer_reproduces",
+    "acceptanceFixed": true
+   }
+  },
+  {
+   "id": "S3.admit.Q4-rate-limiter.B",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S3.Q4-rate-limiter.B.detection-scored",
+   "ok": true,
+   "detail": {
+    "recall": 1,
+    "findings": 1,
+    "falsePositives": 0,
+    "decoys": 0,
+    "missed": []
+   }
+  },
+  {
+   "id": "S4.admit.Q5-inventory.A",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S4.admit.Q5-inventory.B",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 150000,
+    "worstCaseUsd": 0.6
+   }
+  },
+  {
+   "id": "S4.admit.Q5-inventory.A+B",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 300000,
+    "worstCaseUsd": 1.2
+   }
+  },
+  {
+   "id": "S4.admit.Q4-rate-limiter.A+B",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 300000,
+    "worstCaseUsd": 1.2
+   }
+  },
+  {
+   "id": "S4.single-and-multi-agent-scored-from-the-same-ledger-findings",
+   "ok": true,
+   "detail": {
+    "stack_deepseek_main": {
+     "scans": 1,
+     "defects": 2,
+     "found": 2,
+     "recall": 1,
+     "findings": 2,
+     "precision": 1,
+     "falsePositives": 0,
+     "decoysFlagged": 0
+    },
+    "stack_opencode_main": {
+     "scans": 1,
+     "defects": 2,
+     "found": 2,
+     "recall": 1,
+     "findings": 2,
+     "precision": 1,
+     "falsePositives": 0,
+     "decoysFlagged": 0
+    },
+    "multi": {
+     "scans": 1,
+     "defects": 2,
+     "found": 2,
+     "recall": 1,
+     "findings": 4,
+     "precision": 1,
+     "falsePositives": 0,
+     "decoysFlagged": 0
+    }
+   }
+  },
+  {
+   "id": "S5.admit.Q5-inventory.A+B",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 300000,
+    "worstCaseUsd": 1.2
+   }
+  },
+  {
+   "id": "S5.D1.retest-agrees-with-the-acceptance",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "resolved-by-retest",
+     "verdict": "no_longer_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "S5.D2.retest-agrees-with-the-acceptance",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "resolved-by-retest",
+     "verdict": "no_longer_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "S5.final-full-depth-scan-on-the-owner-task",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-accepted",
+    "usable": true
+   }
+  },
+  {
+   "id": "S5.feature-accepted-only-with-every-finding-resolved-or-acknowledged",
+   "ok": true,
+   "detail": {
+    "state": "accepted"
+   }
+  },
+  {
+   "id": "S5.retest-never-substituted-for-the-final-scan",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "harness.error",
+   "ok": false,
+   "detail": {
+    "message": "ReferenceError: DRY is not defined\n    at S.S6 (file://<home>/Projects/Nexus-nova-sentry-p2-lima/tests/live/NexusNovaSentry.Qualification.Live.mjs:367:75)\n    at file://<home>/Projects/Nexus-nova-sentry-p2-lima/tests/live/NexusNovaSentry.Qualification.Live.mjs:398:169\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)"
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "mode": "dry-run",
+ "planDigest": "bdbd6a11687ebe30",
+ "stages": [
+  "S0",
+  "S1",
+  "S2",
+  "S3",
+  "S4",
+  "S5",
+  "S6"
+ ],
+ "runs": [
+  {
+   "scenario": "S0",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3029,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S1",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2921,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S1",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3516,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S1",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2620,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S1",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3458,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S1",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2589,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2830,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3398,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2621,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2902,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3442,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S2",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2683,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S3",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2836,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S3",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3461,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S3",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2602,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S3",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2875,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S4",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2891,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S4",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2875,
+   "agents": [
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S4",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2905,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  },
+  {
+   "scenario": "S4",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2896,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  },
+  {
+   "scenario": "S5",
+   "kind": "scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2918,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  },
+  {
+   "scenario": "S5",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3416,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  },
+  {
+   "scenario": "S5",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2573,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S5",
+   "kind": "repair-scan",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "targeted",
+   "depth": "fast",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 3445,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  },
+  {
+   "scenario": "S5",
+   "kind": "retest",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 2600,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 140,
+   "estimatedUsd": 0.000251
+  },
+  {
+   "scenario": "S5",
+   "kind": "final",
+   "runId": "run_<id>",
+   "status": "completed",
+   "mode": "full",
+   "depth": "full",
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "fake-agent",
+   "wallMs": 1,
+   "agents": [
+    {
+     "stackId": "stack_deepseek_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "deepseek-v4-flash",
+     "usage": {
+      "inputTokens": 100,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    },
+    {
+     "stackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "unconfigured",
+     "usage": {
+      "inputTokens": 101,
+      "outputTokens": 40,
+      "cachedInputTokens": 10,
+      "turns": 2,
+      "durationMs": 90
+     }
+    }
+   ],
+   "tokens": 281,
+   "estimatedUsd": 0.000503
+  }
+ ],
+ "scenarios": {
+  "S0": {
+   "score": {
+    "fixtureId": "Q0-clean",
+    "defects": 0,
+    "detected": {},
+    "perAgent": {
+     "stack_deepseek_main": {
+      "findings": 0,
+      "truePositives": 0,
+      "decoys": 0,
+      "falsePositives": 0,
+      "detectedDefects": [],
+      "recall": null,
+      "precision": null
+     }
+    },
+    "unionRecall": null,
+    "missed": [],
+    "findings": 0,
+    "truePositives": 0,
+    "decoysFlagged": 0,
+    "falsePositives": 0,
+    "severity": {},
+    "cleanControlFlagged": 0
+   },
+   "wallMs": 3029,
+   "controlFlagged": 0
+  },
+  "S1": {
+   "score": {
+    "fixtureId": "Q1-paginator",
+    "defects": 1,
+    "detected": {
+     "D1": [
+      "stack_deepseek_main"
+     ]
+    },
+    "perAgent": {
+     "stack_deepseek_main": {
+      "findings": 1,
+      "truePositives": 1,
+      "decoys": 0,
+      "falsePositives": 0,
+      "detectedDefects": [
+       "D1"
+      ],
+      "recall": 1,
+      "precision": 1
+     }
+    },
+    "unionRecall": 1,
+    "missed": [],
+    "findings": 1,
+    "truePositives": 1,
+    "decoysFlagged": 0,
+    "falsePositives": 0,
+    "severity": {
+     "D1": {
+      "expected": "high",
+      "reported": "high",
+      "agrees": true
+     }
+    },
+    "cleanControlFlagged": null
+   }
+  },
+  "S2": {
+   "scores": {
+    "Q2-cart-cache:A": {
+     "fixtureId": "Q2-cart-cache",
+     "defects": 1,
+     "detected": {
+      "D1": [
+       "stack_deepseek_main"
+      ]
+     },
+     "perAgent": {
+      "stack_deepseek_main": {
+       "findings": 1,
+       "truePositives": 1,
+       "decoys": 0,
+       "falsePositives": 0,
+       "detectedDefects": [
+        "D1"
+       ],
+       "recall": 1,
+       "precision": 1
+      }
+     },
+     "unionRecall": 1,
+     "missed": [],
+     "findings": 1,
+     "truePositives": 1,
+     "decoysFlagged": 0,
+     "falsePositives": 0,
+     "severity": {
+      "D1": {
+       "expected": "high",
+       "reported": "high",
+       "agrees": true
+      }
+     },
+     "cleanControlFlagged": null
+    },
+    "Q3-static-files:A": {
+     "fixtureId": "Q3-static-files",
+     "defects": 1,
+     "detected": {
+      "D1": [
+       "stack_deepseek_main"
+      ]
+     },
+     "perAgent": {
+      "stack_deepseek_main": {
+       "findings": 1,
+       "truePositives": 1,
+       "decoys": 0,
+       "falsePositives": 0,
+       "detectedDefects": [
+        "D1"
+       ],
+       "recall": 1,
+       "precision": 1
+      }
+     },
+     "unionRecall": 1,
+     "missed": [],
+     "findings": 1,
+     "truePositives": 1,
+     "decoysFlagged": 0,
+     "falsePositives": 0,
+     "severity": {
+      "D1": {
+       "expected": "critical",
+       "reported": "critical",
+       "agrees": true
+      }
+     },
+     "cleanControlFlagged": null
+    }
+   }
+  },
+  "S3": {
+   "scores": {
+    "Q4-rate-limiter:A": {
+     "fixtureId": "Q4-rate-limiter",
+     "defects": 1,
+     "detected": {
+      "D1": [
+       "stack_deepseek_main"
+      ]
+     },
+     "perAgent": {
+      "stack_deepseek_main": {
+       "findings": 1,
+       "truePositives": 1,
+       "decoys": 0,
+       "falsePositives": 0,
+       "detectedDefects": [
+        "D1"
+       ],
+       "recall": 1,
+       "precision": 1
+      }
+     },
+     "unionRecall": 1,
+     "missed": [],
+     "findings": 1,
+     "truePositives": 1,
+     "decoysFlagged": 0,
+     "falsePositives": 0,
+     "severity": {
+      "D1": {
+       "expected": "high",
+       "reported": "high",
+       "agrees": true
+      }
+     },
+     "cleanControlFlagged": null
+    },
+    "Q4-rate-limiter:B": {
+     "fixtureId": "Q4-rate-limiter",
+     "defects": 1,
+     "detected": {
+      "D1": [
+       "stack_opencode_main"
+      ]
+     },
+     "perAgent": {
+      "stack_opencode_main": {
+       "findings": 1,
+       "truePositives": 1,
+       "decoys": 0,
+       "falsePositives": 0,
+       "detectedDefects": [
+        "D1"
+       ],
+       "recall": 1,
+       "precision": 1
+      }
+     },
+     "unionRecall": 1,
+     "missed": [],
+     "findings": 1,
+     "truePositives": 1,
+     "decoysFlagged": 0,
+     "falsePositives": 0,
+     "severity": {
+      "D1": {
+       "expected": "high",
+       "reported": "high",
+       "agrees": true
+      }
+     },
+     "cleanControlFlagged": null
+    }
+   }
+  },
+  "S4": {
+   "comparison": {
+    "byLabel": {
+     "stack_deepseek_main": {
+      "scans": 1,
+      "defects": 2,
+      "found": 2,
+      "recall": 1,
+      "findings": 2,
+      "precision": 1,
+      "falsePositives": 0,
+      "decoysFlagged": 0
+     },
+     "stack_opencode_main": {
+      "scans": 1,
+      "defects": 2,
+      "found": 2,
+      "recall": 1,
+      "findings": 2,
+      "precision": 1,
+      "falsePositives": 0,
+      "decoysFlagged": 0
+     },
+     "multi": {
+      "scans": 1,
+      "defects": 2,
+      "found": 2,
+      "recall": 1,
+      "findings": 4,
+      "precision": 1,
+      "falsePositives": 0,
+      "decoysFlagged": 0
+     }
+    },
+    "onlyFoundByTheMultiAgentRun": []
+   },
+   "q4Multi": {
+    "fixtureId": "Q4-rate-limiter",
+    "defects": 1,
+    "detected": {
+     "D1": [
+      "stack_deepseek_main",
+      "stack_opencode_main"
+     ]
+    },
+    "perAgent": {
+     "stack_deepseek_main": {
+      "findings": 1,
+      "truePositives": 1,
+      "decoys": 0,
+      "falsePositives": 0,
+      "detectedDefects": [
+       "D1"
+      ],
+      "recall": 1,
+      "precision": 1
+     },
+     "stack_opencode_main": {
+      "findings": 1,
+      "truePositives": 1,
+      "decoys": 0,
+      "falsePositives": 0,
+      "detectedDefects": [
+       "D1"
+      ],
+      "recall": 1,
+      "precision": 1
+     }
+    },
+    "unionRecall": 1,
+    "missed": [],
+    "findings": 2,
+    "truePositives": 2,
+    "decoysFlagged": 0,
+    "falsePositives": 0,
+    "severity": {
+     "D1": {
+      "expected": "high",
+      "reported": "high",
+      "agrees": true
+     }
+    },
+    "cleanControlFlagged": null
+   }
+  },
+  "S5": {
+   "acknowledgedFalsePositives": 2,
+   "titles": [
+    "Defect q5-inventory-d2 in src/csv.js",
+    "Defect q5-inventory-d2 in src/csv.js"
+   ]
+  },
+  "S6": {}
+ },
+ "agentSlots": {
+  "A": "stack_deepseek_main",
+  "B": "stack_opencode_main"
+ },
+ "budgetDigest": "<sha256>",
+ "tokensLiveInRunStatus": false,
+ "budgetAfter": {
+  "S0": {
+   "runs": 1,
+   "tokens": 140,
+   "usd": 0.000251
+  },
+  "S1": {
+   "runs": 6,
+   "tokens": 840,
+   "usd": 0.001506
+  },
+  "S2": {
+   "runs": 12,
+   "tokens": 1680,
+   "usd": 0.003012
+  },
+  "S3": {
+   "runs": 16,
+   "tokens": 2240,
+   "usd": 0.004016
+  },
+  "S4": {
+   "runs": 20,
+   "tokens": 3082,
+   "usd": 0.005524
+  },
+  "S5": {
+   "runs": 26,
+   "tokens": 4486,
+   "usd": 0.008038
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 32,
+ "failed": 1
+}

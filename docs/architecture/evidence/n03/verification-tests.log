@@ -1,0 +1,26 @@
+PASS: snapshot: stable digest, idempotent publish, mode and content changes are different candidates, store outside the workspace and read-only
+PASS: snapshot (git): tracked edits, untracked files, deletions, ignore rules and provenance; materialization equals the manifest
+PASS: a workspace that changes while it is captured (rewrite, add, remove, same-size rewrite with restored mtime) is refused: no mixed snapshot is ever published
+PASS: symlinks: internal links recorded by target; absolute, escaping and via-directory-link escapes refuse the capture; FIFOs and oversize files refused; host files never enter the snapshot
+PASS: snapshot store tamper: a changed blob, a missing blob and an edited manifest are SNAPSHOT_CORRUPT and nothing is materialized
+PASS: candidate: bound to task, attempt, workspace and manifest digest in the N01 journal with capture provenance; refused (nothing registered) for an unsafe workspace; the root comes from the task
+PASS: required checks all pass: integrity, test (completion marker proven), static, build -> verdict passed with structured Controller-observed evidence; the task lifecycle is untouched
+PASS: failing, masked (marker missing/duplicated, no tests executed, forbidden output), timed-out, unavailable and unsupported required checks never produce PASS; unsupported is unverifiable
+PASS: missing and skipped required checks are incomplete, optional checks neither replace nor block, and a running check blocks the verdict
+PASS: forged and mismatched receipts: agent claims count as nothing, the journal refuses an unbacked PASS, results bound to another candidate, snapshot or run are invalid, unauthorized principals cannot record
+PASS: cross-task and cross-attempt reuse: identical bytes are a different candidate per task and attempt, old evidence cannot be recorded or counted, a superseded verdict is stale
+PASS: verification runs on the captured bytes (a changed live workspace does not matter); a tampered stored candidate is unverifiable, never PASS
+PASS: duplicate and concurrent operations: one plan per key, one active plan per candidate, four concurrent starts execute the command exactly once, finalize is idempotent
+PASS: SIMULATED crash after start / after execution / before publishing a check result: no fabricated PASS, the check is interrupted and the plan interrupted, nothing is re-run, recovery is idempotent
+PASS: SIMULATED crash while writing a check result or a verdict (torn / before fsync / after fsync): an unrecorded result is interrupted never PASS, a torn verdict never existed, a durable verdict survives, the journal verifies
+PASS: SIMULATED crash during snapshot capture (mid-pass, before manifest, before publish, after publish): never a partial candidate, partial directories are removed, a retry succeeds and reuses identical content
+PASS: independent review through N02: reads the captured snapshot, echoes the candidate, is recorded as independent evidence with reviewer/permit/model identity, passes the verdict, and is accounted by an N02 permit
+PASS: reviewer FAIL, invalid replies (wrong candidate, wrong snapshot, not JSON, unauthorized answering model), provider error and interruption: never PASS, one provider request each, interruption holds the task
+PASS: review authorization: self-review and non-reviewer roles refused, N02 refusals (unknown scope, revoked model, exhausted budget) leave the review unavailable with zero provider calls
+PASS: stale and invalid review evidence: a review of a superseded candidate is never requested, an echo of another snapshot or a self-review is invalid, and the journal refuses a PASS built on them
+PASS: operator override: only for an overridable review check, only by the trusted principal with operator and reason, recorded as `operator-override` and never as an independent review result or PASS disposition
+PASS: restart and journal consistency: replay reproduces plan, evidence and verdict; a re-hashed journal whose evidence no longer backs the PASS is corrupt; corrupt state yields no verdict
+PASS: legacy isolation: N03 modules load nothing from the Controller, legacy verification, TaskController or registry, and the running Controller loads none of them (Nova stays disabled)
+PERF(ms): {"files":309,"capture":1770.9,"checkIncludingMaterializeAndSpawn":240.9}
+PASS: performance recorded (capture of ~310 files; one check including materialization and process spawn)
+NexusNovaVerification: 24 assertion groups passed.

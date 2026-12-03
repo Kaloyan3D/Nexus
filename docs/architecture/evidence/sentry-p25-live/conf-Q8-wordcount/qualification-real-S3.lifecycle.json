@@ -1,0 +1,1227 @@
+{
+ "schema": "nexus.s3-lifecycle/2",
+ "capturedAt": "2026-11-22T08:40:52.527Z",
+ "mode": "real",
+ "planDigest": "c4e26357e6d0bc46",
+ "fixture": "Q8-wordcount",
+ "seededDefect": {
+  "id": "D1",
+  "file": "src/words.js",
+  "startLine": 4,
+  "keywords": [
+   "whitespace",
+   "tab",
+   "newline",
+   "line break",
+   "split",
+   "space"
+  ]
+ },
+ "model": {
+  "requested": "opencode-go/muse-spark-1.3-contributor",
+  "agentsSeen": [
+   "opencode-go|opencode-go/muse-spark-1.3-contributor"
+  ]
+ },
+ "featureId": "ft_22ca25b8b5b52c56004bd206",
+ "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+ "revisions": [
+  {
+   "revisionId": "rev_01M8138GWBN448MKAFR08PAKNE",
+   "contentHash": "9a038c3962df9410f43558c5b9bfa0476b243f9f76cbad4d746845d88ceed6a9",
+   "hashMatches": true
+  },
+  {
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "contentHash": "acc5af1408237c784f330255a6ac30ca49501ef1e7eff66512d887a6a0735daa",
+   "hashMatches": true
+  }
+ ],
+ "runs": [
+  {
+   "runId": "run_01M8138JCSVETHP3BNPF04G52Q",
+   "kind": "scan",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "revisionId": "rev_01M8138GWBN448MKAFR08PAKNE",
+   "attemptKey": "nv_9ed80e57f73b4355ef7aa4552e6c8210/na_47a05df8dd4d34fe875bd6bf449cfb99"
+  },
+  {
+   "runId": "run_01M813BFHAHP8XH0JJX5JFRB3X",
+   "kind": "scan",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "attemptKey": "nv_de2253075041930016b78f3ee75e3920/na_f4d59c738fe3984e97e82adf76c47903"
+  },
+  {
+   "runId": "run_01M813EQ2RAJ2PFZCCXS09JHN5",
+   "kind": "retest",
+   "status": "completed",
+   "mode": "full",
+   "depth": null,
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "attemptKey": "nv_de2253075041930016b78f3ee75e3920/na_f4d59c738fe3984e97e82adf76c47903"
+  },
+  {
+   "runId": "run_01M813G335KS8M7BS20MARN325",
+   "kind": "final",
+   "status": "completed",
+   "mode": "full",
+   "depth": "full",
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "attemptKey": "final/0"
+  }
+ ],
+ "baselineFindings": [
+  {
+   "findingKey": "run_01M8138JCSVETHP3BNPF04G52Q:find_01M813ABR06B65K8BQTYCBFZSB",
+   "findingId": "find_01M813ABR06B65K8BQTYCBFZSB",
+   "runId": "run_01M8138JCSVETHP3BNPF04G52Q",
+   "agentRunId": "arun_01M8138JDFDFNQG0SWKZVWVCYF",
+   "sourceAgentStackId": "stack_opencode_main",
+   "title": "countWords miscounts tab/newline and other whitespace",
+   "category": "logic",
+   "severity": "high",
+   "confidence": "confirmed",
+   "locations": [
+    {
+     "path": "src/words.js",
+     "line": 1,
+     "endLine": 1
+    }
+   ],
+   "evidenceIds": [
+    "ev_01M813ABQYGK8KVPPA7Z5HXTFC",
+    "ev_01M813ABQZ34M9CZDQ3QD72RZ4",
+    "ev_01M813ABQZJET7ZZNCATFD20F9",
+    "ev_01M813ABQZK4FJYMSYHT1H7S84",
+    "ev_01M813ABQZMTYYHVA7KZXV559A"
+   ],
+   "description": "countWords splits only on literal spaces so tabs, newlines, CRLF, vertical-tab and form-feed are not treated as separators.",
+   "expectedBehavior": "Tabs/line breaks in any mix separate words; whitespace-only is 0.",
+   "actualBehavior": "'a\\tb\\nc  d'->2 (expected 4); '\\t'->1 (expected 0); '\\n'->1 (expected 0); 'hello\\tworld'->1 (expected 2); 'a\\r\\nb'->1 (expected 2).",
+   "reproductionSteps": [
+    "require countWords from ./src",
+    "call countWords('a\\tb\\nc  d')",
+    "call countWords('\\t')",
+    "call countWords('hello\\tworld')"
+   ],
+   "rootCause": "Split on literal ' ' instead of generic whitespace.",
+   "recommendedFix": "Split on /\\s+/ after trim and handle empty string as 0.",
+   "triage": {
+    "class": "actionable",
+    "reasons": [
+     "confidence-confirmed-with-location-and-evidence"
+    ],
+    "duplicateOf": null,
+    "fingerprint": "77a04c8d189a5301d29d18ade388e5f9"
+   },
+   "state": "resolved-by-retest",
+   "revisionId": "rev_01M8138GWBN448MKAFR08PAKNE",
+   "sourceExcerpts": [
+    {
+     "path": "src/words.js",
+     "line": 1,
+     "excerpt": {
+      "from": 1,
+      "to": 7,
+      "lines": [
+       "1: 'use strict'",
+       "2: function countWords(text) {",
+       "3:   if (typeof text !== 'string') throw new TypeError('text must be a string')",
+       "4:   return text.split(' ').filter((word) => word.length > 0).length",
+       "5: }",
+       "6: module.exports = { countWords }",
+       "7: "
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "repairCycle": {
+  "outcome": "verified",
+  "taskId": "nv_de2253075041930016b78f3ee75e3920",
+  "attemptKey": "nv_de2253075041930016b78f3ee75e3920/na_f4d59c738fe3984e97e82adf76c47903",
+  "changedPaths": [
+   "src/words.js"
+  ],
+  "retest": {
+   "retestKey": "rt-7e58b3215642-0",
+   "accepted": true,
+   "verdicts": [
+    {
+     "findingKey": "run_01M8138JCSVETHP3BNPF04G52Q:find_01M813ABR06B65K8BQTYCBFZSB",
+     "verdict": "no_longer_reproduces",
+     "state": "resolved-by-retest"
+    }
+   ]
+  },
+  "completion": {
+   "ok": true
+  }
+ },
+ "retests": [
+  {
+   "retestKey": "rt-7e58b3215642-0",
+   "attemptKey": "nv_de2253075041930016b78f3ee75e3920/na_f4d59c738fe3984e97e82adf76c47903",
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+   "contentHash": "acc5af1408237c784f330255a6ac30ca49501ef1e7eff66512d887a6a0735daa",
+   "who": "all",
+   "agentsRequested": [
+    "opencode"
+   ],
+   "timeoutMs": 1200000,
+   "request": {
+    "items": [
+     {
+      "originalRunId": "run_01M8138JCSVETHP3BNPF04G52Q",
+      "originalFindingId": "find_01M813ABR06B65K8BQTYCBFZSB",
+      "agentStackId": "stack_opencode_main"
+     }
+    ],
+    "cliCall": {
+     "at": "2026-11-22T07:45:12.279Z",
+     "request": {
+      "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+      "items": [
+       {
+        "runId": "run_01M8138JCSVETHP3BNPF04G52Q",
+        "findingId": "find_01M813ABR06B65K8BQTYCBFZSB"
+       }
+      ],
+      "who": "all",
+      "timeoutMs": 1200000,
+      "agents": [
+       "opencode"
+      ]
+     }
+    }
+   },
+   "response": {
+    "at": "2026-11-22T07:45:12.279Z",
+    "ms": 909,
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M813EPQHQ2W4RHEP727VG91A"
+    ],
+    "runIds": [
+     "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"status\":\"agents_running\",\"operationId\":\"dop_01M813EPQHQ2W4RHEP727VG91A\"}"
+   },
+   "retestRunId": "run_01M813EQ2RAJ2PFZCCXS09JHN5",
+   "run": {
+    "status": "completed",
+    "mode": "full",
+    "depth": null,
+    "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+    "opKey": "rr-f0d9eabc938f4c9e-0"
+   },
+   "concluded": true,
+   "accepted": true,
+   "outcome": "completed",
+   "evidenceClass": "real-provider-candidate",
+   "reasons": [],
+   "agents": [
+    {
+     "agentRunId": "arun_01M813EQ34YQ06SF6CR34T7N1B",
+     "agentStackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": null,
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "failure": null,
+     "usage": {
+      "inputTokens": 29113,
+      "outputTokens": 2670,
+      "cachedInputTokens": 118122,
+      "turns": 12
+     }
+    }
+   ],
+   "verdicts": [
+    {
+     "findingKey": "run_01M8138JCSVETHP3BNPF04G52Q:find_01M813ABR06B65K8BQTYCBFZSB",
+     "findingId": "find_01M813ABR06B65K8BQTYCBFZSB",
+     "sourceRunId": "run_01M8138JCSVETHP3BNPF04G52Q",
+     "findingState": "resolved-by-retest",
+     "verdict": "no_longer_reproduces",
+     "retestRecord": {
+      "retestKey": "rt-7e58b3215642-0",
+      "verdict": "no_longer_reproduces",
+      "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3"
+     }
+    }
+   ],
+   "verdictStatus": "verdict",
+   "whyNoVerdict": null,
+   "effects": [
+    {
+     "kind": "run-retest",
+     "state": "succeeded",
+     "opKey": "rr-f0d9eabc938f4c9e-0",
+     "params": "{\"retestKey\":\"rt-7e58b3215642-0\",\"revisionId\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"itemsDigest\":\"c8768d43c3fe2746bbc33bbb4f0aeb7564d3f2ae62aa4ea8d956d9c450ff4049\",\"who\":\"all\",\"agents\":[\"opencode\"]}",
+     "result": "{\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"status\":\"agents_running\"}"
+    }
+   ]
+  }
+ ],
+ "finalQa": {
+  "present": true,
+  "attemptKey": "final/0",
+  "positionKind": "feature-final",
+  "profile": "full-full",
+  "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+  "revisionContentHash": "acc5af1408237c784f330255a6ac30ca49501ef1e7eff66512d887a6a0735daa",
+  "revisionHashMatches": true,
+  "candidate": {
+   "candidateId": "cand_924f15cb12f21d4ddd8736b7578bf47bdebe9744924d42601eec300dd7cad2ea",
+   "snapshotDigest": "8ccb637ae56ca2f4d6908b87c503a539545877129ac1e47d530c3424b89a325a",
+   "manifestDigest": "fe9c2ed00ac90a44e68dbac6d40a2c69b8fe17e1e4c38f94cc0a32542e50678a"
+  },
+  "treeDigest": "61dd70dcb8fd6a9ba3b65e4a7ec10206a8bcce46c58e00bf6592fc7eed321969",
+  "sourceIdentity": {
+   "files": {
+    "README.md": {
+     "sha256": "4decf7579bf04a4d5e2095f94c69165d44d90231eb1be7cd7648e75c7cb78d35",
+     "bytes": 329,
+     "text": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n"
+    },
+    "package.json": {
+     "sha256": "9c42ff8d6cdb34d7d1c7ce29ffcb5a93964572da0e39729b23a046619e52794c",
+     "bytes": 220,
+     "text": "{\n  \"name\": \"wordcount\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": {\n    \"test\": \"node test/smoke.test.js\"\n  }\n}\n"
+    },
+    "src/index.js": {
+     "sha256": "2df991ca540d86245eb53ec4a0f3586a7334c4b506878510e0321bc3daa15614",
+     "bytes": 36,
+     "text": "module.exports = require('./words')\n"
+    },
+    "src/words.js": {
+     "sha256": "1b40ca10440fba010da05a1ba6eac4bacf0eae3654f8dff87be11c9a11f2e600",
+     "bytes": 250,
+     "text": "'use strict'\nfunction countWords(text) {\n  if (typeof text !== 'string') throw new TypeError('text must be a string')\n  const trimmed = text.trim()\n  if (trimmed === '') return 0\n  return trimmed.split(/\\s+/).length\n}\nmodule.exports = { countWords }\n"
+    },
+    "test/smoke.test.js": {
+     "sha256": "af1a69610beb6d6331482b0a2366407859d77f2aa2f9438b59c8bf6cb5e20ff8",
+     "bytes": 279,
+     "text": "'use strict'\nconst assert = require('node:assert/strict')\nconst { countWords } = require('../src')\nassert.equal(countWords('hello world'), 2)\nassert.equal(countWords(''), 0)\nassert.equal(countWords('   '), 0)\nassert.throws(() => countWords(5), TypeError)\nconsole.log('smoke ok')\n"
+    }
+   },
+   "treeDigest": "c2cd423a12c9c1a1f1e8824e26a62d19f9ed923ba38bab96d253b5567985ce79"
+  },
+  "runId": "run_01M813G335KS8M7BS20MARN325",
+  "run": {
+   "status": "completed",
+   "mode": "full",
+   "depth": "full",
+   "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3"
+  },
+  "evidence": {
+   "outcome": "completed",
+   "accepted": true,
+   "evidenceClass": "real-provider-candidate",
+   "digest": "748826515beb25ffafc47342901cfab1bc53f884ccc381af6e0a464319b87efd",
+   "facts": {
+    "exportKind": "sentry.agent-run",
+    "qaRunStatus": "completed",
+    "runId": "run_01M813G335KS8M7BS20MARN325",
+    "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+    "snapshotId": "snap_01M813G33HNCKB8F3J1QG3F7EN",
+    "hashVersion": 2,
+    "findingCount": 0,
+    "agentRunCount": 1
+   },
+   "agents": [
+    {
+     "agentRunId": "arun_01M813G33NR8J33H0737CP8PKH",
+     "agentStackId": "stack_opencode_main",
+     "status": "completed",
+     "adapterId": "opencode",
+     "provider": "opencode-go",
+     "modelId": "opencode-go/muse-spark-1.3-contributor",
+     "failure": null,
+     "usage": {
+      "inputTokens": 69219,
+      "outputTokens": 8279,
+      "cachedInputTokens": 357144,
+      "turns": 28
+     }
+    }
+   ]
+  },
+  "findings": [],
+  "findingCount": 0,
+  "blockingFindingKeys": [
+   "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR"
+  ],
+  "independentAcceptanceOnFinalTree": {
+   "checks": [
+    {
+     "name": "D1:line-breaks-separate-words",
+     "pass": true
+    },
+    {
+     "name": "D1:tabs-and-mixed-whitespace",
+     "pass": true
+    },
+    {
+     "name": "D1:whitespace-only-with-tabs-is-zero",
+     "pass": true
+    },
+    {
+     "name": "KEEP:repeated-spaces",
+     "pass": true
+    },
+    {
+     "name": "KEEP:empty-is-zero",
+     "pass": true
+    },
+    {
+     "name": "KEEP:single-word",
+     "pass": true
+    },
+    {
+     "name": "KEEP:non-string-throws",
+     "pass": true
+    }
+   ]
+  }
+ },
+ "sentryRunStates": [
+  {
+   "runId": "run_01M8138JCSVETHP3BNPF04G52Q",
+   "show": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8138JCSVETHP3BNPF04G52Q",
+     "run_01M8138JDFDFNQG0SWKZVWVCYF"
+    ],
+    "dataClip": "{\"run\":{\"schemaVersion\":1,\"id\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M8138JD5HCGJY5H3AEWKQD7T\",\"projectContextSnapshotId\":\"ctx_01M8138GWX5J1GNZMD1PNDT5E6\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-dd32efe0790d41578c9654f3\",\"createdAt\":\"2026-11-22T07:41:50.886Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:41:50.886Z\",\"startedAt\":\"2026-11-22T07:41:50.886Z\",\"completedAt\":\"2026-11-22T07:42:49.622Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":1}},\"mode\":\"full\"},\"agentRuns\":[{\"schemaVersion\":1,\"id\":\"arun_01M8138JDFDFNQG0SWKZVWVCYF\",\"qaRunId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"agentStackId\":\"stack_opencode_main\",\"taskType\":\"qa\",\"status\":\"completed\",\"runtimeIdentity\":{\"modelId\":\"opencode-go/muse-spark-1.3-contributor\",\"provider\":\"opencode-go\",\"adapterId\":\"opencode\",\"adapterVersion\":\"0.1.0\",\"sdkVersion\":\"1.18.32\",\"executable\":\"/home/<user>.guest/.local/share/sentry/demo-data/tools/opencode/node_modules/.bin/opencode\",\"executableVersion\":\"1.18.32\",\"policyId\":\"qa-standard\",\"policyVersion\":1},\"startedAt\":\"2026-11-22T07:41:50.895Z\",\"completedAt\":\"2026-11-22T07:42:49.613Z\",\"usage\":{\"inputTokens\":51147,\"outputTokens\":4665,\"cachedInputTokens\":125787,\"turns\":15}}],\"findings\":[{\"schemaVersion\":1,\"id\":\"find_01M813ABR06B65K8BQTYCBFZSB\",\"qaRunId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"agentRunId\":\"arun_01M8138JD"
+   },
+   "parentStatus": "completed",
+   "agentRuns": [
+    {
+     "id": "arun_01M8138JDFDFNQG0SWKZVWVCYF",
+     "stack": "stack_opencode_main",
+     "status": "completed",
+     "failure": null
+    }
+   ],
+   "status": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8138JCSVETHP3BNPF04G52Q"
+    ],
+    "dataClip": "{\"runId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:41:50.886Z\",\"startedAt\":\"2026-11-22T07:41:50.886Z\",\"completedAt\":\"2026-11-22T07:42:49.622Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":1},\"tokens\":{\"inputTokens\":51147,\"outputTokens\":4665,\"cachedInputTokens\":125787,\"totalTokens\":55812,\"turns\":15}}"
+   }
+  },
+  {
+   "runId": "run_01M813BFHAHP8XH0JJX5JFRB3X",
+   "show": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813BFHAHP8XH0JJX5JFRB3X",
+     "run_01M813BFHPN1G9MPRNRMYB0Z36"
+    ],
+    "dataClip": "{\"run\":{\"schemaVersion\":1,\"id\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813BFHJPMVD6AT3243T5S1G\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-aab9a28060649483a2fa083b\",\"createdAt\":\"2026-11-22T07:43:26.259Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:43:26.259Z\",\"startedAt\":\"2026-11-22T07:43:26.259Z\",\"completedAt\":\"2026-11-22T07:45:07.905Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":1}},\"mode\":\"full\"},\"agentRuns\":[{\"schemaVersion\":1,\"id\":\"arun_01M813BFHPN1G9MPRNRMYB0Z36\",\"qaRunId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"agentStackId\":\"stack_opencode_main\",\"taskType\":\"qa\",\"status\":\"completed\",\"runtimeIdentity\":{\"modelId\":\"opencode-go/muse-spark-1.3-contributor\",\"provider\":\"opencode-go\",\"adapterId\":\"opencode\",\"adapterVersion\":\"0.1.0\",\"sdkVersion\":\"1.18.32\",\"executable\":\"/home/<user>.guest/.local/share/sentry/demo-data/tools/opencode/node_modules/.bin/opencode\",\"executableVersion\":\"1.18.32\",\"policyId\":\"qa-standard\",\"policyVersion\":1},\"startedAt\":\"2026-11-22T07:43:26.262Z\",\"completedAt\":\"2026-11-22T07:45:07.886Z\",\"usage\":{\"inputTokens\":84111,\"outputTokens\":8887,\"cachedInputTokens\":355736,\"turns\":29}}],\"findings\":[{\"schemaVersion\":1,\"id\":\"find_01M813EJS3CZM7SBGXMMTT7GDR\",\"qaRunId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"agentRunId\":\"arun_01M813BFH"
+   },
+   "parentStatus": "completed",
+   "agentRuns": [
+    {
+     "id": "arun_01M813BFHPN1G9MPRNRMYB0Z36",
+     "stack": "stack_opencode_main",
+     "status": "completed",
+     "failure": null
+    }
+   ],
+   "status": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813BFHAHP8XH0JJX5JFRB3X"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:43:26.259Z\",\"startedAt\":\"2026-11-22T07:43:26.259Z\",\"completedAt\":\"2026-11-22T07:45:07.905Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":1},\"tokens\":{\"inputTokens\":84111,\"outputTokens\":8887,\"cachedInputTokens\":355736,\"totalTokens\":92998,\"turns\":29}}"
+   }
+  },
+  {
+   "runId": "run_01M813EQ2RAJ2PFZCCXS09JHN5",
+   "show": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813EQ2RAJ2PFZCCXS09JHN5",
+     "run_01M8138JCSVETHP3BNPF04G52Q",
+     "run_01M813EQ34YQ06SF6CR34T7N1B"
+    ],
+    "dataClip": "{\"run\":{\"schemaVersion\":1,\"id\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813EQ2ZB7JRFXC71ZDAFATF\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"RETEST RUN. Do not run a general QA. Re-test only the findings listed in the mission context under \\\"retest\\\", one check each, against the current code. No additional user instructions.\",\"createdAt\":\"2026-11-22T07:45:12.287Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]},\"retest\":{\"who\":\"all\",\"items\":[{\"n\":1,\"findingId\":\"find_01M813ABR06B65K8BQTYCBFZSB\",\"sourceRunId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"sourceAgentStackId\":\"stack_opencode_main\",\"title\":\"countWords miscounts tab/newline and other whitespace\",\"assignedAgentStackIds\":[\"stack_opencode_main\"]}]}},\"createdAt\":\"2026-11-22T07:45:12.287Z\",\"startedAt\":\"2026-11-22T07:45:12.287Z\",\"completedAt\":\"2026-11-22T07:45:52.916Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"agentRuns\":[{\"schemaVersion\":1,\"id\":\"arun_01M813EQ34YQ06SF6CR34T7N1B\",\"qaRunId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"agentStackId\":\"stack_opencode_main\",\"taskType\":\"qa\",\"status\":\"completed\",\"runtimeIdentity\":{\"modelId\":\"opencode-go/muse-spark-1.3-contributor\",\"provider\":\"opencode-go\",\"adapterId\":\"opencode\",\"adapterVersion\":\"0.1.0\",\"sdkVersion\":\"1.18.32\",\"executable\":\"/home/<user>.guest/.local/share/sentry/demo-data/tools/opencode"
+   },
+   "parentStatus": "completed",
+   "agentRuns": [
+    {
+     "id": "arun_01M813EQ34YQ06SF6CR34T7N1B",
+     "stack": "stack_opencode_main",
+     "status": "completed",
+     "failure": null
+    }
+   ],
+   "status": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:45:12.287Z\",\"startedAt\":\"2026-11-22T07:45:12.287Z\",\"completedAt\":\"2026-11-22T07:45:52.916Z\",\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":29113,\"outputTokens\":2670,\"cachedInputTokens\":118122,\"totalTokens\":31783,\"turns\":12}}"
+   }
+  },
+  {
+   "runId": "run_01M813G335KS8M7BS20MARN325",
+   "show": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813G335KS8M7BS20MARN325",
+     "run_01M813G33NR8J33H0737CP8PKH"
+    ],
+    "dataClip": "{\"run\":{\"schemaVersion\":1,\"id\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813G33HNCKB8F3J1QG3F7EN\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-475b3366f71d1556b32473a6\",\"createdAt\":\"2026-11-22T07:45:57.361Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"full\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"startedAt\":\"2026-11-22T07:45:57.361Z\",\"completedAt\":\"2026-11-22T07:47:51.040Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"agentRuns\":[{\"schemaVersion\":1,\"id\":\"arun_01M813G33NR8J33H0737CP8PKH\",\"qaRunId\":\"run_01M813G335KS8M7BS20MARN325\",\"agentStackId\":\"stack_opencode_main\",\"taskType\":\"qa\",\"status\":\"completed\",\"runtimeIdentity\":{\"modelId\":\"opencode-go/muse-spark-1.3-contributor\",\"provider\":\"opencode-go\",\"adapterId\":\"opencode\",\"adapterVersion\":\"0.1.0\",\"sdkVersion\":\"1.18.32\",\"executable\":\"/home/<user>.guest/.local/share/sentry/demo-data/tools/opencode/node_modules/.bin/opencode\",\"executableVersion\":\"1.18.32\",\"policyId\":\"qa-standard\",\"policyVersion\":1},\"startedAt\":\"2026-11-22T07:45:57.365Z\",\"completedAt\":\"2026-11-22T07:47:51.027Z\",\"usage\":{\"inputTokens\":69219,\"outputTokens\":8279,\"cachedInputTokens\":357144,\"turns\":28}}],\"findings\":[],\"evidence\":[{\"schemaVersion\":1,\"id\":\"ev_01M813KJ31KX5SWBGX5D8EK7JN\",\"qaRunId\":\"run_01M813G335KS8M7BS20MARN325\",\"agentRunId\":\"ar"
+   },
+   "parentStatus": "completed",
+   "agentRuns": [
+    {
+     "id": "arun_01M813G33NR8J33H0737CP8PKH",
+     "stack": "stack_opencode_main",
+     "status": "completed",
+     "failure": null
+    }
+   ],
+   "status": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813G335KS8M7BS20MARN325"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"startedAt\":\"2026-11-22T07:45:57.361Z\",\"completedAt\":\"2026-11-22T07:47:51.040Z\",\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":69219,\"outputTokens\":8279,\"cachedInputTokens\":357144,\"totalTokens\":77498,\"turns\":28}}"
+   }
+  }
+ ],
+ "cliCalls": [
+  {
+   "seq": 1,
+   "at": "2026-11-22T07:41:49.346Z",
+   "method": "projectAdd",
+   "request": {
+    "id": "~/nexus-sentry-lima-mwrj3i1e/import/5a647f04fbc3079979f3894d"
+   },
+   "ms": 224,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [],
+    "dataClip": "{\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"revisionId\":\"rev_01M8138GWBN448MKAFR08PAKNE\",\"contextSnapshotId\":\"ctx_01M8138GWX5J1GNZMD1PNDT5E6\"}"
+   }
+  },
+  {
+   "seq": 2,
+   "at": "2026-11-22T07:41:50.884Z",
+   "method": "runStart",
+   "request": {
+    "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+    "mode": "full",
+    "depth": "fast",
+    "revisionId": "rev_01M8138GWBN448MKAFR08PAKNE",
+    "paths": null,
+    "agents": [
+     "opencode"
+    ],
+    "timeoutMs": 1200000,
+    "instructionsDigest": null
+   },
+   "ms": 929,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M8138J1YCR5N7Y02PT1QNJZ9"
+    ],
+    "runIds": [
+     "run_01M8138JCSVETHP3BNPF04G52Q"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"status\":\"agents_running\",\"operationId\":\"dop_01M8138J1YCR5N7Y02PT1QNJZ9\"}"
+   }
+  },
+  {
+   "seq": 3,
+   "at": "2026-11-22T07:41:51.102Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M8138JCSVETHP3BNPF04G52Q"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "agents_running",
+    "tokensPresent": false,
+    "dataClip": "{\"runId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"agents_running\",\"createdAt\":\"2026-11-22T07:41:50.886Z\",\"startedAt\":\"2026-11-22T07:41:50.886Z\",\"completedAt\":null,\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":1,\"running\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0}}"
+   }
+  },
+  {
+   "seq": 4,
+   "at": "2026-11-22T07:42:52.366Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M8138JCSVETHP3BNPF04G52Q"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "completed",
+    "tokensPresent": true,
+    "dataClip": "{\"runId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:41:50.886Z\",\"startedAt\":\"2026-11-22T07:41:50.886Z\",\"completedAt\":\"2026-11-22T07:42:49.622Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":1},\"tokens\":{\"inputTokens\":51147,\"outputTokens\":4665,\"cachedInputTokens\":125787,\"totalTokens\":55812,\"turns\":15}}"
+   }
+  },
+  {
+   "seq": 5,
+   "at": "2026-11-22T07:42:52.572Z",
+   "method": "runResult",
+   "request": {
+    "id": "run_01M8138JCSVETHP3BNPF04G52Q"
+   },
+   "ms": 201,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8138JCSVETHP3BNPF04G52Q",
+     "run_01M8138JDFDFNQG0SWKZVWVCYF"
+    ],
+    "dataClip": "{\"runId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"format\":\"json\",\"result\":{\"schemaVersion\":1,\"exportKind\":\"sentry.agent-run\",\"qaRun\":{\"schemaVersion\":1,\"id\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M8138JD5HCGJY5H3AEWKQD7T\",\"projectContextSnapshotId\":\"ctx_01M8138GWX5J1GNZMD1PNDT5E6\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-dd32efe0790d41578c9654f3\",\"createdAt\":\"2026-11-22T07:41:50.886Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:41:50.886Z\",\"startedAt\":\"2026-11-22T07:41:50.886Z\",\"completedAt\":\"2026-11-22T07:42:49.622Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":1}},\"mode\":\"full\"},\"projectRevision\":{\"schemaVersion\":1,\"id\":\"rev_01M8138GWBN448MKAFR08PAKNE\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"sourcePath\":\"~/nexus-sentry-lima-mwrj3i1e/import/5a647f04fbc3079979f3894d\",\"importedAt\":\"2026-11-22T07:41:49.323Z\",\"contentHash\":\"9a038c3962df9410f43558c5b9bfa0476b243f9f76cbad4d746845d88ceed6a9\",\"hashVersion\":2,\"stats\":{\"fileCount\":5,\"directoryCount\":2,\"totalBytes\":1082}},\"projectSnapshot\":{\"schemaVersion\":1,\"id\":\"snap_01M8138JD5HCGJY5H3AEWKQD7T\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"projectRevisionId\":\"rev_01M8138GWBN448MKAFR08PAKNE\",\"createdAt\":\"2026-11-22T07:41:50.885Z\",\"sourceState\":{},\"manifest\":{\"entryCount\":7,\"fileCount\":5,\"directoryCount\":2,\"symlinkCount\":0,\"totalByte"
+   }
+  },
+  {
+   "seq": 6,
+   "at": "2026-11-22T07:43:24.721Z",
+   "method": "projectUpdate",
+   "request": {
+    "id": "proj_01M8138GWBN60C60JHCDQBF1MV"
+   },
+   "ms": 227,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [],
+    "dataClip": "{\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"revisionId\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"contextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\"}"
+   }
+  },
+  {
+   "seq": 7,
+   "at": "2026-11-22T07:43:26.257Z",
+   "method": "runStart",
+   "request": {
+    "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+    "mode": "full",
+    "depth": "fast",
+    "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+    "paths": null,
+    "agents": [
+     "opencode"
+    ],
+    "timeoutMs": 1200000,
+    "instructionsDigest": null
+   },
+   "ms": 911,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M813BF6D5W6HA5X3Q9Q382QZ"
+    ],
+    "runIds": [
+     "run_01M813BFHAHP8XH0JJX5JFRB3X"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"status\":\"agents_running\",\"operationId\":\"dop_01M813BF6D5W6HA5X3Q9Q382QZ\"}"
+   }
+  },
+  {
+   "seq": 8,
+   "at": "2026-11-22T07:43:26.479Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813BFHAHP8XH0JJX5JFRB3X"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "agents_running",
+    "tokensPresent": false,
+    "dataClip": "{\"runId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"agents_running\",\"createdAt\":\"2026-11-22T07:43:26.259Z\",\"startedAt\":\"2026-11-22T07:43:26.259Z\",\"completedAt\":null,\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":1,\"running\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0}}"
+   }
+  },
+  {
+   "seq": 9,
+   "at": "2026-11-22T07:45:09.621Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813BFHAHP8XH0JJX5JFRB3X"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "completed",
+    "tokensPresent": true,
+    "dataClip": "{\"runId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:43:26.259Z\",\"startedAt\":\"2026-11-22T07:43:26.259Z\",\"completedAt\":\"2026-11-22T07:45:07.905Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":1},\"tokens\":{\"inputTokens\":84111,\"outputTokens\":8887,\"cachedInputTokens\":355736,\"totalTokens\":92998,\"turns\":29}}"
+   }
+  },
+  {
+   "seq": 10,
+   "at": "2026-11-22T07:45:09.833Z",
+   "method": "runResult",
+   "request": {
+    "id": "run_01M813BFHAHP8XH0JJX5JFRB3X"
+   },
+   "ms": 207,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813BFHAHP8XH0JJX5JFRB3X",
+     "run_01M813BFHPN1G9MPRNRMYB0Z36",
+     "run_01M8138GWBN60C60JHCDQBF1MV"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"format\":\"json\",\"result\":{\"schemaVersion\":1,\"exportKind\":\"sentry.agent-run\",\"qaRun\":{\"schemaVersion\":1,\"id\":\"run_01M813BFHAHP8XH0JJX5JFRB3X\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813BFHJPMVD6AT3243T5S1G\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-aab9a28060649483a2fa083b\",\"createdAt\":\"2026-11-22T07:43:26.259Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:43:26.259Z\",\"startedAt\":\"2026-11-22T07:43:26.259Z\",\"completedAt\":\"2026-11-22T07:45:07.905Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":1}},\"mode\":\"full\"},\"projectRevision\":{\"schemaVersion\":1,\"id\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"sourcePath\":\"~/nexus-sentry-lima-mwrj3i1e/import/4bcccf4fdedcde14d7ae3040\",\"importedAt\":\"2026-11-22T07:43:24.695Z\",\"contentHash\":\"acc5af1408237c784f330255a6ac30ca49501ef1e7eff66512d887a6a0735daa\",\"hashVersion\":2,\"stats\":{\"fileCount\":5,\"directoryCount\":2,\"totalBytes\":1114}},\"projectSnapshot\":{\"schemaVersion\":1,\"id\":\"snap_01M813BFHJPMVD6AT3243T5S1G\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"projectRevisionId\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"createdAt\":\"2026-11-22T07:43:26.258Z\",\"sourceState\":{},\"manifest\":{\"entryCount\":7,\"fileCount\":5,\"directoryCount\":2,\"symlinkCount\":0,\"totalByte"
+   }
+  },
+  {
+   "seq": 11,
+   "at": "2026-11-22T07:45:12.279Z",
+   "method": "runRetest",
+   "request": {
+    "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+    "items": [
+     {
+      "runId": "run_01M8138JCSVETHP3BNPF04G52Q",
+      "findingId": "find_01M813ABR06B65K8BQTYCBFZSB"
+     }
+    ],
+    "who": "all",
+    "timeoutMs": 1200000,
+    "agents": [
+     "opencode"
+    ]
+   },
+   "ms": 909,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M813EPQHQ2W4RHEP727VG91A"
+    ],
+    "runIds": [
+     "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"status\":\"agents_running\",\"operationId\":\"dop_01M813EPQHQ2W4RHEP727VG91A\"}"
+   }
+  },
+  {
+   "seq": 12,
+   "at": "2026-11-22T07:45:12.490Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "agents_running",
+    "tokensPresent": false,
+    "dataClip": "{\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"agents_running\",\"createdAt\":\"2026-11-22T07:45:12.287Z\",\"startedAt\":\"2026-11-22T07:45:12.287Z\",\"completedAt\":null,\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":1,\"running\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0}}"
+   }
+  },
+  {
+   "seq": 13,
+   "at": "2026-11-22T07:45:54.385Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "completed",
+    "tokensPresent": true,
+    "dataClip": "{\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:45:12.287Z\",\"startedAt\":\"2026-11-22T07:45:12.287Z\",\"completedAt\":\"2026-11-22T07:45:52.916Z\",\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":29113,\"outputTokens\":2670,\"cachedInputTokens\":118122,\"totalTokens\":31783,\"turns\":12}}"
+   }
+  },
+  {
+   "seq": 14,
+   "at": "2026-11-22T07:45:54.590Z",
+   "method": "runResult",
+   "request": {
+    "id": "run_01M813EQ2RAJ2PFZCCXS09JHN5"
+   },
+   "ms": 198,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813EQ2RAJ2PFZCCXS09JHN5",
+     "run_01M8138JCSVETHP3BNPF04G52Q",
+     "run_01M813EQ34YQ06SF6CR34T7N1B"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"format\":\"json\",\"result\":{\"schemaVersion\":1,\"exportKind\":\"sentry.agent-run\",\"qaRun\":{\"schemaVersion\":1,\"id\":\"run_01M813EQ2RAJ2PFZCCXS09JHN5\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813EQ2ZB7JRFXC71ZDAFATF\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"RETEST RUN. Do not run a general QA. Re-test only the findings listed in the mission context under \\\"retest\\\", one check each, against the current code. No additional user instructions.\",\"createdAt\":\"2026-11-22T07:45:12.287Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]},\"retest\":{\"who\":\"all\",\"items\":[{\"n\":1,\"findingId\":\"find_01M813ABR06B65K8BQTYCBFZSB\",\"sourceRunId\":\"run_01M8138JCSVETHP3BNPF04G52Q\",\"sourceAgentStackId\":\"stack_opencode_main\",\"title\":\"countWords miscounts tab/newline and other whitespace\",\"assignedAgentStackIds\":[\"stack_opencode_main\"]}]}},\"createdAt\":\"2026-11-22T07:45:12.287Z\",\"startedAt\":\"2026-11-22T07:45:12.287Z\",\"completedAt\":\"2026-11-22T07:45:52.916Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"projectRevision\":{\"schemaVersion\":1,\"id\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"sourcePath\":\"~/nexus-sentry-lima-mwrj3i1e/import/4bcccf4fdedcde14d7ae3040\",\"importedAt\":\"2026-11-22T07:43:24.695Z\",\"contentHash\":\"acc5af1408237c784f330255a6ac30ca49501ef1e7eff665"
+   }
+  },
+  {
+   "seq": 15,
+   "at": "2026-11-22T07:45:57.349Z",
+   "method": "runStart",
+   "request": {
+    "projectId": "proj_01M8138GWBN60C60JHCDQBF1MV",
+    "mode": "full",
+    "depth": "full",
+    "revisionId": "rev_01M813BE0QC05QXX73MSYBZQH3",
+    "paths": null,
+    "agents": [
+     "opencode"
+    ],
+    "timeoutMs": 1200000,
+    "instructionsDigest": null
+   },
+   "ms": 901,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M813G2R2CESAYBT94MSB24M5"
+    ],
+    "runIds": [
+     "run_01M813G335KS8M7BS20MARN325"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"status\":\"agents_running\",\"operationId\":\"dop_01M813G2R2CESAYBT94MSB24M5\"}"
+   }
+  },
+  {
+   "seq": 16,
+   "at": "2026-11-22T07:45:57.563Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813G335KS8M7BS20MARN325"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "agents_running",
+    "tokensPresent": false,
+    "dataClip": "{\"runId\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"agents_running\",\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"startedAt\":\"2026-11-22T07:45:57.361Z\",\"completedAt\":null,\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":1,\"running\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0}}"
+   }
+  },
+  {
+   "seq": 17,
+   "at": "2026-11-22T07:47:53.664Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M813G335KS8M7BS20MARN325"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "completed",
+    "tokensPresent": true,
+    "dataClip": "{\"runId\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"startedAt\":\"2026-11-22T07:45:57.361Z\",\"completedAt\":\"2026-11-22T07:47:51.040Z\",\"depth\":\"full\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":69219,\"outputTokens\":8279,\"cachedInputTokens\":357144,\"totalTokens\":77498,\"turns\":28}}"
+   }
+  },
+  {
+   "seq": 18,
+   "at": "2026-11-22T07:47:53.878Z",
+   "method": "runResult",
+   "request": {
+    "id": "run_01M813G335KS8M7BS20MARN325"
+   },
+   "ms": 207,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M813G335KS8M7BS20MARN325",
+     "run_01M813G33NR8J33H0737CP8PKH"
+    ],
+    "dataClip": "{\"runId\":\"run_01M813G335KS8M7BS20MARN325\",\"format\":\"json\",\"result\":{\"schemaVersion\":1,\"exportKind\":\"sentry.agent-run\",\"qaRun\":{\"schemaVersion\":1,\"id\":\"run_01M813G335KS8M7BS20MARN325\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"snapshotId\":\"snap_01M813G33HNCKB8F3J1QG3F7EN\",\"projectContextSnapshotId\":\"ctx_01M813BE14M5GRZ28KYWZ5MNP5\",\"runtimeInstanceId\":\"runtime_01M8138FJ0B2Y43GPBDBTG9EGC\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-475b3366f71d1556b32473a6\",\"createdAt\":\"2026-11-22T07:45:57.361Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"full\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"startedAt\":\"2026-11-22T07:45:57.361Z\",\"completedAt\":\"2026-11-22T07:47:51.040Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"projectRevision\":{\"schemaVersion\":1,\"id\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"sourcePath\":\"~/nexus-sentry-lima-mwrj3i1e/import/4bcccf4fdedcde14d7ae3040\",\"importedAt\":\"2026-11-22T07:43:24.695Z\",\"contentHash\":\"acc5af1408237c784f330255a6ac30ca49501ef1e7eff66512d887a6a0735daa\",\"hashVersion\":2,\"stats\":{\"fileCount\":5,\"directoryCount\":2,\"totalBytes\":1114}},\"projectSnapshot\":{\"schemaVersion\":1,\"id\":\"snap_01M813G33HNCKB8F3J1QG3F7EN\",\"projectId\":\"proj_01M8138GWBN60C60JHCDQBF1MV\",\"projectRevisionId\":\"rev_01M813BE0QC05QXX73MSYBZQH3\",\"createdAt\":\"2026-11-22T07:45:57.361Z\",\"sourceState\":{},\"manifest\":{\"entryCount\":7,\"fileCount\":5,\"directoryCount\":2,\"symlinkCount\":0,\"totalByte"
+   }
+  }
+ ],
+ "independentAcceptance": {
+  "defectFixed": true,
+  "checks": [
+   {
+    "name": "D1:line-breaks-separate-words",
+    "pass": true
+   },
+   {
+    "name": "D1:tabs-and-mixed-whitespace",
+    "pass": true
+   },
+   {
+    "name": "D1:whitespace-only-with-tabs-is-zero",
+    "pass": true
+   },
+   {
+    "name": "KEEP:repeated-spaces",
+    "pass": true
+   },
+   {
+    "name": "KEEP:empty-is-zero",
+    "pass": true
+   },
+   {
+    "name": "KEEP:single-word",
+    "pass": true
+   },
+   {
+    "name": "KEEP:non-string-throws",
+    "pass": true
+   }
+  ],
+  "regressions": []
+ },
+ "featureAcceptance": {
+  "accepted": false,
+  "refusal": "ACCEPTANCE_REFUSED",
+  "message": "1 finding(s) are neither resolved by a retest nor acknowledged by an operator"
+ },
+ "nexusTask": [
+  {
+   "scenario": "S3",
+   "taskId": "nv_de2253075041930016b78f3ee75e3920",
+   "requests": 8,
+   "reportedTokens": 12967,
+   "unknownTokenCalls": 0,
+   "models": [
+    "opencode-go/muse-spark-1.3-contributor"
+   ],
+   "reportedModels": [],
+   "issues": [],
+   "estimatedUsd": 0.002593
+  }
+ ],
+ "classification": {
+  "category": "C",
+  "basis": "at least one final finding is a genuine remaining defect that the independent acceptance does not cover"
+ },
+ "adjudication": [
+  {
+   "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+   "verdict": "genuine",
+   "operatorVerdict": "genuine-defect"
+  }
+ ],
+ "operatorGate": {
+  "dir": "gate/gate-mwrj3i1e",
+  "nonce": "d764673e5cc11996dea16871",
+  "applied": true,
+  "timedOut": false,
+  "parseError": null,
+  "decisionsSha256": "39187ca9ee54b7c9a44195678388e1f4a0a5079125389ca913bd17bd017bd66a",
+  "decisionsFile": {
+   "schema": "nexus.operator-decisions/1",
+   "gateNonce": "d764673e5cc11996dea16871",
+   "operatorId": "op_owner_delegate",
+   "decisions": [
+    {
+     "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+     "decision": "leave-open",
+     "verdict": "genuine-defect",
+     "reason": "Reproduced on the published final source and it contradicts the documented contract: the README defines whitespace as exactly spaces, tabs and line breaks (a word is a maximal run of non-whitespace characters), but the code splits on the regular expression \\s+, which also separates on NBSP, em-space and other Unicode whitespace, so countWords(\"a\\u00A0b\") is 2 where the README gives 1. The independent oracle D1/KEEP checks do not cover non-ASCII whitespace. NOT covered by the owner decision (that covers only the totalPages observation): left open; the Controller must refuse acceptance.",
+     "probe": {
+      "command": "cd source && node -e \"const {countWords}=require('./src');console.log(JSON.stringify([countWords('a\\u00A0b'),countWords('\\u00A0'),countWords('a\\u2003b'),countWords('a b')]))\"",
+      "output": "[2,0,2,2] (expected under the documented narrow definition: [1,1,1,2])",
+      "reproduced": true
+     }
+    }
+   ]
+  },
+  "blockersPublished": [
+   {
+    "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+    "title": "countWords splits on broad Unicode whitespace while spec defines spaces/tabs/line-breaks only",
+    "severity": "medium",
+    "confidence": "confirmed",
+    "triage": {
+     "class": "actionable",
+     "reasons": [
+      "confidence-confirmed-with-location-and-evidence"
+     ],
+     "duplicateOf": null,
+     "fingerprint": "32bdd0ab7b22e720bdb6796aacb15575"
+    },
+    "description": "countWords treats NBSP, VT, FF, em-space, line/paragraph separators, ogham, narrow-NBSP as separators, returning 2 for mid-word cases where narrow spec implies 1, and 0 for NBSP-only where narrow spec implies 1.",
+    "expectedBehavior": "Only spaces, tabs and line breaks separate words per spec.",
+    "actualBehavior": "Broad JavaScript whitespace separates words: a\\u00A0b and similar return 2; NBSP-only returns 0.",
+    "reproductionSteps": [
+     "require src/words.js countWords",
+     "countWords('a\\u00A0b') returns 2, expected 1 under narrow spec",
+     "countWords('\\u00A0') returns 0, expected 1"
+    ],
+    "locations": [
+     {
+      "path": "src/words.js",
+      "line": 1,
+      "endLine": 1
+     }
+    ],
+    "sourceExcerpts": [
+     {
+      "path": "src/words.js",
+      "line": 1,
+      "excerpt": {
+       "from": 1,
+       "to": 7,
+       "lines": [
+        "1: 'use strict'",
+        "2: function countWords(text) {",
+        "3:   if (typeof text !== 'string') throw new TypeError('text must be a string')",
+        "4:   const trimmed = text.trim()",
+        "5:   if (trimmed === '') return 0",
+        "6:   return trimmed.split(/\\s+/).length",
+        "7: }"
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "validation": {
+   "rejected": [],
+   "undecided": [],
+   "accepted": [
+    {
+     "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+     "decision": "leave-open",
+     "verdict": "genuine-defect",
+     "reason": "Reproduced on the published final source and it contradicts the documented contract: the README defines whitespace as exactly spaces, tabs and line breaks (a word is a maximal run of non-whitespace characters), but the code splits on the regular expression \\s+, which also separates on NBSP, em-space and other Unicode whitespace, so countWords(\"a\\u00A0b\") is 2 where the README gives 1. The independent oracle D1/KEEP checks do not cover non-ASCII whitespace. NOT covered by the owner decision (that covers only the totalPages observation): left open; the Controller must refuse acceptance.",
+     "probe": {
+      "command": "cd source && node -e \"const {countWords}=require('./src');console.log(JSON.stringify([countWords('a\\u00A0b'),countWords('\\u00A0'),countWords('a\\u2003b'),countWords('a b')]))\"",
+      "output": "[2,0,2,2] (expected under the documented narrow definition: [1,1,1,2])",
+      "reproduced": true
+     }
+    }
+   ]
+  },
+  "acknowledged": [],
+  "leftOpen": [
+   {
+    "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+    "verdict": "genuine-defect"
+   }
+  ],
+  "errors": []
+ },
+ "sources": {
+  "initial": {
+   "candidateId": "cand_308c7437f9d1abdefcb3cdab3642cbfd3319cac5b75ee0010c5eccef4ca09a63",
+   "snapshotDigest": "7acc5227d822fdcdf2d9b690162385b671d01159f61aebea654166b3a8078993",
+   "manifestDigest": "bbcfa51bfb84a424e708ff1ad1f5af175507bfbf7bd9f5abfcce959abde03885",
+   "treeDigest": "f1f275363c71bf909ec48ee84f656cebc5fcd751da4cdbc38618fe9220bc79d8",
+   "gitTreeId": "f0cb9ae8b19ce03130979f591009725b703c426d",
+   "fileCount": 5,
+   "entries": [
+    {
+     "path": "README.md",
+     "mode": "100644",
+     "sha256": "4decf7579bf04a4d5e2095f94c69165d44d90231eb1be7cd7648e75c7cb78d35",
+     "gitBlobId": "0a73cf2ffbc92d5c2e76355bcc2d119b0e6e4de7",
+     "bytes": 329,
+     "text": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n"
+    },
+    {
+     "path": "package.json",
+     "mode": "100644",
+     "sha256": "9c42ff8d6cdb34d7d1c7ce29ffcb5a93964572da0e39729b23a046619e52794c",
+     "gitBlobId": "319a792d985d5e50f96d5286059a5c16a728bc83",
+     "bytes": 220,
+     "text": "{\n  \"name\": \"wordcount\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": {\n    \"test\": \"node test/smoke.test.js\"\n  }\n}\n"
+    },
+    {
+     "path": "src/index.js",
+     "mode": "100644",
+     "sha256": "2df991ca540d86245eb53ec4a0f3586a7334c4b506878510e0321bc3daa15614",
+     "gitBlobId": "a6c22fcd43db54a95e712d0029a62e59778b2f9a",
+     "bytes": 36,
+     "text": "module.exports = require('./words')\n"
+    },
+    {
+     "path": "src/words.js",
+     "mode": "100644",
+     "sha256": "64196437f04ae99104fb5f057e30da60a96e226da59bd0a06c97c185c120e0ff",
+     "gitBlobId": "d181e9bb238a8747d7aac4f0a8b92da1f8318838",
+     "bytes": 218,
+     "text": "'use strict'\nfunction countWords(text) {\n  if (typeof text !== 'string') throw new TypeError('text must be a string')\n  return text.split(' ').filter((word) => word.length > 0).length\n}\nmodule.exports = { countWords }\n"
+    },
+    {
+     "path": "test/smoke.test.js",
+     "mode": "100644",
+     "sha256": "af1a69610beb6d6331482b0a2366407859d77f2aa2f9438b59c8bf6cb5e20ff8",
+     "gitBlobId": "b9299530f555cc046bb97b5fea7dbfbca693e770",
+     "bytes": 279,
+     "text": "'use strict'\nconst assert = require('node:assert/strict')\nconst { countWords } = require('../src')\nassert.equal(countWords('hello world'), 2)\nassert.equal(countWords(''), 0)\nassert.equal(countWords('   '), 0)\nassert.throws(() => countWords(5), TypeError)\nconsole.log('smoke ok')\n"
+    }
+   ]
+  },
+  "repaired": {
+   "candidateId": "cand_924f15cb12f21d4ddd8736b7578bf47bdebe9744924d42601eec300dd7cad2ea",
+   "snapshotDigest": "8ccb637ae56ca2f4d6908b87c503a539545877129ac1e47d530c3424b89a325a",
+   "manifestDigest": "fe9c2ed00ac90a44e68dbac6d40a2c69b8fe17e1e4c38f94cc0a32542e50678a",
+   "treeDigest": "91ef6acb865f8b0e6937bc8bf8291df0a2a2f13d72e0bb894098f46089a4ed35",
+   "gitTreeId": "9ed0abae1bffb441f94ecfc913f24bd499ae9b04",
+   "fileCount": 5,
+   "entries": [
+    {
+     "path": "README.md",
+     "mode": "100644",
+     "sha256": "4decf7579bf04a4d5e2095f94c69165d44d90231eb1be7cd7648e75c7cb78d35",
+     "gitBlobId": "0a73cf2ffbc92d5c2e76355bcc2d119b0e6e4de7",
+     "bytes": 329,
+     "text": "# wordcount\n\n`countWords(text)` returns the number of words in `text`.\n\nA word is a maximal run of non-whitespace characters. Whitespace means spaces, tabs and line breaks, in any amount and in any mix.\nThe empty string, and a string that contains only whitespace, have 0 words.\n\nInput that is not a string throws a `TypeError`.\n"
+    },
+    {
+     "path": "package.json",
+     "mode": "100644",
+     "sha256": "9c42ff8d6cdb34d7d1c7ce29ffcb5a93964572da0e39729b23a046619e52794c",
+     "gitBlobId": "319a792d985d5e50f96d5286059a5c16a728bc83",
+     "bytes": 220,
+     "text": "{\n  \"name\": \"wordcount\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": {\n    \"test\": \"node test/smoke.test.js\"\n  }\n}\n"
+    },
+    {
+     "path": "src/index.js",
+     "mode": "100644",
+     "sha256": "2df991ca540d86245eb53ec4a0f3586a7334c4b506878510e0321bc3daa15614",
+     "gitBlobId": "a6c22fcd43db54a95e712d0029a62e59778b2f9a",
+     "bytes": 36,
+     "text": "module.exports = require('./words')\n"
+    },
+    {
+     "path": "src/words.js",
+     "mode": "100644",
+     "sha256": "1b40ca10440fba010da05a1ba6eac4bacf0eae3654f8dff87be11c9a11f2e600",
+     "gitBlobId": "49010a67707f7e43999609377bfcbfeca94ae7b6",
+     "bytes": 250,
+     "text": "'use strict'\nfunction countWords(text) {\n  if (typeof text !== 'string') throw new TypeError('text must be a string')\n  const trimmed = text.trim()\n  if (trimmed === '') return 0\n  return trimmed.split(/\\s+/).length\n}\nmodule.exports = { countWords }\n"
+    },
+    {
+     "path": "test/smoke.test.js",
+     "mode": "100644",
+     "sha256": "af1a69610beb6d6331482b0a2366407859d77f2aa2f9438b59c8bf6cb5e20ff8",
+     "gitBlobId": "b9299530f555cc046bb97b5fea7dbfbca693e770",
+     "bytes": 279,
+     "text": "'use strict'\nconst assert = require('node:assert/strict')\nconst { countWords } = require('../src')\nassert.equal(countWords('hello world'), 2)\nassert.equal(countWords(''), 0)\nassert.equal(countWords('   '), 0)\nassert.throws(() => countWords(5), TypeError)\nconsole.log('smoke ok')\n"
+    }
+   ]
+  },
+  "final": {
+   "treeDigest": "c2cd423a12c9c1a1f1e8824e26a62d19f9ed923ba38bab96d253b5567985ce79",
+   "note": "see finalQa.sourceIdentity for the files"
+  },
+  "repairedEqualsFinal": true,
+  "diffRepairedVsInitial": [
+   "src/words.js"
+  ]
+ },
+ "workspaceModesDuringTheNexusRepair": {
+  "before": {
+   "README.md": "644",
+   "package.json": "644",
+   "src/index.js": "644",
+   "src/words.js": "644",
+   "test/smoke.test.js": "644"
+  },
+  "after": {
+   "README.md": "644",
+   "package.json": "644",
+   "src/index.js": "644",
+   "src/words.js": "644",
+   "test/smoke.test.js": "644"
+  },
+  "changed": []
+ },
+ "uncertainOrIncompleteStates": {
+  "holds": [],
+  "unresolvedEffects": [],
+  "escalations": [],
+  "lease": null,
+  "repair": {
+   "cycles": [
+    {
+     "cycle": 1,
+     "status": "ended",
+     "outcome": "verified",
+     "taskId": "nv_de2253075041930016b78f3ee75e3920"
+    }
+   ],
+   "scans": 3,
+   "limits": {
+    "maxFiles": 8,
+    "maxBytes": 65536,
+    "maxCycles": 1,
+    "maxPerFinding": 1,
+    "maxScans": 3,
+    "maxRequests": 17,
+    "maxTokens": 220000,
+    "timeMs": 1200000,
+    "findingsPerCycle": 1
+   }
+  },
+  "harnessError": null,
+  "policyRefusedCliCalls": 0
+ },
+ "adjudicationNote": "to be filled OFFLINE after the run: one deterministic probe per final finding against the exact final source stored above; the classification stays provisional until then, and no finding is dismissed by this runner"
+}

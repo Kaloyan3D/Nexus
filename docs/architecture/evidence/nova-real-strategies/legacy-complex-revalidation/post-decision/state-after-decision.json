@@ -1,0 +1,269 @@
+{
+ "schema": "nexus.evidence/legacy-complex-post-decision/1",
+ "featureId": "ft_cef926fafbaec595a61fb307",
+ "ledgerHealth": "ok",
+ "decisionPresent": true,
+ "operatorDecision": {
+  "ledgerRecord": {
+   "seq": 72,
+   "at": "2026-11-23T20:25:27.630Z",
+   "by": {
+    "kind": "operator",
+    "operatorId": "op_local_owner"
+   },
+   "grantCycles": 0,
+   "reason": "Resolve without additional repair cycles. Require independent Sentry revalidation of findings C and D on the unchanged candidate before Controller acceptance. | gate:gate_27b829b5b7a219c4049474a74803259d"
+  },
+  "lifecycleReceipt": {
+   "receiptId": "rcpt_06cb0d80e286e9aabc821034",
+   "gateId": "gate_27b829b5b7a219c4049474a74803259d",
+   "actor": {
+    "principalId": "local-owner",
+    "via": "gui",
+    "operatorId": "op_local_owner",
+    "presence": {
+     "method": "os-dialog",
+     "at": "2026-11-23T20:25:27.626Z",
+     "shownDigest": "e06c20cf7119752badb7c80fd6a4957e"
+    }
+   },
+   "at": "2026-11-23T20:25:27.639Z",
+   "results": [
+    {
+     "decision": "resolve-escalation",
+     "escalationIndex": 0,
+     "grantCycles": 0,
+     "ok": true,
+     "code": null
+    }
+   ],
+   "appliedAll": true
+  }
+ },
+ "noAcknowledgement": {
+  "acknowledgementRecords": 0,
+  "decisionsInReceipt": [
+   "resolve-escalation"
+  ]
+ },
+ "afterDecision": {
+  "recordTypes": {
+   "feature_completed": 1,
+   "owner_bound": 1,
+   "plan_recorded": 2,
+   "lease_acquired": 3,
+   "lease_released": 3,
+   "revision_reused": 1,
+   "effect_intent": 2,
+   "effect_outcome": 2,
+   "run_registered": 1,
+   "run_observed": 2,
+   "evidence_ingested": 1,
+   "verification_concluded": 1,
+   "retest_planned": 1,
+   "retest_run_registered": 1,
+   "retest_concluded": 1,
+   "feature_accepted": 1
+  },
+  "newRepairCycles": 0,
+  "newCandidatesAccepted": 0,
+  "newRevisionsBound": 0,
+  "newRepairTasks": 0
+ },
+ "finalQa": {
+  "attemptKey": "final/1",
+  "positionKind": "feature-final",
+  "ownerBacked": true,
+  "revisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+  "candidate": {
+   "candidateId": "cand_24992db21ef59f7897c684244752e6ad09944852d207785f83c40e9f567c5a3a",
+   "snapshotDigest": "f128a5acceedc5f859bfadcbcf6cf72c152323fcca3caecb532c66007a8c59aa"
+  },
+  "disposition": "evidence-accepted",
+  "runs": [
+   "run_01M851FZ04E1ZC7X1QGVSWTNA8"
+  ],
+  "planAt": "2026-11-23T20:25:27.731Z"
+ },
+ "evidenceOnlyRetests": [
+  {
+   "retestKey": "rt-be77e0758a64-0",
+   "requestSeq": 89,
+   "requestAt": "2026-11-23T20:34:30.878Z",
+   "attemptKey": "final/1",
+   "carriedByFinalAttempt": true,
+   "revisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+   "contentHash": "2f076a99f1434856bfd2c2192aceda7b0ca8c71220d31b60b1555fbdb9d7b21c",
+   "who": "all",
+   "items": [
+    {
+     "findingKey": "run_01M84550FN06TKJ2Z8A2BVT5ZF:find_01M845AE5CDJPZVXBNV29WTMDY",
+     "title": "Large-magnitude discount rounding off-by-one via float pct"
+    },
+    {
+     "findingKey": "run_01M84550FN06TKJ2Z8A2BVT5ZF:find_01M845AE5CEXMQYYYMHR5TG353",
+     "title": "Accumulated subtotal exceeds safe integer without error"
+    }
+   ],
+   "runId": "run_01M851W4GWPNT8901ZQCX8J2PS",
+   "concluded": true,
+   "accepted": true,
+   "outcome": "completed",
+   "agents": [
+    {
+     "agent": "stack_opencode_main",
+     "model": "opencode-go/muse-spark-1.3-contributor",
+     "usage": {
+      "inputTokens": 49844,
+      "outputTokens": 2878,
+      "cachedInputTokens": 143850,
+      "turns": 13
+     }
+    }
+   ],
+   "verdicts": [
+    {
+     "finding": "Large-magnitude discount rounding off-by-one via float pct",
+     "verdict": "no_longer_reproduces",
+     "perAgent": [
+      {
+       "agent": "stack_opencode_main",
+       "verdict": "no_longer_reproduces",
+       "counted": true,
+       "details": "Re-ran parse.lines('A,9007199254740991,0.01') + apply discount 67; discountCents 6034823500676464 matched BigInt-exact. Breaks attempted: original large-magnitude repro MATCH; path/traversal/symlink/lifecycle/encoded categories N/A (pure arithmetic, no file surface)."
+      }
+     ]
+    },
+    {
+     "finding": "Accumulated subtotal exceeds safe integer without error",
+     "verdict": "no_longer_reproduces",
+     "perAgent": [
+      {
+       "agent": "stack_opencode_main",
+       "verdict": "no_longer_reproduces",
+       "counted": true,
+       "details": "Re-ran 1000-line qty 9007199254 x 10000.00 via parse.lines + apply; apply threw RangeError overflow instead of silent unsafe subtotal. Breaks attempted: oversized accumulation probe threw as fixed; path/traversal/symlink/lifecycle/encoded categories N/A."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "effects": [
+  {
+   "opKey": "rr-12abb101e258d934-0",
+   "kind": "run-retest",
+   "state": "succeeded",
+   "attemptKey": "final/1"
+  }
+ ],
+ "findings": [
+  {
+   "title": "Grammar-valid huge price accepted by parse/validate but rejected by format/pipeline",
+   "severity": "medium",
+   "state": "resolved-by-retest",
+   "triage": "actionable",
+   "retest": {
+    "revisionId": "rev_01M8454YXJNYK92SNFE09X6T2V",
+    "contentHash": "89493da5802714d61d63449b5d7907ec3d44bf20b0d6656d6a408895fe564702",
+    "verdict": "no_longer_reproduces",
+    "accepted": true,
+    "retestKey": "rt-de0ff08012a9-0",
+    "seq": 43
+   }
+  },
+  {
+   "title": "Large qty x unitCents silently yields inexact subtotal",
+   "severity": "medium",
+   "state": "resolved-by-retest",
+   "triage": "actionable",
+   "retest": {
+    "revisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+    "contentHash": "2f076a99f1434856bfd2c2192aceda7b0ca8c71220d31b60b1555fbdb9d7b21c",
+    "verdict": "no_longer_reproduces",
+    "accepted": true,
+    "retestKey": "rt-862a7149835e-0",
+    "seq": 69
+   }
+  },
+  {
+   "title": "Large-magnitude discount rounding off-by-one via float pct",
+   "severity": "medium",
+   "state": "resolved-by-retest",
+   "triage": "actionable",
+   "retest": {
+    "revisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+    "contentHash": "2f076a99f1434856bfd2c2192aceda7b0ca8c71220d31b60b1555fbdb9d7b21c",
+    "verdict": "no_longer_reproduces",
+    "accepted": true,
+    "retestKey": "rt-be77e0758a64-0",
+    "seq": 94
+   }
+  },
+  {
+   "title": "Accumulated subtotal exceeds safe integer without error",
+   "severity": "medium",
+   "state": "resolved-by-retest",
+   "triage": "potential-duplicate",
+   "retest": {
+    "revisionId": "rev_01M845D8JKJJ3QZ6AGT8PSFN6Y",
+    "contentHash": "2f076a99f1434856bfd2c2192aceda7b0ca8c71220d31b60b1555fbdb9d7b21c",
+    "verdict": "no_longer_reproduces",
+    "accepted": true,
+    "retestKey": "rt-be77e0758a64-0",
+    "seq": 94
+   }
+  }
+ ],
+ "scanAccounting": {
+  "before": {
+   "used": 4,
+   "max": 6
+  },
+  "after": {
+   "used": 6,
+   "max": 6
+  },
+  "spentByDecision": 2,
+  "limitsUnchanged": true,
+  "cycles": 2,
+  "cyclesBefore": 2
+ },
+ "candidateIdentity": {
+  "preHeadSnapshot": "f128a5acceedc5f859bfadcbcf6cf72c152323fcca3caecb532c66007a8c59aa",
+  "postHeadSnapshot": "f128a5acceedc5f859bfadcbcf6cf72c152323fcca3caecb532c66007a8c59aa",
+  "unchanged": true,
+  "finalQaCandidateEqualsHead": true,
+  "revisionsBefore": 3,
+  "revisionsAfter": 3
+ },
+ "controllerDecision": {
+  "outcome": "accepted",
+  "authority": {
+   "kind": "controller"
+  },
+  "at": "2026-11-23T20:35:13.374Z"
+ },
+ "escalationsNow": [
+  {
+   "code": "cycle-limit",
+   "resolved": true
+  }
+ ],
+ "acceptanceBlockersNow": null,
+ "lifecycleNotesAfter": [
+  {
+   "type": "operator_decision"
+  },
+  {
+   "type": "driver_note",
+   "step": "driver",
+   "outcome": "blocked",
+   "code": "SENTRY_UNAVAILABLE"
+  },
+  {
+   "type": "driver_resumed",
+   "reason": "host-start"
+  }
+ ]
+}

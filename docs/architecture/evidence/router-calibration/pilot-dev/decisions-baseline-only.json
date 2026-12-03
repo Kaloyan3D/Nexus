@@ -1,0 +1,1252 @@
+{
+ "note": "Decision-only dry run: Stage A + the single real classification + the policy under test; nothing executed; raw replies not recorded.",
+ "repeats": 3,
+ "rows": [
+  {
+   "task": "T01",
+   "set": "dev",
+   "family": "F1-small-localized-defect",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": true,
+    "clearChoice": "simple",
+    "deterministicChoice": "simple",
+    "components": 1,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "unknowns": []
+   },
+   "signalsDigest": "f65ebd3ece44a38a58431eb7c97889813250feb4f53e390d919a2b7c2b66a421",
+   "stage": "A",
+   "choice": "simple",
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 52
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "classifier": {
+    "used": false
+   }
+  },
+  {
+   "task": "T01",
+   "set": "dev",
+   "family": "F1-small-localized-defect",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": true,
+    "clearChoice": "simple",
+    "deterministicChoice": "simple",
+    "components": 1,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "unknowns": []
+   },
+   "signalsDigest": "f65ebd3ece44a38a58431eb7c97889813250feb4f53e390d919a2b7c2b66a421",
+   "stage": "A",
+   "choice": "simple",
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 52
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "classifier": {
+    "used": false
+   }
+  },
+  {
+   "task": "T01",
+   "set": "dev",
+   "family": "F1-small-localized-defect",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": true,
+    "clearChoice": "simple",
+    "deterministicChoice": "simple",
+    "components": 1,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "unknowns": []
+   },
+   "signalsDigest": "f65ebd3ece44a38a58431eb7c97889813250feb4f53e390d919a2b7c2b66a421",
+   "stage": "A",
+   "choice": "simple",
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 52
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "classifier": {
+    "used": false
+   }
+  },
+  {
+   "task": "T03",
+   "set": "dev",
+   "family": "F2-multi-file-simple",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3980b670643eb3024ed73f83b39b769cc980cddb7cb1f52c77aea616a645a70a",
+   "classifier": {
+    "used": true,
+    "ms": 4372,
+    "tokens": 1211,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:s"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "medium",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "size": "s",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 52
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "44.2%"
+  },
+  {
+   "task": "T03",
+   "set": "dev",
+   "family": "F2-multi-file-simple",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3980b670643eb3024ed73f83b39b769cc980cddb7cb1f52c77aea616a645a70a",
+   "classifier": {
+    "used": true,
+    "ms": 4966,
+    "tokens": 1204,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "medium",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "size": "xs",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 7000,
+     "seconds": 37,
+     "cost": 40.5
+    },
+    "complex": {
+     "tokens": 13000,
+     "seconds": 57,
+     "cost": 63.5
+    },
+    "parallel": {
+     "tokens": 24500,
+     "seconds": 80,
+     "cost": 92.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "56.8%"
+  },
+  {
+   "task": "T03",
+   "set": "dev",
+   "family": "F2-multi-file-simple",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3980b670643eb3024ed73f83b39b769cc980cddb7cb1f52c77aea616a645a70a",
+   "classifier": {
+    "used": true,
+    "ms": 4078,
+    "tokens": 1187,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "medium",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "xs",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 7000,
+     "seconds": 37,
+     "cost": 40.5
+    },
+    "complex": {
+     "tokens": 13000,
+     "seconds": 57,
+     "cost": 63.5
+    },
+    "parallel": {
+     "tokens": 24500,
+     "seconds": 80,
+     "cost": 92.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "56.8%"
+  },
+  {
+   "task": "T05",
+   "set": "dev",
+   "family": "F3-coupled-refactor",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "2eee2e309ae9bfb3a6abde55ea9a05609f53ca2708dd9ba71fe08a0db07f4501",
+   "classifier": {
+    "used": true,
+    "ms": 9331,
+    "tokens": 1359,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "complex",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "couplingRisk": "high",
+    "components": [
+     "c1:xs",
+     "c2:xs<-c1",
+     "c3:xs<-c2",
+     "c4:xs<-c3"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 4,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "m",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 19000,
+     "seconds": 73,
+     "cost": 82.5
+    },
+    "complex": {
+     "tokens": 25000,
+     "seconds": 93,
+     "cost": 105.5
+    },
+    "parallel": {
+     "tokens": 66500,
+     "seconds": 176,
+     "cost": 209.3
+    }
+   },
+   "admissible": {
+    "simple": false,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": null
+  },
+  {
+   "task": "T05",
+   "set": "dev",
+   "family": "F3-coupled-refactor",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "2eee2e309ae9bfb3a6abde55ea9a05609f53ca2708dd9ba71fe08a0db07f4501",
+   "classifier": {
+    "used": true,
+    "ms": 5888,
+    "tokens": 1269,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "complex",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:s"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "medium",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "s",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 78
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "4%"
+  },
+  {
+   "task": "T05",
+   "set": "dev",
+   "family": "F3-coupled-refactor",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 4,
+    "width": 2,
+    "coupling": "medium",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "2eee2e309ae9bfb3a6abde55ea9a05609f53ca2708dd9ba71fe08a0db07f4501",
+   "classifier": {
+    "used": true,
+    "ms": 6415,
+    "tokens": 1262,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "complex",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "high",
+    "components": [
+     "c1:s"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "s",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 78
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "4%"
+  },
+  {
+   "task": "T07",
+   "set": "dev",
+   "family": "F4-independent-modules-shared-contract",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 5,
+    "width": 3,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "xl",
+    "unknowns": []
+   },
+   "signalsDigest": "836cd04c34035ad6bc2c419f1f3d72178d6294bf2386f1bc19afaddbf52d59c8",
+   "classifier": {
+    "used": true,
+    "ms": 8580,
+    "tokens": 1482,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:s",
+     "c2:xs<-c1"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 2,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "size": "m",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 14000,
+     "seconds": 59,
+     "cost": 66
+    },
+    "complex": {
+     "tokens": 20000,
+     "seconds": 79,
+     "cost": 89
+    },
+    "parallel": {
+     "tokens": 41500,
+     "seconds": 122,
+     "cost": 142.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "34.8%"
+  },
+  {
+   "task": "T07",
+   "set": "dev",
+   "family": "F4-independent-modules-shared-contract",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 5,
+    "width": 3,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "xl",
+    "unknowns": []
+   },
+   "signalsDigest": "836cd04c34035ad6bc2c419f1f3d72178d6294bf2386f1bc19afaddbf52d59c8",
+   "classifier": {
+    "used": true,
+    "ms": 6261,
+    "tokens": 1500,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:s",
+     "c2:xs<-c1"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 2,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "size": "m",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 14000,
+     "seconds": 59,
+     "cost": 66
+    },
+    "complex": {
+     "tokens": 20000,
+     "seconds": 79,
+     "cost": 89
+    },
+    "parallel": {
+     "tokens": 41500,
+     "seconds": 122,
+     "cost": 142.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "34.8%"
+  },
+  {
+   "task": "T07",
+   "set": "dev",
+   "family": "F4-independent-modules-shared-contract",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 5,
+    "width": 3,
+    "coupling": "medium",
+    "difficulty": "unknown",
+    "planningNeed": "helpful",
+    "size": "xl",
+    "unknowns": []
+   },
+   "signalsDigest": "836cd04c34035ad6bc2c419f1f3d72178d6294bf2386f1bc19afaddbf52d59c8",
+   "classifier": {
+    "used": true,
+    "ms": 6637,
+    "tokens": 1646,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:s",
+     "c2:s",
+     "c3:xs",
+     "c4:s",
+     "c5:xs<-c1+c2+c3+c4",
+     "c6:xs<-c1+c2+c3+c4+c5"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 6,
+    "width": 4,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "xl",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 36000,
+     "seconds": 127,
+     "cost": 145
+    },
+    "complex": {
+     "tokens": 42000,
+     "seconds": 147,
+     "cost": 168
+    },
+    "parallel": {
+     "tokens": 103500,
+     "seconds": 186,
+     "cost": 237.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "15.9%"
+  },
+  {
+   "task": "T09",
+   "set": "dev",
+   "family": "F5-misleading-complexity",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 3,
+    "width": 2,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3bdea19880b37558b90e7c2ad369c8cf25e39706bae1fe1feaf00ae367b1232d",
+   "classifier": {
+    "used": true,
+    "ms": 5047,
+    "tokens": 1189,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "helpful",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "xs",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 7000,
+     "seconds": 37,
+     "cost": 60.8
+    },
+    "complex": {
+     "tokens": 13000,
+     "seconds": 57,
+     "cost": 63.5
+    },
+    "parallel": {
+     "tokens": 24500,
+     "seconds": 80,
+     "cost": 92.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "4.4%"
+  },
+  {
+   "task": "T09",
+   "set": "dev",
+   "family": "F5-misleading-complexity",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 3,
+    "width": 2,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3bdea19880b37558b90e7c2ad369c8cf25e39706bae1fe1feaf00ae367b1232d",
+   "classifier": {
+    "used": true,
+    "ms": 10207,
+    "tokens": 1121,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "xs",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 7000,
+     "seconds": 37,
+     "cost": 60.8
+    },
+    "complex": {
+     "tokens": 13000,
+     "seconds": 57,
+     "cost": 63.5
+    },
+    "parallel": {
+     "tokens": 24500,
+     "seconds": 80,
+     "cost": 92.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "4.4%"
+  },
+  {
+   "task": "T09",
+   "set": "dev",
+   "family": "F5-misleading-complexity",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "complex",
+    "components": 3,
+    "width": 2,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "l",
+    "unknowns": []
+   },
+   "signalsDigest": "3bdea19880b37558b90e7c2ad369c8cf25e39706bae1fe1feaf00ae367b1232d",
+   "classifier": {
+    "used": true,
+    "ms": 6660,
+    "tokens": 1108,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "complex",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs",
+     "c2:xs<-c1"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 2,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planningNeed": "required",
+    "size": "s",
+    "groundedOverrides": [
+     "difficulty",
+     "planningNeed"
+    ]
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 11000,
+     "seconds": 49,
+     "cost": 81.8
+    },
+    "complex": {
+     "tokens": 17000,
+     "seconds": 69,
+     "cost": 77.5
+    },
+    "parallel": {
+     "tokens": 38500,
+     "seconds": 112,
+     "cost": 131.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "5.5%"
+  },
+  {
+   "task": "T11",
+   "set": "dev",
+   "family": "F6-constrained-or-error-prone",
+   "repeat": 1,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 2,
+    "width": 2,
+    "coupling": "unknown",
+    "difficulty": "unknown",
+    "planningNeed": "unknown",
+    "size": "l",
+    "unknowns": [
+     "dependencies-between-components-unknown"
+    ]
+   },
+   "signalsDigest": "de07429ab6c1d40c6492621405a406e7d11dab586c425607216c9c2d9362706b",
+   "classifier": {
+    "used": true,
+    "ms": 4706,
+    "tokens": 1002,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:s"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 1,
+    "width": 1,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 10000,
+     "seconds": 47,
+     "cost": 52
+    },
+    "complex": {
+     "tokens": 16000,
+     "seconds": 67,
+     "cost": 75
+    },
+    "parallel": {
+     "tokens": 27500,
+     "seconds": 90,
+     "cost": 103.8
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "44.2%"
+  },
+  {
+   "task": "T11",
+   "set": "dev",
+   "family": "F6-constrained-or-error-prone",
+   "repeat": 2,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 2,
+    "width": 2,
+    "coupling": "unknown",
+    "difficulty": "unknown",
+    "planningNeed": "unknown",
+    "size": "l",
+    "unknowns": [
+     "dependencies-between-components-unknown"
+    ]
+   },
+   "signalsDigest": "de07429ab6c1d40c6492621405a406e7d11dab586c425607216c9c2d9362706b",
+   "classifier": {
+    "used": true,
+    "ms": 4353,
+    "tokens": 992,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs",
+     "c2:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 2,
+    "width": 2,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 11000,
+     "seconds": 49,
+     "cost": 54.5
+    },
+    "complex": {
+     "tokens": 17000,
+     "seconds": 69,
+     "cost": 77.5
+    },
+    "parallel": {
+     "tokens": 38500,
+     "seconds": 80,
+     "cost": 99.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "42.2%"
+  },
+  {
+   "task": "T11",
+   "set": "dev",
+   "family": "F6-constrained-or-error-prone",
+   "repeat": 3,
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "stageA": {
+    "clear": false,
+    "clearChoice": null,
+    "deterministicChoice": "simple",
+    "components": 2,
+    "width": 2,
+    "coupling": "unknown",
+    "difficulty": "unknown",
+    "planningNeed": "unknown",
+    "size": "l",
+    "unknowns": [
+     "dependencies-between-components-unknown"
+    ]
+   },
+   "signalsDigest": "de07429ab6c1d40c6492621405a406e7d11dab586c425607216c9c2d9362706b",
+   "classifier": {
+    "used": true,
+    "ms": 6091,
+    "tokens": 1005,
+    "valid": true,
+    "invalidReason": null
+   },
+   "stage": "B",
+   "choice": "simple",
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs",
+     "c2:xs"
+    ],
+    "confidence": "high"
+   },
+   "profile": {
+    "components": 2,
+    "width": 2,
+    "coupling": "low",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "size": "s",
+    "groundedOverrides": []
+   },
+   "estimates": {
+    "simple": {
+     "tokens": 11000,
+     "seconds": 49,
+     "cost": 54.5
+    },
+    "complex": {
+     "tokens": 17000,
+     "seconds": 69,
+     "cost": 77.5
+    },
+    "parallel": {
+     "tokens": 38500,
+     "seconds": 80,
+     "cost": 99.3
+    }
+   },
+   "admissible": {
+    "simple": true,
+    "complex": true,
+    "parallel": false
+   },
+   "relativeMargin": "42.2%"
+  }
+ ]
+}

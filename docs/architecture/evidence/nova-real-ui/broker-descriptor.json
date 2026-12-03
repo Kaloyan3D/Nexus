@@ -1,0 +1,19 @@
+{
+ "schema": "nexus.sentry-broker/1",
+ "pid": 42775,
+ "startedAt": "2026-11-22T20:21:53.700Z",
+ "instance": "nexus-a1-linux",
+ "executable": "<scratchpad>/sentry-lima-c054f1a/sentry",
+ "importRoot": "~/nexus-sentry-ui-mwsa8zhe/import",
+ "provider": "opencode-go",
+ "model": "muse-spark-1.3-contributor",
+ "variant": "low",
+ "agents": [
+  "opencode"
+ ],
+ "harness": "operator-opencode-read-only",
+ "runtimeVersion": "2.0.1",
+ "guestDir": "/tmp/nexus-sentry-ui-mwsa8zhe",
+ "hostDir": "/tmp/nsb-gReycI",
+ "hostImport": "~/nexus-sentry-ui-mwsa8zhe"
+}

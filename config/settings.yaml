@@ -195,5 +195,23 @@ llm-pi-ai:
             medium: medium
             high: high
             xhigh: xhigh
+        # Nexus Nova: the orchestrator and reviewer routes of the qualified Nova defaults, verified on this same Responses endpoint
+        # (nova-models.json). Declared here so DSH stays the one place a model is declared. Context and output limits come from DSH's own
+        # catalog; only the verified reasoning level is offered.
+        - id: glm-5.3
+          name: GLM-5.3
+          input: [text]
+          reasoningEfforts:
+            low: low
+        - id: kimi-k3
+          name: Kimi K3
+          input: [text]
+          reasoningEfforts:
+            low: low
+    # A ChatGPT plan through OpenAI's "Sign in with ChatGPT" (Settings, Subscriptions). Deliberately no apiKeyEnv and no baseURL: the
+    # installed library's `openai` provider supplies its models and endpoint, and Nexus refuses the route without a ChatGPT sign-in, so no
+    # OPENAI_API_KEY is ever billed through it. To use an API key instead, give this route your own apiKeyEnv.
+    openai:
+      displayName: ChatGPT subscription
 ui-theme:
   preference: dark

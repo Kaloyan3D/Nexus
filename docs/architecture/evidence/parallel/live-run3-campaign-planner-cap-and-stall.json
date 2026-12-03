@@ -1,0 +1,3132 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine and one run each unless a second trial is listed: they are measurements, not statistics.",
+ "results": [
+  {
+   "task": "A",
+   "title": "real plan, 3 slots",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "real orchestrator plan",
+   "maxConcurrent": 3,
+   "runMs": 109199,
+   "totalMs": 109199,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './slugify.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 12983,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 53,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 48,
+     "remainingTokens": 900000
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 12983,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 67017
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 0,
+      "finish": {
+       "status": "incomplete",
+       "reason": "max_output_tokens",
+       "truncated": true
+      },
+      "usage": {
+       "input": 695,
+       "output": 12288,
+       "total": 12983,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"incomplete\",\"incompleteReason\":\"max_output_tokens\",\"itemTypes\":[\"reasoning\"],\"contentTypes\":[],\"textChars\":0,\"reasoningTokens\":12286,\"hasOutputTextField\":false}",
+      "ms": 109110
+     }
+    }
+   ],
+   "runResult": {
+    "code": "ORCHESTRATOR_INVALID",
+    "message": "The orchestrator reply was truncated.",
+    "details": {}
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "plan": null,
+    "decisions": [],
+    "publish": null
+   },
+   "nodes": [],
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  },
+  {
+   "task": "D",
+   "title": "real conflict on a shared line",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 30694,
+   "totalMs": 30694,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './a.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 130,
+    "workers": 41017,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 29,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 24,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 130,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 79870
+    },
+    {
+     "agentId": "worker-feata",
+     "limits": {
+      "requests": 12,
+      "tokens": 450000
+     },
+     "authorizedCalls": 12,
+     "reportedTokens": 21428,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 428572
+    },
+    {
+     "agentId": "worker-featb",
+     "limits": {
+      "requests": 12,
+      "tokens": 450000
+     },
+     "authorizedCalls": 9,
+     "reportedTokens": 19589,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 430411
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 828,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    }
+   ],
+   "runResult": {
+    "code": "PARALLEL_INCOMPLETE",
+    "message": "Not every node completed and integrated; nothing was published.",
+    "details": {
+     "nodes": [
+      {
+       "id": "feata",
+       "state": "failed",
+       "attempts": 2,
+       "reason": "session-error"
+      },
+      {
+       "id": "featb",
+       "state": "integrated",
+       "attempts": 1
+      }
+     ],
+     "conflicts": [],
+     "concurrency": {
+      "peak": 2,
+      "maxConcurrent": 3,
+      "timeline": [
+       {
+        "nodeId": "feata",
+        "nodeAttempt": 1,
+        "startMs": 146,
+        "endMs": 23424
+       },
+       {
+        "nodeId": "featb",
+        "nodeAttempt": 1,
+        "startMs": 164,
+        "endMs": 20379
+       },
+       {
+        "nodeId": "feata",
+        "nodeAttempt": 2,
+        "startMs": 23598,
+        "endMs": 30677
+       }
+      ]
+     }
+    }
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "plan": {
+     "summary": "Add two feature modules and register each in registry.js.",
+     "nodes": [
+      {
+       "id": "feata",
+       "title": "feature a",
+       "dependsOn": [],
+       "paths": [],
+       "weight": 1
+      },
+      {
+       "id": "featb",
+       "title": "feature b",
+       "dependsOn": [],
+       "paths": [],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "feata",
+       "featb"
+      ],
+      "levels": [
+       [
+        "feata",
+        "featb"
+       ]
+      ],
+      "width": 2,
+      "criticalPath": 1
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [],
+    "publish": null
+   },
+   "nodes": [
+    {
+     "id": "feata",
+     "title": "feature a",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 2,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 2,
+     "conflicts": 1,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-feata",
+      "limits": {
+       "requests": 12,
+       "tokens": 450000
+      },
+      "authorizedCalls": 12,
+      "reportedTokens": 21428,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 0,
+      "remainingTokens": 428572
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "working_directory": 1,
+        "bash": 3,
+        "read": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "edit": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "firstMessageAt": 1794763473572,
+       "turnEndAt": 1794763490740
+      },
+      {
+       "attempt": 2,
+       "toolCalls": {
+        "muse_update_reasoning_state": 1,
+        "read": 2,
+        "glob": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "error"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "firstMessageAt": 1794763495607,
+       "turnEndAt": 1794763497993
+      }
+     ]
+    },
+    {
+     "id": "featb",
+     "title": "feature b",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 2,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-featb",
+      "limits": {
+       "requests": 12,
+       "tokens": 450000
+      },
+      "authorizedCalls": 9,
+      "reportedTokens": 19589,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 3,
+      "remainingTokens": 430411
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "working_directory": 1,
+        "glob": 1,
+        "read": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "edit": 1,
+        "bash": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "firstMessageAt": 1794763473376,
+       "turnEndAt": 1794763487694
+      }
+     ]
+    }
+   ],
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  },
+  {
+   "task": "E",
+   "title": "budget exhaustion in two nodes",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 23193,
+   "totalMs": 23193,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "not-complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './slugify.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 130,
+    "workers": 36777,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 37,
+      "tokens": 580000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 32,
+      "tokens": 480000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 130,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 79870
+    },
+    {
+     "agentId": "worker-slug",
+     "limits": {
+      "requests": 12,
+      "tokens": 180000
+     },
+     "authorizedCalls": 9,
+     "reportedTokens": 13331,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 166669
+    },
+    {
+     "agentId": "worker-chunk",
+     "limits": {
+      "requests": 4,
+      "tokens": 60000
+     },
+     "authorizedCalls": 4,
+     "reportedTokens": 10522,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 49478
+    },
+    {
+     "agentId": "worker-dedupe",
+     "limits": {
+      "requests": 12,
+      "tokens": 180000
+     },
+     "authorizedCalls": 8,
+     "reportedTokens": 12924,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 4,
+     "remainingTokens": 167076
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 4,
+      "tokens": 60000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 4,
+     "remainingTokens": 60000
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1713,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    }
+   ],
+   "runResult": {
+    "code": "PARALLEL_INCOMPLETE",
+    "message": "Not every node completed and integrated; nothing was published.",
+    "details": {
+     "nodes": [
+      {
+       "id": "slug",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "chunk",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "dedupe",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "entry",
+       "state": "blocked",
+       "attempts": 0,
+       "reason": "blocked-by-failed-dependency"
+      }
+     ],
+     "conflicts": [],
+     "concurrency": {
+      "peak": 3,
+      "maxConcurrent": 3,
+      "timeline": [
+       {
+        "nodeId": "chunk",
+        "nodeAttempt": 1,
+        "startMs": 179,
+        "endMs": 15985
+       },
+       {
+        "nodeId": "dedupe",
+        "nodeAttempt": 1,
+        "startMs": 193,
+        "endMs": 21689
+       },
+       {
+        "nodeId": "slug",
+        "nodeAttempt": 1,
+        "startMs": 206,
+        "endMs": 23127
+       }
+      ]
+     }
+    }
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "plan": {
+     "summary": "Implement slugify, chunk and dedupe independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "slug",
+       "title": "slugify.js",
+       "dependsOn": [],
+       "paths": [
+        "slugify.js"
+       ],
+       "weight": 3
+      },
+      {
+       "id": "chunk",
+       "title": "chunk.js",
+       "dependsOn": [],
+       "paths": [
+        "chunk.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "dedupe",
+       "title": "dedupe.js",
+       "dependsOn": [],
+       "paths": [
+        "dedupe.js"
+       ],
+       "weight": 3
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "chunk",
+       "dedupe",
+       "slug",
+       "entry"
+      ],
+      "levels": [
+       [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [],
+    "publish": null
+   },
+   "nodes": [
+    {
+     "id": "slug",
+     "title": "slugify.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-slug",
+      "limits": {
+       "requests": 12,
+       "tokens": 180000
+      },
+      "authorizedCalls": 9,
+      "reportedTokens": 13331,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 3,
+      "remainingTokens": 166669
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 4,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763504883,
+       "turnEndAt": 1794763521340
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "title": "chunk.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-chunk",
+      "limits": {
+       "requests": 4,
+       "tokens": 60000
+      },
+      "authorizedCalls": 4,
+      "reportedTokens": 10522,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 0,
+      "remainingTokens": 49478
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 1,
+        "muse_update_reasoning_state": 1,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "error"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763506252,
+       "turnEndAt": 1794763514198
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "title": "dedupe.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-dedupe",
+      "limits": {
+       "requests": 12,
+       "tokens": 180000
+      },
+      "authorizedCalls": 8,
+      "reportedTokens": 12924,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 4,
+      "remainingTokens": 167076
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 4,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763505154,
+       "turnEndAt": 1794763519902
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "chunk",
+      "dedupe",
+      "slug"
+     ],
+     "state": "pending",
+     "attempts": 0,
+     "workerRole": null,
+     "route": null,
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 4,
+       "tokens": 60000
+      },
+      "authorizedCalls": 0,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 4,
+      "remainingTokens": 60000
+     },
+     "sessions": []
+    }
+   ],
+   "outcomeVsExpectation": "as expected: stopped without completion",
+   "overBudget": []
+  },
+  {
+   "task": "B",
+   "title": "fixed plan, 3 slots (concurrent)",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 202611,
+   "totalMs": 202611,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './slugify.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 130,
+    "workers": 12448,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 53,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 130,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 79870
+    },
+    {
+     "agentId": "worker-slug",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 12,
+     "remainingTokens": 225000
+    },
+    {
+     "agentId": "worker-chunk",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12448,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212552
+    },
+    {
+     "agentId": "worker-dedupe",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 12,
+     "remainingTokens": 225000
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 12,
+     "remainingTokens": 225000
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1713,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    }
+   ],
+   "runResult": {
+    "code": "PARALLEL_INCOMPLETE",
+    "message": "Not every node completed and integrated; nothing was published.",
+    "details": {
+     "nodes": [
+      {
+       "id": "slug",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "chunk",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "dedupe",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "entry",
+       "state": "blocked",
+       "attempts": 0,
+       "reason": "blocked-by-failed-dependency"
+      }
+     ],
+     "conflicts": [],
+     "concurrency": {
+      "peak": 3,
+      "maxConcurrent": 3,
+      "timeline": [
+       {
+        "nodeId": "chunk",
+        "nodeAttempt": 1,
+        "startMs": 142,
+        "endMs": 202526
+       },
+       {
+        "nodeId": "dedupe",
+        "nodeAttempt": 1,
+        "startMs": 155,
+        "endMs": 128608
+       },
+       {
+        "nodeId": "slug",
+        "nodeAttempt": 1,
+        "startMs": 172,
+        "endMs": 114414
+       }
+      ]
+     }
+    }
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "plan": {
+     "summary": "Implement slugify, chunk and dedupe independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "slug",
+       "title": "slugify.js",
+       "dependsOn": [],
+       "paths": [
+        "slugify.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "chunk",
+       "title": "chunk.js",
+       "dependsOn": [],
+       "paths": [
+        "chunk.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "dedupe",
+       "title": "dedupe.js",
+       "dependsOn": [],
+       "paths": [
+        "dedupe.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "chunk",
+       "dedupe",
+       "slug",
+       "entry"
+      ],
+      "levels": [
+       [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [],
+    "publish": null
+   },
+   "nodes": [
+    {
+     "id": "slug",
+     "title": "slugify.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-slug",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 0,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 12,
+      "remainingTokens": 225000
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {},
+       "llmCalls": 0,
+       "turnEnds": [
+        "blocked"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "turnEndAt": 1794763636007
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "title": "chunk.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-chunk",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12448,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212552
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763712815,
+       "turnEndAt": 1794763724118
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "title": "dedupe.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-dedupe",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 0,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 12,
+      "remainingTokens": 225000
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {},
+       "llmCalls": 0,
+       "turnEnds": [
+        "blocked"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "turnEndAt": 1794763650199
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "chunk",
+      "dedupe",
+      "slug"
+     ],
+     "state": "pending",
+     "attempts": 0,
+     "workerRole": null,
+     "route": null,
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 0,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 12,
+      "remainingTokens": 225000
+     },
+     "sessions": []
+    }
+   ],
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  },
+  {
+   "task": "C",
+   "title": "fixed plan, 1 slot (sequential control)",
+   "host": "par1",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 1,
+   "runMs": 106257,
+   "totalMs": 109086,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 24 passed"
+   },
+   "filesChanged": [
+    "chunk.js",
+    "dedupe.js",
+    "index.js",
+    "slugify.js"
+   ],
+   "tokens": {
+    "orchestrator": 2106,
+    "workers": 50270,
+    "reviewer": 1491
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 53,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 1491,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 18509
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2106,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 77894
+    },
+    {
+     "agentId": "worker-slug",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12373,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212627
+    },
+    {
+     "agentId": "worker-chunk",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12028,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212972
+    },
+    {
+     "agentId": "worker-dedupe",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 13013,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 211987
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 9,
+     "reportedTokens": 12856,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 212144
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1713,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 265,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1366,
+       "output": 610,
+       "total": 1976,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":265,\"reasoningTokens\":560,\"hasOutputTextField\":false}",
+      "ms": 6499
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 499,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1087,
+       "output": 404,
+       "total": 1491,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":499,\"reasoningTokens\":237,\"hasOutputTextField\":false}",
+      "ms": 2417
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "nodes": [
+     {
+      "id": "slug",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "chunk",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "dedupe",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "entry",
+      "state": "integrated",
+      "attempts": 1
+     }
+    ],
+    "concurrency": {
+     "peak": 1,
+     "maxConcurrent": 1,
+     "timeline": [
+      {
+       "nodeId": "chunk",
+       "nodeAttempt": 1,
+       "startMs": 304,
+       "endMs": 23335
+      },
+      {
+       "nodeId": "dedupe",
+       "nodeAttempt": 1,
+       "startMs": 23424,
+       "endMs": 48127
+      },
+      {
+       "nodeId": "slug",
+       "nodeAttempt": 1,
+       "startMs": 48244,
+       "endMs": 76951
+      },
+      {
+       "nodeId": "entry",
+       "nodeAttempt": 1,
+       "startMs": 77045,
+       "endMs": 99579
+      }
+     ]
+    },
+    "workerRequests": 30,
+    "orchestratorRequests": 2,
+    "published": {
+     "writes": 4,
+     "deletes": 0,
+     "digest": "bfc6a3dc9cda2ff9a9e62265e54548da52702667cc4aea81c7addb3cf10cfb6c"
+    }
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Implement slugify, chunk and dedupe independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "slug",
+       "title": "slugify.js",
+       "dependsOn": [],
+       "paths": [
+        "slugify.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "chunk",
+       "title": "chunk.js",
+       "dependsOn": [],
+       "paths": [
+        "chunk.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "dedupe",
+       "title": "dedupe.js",
+       "dependsOn": [],
+       "paths": [
+        "dedupe.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "chunk",
+       "dedupe",
+       "slug",
+       "entry"
+      ],
+      "levels": [
+       [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All four required files are implemented and integrated with no conflicts, and every worker ran shell commands (module tests) that ended successfully, so the objective appears met and the candidate is fit for independent verification."
+     }
+    ],
+    "publish": {
+     "state": "succeeded",
+     "writes": 4,
+     "deletes": 0
+    }
+   },
+   "nodes": [
+    {
+     "id": "slug",
+     "title": "slugify.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-slug",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12373,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212627
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763797544,
+       "turnEndAt": 1794763813302
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "title": "chunk.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-chunk",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12028,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212972
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763748309,
+       "turnEndAt": 1794763759686
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "title": "dedupe.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-dedupe",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 13013,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 211987
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794763765926,
+       "turnEndAt": 1794763784476
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "chunk",
+      "dedupe",
+      "slug"
+     ],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 9,
+      "reportedTokens": 12856,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 3,
+      "remainingTokens": 212144
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 5,
+        "working_directory": 1,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 2
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 0,
+       "firstMessageAt": 1794763822829,
+       "turnEndAt": 1794763835930
+      }
+     ]
+    }
+   ],
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  },
+  {
+   "task": "X",
+   "title": "Nova Complex, one worker",
+   "host": "complex",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "real orchestrator plan",
+   "maxConcurrent": 1,
+   "runMs": 73627,
+   "totalMs": 73627,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './slugify.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 8698,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 20,
+      "tokens": 310000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 15,
+      "tokens": 250000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 15,
+     "remainingTokens": 250000
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 40000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 8698,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 31302
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 0,
+      "finish": {
+       "status": "incomplete",
+       "reason": "max_output_tokens",
+       "truncated": true
+      },
+      "usage": {
+       "input": 506,
+       "output": 8192,
+       "total": 8698,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"incomplete\",\"incompleteReason\":\"max_output_tokens\",\"itemTypes\":[\"reasoning\"],\"contentTypes\":[],\"textChars\":0,\"reasoningTokens\":8194,\"hasOutputTextField\":false}",
+      "ms": 73544
+     }
+    }
+   ],
+   "runResult": {
+    "code": "ORCHESTRATOR_INVALID",
+    "message": "The orchestrator reply was truncated.",
+    "details": {}
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "rounds": 0,
+    "decisions": [],
+    "plan": null
+   },
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  },
+  {
+   "task": "X2",
+   "title": "Nova Complex, one worker (second trial)",
+   "host": "complex",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "real orchestrator plan",
+   "maxConcurrent": 1,
+   "runMs": 68216,
+   "totalMs": 68216,
+   "finalStatus": "running",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './slugify.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 8698,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 20,
+      "tokens": 310000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 15,
+      "tokens": 250000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 15,
+     "remainingTokens": 250000
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 20000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 40000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 8698,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 31302
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 0,
+      "finish": {
+       "status": "incomplete",
+       "reason": "max_output_tokens",
+       "truncated": true
+      },
+      "usage": {
+       "input": 506,
+       "output": 8192,
+       "total": 8698,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"incomplete\",\"incompleteReason\":\"max_output_tokens\",\"itemTypes\":[\"reasoning\"],\"contentTypes\":[],\"textChars\":0,\"reasoningTokens\":8192,\"hasOutputTextField\":false}",
+      "ms": 68140
+     }
+    }
+   ],
+   "runResult": {
+    "code": "ORCHESTRATOR_INVALID",
+    "message": "The orchestrator reply was truncated.",
+    "details": {}
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "rounds": 0,
+    "decisions": [],
+    "plan": null
+   },
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  },
+  {
+   "task": "C2",
+   "title": "fixed plan, 1 slot (sequential control) (second trial)",
+   "host": "par1",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 1,
+   "runMs": 135321,
+   "totalMs": 142812,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 24 passed"
+   },
+   "filesChanged": [
+    "chunk.js",
+    "dedupe.js",
+    "index.js",
+    "slugify.js"
+   ],
+   "tokens": {
+    "orchestrator": 2651,
+    "workers": 57277,
+    "reviewer": 1935
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 53,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 1935,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 18065
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2651,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 77349
+    },
+    {
+     "agentId": "worker-slug",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 11660,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 213340
+    },
+    {
+     "agentId": "worker-chunk",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12166,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212834
+    },
+    {
+     "agentId": "worker-dedupe",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12742,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212258
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 8,
+     "reportedTokens": 20709,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 4,
+     "remainingTokens": 204291
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1713,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 395,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1288,
+       "output": 1233,
+       "total": 2521,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":395,\"reasoningTokens\":1151,\"hasOutputTextField\":false}",
+      "ms": 11866
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 734,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1020,
+       "output": 915,
+       "total": 1935,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":734,\"reasoningTokens\":694,\"hasOutputTextField\":false}",
+      "ms": 6765
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "nodes": [
+     {
+      "id": "slug",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "chunk",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "dedupe",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "entry",
+      "state": "integrated",
+      "attempts": 1
+     }
+    ],
+    "concurrency": {
+     "peak": 1,
+     "maxConcurrent": 1,
+     "timeline": [
+      {
+       "nodeId": "chunk",
+       "nodeAttempt": 1,
+       "startMs": 255,
+       "endMs": 69374
+      },
+      {
+       "nodeId": "dedupe",
+       "nodeAttempt": 1,
+       "startMs": 69515,
+       "endMs": 89579
+      },
+      {
+       "nodeId": "slug",
+       "nodeAttempt": 1,
+       "startMs": 89728,
+       "endMs": 106584
+      },
+      {
+       "nodeId": "entry",
+       "nodeAttempt": 1,
+       "startMs": 106673,
+       "endMs": 123110
+      }
+     ]
+    },
+    "workerRequests": 29,
+    "orchestratorRequests": 2,
+    "published": {
+     "writes": 4,
+     "deletes": 0,
+     "digest": "46b8e77e0dcbe05724412dca4355c74b981c745b0dbe56bda72a157a02fda3f1"
+    }
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Implement slugify, chunk and dedupe independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "slug",
+       "title": "slugify.js",
+       "dependsOn": [],
+       "paths": [
+        "slugify.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "chunk",
+       "title": "chunk.js",
+       "dependsOn": [],
+       "paths": [
+        "chunk.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "dedupe",
+       "title": "dedupe.js",
+       "dependsOn": [],
+       "paths": [
+        "dedupe.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "chunk",
+       "dedupe",
+       "slug",
+       "entry"
+      ],
+      "levels": [
+       [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All four deliverables (slugify.js, chunk.js, dedupe.js, index.js) are implemented and coherently wired together with no merge conflicts, and every node's controller-observed shell commands completed successfully (last status 'ok'), so the candidate appears to meet the objective and should proceed to"
+     }
+    ],
+    "publish": {
+     "state": "succeeded",
+     "writes": 4,
+     "deletes": 0
+    }
+   },
+   "nodes": [
+    {
+     "id": "slug",
+     "title": "slugify.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-slug",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 11660,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 213340
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764109875,
+       "turnEndAt": 1794764120653
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "title": "chunk.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-chunk",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12166,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212834
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764069982,
+       "turnEndAt": 1794764083442
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "title": "dedupe.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-dedupe",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12742,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212258
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764092025,
+       "turnEndAt": 1794764103649
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "chunk",
+      "dedupe",
+      "slug"
+     ],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 8,
+      "reportedTokens": 20709,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 4,
+      "remainingTokens": 204291
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 2,
+        "bash": 3,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 0,
+       "firstMessageAt": 1794764125426,
+       "turnEndAt": 1794764137179
+      }
+     ]
+    }
+   ],
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  },
+  {
+   "task": "B2",
+   "title": "fixed plan, 3 slots (concurrent) (second trial)",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 53281,
+   "totalMs": 58035,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 24 passed"
+   },
+   "filesChanged": [
+    "chunk.js",
+    "dedupe.js",
+    "index.js",
+    "slugify.js"
+   ],
+   "tokens": {
+    "orchestrator": 2163,
+    "workers": 41645,
+    "reviewer": 1525
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 53,
+      "tokens": 1000000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 1525,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 18475
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 80000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2163,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 77837
+    },
+    {
+     "agentId": "worker-slug",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12259,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212741
+    },
+    {
+     "agentId": "worker-chunk",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 4689,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 220311
+    },
+    {
+     "agentId": "worker-dedupe",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12599,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212401
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 12,
+      "tokens": 225000
+     },
+     "authorizedCalls": 7,
+     "reportedTokens": 12098,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 5,
+     "remainingTokens": 212902
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1713,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 322,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1283,
+       "output": 750,
+       "total": 2033,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":322,\"reasoningTokens\":684,\"hasOutputTextField\":false}",
+      "ms": 10193
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 502,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 1012,
+       "output": 513,
+       "total": 1525,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":502,\"reasoningTokens\":356,\"hasOutputTextField\":false}",
+      "ms": 4379
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "nodes": [
+     {
+      "id": "slug",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "chunk",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "dedupe",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "entry",
+      "state": "integrated",
+      "attempts": 1
+     }
+    ],
+    "concurrency": {
+     "peak": 3,
+     "maxConcurrent": 3,
+     "timeline": [
+      {
+       "nodeId": "chunk",
+       "nodeAttempt": 1,
+       "startMs": 309,
+       "endMs": 20860
+      },
+      {
+       "nodeId": "dedupe",
+       "nodeAttempt": 1,
+       "startMs": 340,
+       "endMs": 27040
+      },
+      {
+       "nodeId": "slug",
+       "nodeAttempt": 1,
+       "startMs": 387,
+       "endMs": 26787
+      },
+      {
+       "nodeId": "entry",
+       "nodeAttempt": 1,
+       "startMs": 27118,
+       "endMs": 42882
+      }
+     ]
+    },
+    "workerRequests": 28,
+    "orchestratorRequests": 2,
+    "published": {
+     "writes": 4,
+     "deletes": 0,
+     "digest": "a09829385089cde00b890423b3b72ce625de23ae6aa70f20a4b7042ad2ca0141"
+    }
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Implement slugify, chunk and dedupe independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "slug",
+       "title": "slugify.js",
+       "dependsOn": [],
+       "paths": [
+        "slugify.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "chunk",
+       "title": "chunk.js",
+       "dependsOn": [],
+       "paths": [
+        "chunk.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "dedupe",
+       "title": "dedupe.js",
+       "dependsOn": [],
+       "paths": [
+        "dedupe.js"
+       ],
+       "weight": 1
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "chunk",
+       "dedupe",
+       "slug",
+       "entry"
+      ],
+      "levels": [
+       [
+        "chunk",
+        "dedupe",
+        "slug"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All required files (slugify.js, chunk.js, dedupe.js, index.js) are present and integrated without conflicts, and every worker ran shell commands that succeeded (likely including the module tests, all ending 'ok'), so the candidate warrants independent verification against the README rules."
+     }
+    ],
+    "publish": {
+     "state": "succeeded",
+     "writes": 4,
+     "deletes": 0
+    }
+   },
+   "nodes": [
+    {
+     "id": "slug",
+     "title": "slugify.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-slug",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12259,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212741
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764175881,
+       "turnEndAt": 1794764191430
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "title": "chunk.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-chunk",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 4689,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 220311
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "bash": 2,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764173419,
+       "turnEndAt": 1794764185503
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "title": "dedupe.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-dedupe",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12599,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212401
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794764175960,
+       "turnEndAt": 1794764191682
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "chunk",
+      "dedupe",
+      "slug"
+     ],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 12,
+       "tokens": 225000
+      },
+      "authorizedCalls": 7,
+      "reportedTokens": 12098,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 5,
+      "remainingTokens": 212902
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 5,
+        "muse_update_reasoning_state": 2,
+        "edit": 1,
+        "bash": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 0,
+       "firstMessageAt": 1794764198428,
+       "turnEndAt": 1794764207526
+      }
+     ]
+    }
+   ],
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  }
+ ]
+}

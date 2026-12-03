@@ -1,0 +1,5 @@
+PASS: REAL: SIGKILL with an unstarted and a started reservation: both durable, the unstarted one is released on restart, the started one stays charged and uncertain/held
+PASS: REAL: SIGKILL mid-write of a reservation: torn record detected and repaired, nothing charged, nothing admitted
+PASS: REAL: provider answered, process killed before settlement: the operation is uncertain/held and charged in full, and recovery never contacts the provider again
+PASS: REAL: a second host process (lock contended) is refused admission with host-not-owner and writes nothing
+NexusNovaAdmission.RealProcess: 4 assertion groups passed.

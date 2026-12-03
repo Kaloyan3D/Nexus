@@ -1,0 +1,6 @@
+Real DSH host (provider mode, port 3093), feature ft_e72dfcf171a2c5912f3668c8 (real provider run 2).
+The activity history was fetched (novaTimeline activity:true), the host was stopped and started again on the same data, and the history was fetched again.
+
+events before 58 after restart 58 identical ids true
+same controller events true outcome accepted
+origin provider/measured/ok

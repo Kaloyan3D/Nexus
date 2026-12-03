@@ -1,0 +1,10 @@
+diagnosis: {"asBuilt":{"liveTurn":"found","coverageCheck":"live-message-uncovered","uncoveredRoles":["0:system:system-prompt","17:user:user"],"exactMaterial":"ok"},"olderShape":{"liveTurn":"found","coverageCheck":null,"uncoveredRoles":["16:user:user"],"exactMaterial":"ok"}}
+decision (system prompt moved to request.system (the pre-0.2 shape)): {"eligible":false,"mode":"LEGACY","fallbackReason":"active-compiler-failed","compilerExecutions":1}
+older-shape trace: ["ContextCompilerV2.cjs failIfPendingProtocol: [object Object]","ContextCompilerV2.cjs failCompiler: protocol-open tool call call_2_1 has no committed result; no inference boundary is legal","fallback at at Object.applyActiveProjectionV2 (ContextCompilerActiveHostV2.cjs:416:44)"]
+producer: 57 real DSH events -> sealed generation 3, 11 pages, tiers {"PINNED":2,"HOT":1,"WARM":11}
+typed constraints in the sealed checkpoint: [] | decisions: []
+native request: 42070 tokens, 142147 bytes
+
+the request exactly as the pinned DSH built it -> LEGACY (active-current-turn-invalid) in 114 ms
+
+system prompt moved to request.system (the pre-0.2 shape) -> LEGACY (active-compiler-failed) in 4 ms

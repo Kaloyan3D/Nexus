@@ -1,0 +1,1 @@
+{ "identifier": "default", "description": "the local loading page only; the Nexus UI itself is served by the local host and gets no Tauri IPC", "windows": ["main"], "permissions": [] }

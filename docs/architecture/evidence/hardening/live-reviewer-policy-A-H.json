@@ -1,0 +1,266 @@
+{
+ "note": "Reviewer request policy (registry-derived: json_object + reasoning.effort low, 8192 output cap, 240 s timeout, input sized to the reviewer budget) exercised through the REAL Nova Parallel flow on a REAL DSH host with real OpenCode Go inference (existing subscription): A = small task (3 modules), H = HEAVY task (3 independent modules + entry, fixed plan). The integrated candidate is reviewed once by the independent N03 reviewer; its strict parser accepted the reply, the verdict is substantively right (acceptance scripts the agents never see pass). Raw replies are never recorded.",
+ "rows": [
+  {
+   "task": "A",
+   "title": "real plan, 3 slots",
+   "runMs": 54635,
+   "verifyMs": 1746,
+   "totalMs": 56421,
+   "finalStatus": "completed",
+   "independentAcceptance": {
+    "ok": true
+   },
+   "tokens": {
+    "orchestrator": 2946,
+    "workers": 48114,
+    "reviewer": 1232
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true,
+    "inputTruncated": false,
+    "policy": {
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "reasoningEffort": "low",
+     "timeoutMs": 240000,
+     "inputChars": 3341,
+     "inputCharsAllowed": 21139,
+     "fitInputToBudget": true
+    }
+   },
+   "reviewerScope": {
+    "agentId": "reviewer-1",
+    "limits": {
+     "requests": 1,
+     "tokens": 20000
+    },
+    "authorizedCalls": 1,
+    "reportedTokens": 1232,
+    "unknownTokenCalls": 0,
+    "remainingRequests": 0,
+    "remainingTokens": 18768
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "nodes": [
+    {
+     "id": "slugify",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 3,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       }
+      }
+     ]
+    },
+    {
+     "id": "chunk",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "working_directory": 1,
+        "read": 2,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       }
+      }
+     ]
+    },
+    {
+     "id": "dedupe",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 2,
+        "glob": 1,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "bash": 1
+       }
+      }
+     ]
+    },
+    {
+     "id": "index",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 5,
+        "muse_update_reasoning_state": 2,
+        "edit": 2,
+        "bash": 2
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "task": "H",
+   "title": "HEAVY task, fixed plan, 3 slots (concurrent)",
+   "runMs": 115462,
+   "verifyMs": 13664,
+   "totalMs": 129166,
+   "finalStatus": "completed",
+   "independentAcceptance": {
+    "ok": true
+   },
+   "tokens": {
+    "orchestrator": 2394,
+    "workers": 90750,
+    "reviewer": 5220
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true,
+    "inputTruncated": false,
+    "policy": {
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "reasoningEffort": "low",
+     "timeoutMs": 240000,
+     "inputChars": 15974,
+     "inputCharsAllowed": 57139,
+     "fitInputToBudget": true
+    }
+   },
+   "reviewerScope": {
+    "agentId": "reviewer-1",
+    "limits": {
+     "requests": 1,
+     "tokens": 40000
+    },
+    "authorizedCalls": 1,
+    "reportedTokens": 5220,
+    "unknownTokenCalls": 0,
+    "remainingRequests": 0,
+    "remainingTokens": 34780
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "nodes": [
+    {
+     "id": "semver",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 5,
+        "bash": 12,
+        "muse_update_reasoning_state": 2,
+        "write": 3,
+        "edit": 2
+       }
+      }
+     ]
+    },
+    {
+     "id": "csv",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 4,
+        "bash": 3,
+        "muse_update_reasoning_state": 2,
+        "write": 1
+       }
+      }
+     ]
+    },
+    {
+     "id": "lru",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 3,
+        "bash": 4,
+        "muse_update_reasoning_state": 2,
+        "write": 2
+       }
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "state": "integrated",
+     "attempts": 1,
+     "sessions": [
+      {
+       "attempt": 1,
+       "turnEnds": [
+        "completed"
+       ],
+       "toolCalls": {
+        "read": 2,
+        "bash": 3,
+        "write": 1
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

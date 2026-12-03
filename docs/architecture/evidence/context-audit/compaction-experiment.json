@@ -1,0 +1,505 @@
+{
+  "fixture": {
+    "turns": 4,
+    "toolCalls": 5,
+    "fileChars": {
+      "limiter.ts": 40061,
+      "queue.ts": 15048,
+      "server.ts": 15049,
+      "test": 20077
+    },
+    "facts": [
+      "CONSTRAINT-A",
+      "CONSTRAINT-B",
+      "CONSTRAINT-NODE18",
+      "CONSTRAINT-NODE20",
+      "DECISION-MUTEX",
+      "ATTEMPT-FAILED",
+      "FACT-SIGNATURE",
+      "FACT-FAILURE",
+      "FACT-QUEUE",
+      "FACT-ROUTE",
+      "FINAL-REPORT",
+      "NEXT-REQUEST"
+    ],
+    "tokenCounter": "DeepSeek V4 local tokenizer over message text (exact only for DeepSeek models); charsDiv4 is the DSH heuristic"
+  },
+  "none": {
+    "label": "no compaction (1M window)",
+    "window": 1048576,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      42044,
+      42070
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "finalRequest": {
+      "messages": 18,
+      "serializedBytes": 142147,
+      "textChars": 137793,
+      "deepseekTokens": 42070,
+      "charsDiv4": 34449,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": true,
+        "FACT-FAILURE": true,
+        "FACT-QUEUE": true,
+        "FACT-ROUTE": true,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 141178,
+    "previousRequestChars": 141178,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": null,
+    "errors": []
+  },
+  "dshNative": {
+    "label": "pinned DSH compaction + tool-result pruner",
+    "window": 100000,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      9606,
+      9632
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      6,
+      100
+    ],
+    "finalRequest": {
+      "messages": 18,
+      "serializedBytes": 35550,
+      "textChars": 33292,
+      "deepseekTokens": 9632,
+      "charsDiv4": 8323,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 34581,
+    "previousRequestChars": 34581,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": null,
+    "errors": []
+  },
+  "dshNativeNoPruner": {
+    "label": "pinned DSH compaction, pruner not loaded",
+    "window": 100000,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 1,
+    "summariserGiven": [
+      {
+        "chars": 67179,
+        "facts": {
+          "CONSTRAINT-A": true,
+          "CONSTRAINT-B": true,
+          "CONSTRAINT-NODE18": false,
+          "CONSTRAINT-NODE20": false,
+          "DECISION-MUTEX": false,
+          "ATTEMPT-FAILED": false,
+          "FACT-SIGNATURE": true,
+          "FACT-FAILURE": true,
+          "FACT-QUEUE": false,
+          "FACT-ROUTE": false,
+          "FINAL-REPORT": false,
+          "NEXT-REQUEST": false
+        }
+      }
+    ],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      22191,
+      22217
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      0,
+      100
+    ],
+    "finalRequest": {
+      "messages": 14,
+      "serializedBytes": 73906,
+      "textChars": 71055,
+      "deepseekTokens": 22217,
+      "charsDiv4": 17764,
+      "facts": {
+        "CONSTRAINT-A": false,
+        "CONSTRAINT-B": false,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": true,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": true,
+        "FACT-ROUTE": true,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 73057,
+    "previousRequestChars": 73057,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": null,
+    "errors": []
+  },
+  "sketchDedupAtIngestion": {
+    "label": "SKETCH: identical tool results replaced when they arrive (no history rewrite)",
+    "window": 1048576,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      19964,
+      20018,
+      24765,
+      24791,
+      29442,
+      29468
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "finalRequest": {
+      "messages": 18,
+      "serializedBytes": 101348,
+      "textChars": 97808,
+      "deepseekTokens": 29468,
+      "charsDiv4": 24452,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": true,
+        "FACT-FAILURE": true,
+        "FACT-QUEUE": true,
+        "FACT-ROUTE": true,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 100379,
+    "previousRequestChars": 100379,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": null,
+    "errors": []
+  },
+  "nexusBoundary": {
+    "label": "Nexus task-boundary compaction (AihController path)",
+    "window": 1048576,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      42044,
+      42070
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "finalRequest": {
+      "messages": 18,
+      "serializedBytes": 142147,
+      "textChars": 137793,
+      "deepseekTokens": 42070,
+      "charsDiv4": 34449,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": true,
+        "FACT-FAILURE": true,
+        "FACT-QUEUE": true,
+        "FACT-ROUTE": true,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 141178,
+    "previousRequestChars": 141178,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": {
+      "applied": false,
+      "segments": 1,
+      "appended": 0,
+      "failures": [
+        "surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node"
+      ],
+      "shadowedNodes": 16,
+      "retainedNodes": 1,
+      "ownedExcluded": 0,
+      "checkpointChars": 4492,
+      "checkpointTruncated": false,
+      "checkpointFacts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": false,
+        "CONSTRAINT-NODE18": false,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": false,
+        "ATTEMPT-FAILED": false,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": false
+      },
+      "selectionMs": 0.3,
+      "renderProcessMs": 342
+    },
+    "errors": []
+  },
+  "nexusBoundaryIfHeadSkipped": {
+    "label": "COUNTERFACTUAL Nexus compaction with the system node excluded, long task description",
+    "window": 1048576,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      42044,
+      946
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      0
+    ],
+    "finalRequest": {
+      "messages": 4,
+      "serializedBytes": 5230,
+      "textChars": 4633,
+      "deepseekTokens": 946,
+      "charsDiv4": 1159,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": false,
+        "CONSTRAINT-NODE18": false,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": false,
+        "ATTEMPT-FAILED": false,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 86,
+    "previousRequestChars": 141178,
+    "checkpointCopiesInFinalRequest": 1,
+    "nexus": {
+      "applied": true,
+      "segments": 1,
+      "appended": 1,
+      "failures": [],
+      "shadowedNodes": 15,
+      "retainedNodes": 1,
+      "ownedExcluded": 0,
+      "checkpointChars": 4492,
+      "checkpointTruncated": false,
+      "checkpointFacts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": false,
+        "CONSTRAINT-NODE18": false,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": false,
+        "ATTEMPT-FAILED": false,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": false
+      },
+      "selectionMs": 0.1,
+      "renderProcessMs": 336
+    },
+    "errors": []
+  },
+  "nexusBoundaryShortTask": {
+    "label": "Nexus task-boundary compaction, short task description",
+    "window": 1048576,
+    "inferenceRequests": 9,
+    "extraSummaryRequests": 0,
+    "summariserGiven": [],
+    "requestSizes": [
+      1360,
+      13985,
+      19940,
+      32566,
+      32620,
+      37367,
+      37393,
+      42044,
+      42070
+    ],
+    "prefixReuse": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "finalRequest": {
+      "messages": 18,
+      "serializedBytes": 142147,
+      "textChars": 137793,
+      "deepseekTokens": 42070,
+      "charsDiv4": 34449,
+      "facts": {
+        "CONSTRAINT-A": true,
+        "CONSTRAINT-B": true,
+        "CONSTRAINT-NODE18": true,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": true,
+        "ATTEMPT-FAILED": true,
+        "FACT-SIGNATURE": true,
+        "FACT-FAILURE": true,
+        "FACT-QUEUE": true,
+        "FACT-ROUTE": true,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": true
+      }
+    },
+    "reusablePrefixCharsIntoFinal": 141178,
+    "previousRequestChars": 141178,
+    "checkpointCopiesInFinalRequest": 0,
+    "nexus": {
+      "applied": false,
+      "segments": 1,
+      "appended": 0,
+      "failures": [
+        "surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node"
+      ],
+      "shadowedNodes": 16,
+      "retainedNodes": 1,
+      "ownedExcluded": 0,
+      "checkpointChars": 500,
+      "checkpointTruncated": false,
+      "checkpointFacts": {
+        "CONSTRAINT-A": false,
+        "CONSTRAINT-B": false,
+        "CONSTRAINT-NODE18": false,
+        "CONSTRAINT-NODE20": true,
+        "DECISION-MUTEX": false,
+        "ATTEMPT-FAILED": false,
+        "FACT-SIGNATURE": false,
+        "FACT-FAILURE": false,
+        "FACT-QUEUE": false,
+        "FACT-ROUTE": false,
+        "FINAL-REPORT": true,
+        "NEXT-REQUEST": false
+      },
+      "selectionMs": 0.1,
+      "renderProcessMs": 332
+    },
+    "errors": []
+  }
+}

@@ -1,0 +1,13 @@
+usage record -> input counted by: DSH token meter (input+cacheRead+cacheWrite) | Nexus compaction trigger (rootUsageCandidateOf) | Nova N02 settlement (inputTokens)
+  first request, cache being written   DSH  90400 | Nexus trigger    400 (< 120000) | N02    400
+  warm cache                           DSH 123200 | Nexus trigger 119200 (< 120000) | N02   1200
+  no caching reported                  DSH 121000 | Nexus trigger 121000 (>= 120000) | N02 121000
+  on the pinned DSH event shape (assistant/message) the Nexus function returns nothing for every record above
+
+token estimate: DeepSeek V4 tokenizer vs the DSH characters/4 heuristic (exactness holds for DeepSeek models only)
+  source code (ContextCompaction.cjs)    chars  60752 | tokenizer  15805 | chars/4  15188 | chars/4 is   -4 % | count 60 ms
+  prose (architecture doc, first 60k)    chars  60000 | tokenizer  14130 | chars/4  15000 | chars/4 is    6 % | count 71 ms
+  JSON (routing-policy.json)             chars   5648 | tokenizer   1533 | chars/4   1412 | chars/4 is   -8 % | count 3 ms
+  repetitive test log                    chars  41069 | tokenizer  12600 | chars/4  10268 | chars/4 is  -19 % | count 48 ms
+
+latency: tokenizer load 162 ms, first count 3 ms

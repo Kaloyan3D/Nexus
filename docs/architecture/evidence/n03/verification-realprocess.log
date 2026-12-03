@@ -1,0 +1,6 @@
+PASS: REAL: SIGKILL while a real check process runs: durable start without result is running (never pass), recovery interrupts the check and plan, the command is never re-run
+PASS: REAL: SIGKILL during snapshot capture: only a temporary directory remains, no candidate is registered, recovery removes it and a retry succeeds
+PASS: REAL: SIGKILL mid-write of the verdict: torn tail repaired, no verdict existed, finalizing again records exactly one verdict from the durable evidence
+PASS: REAL: a real HTTP reviewer answered and the process died before settlement: the review is interrupted, the N02 permit is uncertain/held and charged, the plan is interrupted, no second reviewer request
+PASS: REAL: a second host process (lock contended) cannot capture a candidate and writes nothing
+NexusNovaVerification.RealProcess: 5 assertion groups passed.

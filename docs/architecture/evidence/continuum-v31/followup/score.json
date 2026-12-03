@@ -1,0 +1,110 @@
+{
+  "schema": "nexus.continuum-score/1",
+  "valid": true,
+  "invalidReasons": [],
+  "voidRuns": [],
+  "countedTasks": [
+    "audit-table",
+    "incident-ledger",
+    "layered-spec",
+    "moving-target"
+  ],
+  "arms": {
+    "native": {
+      "score": 1,
+      "tasksFullyPassed": 4,
+      "categories": {
+        "work": 1,
+        "evidence": 1,
+        "constraint": 1
+      },
+      "constraintViolations": 0,
+      "novaAccepted": 3,
+      "held": 0,
+      "inputTokens": 3588764,
+      "uncachedInputTokens": 1247984,
+      "outputTokens": 65676,
+      "requests": 123,
+      "seconds": 546,
+      "compactionsSucceeded": 10,
+      "compactionsFailed": 0,
+      "repeatedUnchangedReadsAfterCompaction": 26,
+      "zeroProgressIntervals": 0,
+      "recallCalls": 0
+    },
+    "recall-only": {
+      "score": 1,
+      "tasksFullyPassed": 4,
+      "categories": {
+        "work": 1,
+        "evidence": 1,
+        "constraint": 1
+      },
+      "constraintViolations": 0,
+      "novaAccepted": 3,
+      "held": 0,
+      "inputTokens": 4194875,
+      "uncachedInputTokens": 1494290,
+      "outputTokens": 84548,
+      "requests": 137,
+      "seconds": 602,
+      "compactionsSucceeded": 13,
+      "compactionsFailed": 0,
+      "repeatedUnchangedReadsAfterCompaction": 27,
+      "zeroProgressIntervals": 0,
+      "recallCalls": 0
+    },
+    "full": {
+      "score": 1,
+      "tasksFullyPassed": 4,
+      "categories": {
+        "work": 1,
+        "evidence": 1,
+        "constraint": 1
+      },
+      "constraintViolations": 0,
+      "novaAccepted": 3,
+      "held": 0,
+      "inputTokens": 4064395,
+      "uncachedInputTokens": 1519439,
+      "outputTokens": 78638,
+      "requests": 140,
+      "seconds": 596,
+      "compactionsSucceeded": 14,
+      "compactionsFailed": 0,
+      "repeatedUnchangedReadsAfterCompaction": 19,
+      "zeroProgressIntervals": 0,
+      "recallCalls": 3
+    }
+  },
+  "comparisons": {
+    "recall-only vs native": {
+      "meaningful": false,
+      "failed": [
+        "outcome",
+        "inputWithinLimit"
+      ],
+      "scoreDifference": 0,
+      "inputRatio": 1.1689
+    },
+    "full vs native": {
+      "meaningful": false,
+      "failed": [
+        "outcome"
+      ],
+      "scoreDifference": 0,
+      "inputRatio": 1.1325
+    },
+    "full vs recall-only": {
+      "meaningful": false,
+      "failed": [
+        "outcome"
+      ],
+      "scoreDifference": 0,
+      "inputRatio": 0.9689
+    }
+  },
+  "verdict": "native passed 100% of criteria: no room to show improvement",
+  "competitionBuild": "native",
+  "note": "one run per task and arm: directional, not statistical"
+}

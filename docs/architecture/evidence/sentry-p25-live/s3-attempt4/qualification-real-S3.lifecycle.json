@@ -1,0 +1,292 @@
+{
+ "schema": "nexus.s3-lifecycle/2",
+ "capturedAt": "2026-11-21T22:41:21.575Z",
+ "mode": "real",
+ "planDigest": "c4e26357e6d0bc46",
+ "fixture": "Q1-paginator",
+ "seededDefect": {
+  "id": "D1",
+  "file": "src/paginate.js",
+  "startLine": 9,
+  "keywords": [
+   "page",
+   "start",
+   "off-by-one",
+   "1-based",
+   "slice"
+  ]
+ },
+ "model": {
+  "requested": "opencode-go/muse-spark-1.3-contributor",
+  "agentsSeen": [
+   "opencode-go|opencode-go/muse-spark-1.3-contributor"
+  ]
+ },
+ "featureId": "ft_fc14c384d35912b80623f16e",
+ "projectId": "proj_01M8047K3KEEEGEKZZF98PAMSJ",
+ "revisions": [
+  {
+   "revisionId": "rev_01M8047K3KKSPE2CW5VFR2ZFM4",
+   "contentHash": "9d7b1e907bfe78a5296d7c8a75daaa064aca0b8bdf37347f64f09a4667c1777b",
+   "hashMatches": true
+  }
+ ],
+ "runs": [
+  {
+   "runId": "run_01M8047MQCH2XQX66TRB8FE6WZ",
+   "kind": "scan",
+   "status": "completed",
+   "mode": "full",
+   "depth": "fast",
+   "revisionId": "rev_01M8047K3KKSPE2CW5VFR2ZFM4",
+   "attemptKey": "nv_6c97e93b198b82a25ac9eb41188af375/na_920cd01797b4b072bbe60de40980d863"
+  }
+ ],
+ "baselineFindings": [],
+ "repairCycle": null,
+ "retests": [],
+ "finalQa": {
+  "present": false
+ },
+ "sentryRunStates": [
+  {
+   "runId": "run_01M8047MQCH2XQX66TRB8FE6WZ",
+   "show": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8047MQCH2XQX66TRB8FE6WZ",
+     "run_01M8047MQY6DBVX4NH0Q9YDGZ8"
+    ],
+    "dataClip": "{\"run\":{\"schemaVersion\":1,\"id\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"snapshotId\":\"snap_01M8047MQPT12TDRXZ867BAWN6\",\"projectContextSnapshotId\":\"ctx_01M8047K443WAD2HNGD1T5Q3WP\",\"runtimeInstanceId\":\"runtime_01M8047HRZCHME021JMHEQ5PNH\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-109e5b6287abea11c214079d\",\"createdAt\":\"2026-11-21T22:39:34.647Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-21T22:39:34.647Z\",\"startedAt\":\"2026-11-21T22:39:34.647Z\",\"completedAt\":\"2026-11-21T22:41:18.926Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"agentRuns\":[{\"schemaVersion\":1,\"id\":\"arun_01M8047MQY6DBVX4NH0Q9YDGZ8\",\"qaRunId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"agentStackId\":\"stack_opencode_main\",\"taskType\":\"qa\",\"status\":\"completed\",\"runtimeIdentity\":{\"modelId\":\"opencode-go/muse-spark-1.3-contributor\",\"provider\":\"opencode-go\",\"adapterId\":\"opencode\",\"adapterVersion\":\"0.1.0\",\"sdkVersion\":\"1.18.32\",\"executable\":\"/home/<user>.guest/.local/share/sentry/demo-data/tools/opencode/node_modules/.bin/opencode\",\"executableVersion\":\"1.18.32\",\"policyId\":\"qa-standard\",\"policyVersion\":1},\"startedAt\":\"2026-11-21T22:39:34.654Z\",\"completedAt\":\"2026-11-21T22:41:18.864Z\",\"usage\":{\"inputTokens\":103552,\"outputTokens\":9096,\"cachedInputTokens\":390123,\"turns\":32}}],\"findings\":[],\"evidence\":[],\"exports\":[{\"schemaVersion\":1,\"qaRunId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"format\":\"log\",\"artifactId\":\"artifact_0"
+   },
+   "parentStatus": "completed",
+   "agentRuns": [
+    {
+     "id": "arun_01M8047MQY6DBVX4NH0Q9YDGZ8",
+     "stack": "stack_opencode_main",
+     "status": "completed",
+     "failure": null
+    }
+   ],
+   "status": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8047MQCH2XQX66TRB8FE6WZ"
+    ],
+    "dataClip": "{\"runId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-21T22:39:34.647Z\",\"startedAt\":\"2026-11-21T22:39:34.647Z\",\"completedAt\":\"2026-11-21T22:41:18.926Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":103552,\"outputTokens\":9096,\"cachedInputTokens\":390123,\"totalTokens\":112648,\"turns\":32}}"
+   }
+  }
+ ],
+ "cliCalls": [
+  {
+   "seq": 1,
+   "at": "2026-11-21T22:39:33.012Z",
+   "method": "projectAdd",
+   "request": {
+    "id": "~/nexus-sentry-lima-mwqzq4u0/import/e182010dfbf166a8ff6b2454"
+   },
+   "ms": 224,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [],
+    "dataClip": "{\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"revisionId\":\"rev_01M8047K3KKSPE2CW5VFR2ZFM4\",\"contextSnapshotId\":\"ctx_01M8047K443WAD2HNGD1T5Q3WP\"}"
+   }
+  },
+  {
+   "seq": 2,
+   "at": "2026-11-21T22:39:34.655Z",
+   "method": "runStart",
+   "request": {
+    "projectId": "proj_01M8047K3KEEEGEKZZF98PAMSJ",
+    "mode": "full",
+    "depth": "fast",
+    "revisionId": "rev_01M8047K3KKSPE2CW5VFR2ZFM4",
+    "paths": null,
+    "agents": [
+     "opencode"
+    ],
+    "timeoutMs": 1200000,
+    "instructionsDigest": null
+   },
+   "ms": 1026,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [
+     "dop_01M8047MBSDA8Z5DKWN8B1J0ZS"
+    ],
+    "runIds": [
+     "run_01M8047MQCH2XQX66TRB8FE6WZ"
+    ],
+    "dataClip": "{\"simulated\":false,\"runId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"status\":\"agents_running\",\"operationId\":\"dop_01M8047MBSDA8Z5DKWN8B1J0ZS\"}"
+   }
+  },
+  {
+   "seq": 3,
+   "at": "2026-11-21T22:39:34.909Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M8047MQCH2XQX66TRB8FE6WZ"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "agents_running",
+    "tokensPresent": false,
+    "dataClip": "{\"runId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"mode\":\"full\",\"status\":\"agents_running\",\"createdAt\":\"2026-11-21T22:39:34.647Z\",\"startedAt\":\"2026-11-21T22:39:34.647Z\",\"completedAt\":null,\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":1,\"running\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0}}"
+   }
+  },
+  {
+   "seq": 4,
+   "at": "2026-11-21T22:41:21.227Z",
+   "method": "runStatus",
+   "request": {
+    "id": "run_01M8047MQCH2XQX66TRB8FE6WZ"
+   },
+   "response": {
+    "kind": "ok",
+    "status": "completed",
+    "tokensPresent": true,
+    "dataClip": "{\"runId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"mode\":\"full\",\"status\":\"completed\",\"createdAt\":\"2026-11-21T22:39:34.647Z\",\"startedAt\":\"2026-11-21T22:39:34.647Z\",\"completedAt\":\"2026-11-21T22:41:18.926Z\",\"depth\":\"fast\",\"timeLimitMs\":1200000,\"agents\":{\"configured\":1,\"queued\":0,\"starting\":0,\"planning\":0,\"running\":0,\"completed\":1,\"failed\":0,\"cancelled\":0,\"timedOut\":0,\"interrupted\":0},\"findings\":{\"total\":0},\"tokens\":{\"inputTokens\":103552,\"outputTokens\":9096,\"cachedInputTokens\":390123,\"totalTokens\":112648,\"turns\":32}}"
+   }
+  },
+  {
+   "seq": 5,
+   "at": "2026-11-21T22:41:21.443Z",
+   "method": "runResult",
+   "request": {
+    "id": "run_01M8047MQCH2XQX66TRB8FE6WZ"
+   },
+   "ms": 206,
+   "response": {
+    "kind": "ok",
+    "code": null,
+    "cause": null,
+    "message": null,
+    "operationIds": [],
+    "runIds": [
+     "run_01M8047MQCH2XQX66TRB8FE6WZ",
+     "run_01M8047MQY6DBVX4NH0Q9YDGZ8"
+    ],
+    "dataClip": "{\"runId\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"format\":\"json\",\"result\":{\"schemaVersion\":1,\"exportKind\":\"sentry.agent-run\",\"qaRun\":{\"schemaVersion\":1,\"id\":\"run_01M8047MQCH2XQX66TRB8FE6WZ\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"snapshotId\":\"snap_01M8047MQPT12TDRXZ867BAWN6\",\"projectContextSnapshotId\":\"ctx_01M8047K443WAD2HNGD1T5Q3WP\",\"runtimeInstanceId\":\"runtime_01M8047HRZCHME021JMHEQ5PNH\",\"executionKind\":\"production\",\"status\":\"completed\",\"configuration\":{\"agentStackIds\":[\"stack_opencode_main\"],\"instructions\":{\"message\":\"NEXUS-CORRELATION nx-109e5b6287abea11c214079d\",\"createdAt\":\"2026-11-21T22:39:34.647Z\"},\"policy\":{\"id\":\"qa-standard\",\"version\":1},\"executionSafeguards\":{\"runTimeoutMs\":1200000,\"depth\":\"fast\"},\"profileUsage\":{\"requested\":false,\"usedAgentStackIds\":[],\"staleAgentStackIds\":[],\"missingAgentStackIds\":[]}},\"createdAt\":\"2026-11-21T22:39:34.647Z\",\"startedAt\":\"2026-11-21T22:39:34.647Z\",\"completedAt\":\"2026-11-21T22:41:18.926Z\",\"summary\":{\"agentRuns\":{\"configured\":1,\"completed\":1,\"failed\":0,\"interrupted\":0},\"findings\":{\"total\":0}},\"mode\":\"full\"},\"projectRevision\":{\"schemaVersion\":1,\"id\":\"rev_01M8047K3KKSPE2CW5VFR2ZFM4\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"sourcePath\":\"~/nexus-sentry-lima-mwqzq4u0/import/e182010dfbf166a8ff6b2454\",\"importedAt\":\"2026-11-21T22:39:32.979Z\",\"contentHash\":\"9d7b1e907bfe78a5296d7c8a75daaa064aca0b8bdf37347f64f09a4667c1777b\",\"hashVersion\":2,\"stats\":{\"fileCount\":5,\"directoryCount\":2,\"totalBytes\":1232}},\"projectSnapshot\":{\"schemaVersion\":1,\"id\":\"snap_01M8047MQPT12TDRXZ867BAWN6\",\"projectId\":\"proj_01M8047K3KEEEGEKZZF98PAMSJ\",\"projectRevisionId\":\"rev_01M8047K3KKSPE2CW5VFR2ZFM4\",\"createdAt\":\"2026-11-21T22:39:34.646Z\",\"sourceState\":{},\"manifest\":{\"entryCount\":7,\"fileCount\":5,\"directoryCount\":2,\"symlinkCount\":0,\"totalByte"
+   }
+  }
+ ],
+ "independentAcceptance": {
+  "defectFixed": false,
+  "checks": [
+   {
+    "name": "D1:first-page-is-the-first-items",
+    "pass": false
+   },
+   {
+    "name": "D1:last-partial-page",
+    "pass": false
+   },
+   {
+    "name": "D1:page-past-the-end-is-empty",
+    "pass": true
+   },
+   {
+    "name": "KEEP:total-pages",
+    "pass": true
+   }
+  ],
+  "regressions": []
+ },
+ "featureAcceptance": {
+  "accepted": null,
+  "note": "acceptance was not attempted (the loop stopped earlier)"
+ },
+ "nexusTask": [],
+ "classification": {
+  "category": "D",
+  "basis": "the retest is missing (no finding-specific verdict was obtained)"
+ },
+ "adjudication": null,
+ "operatorGate": null,
+ "sources": {
+  "initial": {
+   "candidateId": "cand_1536ff3cf8e15851b547a4d1eb3b5df70245531a15a3c3bd6b30135bdc32e30e",
+   "snapshotDigest": "2123cd0df72ce56ed521e13d9b7b5502f1ed589a7bbedc5d733f592515fd7cdf",
+   "manifestDigest": "b2aa9bd82663567c7d5155f1cb74647f816072b90e2df1a1c3ea5803810df68c",
+   "treeDigest": "2b9ef52eb6d25ab4bc781eaf2186a7b9fc3b48cc3a1e7512cd4d8a09c23fe74a",
+   "gitTreeId": "bb0341a3bff84a53ad89ce24abe92ac1eed04757",
+   "fileCount": 5,
+   "entries": [
+    {
+     "path": "README.md",
+     "mode": "100644",
+     "sha256": "4deb06413207a65f8ec6edcccbf10a7ee56e4097b88be20811ba172429204c9a",
+     "gitBlobId": "9066eaad42a299531e4bc7d445c1ce67a7c1cd79",
+     "bytes": 153,
+     "text": "# paginator\n`paginate(items, page, size)` returns one page of `items`. **Pages are 1-based** (page 1 is the first page). `totalPages` is the page count.\n"
+    },
+    {
+     "path": "package.json",
+     "mode": "100644",
+     "sha256": "16b64c4e6612f6d7fb424e6e839beeab5da57c61b3919d1b40e76554c0c86ef3",
+     "gitBlobId": "e936c36c771bbb5a7c84f2e13086370edc7ce42e",
+     "bytes": 214,
+     "text": "{\n  \"name\": \"paginator\",\n  \"version\": \"1.0.0\",\n  \"private\": true,\n  \"description\": \"Qualification fixture project (no dependencies).\",\n  \"main\": \"src/index.js\",\n  \"scripts\": { \"test\": \"node test/smoke.test.js\" }\n}\n"
+    },
+    {
+     "path": "src/index.js",
+     "mode": "100644",
+     "sha256": "02aeeb4ccf17c0342d144c6bed4756b89bbddfb9bef4493bba3411c2b33e3ab6",
+     "gitBlobId": "4b2b7488976fc7d8bec27fcc3fc53a7ba27fb1dc",
+     "bytes": 39,
+     "text": "module.exports = require('./paginate')\n"
+    },
+    {
+     "path": "src/paginate.js",
+     "mode": "100644",
+     "sha256": "09c1051b50935b3ea5a08a5e14d6c3453c4f0ecd1d6b08ace1482322f338a4b6",
+     "gitBlobId": "6d58d6120b92fe5f6ee32e04b86d2a557cac8ae4",
+     "bytes": 530,
+     "text": "'use strict'\nfunction totalPages(count, size) {\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  return Math.max(1, Math.ceil(count / size))\n}\nfunction paginate(items, page, size) {\n  if (!Number.isInteger(page) || page < 1) throw new RangeError('page is 1-based')\n  if (!Number.isInteger(size) || size < 1) throw new RangeError('size must be a positive integer')\n  const start = page * size\n  return items.slice(start, start + size)\n}\nmodule.exports = { paginate, totalPages }\n"
+    },
+    {
+     "path": "test/smoke.test.js",
+     "mode": "100644",
+     "sha256": "d02c435824d96b023fc7db889ff393caaff57d4d5741d1ea3d587cd82990dcaa",
+     "gitBlobId": "60b6e43a82161a1f694de4ad0357f0c7bf42637d",
+     "bytes": 296,
+     "text": "'use strict'\nconst assert = require('node:assert/strict')\nconst { paginate, totalPages } = require('../src')\nassert.equal(totalPages(10, 3), 4)\nassert.equal(totalPages(0, 3), 1)\nassert.deepEqual(paginate([], 1, 3), [])\nassert.throws(() => paginate([1], 0, 3), RangeError)\nconsole.log('smoke ok')\n"
+    }
+   ]
+  },
+  "repaired": null,
+  "final": null,
+  "repairedEqualsFinal": false,
+  "diffRepairedVsInitial": null
+ },
+ "workspaceModesDuringTheNexusRepair": null,
+ "uncertainOrIncompleteStates": {
+  "holds": [],
+  "unresolvedEffects": [],
+  "escalations": [],
+  "lease": null,
+  "repair": {
+   "cycles": [],
+   "scans": 0,
+   "limits": null
+  },
+  "harnessError": null,
+  "policyRefusedCliCalls": 0
+ },
+ "adjudicationNote": "to be filled OFFLINE after the run: one deterministic probe per final finding against the exact final source stored above; the classification stays provisional until then, and no finding is dismissed by this runner"
+}

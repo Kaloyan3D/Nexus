@@ -17,11 +17,13 @@ try {
   fs.mkdirSync(path.join(area,'runtime/node/bin'),{recursive:true});
   fs.symlinkSync(process.execPath,path.join(area,'runtime/node/bin/node'));
   fs.symlinkSync(process.env.AIH_HOST_APP || '/home/kaloyan/.local/share/nexus/app',path.join(area,'app'),'dir');
-  for(const profile of ['muse','controller','engineering','deepseek']) {
+  for(const profile of ['muse','controller','engineering','nova']) {
     const rows=prepare(source,area,{profile});
-    check(rows.some(row=>row.name==='ContextDurableMutationPolicyV2.cjs') && rows.every(row=>!row.name.includes('ResearchRunner')),profile+' installed closure contains fixed guard and no research helper');
+    // the Nova preset carries no context-compiler feature at all, so it ships no durable-mutation guard; it must still ship no research helper
+    check((profile==='nova' ? rows.every(row=>!/^Context/.test(row.name)) : rows.some(row=>row.name==='ContextDurableMutationPolicyV2.cjs')) && rows.every(row=>!row.name.includes('ResearchRunner')),profile+' installed closure contains fixed guard and no research helper');
   }
-  execFileSync(pwsh,['-NoProfile','-File',path.join(area,'scripts/Install-ControllerPresets.ps1'),'-InstallRoot',area],{stdio:'pipe',timeout:60000});
+  prepare(source,area,{profile:'host'}); // the installer also publishes the host Controller closure, which an installed tree must have staged
+  execFileSync(pwsh,['-NoProfile','-File',path.join(area,'scripts/Install-NexusPresets.ps1'),'-InstallRoot',area],{stdio:'pipe',timeout:60000});
   execFileSync(process.execPath,[path.join(area,'tests/ControllerPresetInstalled.Tests.cjs'),area],{stdio:'pipe',timeout:60000});
   check(true,'actual installed controller compositions validate with the restricted dependency graph');
   const policy=require(path.join(area,'data/.agent-presets/aih-engineering/ContextDurableMutationPolicyV2.cjs'));

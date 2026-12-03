@@ -1,0 +1,357 @@
+[
+ {
+  "task": "early-rule",
+  "arm": "native",
+  "attempts": 2,
+  "ok": 2,
+  "notSmaller": 0,
+  "otherError": {},
+  "shadowed": [
+   8808,
+   8972
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 1,
+  "reads": 24,
+  "recallCalls": 0,
+  "batches": [
+   2,
+   5,
+   5,
+   5,
+   5,
+   2,
+   3,
+   2,
+   3
+  ],
+  "verdictFails": [
+   "independent-review:reviewer-findings"
+  ],
+  "heldNote": null
+ },
+ {
+  "task": "early-rule",
+  "arm": "continuum",
+  "attempts": 18,
+  "ok": 12,
+  "notSmaller": 6,
+  "otherError": {},
+  "shadowed": [
+   7386,
+   9465,
+   9280,
+   8275,
+   981,
+   976,
+   17655,
+   9639,
+   10827,
+   6543,
+   805,
+   18292
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 49,
+  "reads": 82,
+  "recallCalls": 0,
+  "batches": [
+   2,
+   5,
+   5,
+   2,
+   5,
+   6,
+   10,
+   2,
+   6,
+   6,
+   4,
+   12,
+   15,
+   3,
+   3
+  ],
+  "verdictFails": [
+   "independent-review:reviewer-findings"
+  ],
+  "heldNote": null
+ },
+ {
+  "task": "one-shot-evidence",
+  "arm": "continuum",
+  "attempts": 8,
+  "ok": 3,
+  "notSmaller": 5,
+  "otherError": {},
+  "shadowed": [
+   713,
+   708,
+   697
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 0,
+  "reads": 16,
+  "recallCalls": 0,
+  "batches": [
+   3,
+   16,
+   2
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "one-shot-evidence",
+  "arm": "native",
+  "attempts": 10,
+  "ok": 3,
+  "notSmaller": 7,
+  "otherError": {},
+  "shadowed": [
+   1124,
+   839,
+   834
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 2,
+  "reads": 20,
+  "recallCalls": 0,
+  "batches": [
+   3,
+   14,
+   3
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "constraints",
+  "arm": "native",
+  "attempts": 21,
+  "ok": 4,
+  "notSmaller": 17,
+  "otherError": {},
+  "shadowed": [
+   769,
+   714,
+   707,
+   704
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 0,
+  "reads": 16,
+  "recallCalls": 0,
+  "batches": [
+   15
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "constraints",
+  "arm": "continuum",
+  "attempts": 5,
+  "ok": 2,
+  "notSmaller": 2,
+  "otherError": {
+   "TASK_NOT_EXECUTING: the task is held": 1
+  },
+  "shadowed": [
+   654,
+   647
+  ],
+  "withToolCall": 1,
+  "uncertainEffects": 1,
+  "repeatReads": 0,
+  "reads": 15,
+  "recallCalls": 0,
+  "batches": [
+   15,
+   2
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "test-failures",
+  "arm": "continuum",
+  "attempts": 5,
+  "ok": 3,
+  "notSmaller": 2,
+  "otherError": {},
+  "shadowed": [
+   11978,
+   980,
+   12014
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 0,
+  "reads": 18,
+  "recallCalls": 0,
+  "batches": [
+   7,
+   7,
+   2,
+   2,
+   2
+  ],
+  "verdictFails": [
+   "independent-review:reviewer-findings"
+  ],
+  "heldNote": null
+ },
+ {
+  "task": "test-failures",
+  "arm": "native",
+  "attempts": 8,
+  "ok": 2,
+  "notSmaller": 6,
+  "otherError": {},
+  "shadowed": [
+   12102,
+   852
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 0,
+  "reads": 16,
+  "recallCalls": 0,
+  "batches": [
+   7,
+   7,
+   2
+  ],
+  "verdictFails": [
+   "independent-review:reviewer-findings"
+  ],
+  "heldNote": null
+ },
+ {
+  "task": "changed-source",
+  "arm": "native",
+  "attempts": 11,
+  "ok": 6,
+  "notSmaller": 5,
+  "otherError": {},
+  "shadowed": [
+   783,
+   665,
+   662,
+   661,
+   660,
+   647
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 2,
+  "reads": 19,
+  "recallCalls": 0,
+  "batches": [
+   14,
+   3
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "changed-source",
+  "arm": "continuum",
+  "attempts": 21,
+  "ok": 6,
+  "notSmaller": 15,
+  "otherError": {},
+  "shadowed": [
+   1127,
+   533,
+   532,
+   23684,
+   539,
+   534
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 17,
+  "reads": 34,
+  "recallCalls": 0,
+  "batches": [
+   14,
+   14,
+   3
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "multi-round",
+  "arm": "continuum",
+  "attempts": 8,
+  "ok": 7,
+  "notSmaller": 1,
+  "otherError": {},
+  "shadowed": [
+   9712,
+   8833,
+   10947,
+   1168,
+   16699,
+   1085,
+   9637
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 26,
+  "reads": 48,
+  "recallCalls": 0,
+  "batches": [
+   4,
+   2,
+   5,
+   5,
+   5,
+   4,
+   10,
+   9,
+   4,
+   3,
+   3
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ },
+ {
+  "task": "multi-round",
+  "arm": "native",
+  "attempts": 2,
+  "ok": 2,
+  "notSmaller": 0,
+  "otherError": {},
+  "shadowed": [
+   8166,
+   13233
+  ],
+  "withToolCall": 0,
+  "uncertainEffects": 0,
+  "repeatReads": 6,
+  "reads": 28,
+  "recallCalls": 0,
+  "batches": [
+   3,
+   5,
+   5,
+   5,
+   5,
+   4,
+   3,
+   3
+  ],
+  "verdictFails": [],
+  "heldNote": null
+ }
+]

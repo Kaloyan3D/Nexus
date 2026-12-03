@@ -1,0 +1,149 @@
+{
+ "note": "Exact two-sided permutation tests (complete enumeration) of forced Simple vs forced Complex. With n=4 vs n=2 the smallest achievable p is 0.067: no such comparison can reach p<0.05.",
+ "tests": [
+  {
+   "task": "A",
+   "comparison": "forced simple vs forced complex",
+   "metric": "run time (s)",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 21.5,
+   "complexMedian": 45.5,
+   "relativeDifference": "112%",
+   "exactPermutationP": 0.067,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "A",
+   "comparison": "forced simple vs forced complex",
+   "metric": "total tokens",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 18219.5,
+   "complexMedian": 22409,
+   "relativeDifference": "23%",
+   "exactPermutationP": 0.467,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "A",
+   "comparison": "forced simple vs forced complex",
+   "metric": "worker requests",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 8,
+   "complexMedian": 11,
+   "relativeDifference": "37.5%",
+   "exactPermutationP": 0.533,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "B",
+   "comparison": "forced simple vs forced complex",
+   "metric": "run time (s)",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 57,
+   "complexMedian": 79.6,
+   "relativeDifference": "39.8%",
+   "exactPermutationP": 0.267,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "B",
+   "comparison": "forced simple vs forced complex",
+   "metric": "total tokens",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 36933,
+   "complexMedian": 32064.5,
+   "relativeDifference": "-13.2%",
+   "exactPermutationP": 0.867,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "B",
+   "comparison": "forced simple vs forced complex",
+   "metric": "worker requests",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 16,
+   "complexMedian": 15,
+   "relativeDifference": "-6.2%",
+   "exactPermutationP": 1,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "C1",
+   "comparison": "forced simple vs forced complex",
+   "metric": "run time (s)",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 147.8,
+   "complexMedian": 97.4,
+   "relativeDifference": "-34.1%",
+   "exactPermutationP": 0.133,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "C1",
+   "comparison": "forced simple vs forced complex",
+   "metric": "total tokens",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 67175.5,
+   "complexMedian": 42934.5,
+   "relativeDifference": "-36.1%",
+   "exactPermutationP": 0.2,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "C1",
+   "comparison": "forced simple vs forced complex",
+   "metric": "worker requests",
+   "nSimple": 4,
+   "nComplex": 2,
+   "simpleMedian": 25.5,
+   "complexMedian": 14.5,
+   "relativeDifference": "-43.1%",
+   "exactPermutationP": 0.067,
+   "smallestAchievableP": 0.067
+  },
+  {
+   "task": "C2",
+   "comparison": "forced simple vs forced complex",
+   "metric": "run time (s)",
+   "nSimple": 3,
+   "nComplex": 2,
+   "simpleMedian": 294.5,
+   "complexMedian": 251.9,
+   "relativeDifference": "-14.5%",
+   "exactPermutationP": 0.4,
+   "smallestAchievableP": 0.1
+  },
+  {
+   "task": "C2",
+   "comparison": "forced simple vs forced complex",
+   "metric": "total tokens",
+   "nSimple": 3,
+   "nComplex": 2,
+   "simpleMedian": 80194,
+   "complexMedian": 81898,
+   "relativeDifference": "2.1%",
+   "exactPermutationP": 0.8,
+   "smallestAchievableP": 0.1
+  },
+  {
+   "task": "C2",
+   "comparison": "forced simple vs forced complex",
+   "metric": "worker requests",
+   "nSimple": 3,
+   "nComplex": 2,
+   "simpleMedian": 27,
+   "complexMedian": 20,
+   "relativeDifference": "-25.9%",
+   "exactPermutationP": 0.2,
+   "smallestAchievableP": 0.1
+  }
+ ]
+}

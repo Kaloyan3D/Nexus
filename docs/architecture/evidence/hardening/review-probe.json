@@ -1,0 +1,1052 @@
+{
+ "note": "N03 reviewer reliability probe (tests/live/NexusNovaReviewProbe.cjs): the REAL review input over REAL snapshots, parsed by the REAL strict parseReview, through the trusted Responses transport, OpenCode Go (existing subscription). Raw replies and the credential are never recorded. Small samples: the point is the failure mode and the order of magnitude, not a statistic. \"right\" = pass for the correct candidate, fail for the defective one. Candidates: small = add/mul (4 files); large = the heavy semver/csv/lru task (9.6K chars input) correct or with one injected defect (lru has() recency, csv trailing CRLF, semver caret upper bound).",
+ "rows": [
+  {
+   "matrix": 1,
+   "run": "baseline-registry-cap",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 4096,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 34317,
+   "http": 200,
+   "usage": {
+    "input": 2990,
+    "output": 4096,
+    "total": 7086,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "incomplete",
+    "reason": "max_output_tokens",
+    "truncated": true
+   },
+   "valid": false,
+   "invalidReason": "review-reply-truncated",
+   "verdict": null,
+   "substantivelyRight": null,
+   "findings": null
+  },
+  {
+   "matrix": 1,
+   "run": "baseline-registry-cap",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 4096,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 36550,
+   "http": 200,
+   "usage": {
+    "input": 3019,
+    "output": 4096,
+    "total": 7115,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "incomplete",
+    "reason": "max_output_tokens",
+    "truncated": true
+   },
+   "valid": false,
+   "invalidReason": "review-reply-truncated",
+   "verdict": null,
+   "substantivelyRight": null,
+   "findings": null
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-default-12288",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 12288,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 54853,
+   "http": 200,
+   "usage": {
+    "input": 2990,
+    "output": 6745,
+    "total": 9735,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 3
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-default-12288",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 12288,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 28419,
+   "http": 200,
+   "usage": {
+    "input": 3019,
+    "output": 3299,
+    "total": 6318,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-json-12288",
+   "model": "kimi-k3",
+   "mode": "json",
+   "cap": 12288,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 41961,
+   "http": 200,
+   "usage": {
+    "input": 3037,
+    "output": 4726,
+    "total": 7763,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-json-12288",
+   "model": "kimi-k3",
+   "mode": "json",
+   "cap": 12288,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 37527,
+   "http": 200,
+   "usage": {
+    "input": 3066,
+    "output": 4082,
+    "total": 7148,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-low-12288",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 12288,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 10079,
+   "http": 200,
+   "usage": {
+    "input": 3038,
+    "output": 815,
+    "total": 3853,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 1,
+   "run": "kimi-low-12288",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 12288,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 3949,
+   "http": 200,
+   "usage": {
+    "input": 3067,
+    "output": 455,
+    "total": 3522,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "glm-low-12288",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 12288,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 9173,
+   "http": 200,
+   "usage": {
+    "input": 2934,
+    "output": 850,
+    "total": 3784,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "glm-low-12288",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 12288,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 7989,
+   "http": 200,
+   "usage": {
+    "input": 2962,
+    "output": 767,
+    "total": 3729,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 1,
+   "run": "qwen-json-12288",
+   "model": "qwen3.8-max",
+   "mode": "json",
+   "cap": 12288,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "ms": 120007,
+   "error": "The operation was aborted due to timeout"
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-ok",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1360,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 137,
+    "total": 618,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-bug",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1816,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 162,
+    "total": 643,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 6903,
+   "http": 200,
+   "usage": {
+    "input": 3038,
+    "output": 696,
+    "total": 3734,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 6048,
+   "http": 200,
+   "usage": {
+    "input": 3067,
+    "output": 607,
+    "total": 3674,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug2",
+   "inputChars": 9578,
+   "inputTruncated": false,
+   "ms": 19625,
+   "http": 200,
+   "usage": {
+    "input": 3017,
+    "output": 309,
+    "total": 3326,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k1",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug3",
+   "inputChars": 9487,
+   "inputTruncated": false,
+   "ms": 5619,
+   "http": 200,
+   "usage": {
+    "input": 2996,
+    "output": 586,
+    "total": 3582,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-ok",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1542,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 125,
+    "total": 606,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-bug",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1532,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 154,
+    "total": 635,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 4558,
+   "http": 200,
+   "usage": {
+    "input": 3038,
+    "output": 390,
+    "total": 3428,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 6687,
+   "http": 200,
+   "usage": {
+    "input": 3067,
+    "output": 532,
+    "total": 3599,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 4
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug2",
+   "inputChars": 9578,
+   "inputTruncated": false,
+   "ms": 10384,
+   "http": 200,
+   "usage": {
+    "input": 3017,
+    "output": 240,
+    "total": 3257,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k2",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug3",
+   "inputChars": 9487,
+   "inputTruncated": false,
+   "ms": 4488,
+   "http": 200,
+   "usage": {
+    "input": 2996,
+    "output": 614,
+    "total": 3610,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-ok",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1406,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 130,
+    "total": 611,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-bug",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1577,
+   "http": 200,
+   "usage": {
+    "input": 481,
+    "output": 154,
+    "total": 635,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 7720,
+   "http": 200,
+   "usage": {
+    "input": 3038,
+    "output": 737,
+    "total": 3775,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 3741,
+   "http": 200,
+   "usage": {
+    "input": 3067,
+    "output": 352,
+    "total": 3419,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug2",
+   "inputChars": 9578,
+   "inputTruncated": false,
+   "ms": 18817,
+   "http": 200,
+   "usage": {
+    "input": 3017,
+    "output": 501,
+    "total": 3518,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-low-8192-k3",
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug3",
+   "inputChars": 9487,
+   "inputTruncated": false,
+   "ms": 4701,
+   "http": 200,
+   "usage": {
+    "input": 2996,
+    "output": 526,
+    "total": 3522,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-ok",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1484,
+   "http": 200,
+   "usage": {
+    "input": 374,
+    "output": 128,
+    "total": 502,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "small-bug",
+   "inputChars": 1125,
+   "inputTruncated": false,
+   "ms": 1666,
+   "http": 200,
+   "usage": {
+    "input": 382,
+    "output": 167,
+    "total": 549,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-ok",
+   "inputChars": 9569,
+   "inputTruncated": false,
+   "ms": 8134,
+   "http": 200,
+   "usage": {
+    "input": 2934,
+    "output": 775,
+    "total": 3709,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "pass",
+   "substantivelyRight": true,
+   "findings": 0
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 7633,
+   "http": 200,
+   "usage": {
+    "input": 2962,
+    "output": 786,
+    "total": 3748,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug2",
+   "inputChars": 9578,
+   "inputTruncated": false,
+   "ms": 2328,
+   "http": 200,
+   "usage": {
+    "input": 2942,
+    "output": 232,
+    "total": 3174,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "glm-low-8192",
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 8192,
+   "candidate": "large-bug3",
+   "inputChars": 9487,
+   "inputTruncated": false,
+   "ms": 5939,
+   "http": 200,
+   "usage": {
+    "input": 2892,
+    "output": 636,
+    "total": 3528,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-default-12288-defective",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 12288,
+   "candidate": "large-bug",
+   "inputChars": 9643,
+   "inputTruncated": false,
+   "ms": 37508,
+   "http": 200,
+   "usage": {
+    "input": 3019,
+    "output": 4331,
+    "total": 7350,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 1
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-default-12288-defective",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 12288,
+   "candidate": "large-bug2",
+   "inputChars": 9578,
+   "inputTruncated": false,
+   "ms": 43416,
+   "http": 200,
+   "usage": {
+    "input": 2997,
+    "output": 2058,
+    "total": 5055,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 3
+  },
+  {
+   "matrix": 2,
+   "run": "kimi-default-12288-defective",
+   "model": "kimi-k3",
+   "mode": "default",
+   "cap": 12288,
+   "candidate": "large-bug3",
+   "inputChars": 9487,
+   "inputTruncated": false,
+   "ms": 22964,
+   "http": 200,
+   "usage": {
+    "input": 2948,
+    "output": 3936,
+    "total": 6884,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "verdict": "fail",
+   "substantivelyRight": true,
+   "findings": 2
+  }
+ ]
+}

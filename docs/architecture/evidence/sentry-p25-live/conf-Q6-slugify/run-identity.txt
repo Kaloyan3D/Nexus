@@ -1,0 +1,2 @@
+commit=6dbeebedbcd438662a32a1d184a1c81b2ee3d7f0 digest=c4e26357e6d0bc46 fixture=Q6-slugify
+exit=0

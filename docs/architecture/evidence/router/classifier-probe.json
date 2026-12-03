@@ -1,0 +1,632 @@
+{
+ "note": "Strategy-classifier probe: real classifier input over the real signals of the campaign tasks, strict parser, then the real policy; OpenCode Go (existing subscription); raw replies are not recorded; samples are tiny.",
+ "rows": [
+  {
+   "model": "glm-5.3-flash",
+   "mode": "json",
+   "cap": 4096,
+   "task": "A",
+   "inputChars": 3214,
+   "ms": 7390,
+   "http": 200,
+   "usage": {
+    "input": 758,
+    "output": 166,
+    "total": 924,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs"
+    ],
+    "parallelGroups": 0,
+    "confidence": "high",
+    "uncertainties": 2
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 1,
+    "coupling": "low",
+    "size": "xs",
+    "costs": {
+     "simple": 40.5,
+     "complex": 63.5,
+     "parallel": 92.3
+    }
+   }
+  },
+  {
+   "model": "glm-5.3-flash",
+   "mode": "json",
+   "cap": 4096,
+   "task": "B",
+   "inputChars": 5221,
+   "ms": 13577,
+   "http": 200,
+   "usage": {
+    "input": 1300,
+    "output": 376,
+    "total": 1676,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "high",
+    "components": [
+     "c1:s",
+     "c2:s<-c1",
+     "c3:s<-c1",
+     "c4:s<-c1+c2+c3"
+    ],
+    "parallelGroups": 0,
+    "confidence": "medium",
+    "uncertainties": 4
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 2,
+    "coupling": "high",
+    "size": "l",
+    "costs": {
+     "simple": 128.5,
+     "complex": 151.5,
+     "parallel": 213.3
+    }
+   }
+  },
+  {
+   "model": "glm-5.3-flash",
+   "mode": "json",
+   "cap": 4096,
+   "task": "C1",
+   "inputChars": 6205,
+   "ms": 10860,
+   "http": 200,
+   "usage": {
+    "input": 1512,
+    "output": 393,
+    "total": 1905,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "parallel",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:m",
+     "c3:m",
+     "c4:xs<-c1+c2+c3"
+    ],
+    "parallelGroups": 1,
+    "confidence": "high",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": false,
+    "width": 3,
+    "coupling": "low",
+    "size": "xl",
+    "costs": {
+     "simple": 156,
+     "complex": 179,
+     "parallel": 176.8
+    }
+   }
+  },
+  {
+   "model": "glm-5.3-flash",
+   "mode": "json",
+   "cap": 4096,
+   "task": "C2",
+   "inputChars": 9266,
+   "ms": 21215,
+   "http": 200,
+   "usage": {
+    "input": 2260,
+    "output": 697,
+    "total": 2957,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "parallel",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:m",
+     "c3:m",
+     "c4:m",
+     "c5:m",
+     "c6:xs<-c1+c2+c3+c4+c5"
+    ],
+    "parallelGroups": 1,
+    "confidence": "high",
+    "uncertainties": 4
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": false,
+    "width": 5,
+    "coupling": "low",
+    "size": "xl",
+    "costs": {
+     "simple": 233,
+     "complex": 256,
+     "parallel": 250.8
+    }
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "A",
+   "inputChars": 3214,
+   "ms": 3080,
+   "http": 200,
+   "usage": {
+    "input": 758,
+    "output": 201,
+    "total": 959,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs"
+    ],
+    "parallelGroups": 0,
+    "confidence": "high",
+    "uncertainties": 2
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 1,
+    "coupling": "low",
+    "size": "xs",
+    "costs": {
+     "simple": 40.5,
+     "complex": 63.5,
+     "parallel": 92.3
+    }
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "B",
+   "inputChars": 5221,
+   "ms": 3724,
+   "http": 200,
+   "usage": {
+    "input": 1300,
+    "output": 234,
+    "total": 1534,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:s"
+    ],
+    "parallelGroups": 0,
+    "confidence": "high",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 1,
+    "coupling": "medium",
+    "size": "s",
+    "costs": {
+     "simple": 52,
+     "complex": 75,
+     "parallel": 103.8
+    }
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "C1",
+   "inputChars": 6205,
+   "ms": 4825,
+   "http": 200,
+   "usage": {
+    "input": 1512,
+    "output": 414,
+    "total": 1926,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "complex",
+    "difficulty": "medium",
+    "planningNeed": "required",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:s",
+     "c3:m",
+     "c4:xs<-c1+c2+c3"
+    ],
+    "parallelGroups": 1,
+    "confidence": "medium",
+    "uncertainties": 4
+   },
+   "policyDecision": {
+    "choice": "complex",
+    "ranking": [
+     "complex"
+    ],
+    "agrees": true,
+    "width": 3,
+    "coupling": "low",
+    "size": "xl",
+    "costs": {
+     "simple": 143,
+     "complex": 166,
+     "parallel": 174.8
+    }
+   }
+  },
+  {
+   "model": "glm-5.3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "C2",
+   "inputChars": 9266,
+   "ms": 7071,
+   "http": 200,
+   "usage": {
+    "input": 2260,
+    "output": 566,
+    "total": 2826,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "parallel",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:m",
+     "c3:m",
+     "c4:m",
+     "c5:m",
+     "c6:xs<-c1+c2+c3+c4+c5"
+    ],
+    "parallelGroups": 1,
+    "confidence": "medium",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": false,
+    "width": 5,
+    "coupling": "low",
+    "size": "xl",
+    "costs": {
+     "simple": 233,
+     "complex": 256,
+     "parallel": 250.8
+    }
+   }
+  },
+  {
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "A",
+   "inputChars": 3214,
+   "ms": 2910,
+   "http": 200,
+   "usage": {
+    "input": 879,
+    "output": 240,
+    "total": 1119,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "low",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:xs"
+    ],
+    "parallelGroups": 0,
+    "confidence": "high",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 1,
+    "coupling": "low",
+    "size": "xs",
+    "costs": {
+     "simple": 40.5,
+     "complex": 63.5,
+     "parallel": 92.3
+    }
+   }
+  },
+  {
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "B",
+   "inputChars": 5221,
+   "ms": 8972,
+   "http": 200,
+   "usage": {
+    "input": 1398,
+    "output": 314,
+    "total": 1712,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "couplingRisk": "medium",
+    "components": [
+     "c1:m",
+     "c2:xs<-c1"
+    ],
+    "parallelGroups": 0,
+    "confidence": "high",
+    "uncertainties": 4
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 1,
+    "coupling": "medium",
+    "size": "m",
+    "costs": {
+     "simple": 79,
+     "complex": 102,
+     "parallel": 155.8
+    }
+   }
+  },
+  {
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "C1",
+   "inputChars": 6205,
+   "ms": 23543,
+   "http": 200,
+   "usage": {
+    "input": 1626,
+    "output": 593,
+    "total": 2219,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "simple",
+    "difficulty": "medium",
+    "planningNeed": "none",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:s",
+     "c3:s",
+     "c4:xs<-c1+c2+c3"
+    ],
+    "parallelGroups": 1,
+    "confidence": "high",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "simple",
+    "ranking": [
+     "simple",
+     "complex"
+    ],
+    "agrees": true,
+    "width": 3,
+    "coupling": "low",
+    "size": "l",
+    "costs": {
+     "simple": 130,
+     "complex": 153,
+     "parallel": 172.8
+    }
+   }
+  },
+  {
+   "model": "kimi-k3",
+   "mode": "low",
+   "cap": 4096,
+   "task": "C2",
+   "inputChars": 9266,
+   "ms": 16583,
+   "http": 200,
+   "usage": {
+    "input": 2354,
+    "output": 561,
+    "total": 2915,
+    "source": "provider"
+   },
+   "finish": {
+    "status": "completed",
+    "reason": null,
+    "truncated": false
+   },
+   "valid": true,
+   "invalidReason": null,
+   "classification": {
+    "recommended": "parallel",
+    "difficulty": "high",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m",
+     "c2:m",
+     "c3:m",
+     "c4:m",
+     "c5:m",
+     "c6:xs<-c1+c2+c3+c4+c5"
+    ],
+    "parallelGroups": 1,
+    "confidence": "medium",
+    "uncertainties": 3
+   },
+   "policyDecision": {
+    "choice": "complex",
+    "ranking": [
+     "complex",
+     "simple"
+    ],
+    "agrees": false,
+    "width": 5,
+    "coupling": "low",
+    "size": "xl",
+    "costs": {
+     "simple": 349.5,
+     "complex": 256,
+     "parallel": 250.8
+    }
+   }
+  }
+ ]
+}
