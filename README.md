@@ -1,258 +1,102 @@
 # Nexus
 
-**A deterministic AI engineering harness with profile-driven engineering execution (DeepSeek + Codex by default, GLM + Codex optional), independent review, durable task state, and a live Control Room.**
+**A controller-owned AI engineering harness: Nexus Nova plans, builds, verifies and reviews code changes; Sentry runs QA on the result; the Controller, not the model, decides what is done.**
 
-Nexus turns a coding-agent session into a controller-owned engineering workflow. The model implements; the controller owns routing, attempts, verification, completion, and operator gates. The UI observes authoritative state instead of guessing from chat history.
+Nexus runs on the DeepSeek Harness (DSH) runtime and keeps its sessions, tools, permissions, Git integration and web UI. On top of it, Nexus adds a deterministic Controller that owns routing, budgets, verification, review, completion and operator decisions, and a desktop app for macOS.
 
-> Runs natively on **Windows** and **Linux**. Built on the DeepSeek Harness (DSH) runtime without replacing its sessions, tools, permissions, Git integration, or web UI.
+> **Platforms.** macOS on Apple Silicon is the supported target (desktop app, release candidate 1). A Windows port is in progress, see [docs/windows/WINDOWS-HANDOFF-PROMPT.md](docs/windows/WINDOWS-HANDOFF-PROMPT.md). The older Linux installer ([docs/linux.md](docs/linux.md)) has not been re-tested with Nova.
 
-## Why Nexus
-
-Most coding agents are conversation-first: the model decides what to do, remembers progress in context, and often decides for itself when the task is finished. Nexus moves the important engineering state out of the model and into deterministic controller records.
+## How it works
 
 ```mermaid
 flowchart LR
-    U[User] --> UI[Nexus / DSH UI]
-    UI --> C[Deterministic Controller]
-    C --> R[Routing Policy]
-    R --> E[engineer_normal]
-    E --> P[Active Engineering Profile]
-    P --> M[Model Registry]
-    M --> MD[(Provider: DeepSeek / Z.ai / Codex)]
-    E --> V[Deterministic Verification]
-    V -->|PASS| C
-    V -->|failure / critical boundary| RV[Independent Reviewer]
-    RV --> E
-    C --> G[Operator Gate]
-    C --> S[Durable Task State]
-    S --> CR[Control Room]
+    U[User: chat or CLI] --> C[Nexus Controller]
+    C --> R[Strategy router]
+    R --> S1[Simple]
+    R --> S2[Complex]
+    R --> S3[Parallel]
+    S1 & S2 & S3 --> W[Worker in a confined shell]
+    W --> V[Deterministic checks]
+    V --> RV[Independent reviewer]
+    RV -->|defects| RP[Bounded repair]
+    RP --> V
+    RV -->|pass| Q[Sentry QA]
+    Q --> G[Feature completion gate]
+    G --> F[Final message: done, skipped, still to do]
 ```
 
-DeepSeek (or the profile's primary engineer) remains the normal root executor. The reviewer is not a parent agent and is not required for ordinary completion.
+The model does the engineering work. The Controller keeps the truth in durable, hash-chained records, so a model can never mark its own work complete.
 
-## Core features
+## Nexus Nova
 
-- **Deterministic task controller** — task identity, execution class, attempts, evidence, verification, failures, review requirements, and completion live outside the model.
-- **Execution classes** — mechanical checks (`deterministic`), normal engineering (`engineer_normal`), deeper reasoning (`engineer_deep`), independent review (`reviewer`), and explicit user-approved solve (`solver`). Classes are vendor-neutral; models are chosen by the active engineering profile (see [docs/architecture/engineering-profiles.md](docs/architecture/engineering-profiles.md)).
-- **Engineering Profile editor (Phase 2.1)** — the Control Room's Engineering tab lets the operator pick the preferred profile (DeepSeek + Codex / GLM + Codex / Custom) and bind each role to a registered model with a supported reasoning level. All writes are validated by the controller and applied at the next safe execution boundary; RUNNING execution is never rewritten (see [docs/architecture/engineering-profiles.md](docs/architecture/engineering-profiles.md)).
-- **Real attempt lifecycle** — GUI engineering turns create bounded attempts; reloads and reconnects do not create fake retries.
-- **Verification evidence** — `/verify` records per-check command, status, exit code, attempt linkage, timestamps, and overall evidence.
-- **Crash-safe reconciliation** — an interrupted verification is closed truthfully instead of remaining `verifying` forever or silently creating a new attempt.
-- **Independent Review (read-only)** — fresh, read-only review packets with a policy-driven budget: `codex.automaticReview.enforceLimits` defaults to `false` (unlimited review context), and the legacy file/diff/context/output/call-count limits stay available behind `enforceLimits=true`; reviewer model bound by the active profile (this phase: the local Codex/OAuth adapter).
-- **Operator gates** — controller-advertised actions such as Approve / Reject are validated server-side with stale/duplicate protection.
-- **Control Room** — live Overview, Activity, Verification, and Files views backed by authoritative records.
-- **RUNNING vs PREFERRED model visibility** — the UI separates the executor actually routed for the task from the session's preferred model/effort ceiling, and adds the preferred **engineering profile** and the decision's role/profile/provider/model.
-- **Workspace isolation** — identity is resolved as `session -> binding -> normalized workspace + taskId`; same task IDs in different repositories cannot contaminate each other.
-- **Durable state** — JSON/JSONL task records survive model context limits, browser reloads, and Nexus restarts.
-- **Fail-closed behavior** — missing, stale, corrupt, or unauthorized state is not silently converted into successful-looking UI state.
+- **Strategies.** *Simple* (one worker), *Complex* (an orchestrator plans steps, a worker builds them) and *Parallel* (independent modules built side by side, then integrated). A router picks one per task.
+- **Verification.** Every candidate goes through deterministic checks (integrity, the project's own tests in a sandbox) and an independent reviewer that did not write the change. Defects lead to a bounded number of repair attempts. Repairs that make no progress stop early.
+- **Feature plans.** A request is split into plan items. An item is *verified* only when the reviewer cites real code from the candidate and the Controller checks the quote against the files. Code that was already in the repository counts, and the item is marked as already present.
+- **Budgets.** Every task has one budget for requests and tokens, shared by its roles (worker, orchestrator, reviewer), with a small reviewer cap. Repairs have their own limit.
+- **Honest endings.** When Nova cannot finish something (repair limit, no progress, budget), it does not loop or crash. It ends the feature with a summary that lists what was done, what was skipped and why, and a follow-up request you can copy.
+- **Conversation continuity.** Each message in a Nova chat carries a Controller-built brief of the earlier messages and their outcomes.
+- **Models.** Role assignments come from the model registry in Settings. Real runs use OpenCode Go models through DSH.
 
-## Control Room
+## Sentry QA
 
-Nexus adds a lightweight compact Controller drawer plus an expanded **Task Control Room**.
+Nexus connects to the installed Sentry desktop app through its digest-pinned CLI. An adaptive policy decides when a candidate needs a Sentry scan. Findings are triaged, repaired and retested before the feature can complete. Nexus restarts a stuck Sentry app on its own.
 
-| Surface | What it answers |
-| --- | --- |
-| **Overview** | What task is active, what state is it in, which attempt is running, which executor was routed, and whether operator action is required? |
-| **Activity** | What authoritative lifecycle transitions happened, and when? |
-| **Verification** | What checks actually ran, did verification PASS or FAIL, and what command/exit/timing data exists? |
-| **Files** | What does Git currently report as changed for the bound workspace? |
+## Install (macOS)
 
-The Control Room does not manufacture events from polling deltas. It reads controller/task records and renders them. Operator buttons are shown only when the current gate explicitly advertises those actions.
-
-## Quick start
-
-### Requirements
-
-Windows:
-
-- Windows 10/11
-- PowerShell 5.1+
-- Internet access during installation
-- A DeepSeek API key
-- Optional ChatGPT/Codex authentication for independent review
-
-Linux (x86_64, user-scoped install, no sudo):
-
-- git, tar, xz, sha256sum, and curl or wget (distribution packages)
-- Internet access during installation
-- A DeepSeek API key
-- Node.js and PowerShell are provisioned pinned per-platform by the installer with SHA256 verification - no system-wide install needed
-
-See [docs/linux.md](docs/linux.md) for the full Linux guide (PATH setup for
-bash/fish, the XDG install layout, updates, uninstall, and troubleshooting).
-
-### Install
-
-```powershell
-git clone https://github.com/Kaloyan3D/Nexus.git
-cd Nexus
-powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
-aih-key
-aih-auth   # optional: independent Codex review
-```
-
-On Linux, install natively with the POSIX installer (same features, same
-controller, user-scoped under ~/.local/share/nexus):
+Build a release root and a DMG from a checkout:
 
 ```sh
-git clone https://github.com/Kaloyan3D/Nexus.git
-cd Nexus
-./setup.sh
-aih-key
-aih-auth   # optional: independent Codex review
+sh scripts/Build-NexusRelease.sh <checkout> <output-dir> HEAD
+sh apps/nexus-host-desktop/package-macos.sh <output-dir>/root <dmg-dir>
 ```
 
-Then open the universal Nexus application:
+Open the DMG and install Nexus. On first launch the app installs its runtime into an owner-only folder, `/Users/Shared/Nexus-<user>`. The confined shell refuses read roots inside your home folder and Sentry refuses system paths, so the runtime lives there. The app starts the host, shows the Nexus UI and stops the host when you quit. Nexus Nova is on by default; turn it off with **Disable Nexus Nova…** or `nexus nova disable`.
 
-```powershell
-aih -Open
+To run from source for development instead, see [docs/macos.md](docs/macos.md).
+
+## CLI
+
+```sh
+nexus host start | status | stop          # one host per installation; stop drains running work first
+nexus nova submit --workspace <dir> --prompt "<request>"
+nexus nova events <feature-id> --follow    # live progress
+nexus nova status | result | cancel | resume <feature-id>
+nexus nova gate <feature-id>               # see a pending operator decision
+nexus nova decide <feature-id> --gate <gate-id> --decision-file <file.json>
+nexus nova enable | disable | config check # owner only
 ```
 
-Choose **Open Folder** in Nexus before creating a conversation. To preselect
-a folder from the CLI without binding the server process to it:
+The CLI talks to the host over an authenticated local socket. Exit codes: 0 ok, 2 usage, 3 host unavailable, 4 refused, 5 failed, 6 incomplete or held, 8 internal.
 
-```powershell
-aih -Open .
-aih -Open C:\path\to\project
-```
+## Security
 
-Each conversation permanently captures its own execution directory. Several
-repositories can therefore remain open and execute concurrently in one Nexus
-process; selecting another workspace affects new conversations only.
+- The worker and the check commands run in a confined shell with explicit read roots; the startup sweep only ever signals the task's own processes.
+- The browser cannot edit task records; operator decisions are validated server-side against the current gate.
+- Missing, stale, corrupt or unauthorized state fails closed instead of looking successful.
+- Production activation is an owner-only record bound to the installation, the machine and the configuration.
 
-Useful commands:
-
-```powershell
-aih-doctor -Offline
-aih-test
-aih-test-tiers       # live provider probes; may consume quota
-aih-detect
-aih-stop
-```
-
-Bulgarian quick start: **[docs/quick-start-bg.md](docs/quick-start-bg.md)**.
-
-## Engineering modes
-
-### Normal Engineering
-
-DeepSeek V4 Flash is the root engineer. The controller may permit independent Codex review when deterministic policy requires it.
-
-## Execution classes
-
-| Class | Purpose | Writable |
-| --- | --- | ---: |
-| `deterministic` | Mechanical lookup / verification with no LLM | No |
-| `deepseek_normal` | Default implementation and debugging | Yes |
-| `deepseek_deep` | Expanded DeepSeek reasoning after evidence-backed escalation | Yes |
-| `codex_review` | Fresh, independent review (read-only) | No |
-| `codex_solve` | Exceptional explicit user-approved solve | Yes |
-
-The default routing path is intentionally simple:
-
-```text
-deepseek_normal
-  -> verify
-  -> deepseek_deep repair when policy/evidence justifies escalation
-  -> independent codex_review when required
-  -> DeepSeek repair
-  -> deterministic completion
-```
-
-## Controller-owned completion
-
-A model cannot mark its own task complete.
-
-```text
-acceptance criteria accounted for
-+ required verification PASS
-+ scope / architecture rules PASS
-+ evidence present
-+ policy-required review PASS (when applicable)
-= controller COMPLETE
-```
-
-Critical or review-required failures may open an **operator gate**. The browser submits only bounded identifiers; the controller validates session binding, gate identity/revision, advertised actions, request identity, and current gate state before any transition.
-
-## State and storage
-
-Project-scoped engineering state lives under `.ai-harness`:
-
-```text
-.ai-harness/
-  state/
-    objective.json
-    tasks.json
-    decisions.jsonl
-    learnings.jsonl
-  runs/TASK-NNNN/
-    manifest.json
-    attempts.jsonl
-    evidence.json
-    context-manifest.json
-    review-packet.json
-    review-result.json
-    telemetry.json
-    artifacts/
-    summary.md
-```
-
-Runtime bindings, routing history, gate journals, logs, credentials, installed packages, and sessions live outside committed project source. Credentials are never meant to be stored in task ledgers.
-
-## Independent Codex review
-
-`codex_review` is an independent review service, not an unrestricted subagent. The review is always a fresh, read-only, controller-owned packet scoped to the task instance; the reviewer never gains completion authority.
-
-Review budget enforcement is policy-driven (`codex.automaticReview.enforceLimits`). The shipped Nexus default is `false`: the review context is **unlimited** — Nexus does not reject reviews for file count, diff size, estimated context tokens, or calls per task, and no `max_output_tokens` is sent to the provider. The Context Engine treats `0` as an explicit "unlimited" value and still ranks/selects relevant files instead of blindly dumping the repository. Provider/model context windows remain the provider's own capacity boundary and surface as provider-capacity errors. The legacy hard budgets (8 files / 2500 diff lines / 30000 context tokens / 1 call per task / capped output) stay available behind `enforceLimits=true` for operators or tests that want them.
-
-Full-repository context and writable Codex solve paths still require explicit user approval; this authorization boundary is separate from budget enforcement and stays active when budgets are disabled.
-
-Automatic review is intended for repeated evidence-backed failure or critical boundaries—not simply because a task feels difficult.
-
-## Security model
-
-Nexus intentionally keeps authority narrow:
-
-- the browser cannot directly edit task ledgers;
-- session bindings resolve workspace/task identity server-side;
-- stale or mismatched operator gates fail closed;
-- verification failures are distinct from verification infrastructure failures;
-- review results do not gain global completion authority;
-- workspace escapes and sensitive external operations remain subject to controller/tool policy;
-- `SEC001` detects potential persisted secret material while allowing explicit placeholder forms;
-- `MIG001` surfaces tracked migration changes for explicit review.
-
-See **[SECURITY.md](SECURITY.md)** for credential and reporting guidance.
-
-## Documentation
-
-Start at **[docs/README.md](docs/README.md)**.
-
-- [Architecture overview](docs/architecture/overview.md)
-- [Controller and authority](docs/architecture/controller.md)
-- [Routing and execution classes](docs/architecture/routing.md)
-- [Task, attempt, verification, review, and gate lifecycle](docs/architecture/task-lifecycle.md)
-- [Control Room architecture](docs/architecture/control-room.md)
-- [State and storage reference](docs/reference/state-and-storage.md)
-- [HTTP endpoint reference](docs/reference/endpoints.md)
-- [Setup, testing, and troubleshooting](docs/operations/setup-testing-troubleshooting.md)
-- [Architecture decisions](docs/decisions/README.md)
-
-Detailed implementation/history notes remain available in [docs/nexus-ui.md](docs/nexus-ui.md) and [docs/vnext-architecture.md](docs/vnext-architecture.md).
+See [SECURITY.md](SECURITY.md) for credentials and reporting.
 
 ## Testing
 
-Nexus includes deterministic PowerShell and Node regression suites for the controller, routing, lifecycle, verification contracts, gates, UI adapters, workspace isolation, patch idempotency, and architecture rules.
+The Controller and Nova suites are plain Node scripts:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\Harness.Tests.ps1
-node .\tests\NexusControllerPanel.Tests.cjs
+```sh
+node tests/NexusNovaFeaturePlan.Tests.cjs
+node tests/NexusNovaLifecycle.Tests.cjs
 ```
 
-Live provider probes are separate because they can consume quota.
+Some suites need an installed runtime (`AIH_HOST_APP`, `NEXUS_RUNTIME_ROOT`). Live suites that call real models or Sentry are separate and need explicit approval because they consume quota.
+
+## Documentation
+
+- [docs/README.md](docs/README.md): documentation index
+- [docs/release/NEXUS-MACOS-RC1.md](docs/release/NEXUS-MACOS-RC1.md): what the macOS release candidate ships and how it was tested
+- [docs/architecture/](docs/architecture/): Nova, Sentry, Continuum and Controller design documents and reports
+- [docs/architecture/NEXUS-CLI-CONTRACT.md](docs/architecture/NEXUS-CLI-CONTRACT.md): the CLI contract
+- [docs/macos.md](docs/macos.md), [docs/linux.md](docs/linux.md), [docs/windows/](docs/windows/): platform notes
+- [docs/quick-start-bg.md](docs/quick-start-bg.md): quick start in Bulgarian
 
 ## Design principle
 
-> **The model performs engineering work. The controller owns engineering truth.**
-
-That principle drives routing, attempts, verification, review, completion, persistence, and the Control Room.
+> **The model performs engineering work. The Controller owns engineering truth.**
