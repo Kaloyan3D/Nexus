@@ -1,0 +1,961 @@
+{
+ "description": {
+  "transcripts": 9,
+  "segments": 36,
+  "requests": 10646,
+  "median_requests_per_segment": 308.5,
+  "context_token_share_percent": {
+   "user": 3.5,
+   "call": 41.1,
+   "result": 53.5,
+   "assistant": 1.9
+  },
+  "tool_results": 11770,
+  "result_tokens_median": 159.0,
+  "share_of_result_tokens_in_results_over_2k_percent": 29.4,
+  "identical_repeat_share_of_result_tokens_percent": 0.34,
+  "file_reads": 131,
+  "rereads_identical": 0,
+  "rereads_changed": 17,
+  "measured_provider_input_split_percent": {
+   "uncached": 0.0,
+   "cache_read": 99.1,
+   "cache_write": 0.9
+  },
+  "requests_with_a_verbatim_dependency_percent": 4.8,
+  "dependency_edges": 709,
+  "dependency_age_requests_percent_older_than": {
+   "1": 81.0,
+   "3": 69.1,
+   "5": 64.5,
+   "10": 55.9,
+   "20": 43.6,
+   "40": 26.8,
+   "80": 17.3
+  },
+  "dependency_age_tokens_percent_older_than": {
+   "5000": 63.9,
+   "20000": 47.5,
+   "50000": 33.4,
+   "100000": 17.5
+  },
+  "sim_request_size_over_provider_measured": {
+   "median": 0.56,
+   "p10": 0.47,
+   "p90": 0.74,
+   "samples": 1044
+  },
+  "chance_an_old_result_is_reused_later_percent": {
+   "age 20-39": [
+    2.8,
+    12279
+   ],
+   "age 40-79": [
+    2.25,
+    22263
+   ],
+   "age 80+": [
+    1.41,
+    85398
+   ],
+   "all old results": [
+    1.71,
+    119940
+   ],
+   "already reused once before": [
+    9.93,
+    10554
+   ],
+   "file not touched recently (or no file)": [
+    1.62,
+    110707
+   ],
+   "never reused before": [
+    0.92,
+    109386
+   ],
+   "result over 2k tokens": [
+    8.09,
+    10565
+   ],
+   "result up to 2k tokens": [
+    1.09,
+    109375
+   ],
+   "same file touched in last 10 requests": [
+    2.78,
+    9233
+   ],
+   "unresolved error": [
+    0.27,
+    739
+   ]
+  },
+  "edit_old_text_dependencies": 76,
+  "edit_dependency_age_requests_percent_older_than": {
+   "1": 77.6,
+   "5": 61.8,
+   "10": 56.6,
+   "20": 46.1,
+   "40": 1.3
+  }
+ },
+ "parameters": {
+  "K": 20,
+  "BATCH": 20000,
+  "CLIFF": 100000,
+  "CAP_AT": 4000,
+  "HORIZON": 20,
+  "STUB": 60
+ },
+ "all": {
+  "keep": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "dedup": {
+   "logical_input_percent": 99.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.8,
+    "pc0.1_w1.0": 99.8,
+    "pc0.2_w1.0": 99.8,
+    "pc0.1_w1.25": 99.8
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cap": {
+   "logical_input_percent": 99.2,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.6,
+    "pc0.1_w1.0": 99.3,
+    "pc0.2_w1.0": 99.2,
+    "pc0.1_w1.25": 99.3
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "arrival": {
+   "logical_input_percent": 99.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.4,
+    "pc0.1_w1.0": 99.0,
+    "pc0.2_w1.0": 99.0,
+    "pc0.1_w1.25": 99.1
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "mask-every-step": {
+   "logical_input_percent": 71.6,
+   "cost_percent": {
+    "pc0.02_w1.0": 245.9,
+    "pc0.1_w1.0": 109.2,
+    "pc0.2_w1.0": 88.7,
+    "pc0.1_w1.25": 119.2
+   },
+   "dependencies_missed_percent": 30.89,
+   "extra_requests_percent": 2.1,
+   "history_rewrites": 5989
+  },
+  "mask-batched": {
+   "logical_input_percent": 73.5,
+   "cost_percent": {
+    "pc0.02_w1.0": 94.0,
+    "pc0.1_w1.0": 77.9,
+    "pc0.2_w1.0": 75.5,
+    "pc0.1_w1.25": 79.1
+   },
+   "dependencies_missed_percent": 24.96,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 229
+  },
+  "cliff": {
+   "logical_input_percent": 73.5,
+   "cost_percent": {
+    "pc0.02_w1.0": 93.9,
+    "pc0.1_w1.0": 77.9,
+    "pc0.2_w1.0": 75.5,
+    "pc0.1_w1.25": 79.0
+   },
+   "dependencies_missed_percent": 24.82,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 228
+  },
+  "signals-batched": {
+   "logical_input_percent": 74.1,
+   "cost_percent": {
+    "pc0.02_w1.0": 96.8,
+    "pc0.1_w1.0": 79.0,
+    "pc0.2_w1.0": 76.3,
+    "pc0.1_w1.25": 80.3
+   },
+   "dependencies_missed_percent": 21.44,
+   "extra_requests_percent": 1.4,
+   "history_rewrites": 204
+  },
+  "signals-gated": {
+   "logical_input_percent": 77.3,
+   "cost_percent": {
+    "pc0.02_w1.0": 92.3,
+    "pc0.1_w1.0": 80.5,
+    "pc0.2_w1.0": 78.7,
+    "pc0.1_w1.25": 81.4
+   },
+   "dependencies_missed_percent": 18.76,
+   "extra_requests_percent": 1.2,
+   "history_rewrites": 140
+  },
+  "arrival+cliff": {
+   "logical_input_percent": 73.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 93.8,
+    "pc0.1_w1.0": 78.2,
+    "pc0.2_w1.0": 75.8,
+    "pc0.1_w1.25": 79.3
+   },
+   "dependencies_missed_percent": 25.95,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 227
+  },
+  "arrival+signals": {
+   "logical_input_percent": 74.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 96.0,
+    "pc0.1_w1.0": 79.4,
+    "pc0.2_w1.0": 76.9,
+    "pc0.1_w1.25": 80.6
+   },
+   "dependencies_missed_percent": 22.85,
+   "extra_requests_percent": 1.5,
+   "history_rewrites": 188
+  },
+  "reuse-batched": {
+   "logical_input_percent": 76.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 95.2,
+    "pc0.1_w1.0": 80.8,
+    "pc0.2_w1.0": 78.6,
+    "pc0.1_w1.25": 81.8
+   },
+   "dependencies_missed_percent": 15.51,
+   "extra_requests_percent": 1.0,
+   "history_rewrites": 195
+  },
+  "oracle-eager": {
+   "logical_input_percent": 64.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 90.1,
+    "pc0.1_w1.0": 70.2,
+    "pc0.2_w1.0": 67.3,
+    "pc0.1_w1.25": 71.7
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 6103
+  },
+  "oracle-batched": {
+   "logical_input_percent": 67.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 88.1,
+    "pc0.1_w1.0": 72.2,
+    "pc0.2_w1.0": 69.8,
+    "pc0.1_w1.25": 73.3
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 234
+  }
+ },
+ "all, missing content assumed never evictable (pessimistic bound)": {
+  "keep": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "dedup": {
+   "logical_input_percent": 99.9,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.9,
+    "pc0.1_w1.0": 99.9,
+    "pc0.2_w1.0": 99.9,
+    "pc0.1_w1.25": 99.9
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cap": {
+   "logical_input_percent": 99.6,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.8,
+    "pc0.1_w1.0": 99.6,
+    "pc0.2_w1.0": 99.6,
+    "pc0.1_w1.25": 99.6
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "arrival": {
+   "logical_input_percent": 99.4,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.7,
+    "pc0.1_w1.0": 99.5,
+    "pc0.2_w1.0": 99.4,
+    "pc0.1_w1.25": 99.5
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "mask-every-step": {
+   "logical_input_percent": 82.5,
+   "cost_percent": {
+    "pc0.02_w1.0": 275.4,
+    "pc0.1_w1.0": 124.3,
+    "pc0.2_w1.0": 101.5,
+    "pc0.1_w1.25": 135.4
+   },
+   "dependencies_missed_percent": 30.89,
+   "extra_requests_percent": 2.1,
+   "history_rewrites": 5989
+  },
+  "mask-batched": {
+   "logical_input_percent": 83.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 112.5,
+    "pc0.1_w1.0": 89.4,
+    "pc0.2_w1.0": 85.9,
+    "pc0.1_w1.25": 91.1
+   },
+   "dependencies_missed_percent": 26.52,
+   "extra_requests_percent": 1.8,
+   "history_rewrites": 398
+  },
+  "cliff": {
+   "logical_input_percent": 83.6,
+   "cost_percent": {
+    "pc0.02_w1.0": 106.4,
+    "pc0.1_w1.0": 88.6,
+    "pc0.2_w1.0": 85.9,
+    "pc0.1_w1.25": 89.9
+   },
+   "dependencies_missed_percent": 24.96,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 229
+  },
+  "signals-batched": {
+   "logical_input_percent": 83.2,
+   "cost_percent": {
+    "pc0.02_w1.0": 116.7,
+    "pc0.1_w1.0": 90.5,
+    "pc0.2_w1.0": 86.5,
+    "pc0.1_w1.25": 92.4
+   },
+   "dependencies_missed_percent": 24.54,
+   "extra_requests_percent": 1.6,
+   "history_rewrites": 366
+  },
+  "signals-gated": {
+   "logical_input_percent": 85.9,
+   "cost_percent": {
+    "pc0.02_w1.0": 103.5,
+    "pc0.1_w1.0": 89.7,
+    "pc0.2_w1.0": 87.6,
+    "pc0.1_w1.25": 90.7
+   },
+   "dependencies_missed_percent": 18.62,
+   "extra_requests_percent": 1.2,
+   "history_rewrites": 166
+  },
+  "arrival+cliff": {
+   "logical_input_percent": 83.9,
+   "cost_percent": {
+    "pc0.02_w1.0": 106.5,
+    "pc0.1_w1.0": 88.8,
+    "pc0.2_w1.0": 86.1,
+    "pc0.1_w1.25": 90.1
+   },
+   "dependencies_missed_percent": 26.38,
+   "extra_requests_percent": 1.8,
+   "history_rewrites": 228
+  },
+  "arrival+signals": {
+   "logical_input_percent": 83.6,
+   "cost_percent": {
+    "pc0.02_w1.0": 115.7,
+    "pc0.1_w1.0": 90.5,
+    "pc0.2_w1.0": 86.7,
+    "pc0.1_w1.25": 92.4
+   },
+   "dependencies_missed_percent": 26.23,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 353
+  },
+  "reuse-batched": {
+   "logical_input_percent": 84.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 111.7,
+    "pc0.1_w1.0": 90.6,
+    "pc0.2_w1.0": 87.4,
+    "pc0.1_w1.25": 92.1
+   },
+   "dependencies_missed_percent": 18.76,
+   "extra_requests_percent": 1.2,
+   "history_rewrites": 349
+  },
+  "oracle-eager": {
+   "logical_input_percent": 77.4,
+   "cost_percent": {
+    "pc0.02_w1.0": 113.1,
+    "pc0.1_w1.0": 85.2,
+    "pc0.2_w1.0": 81.0,
+    "pc0.1_w1.25": 87.2
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 6103
+  },
+  "oracle-batched": {
+   "logical_input_percent": 79.4,
+   "cost_percent": {
+    "pc0.02_w1.0": 106.3,
+    "pc0.1_w1.0": 85.2,
+    "pc0.2_w1.0": 82.0,
+    "pc0.1_w1.25": 86.8
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 234
+  }
+ },
+ "short segments (5-20 requests)": {
+  "keep": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "dedup": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cap": {
+   "logical_input_percent": 99.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.2,
+    "pc0.1_w1.0": 99.4,
+    "pc0.2_w1.0": 99.5,
+    "pc0.1_w1.25": 99.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival": {
+   "logical_input_percent": 99.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.2,
+    "pc0.1_w1.0": 99.4,
+    "pc0.2_w1.0": 99.5,
+    "pc0.1_w1.25": 99.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "mask-every-step": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "mask-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cliff": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "signals-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "signals-gated": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival+cliff": {
+   "logical_input_percent": 99.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.2,
+    "pc0.1_w1.0": 99.4,
+    "pc0.2_w1.0": 99.5,
+    "pc0.1_w1.25": 99.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival+signals": {
+   "logical_input_percent": 99.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.2,
+    "pc0.1_w1.0": 99.4,
+    "pc0.2_w1.0": 99.5,
+    "pc0.1_w1.25": 99.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "reuse-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "oracle-eager": {
+   "logical_input_percent": 95.9,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.5,
+    "pc0.1_w1.0": 97.9,
+    "pc0.2_w1.0": 97.1,
+    "pc0.1_w1.25": 98.2
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 21
+  },
+  "oracle-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  }
+ },
+ "medium segments (21-100 requests)": {
+  "keep": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "dedup": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cap": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "mask-every-step": {
+   "logical_input_percent": 96.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 183.1,
+    "pc0.1_w1.0": 125.2,
+    "pc0.2_w1.0": 110.7,
+    "pc0.1_w1.25": 131.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 17
+  },
+  "mask-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cliff": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "signals-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "signals-gated": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival+cliff": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "arrival+signals": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "reuse-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "oracle-eager": {
+   "logical_input_percent": 91.2,
+   "cost_percent": {
+    "pc0.02_w1.0": 96.8,
+    "pc0.1_w1.0": 93.0,
+    "pc0.2_w1.0": 92.1,
+    "pc0.1_w1.25": 93.4
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 20
+  },
+  "oracle-batched": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  }
+ },
+ "long segments (over 100 requests)": {
+  "keep": {
+   "logical_input_percent": 100.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 100.0,
+    "pc0.1_w1.0": 100.0,
+    "pc0.2_w1.0": 100.0,
+    "pc0.1_w1.25": 100.0
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "dedup": {
+   "logical_input_percent": 99.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.8,
+    "pc0.1_w1.0": 99.8,
+    "pc0.2_w1.0": 99.8,
+    "pc0.1_w1.25": 99.8
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 0
+  },
+  "cap": {
+   "logical_input_percent": 99.2,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.6,
+    "pc0.1_w1.0": 99.3,
+    "pc0.2_w1.0": 99.2,
+    "pc0.1_w1.25": 99.3
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "arrival": {
+   "logical_input_percent": 99.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 99.4,
+    "pc0.1_w1.0": 99.0,
+    "pc0.2_w1.0": 99.0,
+    "pc0.1_w1.25": 99.1
+   },
+   "dependencies_missed_percent": 5.78,
+   "extra_requests_percent": 0.4,
+   "history_rewrites": 0
+  },
+  "mask-every-step": {
+   "logical_input_percent": 71.6,
+   "cost_percent": {
+    "pc0.02_w1.0": 246.9,
+    "pc0.1_w1.0": 109.2,
+    "pc0.2_w1.0": 88.7,
+    "pc0.1_w1.25": 119.2
+   },
+   "dependencies_missed_percent": 30.89,
+   "extra_requests_percent": 2.1,
+   "history_rewrites": 5972
+  },
+  "mask-batched": {
+   "logical_input_percent": 73.5,
+   "cost_percent": {
+    "pc0.02_w1.0": 94.0,
+    "pc0.1_w1.0": 77.9,
+    "pc0.2_w1.0": 75.5,
+    "pc0.1_w1.25": 79.0
+   },
+   "dependencies_missed_percent": 24.96,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 229
+  },
+  "cliff": {
+   "logical_input_percent": 73.4,
+   "cost_percent": {
+    "pc0.02_w1.0": 93.8,
+    "pc0.1_w1.0": 77.8,
+    "pc0.2_w1.0": 75.4,
+    "pc0.1_w1.25": 78.9
+   },
+   "dependencies_missed_percent": 24.82,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 228
+  },
+  "signals-batched": {
+   "logical_input_percent": 74.0,
+   "cost_percent": {
+    "pc0.02_w1.0": 96.8,
+    "pc0.1_w1.0": 78.9,
+    "pc0.2_w1.0": 76.2,
+    "pc0.1_w1.25": 80.2
+   },
+   "dependencies_missed_percent": 21.44,
+   "extra_requests_percent": 1.4,
+   "history_rewrites": 204
+  },
+  "signals-gated": {
+   "logical_input_percent": 77.2,
+   "cost_percent": {
+    "pc0.02_w1.0": 92.3,
+    "pc0.1_w1.0": 80.4,
+    "pc0.2_w1.0": 78.7,
+    "pc0.1_w1.25": 81.3
+   },
+   "dependencies_missed_percent": 18.76,
+   "extra_requests_percent": 1.3,
+   "history_rewrites": 140
+  },
+  "arrival+cliff": {
+   "logical_input_percent": 73.8,
+   "cost_percent": {
+    "pc0.02_w1.0": 93.8,
+    "pc0.1_w1.0": 78.1,
+    "pc0.2_w1.0": 75.7,
+    "pc0.1_w1.25": 79.2
+   },
+   "dependencies_missed_percent": 25.95,
+   "extra_requests_percent": 1.7,
+   "history_rewrites": 227
+  },
+  "arrival+signals": {
+   "logical_input_percent": 74.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 96.0,
+    "pc0.1_w1.0": 79.3,
+    "pc0.2_w1.0": 76.8,
+    "pc0.1_w1.25": 80.5
+   },
+   "dependencies_missed_percent": 22.85,
+   "extra_requests_percent": 1.5,
+   "history_rewrites": 188
+  },
+  "reuse-batched": {
+   "logical_input_percent": 76.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 95.2,
+    "pc0.1_w1.0": 80.7,
+    "pc0.2_w1.0": 78.5,
+    "pc0.1_w1.25": 81.8
+   },
+   "dependencies_missed_percent": 15.51,
+   "extra_requests_percent": 1.0,
+   "history_rewrites": 195
+  },
+  "oracle-eager": {
+   "logical_input_percent": 64.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 90.0,
+    "pc0.1_w1.0": 70.1,
+    "pc0.2_w1.0": 67.2,
+    "pc0.1_w1.25": 71.6
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 6062
+  },
+  "oracle-batched": {
+   "logical_input_percent": 67.7,
+   "cost_percent": {
+    "pc0.02_w1.0": 88.0,
+    "pc0.1_w1.0": 72.1,
+    "pc0.2_w1.0": 69.7,
+    "pc0.1_w1.25": 73.2
+   },
+   "dependencies_missed_percent": 0.0,
+   "extra_requests_percent": 0.0,
+   "history_rewrites": 234
+  }
+ }
+}

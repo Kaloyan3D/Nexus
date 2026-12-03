@@ -2,8 +2,8 @@
 
 /**
  * Controller-RequestBoundary.cjs — the one composition pattern the preset
- * isolation plugins (Muse-Isolation.cjs, Engineering-Isolation.cjs,
- * DeepSeek-Isolation.cjs) use to apply a controller-produced provider/model/
+ * isolation plugins (Muse-Isolation.cjs, Engineering-Isolation.cjs)
+ * use to apply a controller-produced provider/model/
  * effort route to a DSH agent (DSH 0.2.x model-selection lifecycle).
  *
  * WHY THE 0.1.x PATTERN IS GONE
@@ -122,7 +122,11 @@ function currentSelection(agent) {
  *   fail(reason, target) -> the plane's fail-closed Error.
  */
 function installControllerRequestBoundary(ctx, boundary) {
+  // `armedByAgent` is the PENDING arm: the selection recorded for the FOLLOWING step (the last arm).
+  // `governingByAgent` is the arm that fixed the selection of the step now in flight: DSH reads
+  // `agent.model.current()` BEFORE `agent/pre-step`, so a pre-step arm never changes the step it runs in.
   const armedByAgent = new WeakMap()
+  const governingByAgent = new WeakMap()
   const markedScopes = new WeakSet()
   function observe(payload, target) {
     const agent = payload && payload.agent
@@ -185,6 +189,13 @@ function installControllerRequestBoundary(ctx, boundary) {
   ctx.on('agent/pre-step', (payload, next) => {
     const agent = payload && payload.agent
     observe(payload, boundary.targetFor(payload))
+    // The arm standing now (made at the claim or at the previous pre-step) is what fixed THIS step's selection.
+    // Promote it before arming for the following step. A refused or absent arm is not promoted: the guard then
+    // falls back to the arm made below, exactly as for the first step of a brand-new session (provisional selection).
+    if (agent) {
+      const standing = armedByAgent.get(agent)
+      if (standing && !standing.error) governingByAgent.set(agent, standing); else governingByAgent.delete(agent)
+    }
     arm(agent)
     return next()
   })
@@ -233,21 +244,26 @@ function installControllerRequestBoundary(ctx, boundary) {
       }
     }
     const agent = payload.agent
-    const armed = armedByAgent.get(agent)
-    // The loop fixed this step's route before agent/request. It must be the
-    // route armed for the CURRENT controller target; anything else (never
-    // armed, arm refused, stale arm, or a selection written by another
-    // party) fails closed. Re-arm so the next attempt converges.
+    const pending = armedByAgent.get(agent)               // armed for the following step; what model.current() records now
+    const armed = governingByAgent.get(agent) || pending   // armed for THIS step: the arm that fixed the step's selection
+    // The loop fixed this step's route before agent/request. It must be the route armed for the CURRENT controller
+    // target; anything else (never armed, arm refused, stale arm, or a selection written by another party) fails
+    // closed. Re-arm so the next attempt converges. A refused arm for the FOLLOWING step also refuses here, as before.
     if (!armed) { arm(agent); throw boundary.fail('controller-route-selection-not-armed', target) }
+    if (pending && pending.error) { const refusal = pending.error; arm(agent); throw refusal }
     if (armed.error) { const refusal = armed.error; arm(agent); throw refusal }
     if (!sameRoute(armed.selection, target)) { arm(agent); throw boundary.fail('controller-route-selection-stale', target) }
+    // model.current() holds what the LAST arm recorded: nobody else may have written a selection since.
+    const recorded = pending && pending.selection ? pending.selection : armed.selection
     const fixed = currentSelection(agent)
-    if (!fixed || !sameRoute(fixed, target) || fixed.reasoningEffort !== armed.selection.reasoningEffort) {
+    if (!fixed || !sameRoute(fixed, target) || fixed.reasoningEffort !== recorded.reasoningEffort) {
       arm(agent)
       throw boundary.fail('step-selection-differs-from-controller-target', target)
     }
     const resolved = await next()
     if (!sameRoute(resolved, target)) throw boundary.fail('effective-route-differs-from-controller-target', target)
+    // The request in flight keeps the effort that fixed ITS selection; an adaptive change armed for the following
+    // step never rewrites it, and any other change is still refused.
     if (resolved.reasoningEffort !== armed.selection.reasoningEffort) {
       throw boundary.fail('effective-effort-differs-from-armed-effort', target)
     }

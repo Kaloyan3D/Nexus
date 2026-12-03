@@ -1,0 +1,91 @@
+{
+  "summarizer": "default",
+  "requests": 10,
+  "compactionAt": 5,
+  "errors": [],
+  "streamLog": [
+    {
+      "purpose": null,
+      "messages": 2,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 4,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 6,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 8,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 10,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": "compaction",
+      "messages": 11,
+      "reasoningEffort": null,
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 4,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 6,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 8,
+      "reasoningEffort": "medium",
+      "tools": 1
+    },
+    {
+      "purpose": null,
+      "messages": 10,
+      "reasoningEffort": "medium",
+      "tools": 1
+    }
+  ],
+  "topLevelDifferences": [
+    {
+      "field": "max_output_tokens",
+      "step": "32768",
+      "compaction": "4096"
+    },
+    {
+      "field": "reasoning",
+      "step": "{\"effort\":\"medium\",\"summary\":\"auto\"}",
+      "compaction": "{\"effort\":\"xhigh\",\"summary\":\"auto\"}"
+    }
+  ],
+  "headerDifferences": [],
+  "input": {
+    "stepItems": 18,
+    "compactionItems": 19,
+    "firstDifferentItem": -1
+  },
+  "compactionInputIsPrefixOfStep": true,
+  "checkpointCarriesNotes": false,
+  "checkpointCarriesTask": false,
+  "notesCarried": 0,
+  "verdict": "NOT aligned: see topLevelDifferences / headerDifferences / input.firstDifferentItem"
+}

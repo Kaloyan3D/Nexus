@@ -1,0 +1,18 @@
+{
+ "schema": "nexus.operator-decisions/1",
+ "gateNonce": "d764673e5cc11996dea16871",
+ "operatorId": "op_owner_delegate",
+ "decisions": [
+  {
+   "findingKey": "run_01M813BFHAHP8XH0JJX5JFRB3X:find_01M813EJS3CZM7SBGXMMTT7GDR",
+   "decision": "leave-open",
+   "verdict": "genuine-defect",
+   "reason": "Reproduced on the published final source and it contradicts the documented contract: the README defines whitespace as exactly spaces, tabs and line breaks (a word is a maximal run of non-whitespace characters), but the code splits on the regular expression \\s+, which also separates on NBSP, em-space and other Unicode whitespace, so countWords(\"a\\u00A0b\") is 2 where the README gives 1. The independent oracle D1/KEEP checks do not cover non-ASCII whitespace. NOT covered by the owner decision (that covers only the totalPages observation): left open; the Controller must refuse acceptance.",
+   "probe": {
+    "command": "cd source && node -e \"const {countWords}=require('./src');console.log(JSON.stringify([countWords('a\\u00A0b'),countWords('\\u00A0'),countWords('a\\u2003b'),countWords('a b')]))\"",
+    "output": "[2,0,2,2] (expected under the documented narrow definition: [1,1,1,2])",
+    "reproduced": true
+   }
+  }
+ ]
+}

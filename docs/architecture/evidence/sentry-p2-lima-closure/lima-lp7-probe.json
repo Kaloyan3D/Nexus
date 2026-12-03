@@ -1,0 +1,652 @@
+{
+ "stamp": "mwolohln",
+ "checks": [
+  {
+   "id": "lp7.partial-2-agents.fixture-precondition-planned-agents-equal-requested",
+   "ok": true,
+   "detail": {
+    "planned": [
+     "opencode",
+     "glm"
+    ],
+    "requested": [
+     "opencode",
+     "glm"
+    ]
+   }
+  },
+  {
+   "id": "lp7.transport-loss-first-of-2.fixture-precondition-planned-agents-equal-requested",
+   "ok": true,
+   "detail": {
+    "planned": [
+     "opencode",
+     "glm"
+    ],
+    "requested": [
+     "opencode",
+     "glm"
+    ]
+   }
+  },
+  {
+   "id": "lp7.partial-1-agent-control.fixture-precondition-planned-agents-equal-requested",
+   "ok": true,
+   "detail": {
+    "planned": [
+     "opencode"
+    ],
+    "requested": [
+     "opencode"
+    ]
+   }
+  },
+  {
+   "id": "lp7.all-fail-2-agents.fixture-precondition-planned-agents-equal-requested",
+   "ok": true,
+   "detail": {
+    "planned": [
+     "opencode",
+     "glm"
+    ],
+    "requested": [
+     "opencode",
+     "glm"
+    ]
+   }
+  },
+  {
+   "id": "lp7.success-2-agents-control.fixture-precondition-planned-agents-equal-requested",
+   "ok": true,
+   "detail": {
+    "planned": [
+     "opencode",
+     "glm"
+    ],
+    "requested": [
+     "opencode",
+     "glm"
+    ]
+   }
+  },
+  {
+   "id": "lp7.probe-complete",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "lp7": {
+  "partial-2-agents": {
+   "label": "partial-2-agents",
+   "note": "E2E-SCENARIO:partial",
+   "requestedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "verify": {
+    "disposition": "evidence-rejected",
+    "usable": false,
+    "evidence": {
+     "outcome": "partial",
+     "accepted": false,
+     "evidenceClass": "fake-agent",
+     "reasons": [],
+     "findingCount": 2
+    }
+   },
+   "plannedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "ledgerEvidence": {
+    "outcome": "partial",
+    "accepted": false,
+    "reasons": [],
+    "agents": [
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_opencode_main",
+      "status": "completed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "unconfigured",
+      "class": "fake-agent",
+      "failure": null,
+      "usage": {
+       "inputTokens": 100,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     },
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_glm_main",
+      "status": "interrupted",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "glm-5.3-flash",
+      "class": "fake-agent",
+      "failure": {
+       "code": "WORKER_DISCONNECTED",
+       "retryable": true
+      },
+      "usage": {
+       "inputTokens": 101,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     }
+    ],
+    "facts": {
+     "exportKind": "sentry.agent-run",
+     "qaRunStatus": "partial",
+     "runId": "run_<id>",
+     "revisionId": "rev_<id>",
+     "snapshotId": "snap_<id>",
+     "hashVersion": 2,
+     "findingCount": 2,
+     "agentRunCount": 2
+    }
+   },
+   "sentryRuns": [
+    {
+     "runStatusCommand": "partial",
+     "runListStatus": "partial",
+     "qaRunStatusInResult": "partial",
+     "agentRuns": [
+      {
+       "stack": "stack_opencode_main",
+       "status": "completed",
+       "adapter": "fake-harness"
+      },
+      {
+       "stack": "stack_glm_main",
+       "status": "interrupted",
+       "failure": "WORKER_DISCONNECTED",
+       "adapter": "fake-harness"
+      }
+     ],
+     "configuredAgentStackIds": [
+      "stack_opencode_main",
+      "stack_glm_main"
+     ],
+     "showAgentRunCount": 2,
+     "validatorOutcome": {
+      "accepted": false,
+      "outcome": "partial",
+      "reasons": []
+     }
+    }
+   ]
+  },
+  "transport-loss-first-of-2": {
+   "label": "transport-loss-first-of-2",
+   "note": "E2E-SCENARIO:transport-loss",
+   "requestedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "verify": {
+    "disposition": "evidence-rejected",
+    "usable": false,
+    "evidence": {
+     "outcome": "partial",
+     "accepted": false,
+     "evidenceClass": "fake-agent",
+     "reasons": [],
+     "findingCount": 2
+    }
+   },
+   "plannedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "ledgerEvidence": {
+    "outcome": "partial",
+    "accepted": false,
+    "reasons": [],
+    "agents": [
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_opencode_main",
+      "status": "interrupted",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "unconfigured",
+      "class": "fake-agent",
+      "failure": {
+       "code": "WORKER_DISCONNECTED",
+       "retryable": true
+      },
+      "usage": {
+       "inputTokens": 100,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     },
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_glm_main",
+      "status": "completed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "glm-5.3-flash",
+      "class": "fake-agent",
+      "failure": null,
+      "usage": {
+       "inputTokens": 101,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     }
+    ],
+    "facts": {
+     "exportKind": "sentry.agent-run",
+     "qaRunStatus": "partial",
+     "runId": "run_<id>",
+     "revisionId": "rev_<id>",
+     "snapshotId": "snap_<id>",
+     "hashVersion": 2,
+     "findingCount": 2,
+     "agentRunCount": 2
+    }
+   },
+   "sentryRuns": [
+    {
+     "runStatusCommand": "partial",
+     "runListStatus": "partial",
+     "qaRunStatusInResult": "partial",
+     "agentRuns": [
+      {
+       "stack": "stack_opencode_main",
+       "status": "interrupted",
+       "failure": "WORKER_DISCONNECTED",
+       "adapter": "fake-harness"
+      },
+      {
+       "stack": "stack_glm_main",
+       "status": "completed",
+       "adapter": "fake-harness"
+      }
+     ],
+     "configuredAgentStackIds": [
+      "stack_opencode_main",
+      "stack_glm_main"
+     ],
+     "showAgentRunCount": 2,
+     "validatorOutcome": {
+      "accepted": false,
+      "outcome": "partial",
+      "reasons": []
+     }
+    }
+   ]
+  },
+  "partial-1-agent-control": {
+   "label": "partial-1-agent-control",
+   "note": "E2E-SCENARIO:partial",
+   "requestedAgents": [
+    "opencode"
+   ],
+   "verify": {
+    "disposition": "evidence-accepted",
+    "usable": true,
+    "evidence": {
+     "outcome": "completed",
+     "accepted": true,
+     "evidenceClass": "fake-agent",
+     "reasons": [],
+     "findingCount": 1
+    }
+   },
+   "plannedAgents": [
+    "opencode"
+   ],
+   "ledgerEvidence": {
+    "outcome": "completed",
+    "accepted": true,
+    "reasons": [],
+    "agents": [
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_opencode_main",
+      "status": "completed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "unconfigured",
+      "class": "fake-agent",
+      "failure": null,
+      "usage": {
+       "inputTokens": 100,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     }
+    ],
+    "facts": {
+     "exportKind": "sentry.agent-run",
+     "qaRunStatus": "completed",
+     "runId": "run_<id>",
+     "revisionId": "rev_<id>",
+     "snapshotId": "snap_<id>",
+     "hashVersion": 2,
+     "findingCount": 1,
+     "agentRunCount": 1
+    }
+   },
+   "sentryRuns": [
+    {
+     "runStatusCommand": "completed",
+     "runListStatus": "completed",
+     "qaRunStatusInResult": "completed",
+     "agentRuns": [
+      {
+       "stack": "stack_opencode_main",
+       "status": "completed",
+       "adapter": "fake-harness"
+      }
+     ],
+     "configuredAgentStackIds": [
+      "stack_opencode_main"
+     ],
+     "showAgentRunCount": 1,
+     "validatorOutcome": {
+      "accepted": true,
+      "outcome": "completed",
+      "reasons": []
+     }
+    }
+   ]
+  },
+  "all-fail-2-agents": {
+   "label": "all-fail-2-agents",
+   "note": "E2E-SCENARIO:all-fail",
+   "requestedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "verify": {
+    "disposition": "evidence-rejected",
+    "usable": false,
+    "evidence": {
+     "outcome": "failed",
+     "accepted": false,
+     "evidenceClass": "fake-agent",
+     "reasons": [],
+     "findingCount": 0
+    }
+   },
+   "plannedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "ledgerEvidence": {
+    "outcome": "failed",
+    "accepted": false,
+    "reasons": [],
+    "agents": [
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_opencode_main",
+      "status": "failed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "unconfigured",
+      "class": "fake-agent",
+      "failure": {
+       "code": "HARNESS_PROCESS_CRASHED",
+       "retryable": true
+      },
+      "usage": {
+       "inputTokens": 100,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     },
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_glm_main",
+      "status": "failed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "glm-5.3-flash",
+      "class": "fake-agent",
+      "failure": {
+       "code": "HARNESS_PROCESS_CRASHED",
+       "retryable": true
+      },
+      "usage": {
+       "inputTokens": 101,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     }
+    ],
+    "facts": {
+     "exportKind": "sentry.agent-run",
+     "qaRunStatus": "failed",
+     "runId": "run_<id>",
+     "revisionId": "rev_<id>",
+     "snapshotId": "snap_<id>",
+     "hashVersion": 2,
+     "findingCount": 0,
+     "agentRunCount": 2
+    }
+   },
+   "sentryRuns": [
+    {
+     "runStatusCommand": "failed",
+     "runListStatus": "failed",
+     "qaRunStatusInResult": "failed",
+     "agentRuns": [
+      {
+       "stack": "stack_opencode_main",
+       "status": "failed",
+       "failure": "HARNESS_PROCESS_CRASHED",
+       "adapter": "fake-harness"
+      },
+      {
+       "stack": "stack_glm_main",
+       "status": "failed",
+       "failure": "HARNESS_PROCESS_CRASHED",
+       "adapter": "fake-harness"
+      }
+     ],
+     "configuredAgentStackIds": [
+      "stack_opencode_main",
+      "stack_glm_main"
+     ],
+     "showAgentRunCount": 2,
+     "validatorOutcome": {
+      "accepted": false,
+      "outcome": "failed",
+      "reasons": []
+     }
+    }
+   ]
+  },
+  "success-2-agents-control": {
+   "label": "success-2-agents-control",
+   "note": "E2E-SCENARIO:success",
+   "requestedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "verify": {
+    "disposition": "evidence-accepted",
+    "usable": true,
+    "evidence": {
+     "outcome": "completed",
+     "accepted": true,
+     "evidenceClass": "fake-agent",
+     "reasons": [],
+     "findingCount": 2
+    }
+   },
+   "plannedAgents": [
+    "opencode",
+    "glm"
+   ],
+   "ledgerEvidence": {
+    "outcome": "completed",
+    "accepted": true,
+    "reasons": [],
+    "agents": [
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_glm_main",
+      "status": "completed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "glm-5.3-flash",
+      "class": "fake-agent",
+      "failure": null,
+      "usage": {
+       "inputTokens": 101,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     },
+     {
+      "agentRunId": "arun_<id>",
+      "agentStackId": "stack_opencode_main",
+      "status": "completed",
+      "adapterId": "fake-harness",
+      "provider": null,
+      "modelId": "unconfigured",
+      "class": "fake-agent",
+      "failure": null,
+      "usage": {
+       "inputTokens": 100,
+       "outputTokens": 40,
+       "cachedInputTokens": 10,
+       "turns": 2,
+       "durationMs": 90
+      }
+     }
+    ],
+    "facts": {
+     "exportKind": "sentry.agent-run",
+     "qaRunStatus": "completed",
+     "runId": "run_<id>",
+     "revisionId": "rev_<id>",
+     "snapshotId": "snap_<id>",
+     "hashVersion": 2,
+     "findingCount": 2,
+     "agentRunCount": 2
+    }
+   },
+   "sentryRuns": [
+    {
+     "runStatusCommand": "completed",
+     "runListStatus": "completed",
+     "qaRunStatusInResult": "completed",
+     "agentRuns": [
+      {
+       "stack": "stack_glm_main",
+       "status": "completed",
+       "adapter": "fake-harness"
+      },
+      {
+       "stack": "stack_opencode_main",
+       "status": "completed",
+       "adapter": "fake-harness"
+      }
+     ],
+     "configuredAgentStackIds": [
+      "stack_opencode_main",
+      "stack_glm_main"
+     ],
+     "showAgentRunCount": 2,
+     "validatorOutcome": {
+      "accepted": true,
+      "outcome": "completed",
+      "reasons": []
+     }
+    }
+   ]
+  }
+ },
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 5,
+  "projects:list": 5,
+  "projects:add": 5,
+  "projects:get": 10,
+  "projects:revisions": 10,
+  "runs:list": 20,
+  "runs:start": 5,
+  "runs:status": 10,
+  "runs:export-content": 10,
+  "runs:get": 5
+ },
+ "cliStats": {
+  "calls": 70,
+  "mutating": 10,
+  "byCommand": {
+   "capabilities": 5,
+   "agent.list": 5,
+   "project.list": 5,
+   "project.add": 5,
+   "project.revisions": 10,
+   "run.list": 10,
+   "run.start": 5,
+   "run.status": 10,
+   "run.result": 10,
+   "run.show": 5
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 7,
+ "failed": 0
+}

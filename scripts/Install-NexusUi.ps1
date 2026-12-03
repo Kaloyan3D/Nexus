@@ -12,6 +12,7 @@ param([string]$InstallRoot, [string]$SourceRoot)
 #   ui/nexus-ui              -> @nexus/ui-brand      (brand client plugin)
 #   ui/nexus-controller      -> @nexus/controller    (host status route + Controller panel)
 #   ui/nexus-mode-selector   -> @nexus/mode-selector (new-session mode lifecycle)
+#   ui/nexus-nova-chat       -> @nexus/nova-chat     (Nexus Nova inside the native conversation)
 # The rows that mount them live in config/home.cordis.patch.yml.
 #
 # NOT PORTED (cosmetic string patches without a supported equivalent; see the
@@ -30,7 +31,8 @@ $layout = Get-AihLayout $InstallRoot
 $packages = @(
     @{ Source = 'ui/nexus-ui';            Name = 'ui-brand';      Required = @('package.json', 'lib/index.js', 'lib/client.js') },
     @{ Source = 'ui/nexus-controller';    Name = 'controller';    Required = @('package.json', 'lib/index.js', 'lib/client.js', 'lib/status.cjs') },
-    @{ Source = 'ui/nexus-mode-selector'; Name = 'mode-selector'; Required = @('package.json', 'lib/index.js', 'lib/client.js') }
+    @{ Source = 'ui/nexus-mode-selector'; Name = 'mode-selector'; Required = @('package.json', 'lib/index.js', 'lib/client.js') },
+    @{ Source = 'ui/nexus-nova-chat';     Name = 'nova-chat';     Required = @('package.json', 'lib/index.js', 'lib/client.js') }
 )
 $scope = Join-Path $layout.Data 'profiles/node_modules/@nexus'
 New-Item -ItemType Directory -Force -Path $scope | Out-Null

@@ -1,0 +1,298 @@
+{
+ "note": "DERIVED router outcomes (decision distribution from the decision-only dry runs, outcome and cost of the chosen strategy from the measured forced runs, plus measured classification overhead). cost = median seconds + rate * median tokens / 1000 (rate in seconds per 1,000 provider-reported tokens; no monetary cost). Oracle = the cheapest strategy with the best observed success on that task, retrospective, never a deployable policy. Tasks where no strategy succeeded on every valid run (T02, T07) are listed but excluded from cost totals.",
+ "rate": 0.5,
+ "rows": [
+  {
+   "task": "T01",
+   "family": "F1-small-localized-defect",
+   "set": "dev",
+   "simple": {
+    "successRate": 1,
+    "time": 24.414,
+    "tokens": 23303,
+    "cost": 36.0655
+   },
+   "complex": {
+    "successRate": 1,
+    "time": 42.045,
+    "tokens": 29822.5,
+    "cost": 56.956250000000004
+   },
+   "classificationOverhead": {
+    "seconds": 0,
+    "tokens": 0
+   },
+   "oracle": "simple",
+   "oracleCost": 36.0655,
+   "baseline": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 24.4,
+    "expectedTokens": 23303,
+    "expectedCost": 36.1,
+    "regretVsOracle": 0,
+    "regretPercent": "0%"
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 24.4,
+    "expectedTokens": 23303,
+    "expectedCost": 36.1,
+    "regretVsOracle": 0,
+    "regretPercent": "0%"
+   }
+  },
+  {
+   "task": "T03",
+   "family": "F2-multi-file-simple",
+   "set": "dev",
+   "simple": {
+    "successRate": 1,
+    "time": 36.1425,
+    "tokens": 22317,
+    "cost": 47.301
+   },
+   "complex": {
+    "successRate": 1,
+    "time": 46.6175,
+    "tokens": 26192.5,
+    "cost": 59.71375
+   },
+   "classificationOverhead": {
+    "seconds": 5.031,
+    "tokens": 1235
+   },
+   "oracle": "simple",
+   "oracleCost": 47.301,
+   "baseline": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 41.2,
+    "expectedTokens": 23552,
+    "expectedCost": 52.9,
+    "regretVsOracle": 5.6,
+    "regretPercent": "11.9%"
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 41.2,
+    "expectedTokens": 23552,
+    "expectedCost": 52.9,
+    "regretVsOracle": 5.6,
+    "regretPercent": "11.9%"
+   }
+  },
+  {
+   "task": "T05",
+   "family": "F3-coupled-refactor",
+   "set": "dev",
+   "simple": {
+    "successRate": 1,
+    "time": 39.463,
+    "tokens": 23056.5,
+    "cost": 50.99125
+   },
+   "complex": {
+    "successRate": 1,
+    "time": 58.5505,
+    "tokens": 20136.5,
+    "cost": 68.61875
+   },
+   "classificationOverhead": {
+    "seconds": 9.483,
+    "tokens": 1270
+   },
+   "oracle": "simple",
+   "oracleCost": 50.99125,
+   "baseline": {
+    "decisions": {
+     "complex": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 68,
+    "expectedTokens": 21407,
+    "expectedCost": 78.7,
+    "regretVsOracle": 27.7,
+    "regretPercent": "54.4%"
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 48.9,
+    "expectedTokens": 24327,
+    "expectedCost": 61.1,
+    "regretVsOracle": 10.1,
+    "regretPercent": "19.8%"
+   }
+  },
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "simple": {
+    "successRate": 0.5,
+    "time": 75.72,
+    "tokens": 35633,
+    "cost": 93.5365
+   },
+   "complex": {
+    "successRate": 0,
+    "time": null,
+    "tokens": null,
+    "cost": null
+   },
+   "classificationOverhead": {
+    "seconds": 7.787,
+    "tokens": 1548
+   },
+   "oracle": null,
+   "oracleCost": null,
+   "baseline": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 0.5,
+    "expectedSeconds": 83.5,
+    "expectedTokens": 37181,
+    "expectedCost": 102.1,
+    "regretVsOracle": null,
+    "regretPercent": null
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 0.5,
+    "expectedSeconds": 83.5,
+    "expectedTokens": 37181,
+    "expectedCost": 102.1,
+    "regretVsOracle": null,
+    "regretPercent": null
+   }
+  },
+  {
+   "task": "T09",
+   "family": "F5-misleading-complexity",
+   "set": "dev",
+   "simple": {
+    "successRate": 1,
+    "time": 23.9755,
+    "tokens": 13812,
+    "cost": 30.8815
+   },
+   "complex": {
+    "successRate": 1,
+    "time": 44.0855,
+    "tokens": 28571,
+    "cost": 58.371
+   },
+   "classificationOverhead": {
+    "seconds": 8.055,
+    "tokens": 1153
+   },
+   "oracle": "simple",
+   "oracleCost": 30.8815,
+   "baseline": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 32,
+    "expectedTokens": 14965,
+    "expectedCost": 39.5,
+    "regretVsOracle": 8.6,
+    "regretPercent": "28%"
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 32,
+    "expectedTokens": 14965,
+    "expectedCost": 39.5,
+    "regretVsOracle": 8.6,
+    "regretPercent": "28%"
+   }
+  },
+  {
+   "task": "T11",
+   "family": "F6-constrained-or-error-prone",
+   "set": "dev",
+   "simple": {
+    "successRate": 1,
+    "time": 54.441,
+    "tokens": 18466,
+    "cost": 63.67400000000001
+   },
+   "complex": {
+    "successRate": 1,
+    "time": 45.228,
+    "tokens": 16465.5,
+    "cost": 53.460750000000004
+   },
+   "classificationOverhead": {
+    "seconds": 5.219,
+    "tokens": 1023
+   },
+   "oracle": "complex",
+   "oracleCost": 53.460750000000004,
+   "baseline": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 59.7,
+    "expectedTokens": 19489,
+    "expectedCost": 69.4,
+    "regretVsOracle": 15.9,
+    "regretPercent": "29.8%"
+   },
+   "experimental-1.2.0-exp.1": {
+    "decisions": {
+     "simple": 3
+    },
+    "expectedSuccessRate": 1,
+    "expectedSeconds": 59.7,
+    "expectedTokens": 19489,
+    "expectedCost": 69.4,
+    "regretVsOracle": 15.9,
+    "regretPercent": "29.8%"
+   }
+  }
+ ],
+ "totals": {
+  "rate": 0.5,
+  "tasksCompared": [
+   "T01",
+   "T03",
+   "T05",
+   "T09",
+   "T11"
+  ],
+  "alwaysSimple": 229,
+  "alwaysComplex": 297,
+  "oracleRetrospective": 219,
+  "baseline": 277,
+  "candidate": 259,
+  "simpleVsComplex": {
+   "tasks": 5,
+   "simpleFasterOn": 4,
+   "simpleFewerTokensOn": 3,
+   "signTestPTime": 0.375,
+   "signTestPTokens": 1
+  }
+ }
+}

@@ -154,6 +154,82 @@ $script:ManagedRoutePriorStates = @{
             high: high
             xhigh: xhigh
 '@
+        # The route shipped before Nexus Nova's other verified OpenCode Go models were declared: with its comments, and
+        # as a DSH settings save leaves it (comments dropped). Both are Nexus-managed content and upgrade.
+        @'
+    opencode-go:
+      displayName: OpenCode Go (Muse Spark 1.3 Contributor over Responses)
+      apiKeyEnv: OPENCODE_API_KEY
+      api: openai-responses
+      baseURL: https://opencode.ai/zen/go/v1
+      reasoning: xhigh
+      compat:
+        # OpenCode Go Responses transport (TASK-0006, verified 2026-09-23
+        # against the live authenticated endpoint
+        # https://opencode.ai/zen/go/v1/models and the official Go docs):
+        # the Go directory serves remote model id muse-spark-1.3-contributor
+        # at the Responses endpoint https://opencode.ai/zen/go/v1/responses
+        # (the regular Zen route https://opencode.ai/zen/v1/responses serves
+        # muse-spark-1.3 instead and MUST NOT be used for this profile).
+        # reasoning_effort is a transport-level Responses
+        # field (proven in the pinned pi-ai openai-responses implementation:
+        # params.reasoning.effort honours the route thinkingLevelMap). Levels
+        # minimal..xhigh mirror the Contributor contract; off/max stay absent
+        # exactly as on the Meta Direct route (fail closed at the boundary).
+        # The Contributor data-use terms travel with the model, not the wire.
+        # LIVE-VERIFIED 2026-09-23: the Go endpoint additionally requires a
+        # stable x-opencode-session header per conversation (routing/prompt
+        # caching; without it HTTP 400 MissingSessionID) plus a workspace
+        # privacy opt-in for training-on-data paid endpoints (else HTTP 400
+        # privacy-gate). Auth failures surface as HTTP 401 AuthError and
+        # unknown models as HTTP 400 "Model is unavailable" — all distinct
+        # from Meta Direct errors, never falling back to Meta.
+        # SUBSTRATE-PROVEN: openai-responses owns its native output field
+        # (params.max_output_tokens, floor 16) — no maxTokensField is
+        # configured here. That key exists only on openai-completions and a
+        # route-level declaration fails resolution naming what the protocol
+        # offers (TASK-0006 blocker: one invalid managed field made BOTH
+        # routes unavailable). supportsDeveloperRole is the single Responses
+        # compat switch this route sets (offered by OpenAIResponsesCompat).
+        supportsDeveloperRole: true
+      models:
+        - id: muse-spark-1.3-contributor
+          name: Muse Spark 1.3 Contributor (OpenCode Go)
+          input: [text, image]
+          # Capacity mirrors the Meta-verified Contributor window until the
+          # OpenCode transport publishes its own per-model ceilings; the live
+          # parity battery (TASK-0006) confirms/adjusts these values.
+          contextWindow: 1048576
+          maxTokens: 131072
+          reasoningEfforts:
+            minimal: minimal
+            low: low
+            medium: medium
+            high: high
+            xhigh: xhigh
+'@
+        @'
+    opencode-go:
+      displayName: OpenCode Go (Muse Spark 1.3 Contributor over Responses)
+      apiKeyEnv: OPENCODE_API_KEY
+      api: openai-responses
+      baseURL: https://opencode.ai/zen/go/v1
+      reasoning: xhigh
+      compat:
+        supportsDeveloperRole: true
+      models:
+        - id: muse-spark-1.3-contributor
+          name: Muse Spark 1.3 Contributor (OpenCode Go)
+          input: [text, image]
+          contextWindow: 1048576
+          maxTokens: 131072
+          reasoningEfforts:
+            minimal: minimal
+            low: low
+            medium: medium
+            high: high
+            xhigh: xhigh
+'@
     )
 }
 
@@ -383,7 +459,8 @@ function Sync-AihManagedSettings {
             }
         }
         if (-not $isKnownPriorState) {
-            if (-not (Test-AihManagedRouteStructurallyValid -Route $existing)) {
+            # the ChatGPT plan route declares neither an apiKeyEnv nor a baseURL; any other `openai` route is the user's own
+            if ($managedId -ne 'openai' -and -not (Test-AihManagedRouteStructurallyValid -Route $existing)) {
                 throw ("Managed provider route '" + $managedId + "' in " + $SettingsPath + " is structurally invalid " +
                        "(apiKeyEnv: '" + $existing.ApiKeyEnv + "', baseURL: '" + $existing.BaseURL + "'). " +
                        "Refusing to migrate over it: fix or remove the route and re-run the update. " +

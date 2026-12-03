@@ -240,14 +240,15 @@ async function main() {
     assert.equal((await host.api.prepareSession(request(killedRestored))).taskInstanceId, killedInstance)
     assert.equal(read(ledgerFile).tasks.filter(task => task.taskInstanceId === killedInstance).length, 1)
     pass('actual creator process exit before binding commit restarts with one original task instance')
-    const deep = session(host, 'deepseek', 'aih-deepseek')
-    const deepAuthority = await host.api.prepareSession(request(deep, 'deepseek-codex'))
-    assert.equal(deepAuthority.provider, profiles.resolveTarget(root, 'deepseek-codex', 'primaryEngineer').provider)
-    assert.equal(deepAuthority.model, 'deepseek-v4-flash')
-    await reject(host.api, request(deep, 'glm-codex'), 'DeepSeek locked profile cannot drift')
-    pass('DeepSeek target selection remains exact')
+    const retired = session(host, 'retired-deepseek', 'aih-deepseek')
+    await reject(host.api, request(retired, 'deepseek-codex'), 'the removed DeepSeek Only preset cannot be prepared')
+    const exact = session(host, 'engineering-exact', 'aih-engineering')
+    const exactAuthority = await host.api.prepareSession(request(exact, 'deepseek-codex'))
+    assert.equal(exactAuthority.provider, profiles.resolveTarget(root, 'deepseek-codex', 'primaryEngineer').provider)
+    assert.equal(exactAuthority.model, 'deepseek-v4-flash')
+    pass('removed DeepSeek Only preset is refused; Engineering target selection remains exact')
     // Exercise unchanged enforcement plugins on their real prepared files.
-    for (const [s2, plugin, expected] of [[deep, isolation, deepAuthority], [resumed, museIsolation, crashFirst]]) {
+    for (const [s2, plugin, expected] of [[exact, isolation, exactAuthority], [resumed, museIsolation, crashFirst]]) {
       const isolationCtx = createPresetCtx()
       plugin.apply(isolationCtx)
       const response = await isolationCtx.handlers['agent/request']({ agent: { session: s2 }, step: 1, turn: 'isolation' }, () => ({ provider: 'untrusted', model: 'untrusted' }))

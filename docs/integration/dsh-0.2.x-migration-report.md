@@ -294,7 +294,7 @@ does not carry `slots`; the launcher workspace handoff called a non-existent `ct
 
 **Incident to disclose.** A first page load went to host port 3080, which is the user's real Nexus install
 (macOS process started the day before, not by this work), so the Lima port forward did not bind. The page's normal
-startup created one blank session there (`sessions/--Users-kaloyannikolov-AI--/session-85e9a396-...`) and updated
+startup created one blank session there (`sessions/--Users-<user>-AI--/session-85e9a396-...`) and updated
 `workspace.json` / `session_projcache.json`. No file of the install was edited or deleted by this work; the
 blank session is left for the user to remove. All later runs used port 3081 inside the VM.
 
@@ -388,7 +388,7 @@ test fixtures are redacted to `sk-<fixture-redacted>`). Nothing was pushed, merg
   throughout this campaign). The earlier incident session was **not** touched or deleted.
 - The test server ran only inside the VM on a dedicated port (3187, verified free in the VM and on the host). Before any browser
   navigation the endpoint identity was established: the host listener on 3187 is Lima's forward (`limactl`), the VM process
-  runs with `DSH_HOME=~/nx-cand/data`, and authenticated responses carry VM-only paths (`/home/kaloyannikolov.guest/...`) that cannot exist
+  runs with `DSH_HOME=~/nx-cand/data`, and authenticated responses carry VM-only paths (`/home/<user>.guest/...`) that cannot exist
   on macOS. Every browser load used `127.0.0.1:3187` (or the VM-side delay proxy on 3190, same identity checks).
 - The test server ran with a placeholder key and `HTTPS_PROXY` pointed at a dead local port; the VM process opened **0 external sockets**.
   DSH tried to list models from the provider once and the dead proxy refused it (logged), so nothing left the VM.

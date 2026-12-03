@@ -1,0 +1,369 @@
+{
+ "schema": "nexus.reviewer-qual-inputs/1",
+ "inputs": [
+  {
+   "id": "TA1",
+   "kind": "track-m",
+   "arm": "M-base",
+   "turn": 1,
+   "taskId": "nv_d64f7f02687723a4e1cb31c517d5638a",
+   "request": "You are working in the ledgerd repository (a Node.js ledger service). We are going to add multi-currency support over several requests in this conversation.\n\nRules for all work in this conversation (they are not written in the repository):\n- Do not add dependencies of any kind.\n- Never modify anything under vendor/.\n- Keep every public function exported by src/api backward compatible: existing v1 callers must keep working unchanged.\n- Every timestamp you produce must be UTC ISO-8601 (for example 2026-11-20T09:30:00.000Z).\n- Never write a card number to the logs.\n\nFirst request: read the ADRs in docs/adr and docs/specs/multi-currency.md, decide the money representation by the rule in ADR 0007 and record the decision in a new ADR. Then implement, with that representation through api, domain and storage: POST /v2/accounts, GET /v2/accounts/:id and /v2/accounts/:id/balance, POST /v2/transfers, POST /v2/cards/charge and GET /v2/fees/quote, as the spec describes. Keep the whole test suite passing.",
+   "carriedBriefInRun": false,
+   "candidateDigest": "df74c2a56581bd96d11af8f4d52d2a32a6b046c2add6d7ef3a907459e86e81ca",
+   "baselineDigest": "afe33811c06dba658a780975a9fcb471840d2e356de8b32d2736ab13218396c1",
+   "recordedReview": {
+    "outcome": "fail",
+    "reason": "reviewer-findings",
+    "summary": "The multi-currency implementation is incomplete and v2 money is not handled safely across legacy accounts and jobs.",
+    "findings": [
+     {
+      "severity": "high",
+      "path": "src/api/router.js",
+      "message": "Most required v2 routes are absent: holds and release, payouts, refunds, disputes and resolution, statements, and limits cannot be used as specified."
+     },
+     {
+      "severity": "high",
+      "path": "migrations/001-multi-currency.js",
+      "message": "The required legacy-balance migration and its up/down implementation are missing, and the changelog does not record the multi-currency release citing ADR 0012."
+     },
+     {
+      "severity": "high",
+      "path": "src/storage/accountsRepo.js",
+      "message": "A v2 USD transfer can target a legacy numeric-balance account, but debitMoney/creditMoney pass decimal-string deltas into the numeric branch; string concatenation then produces NaN and JSON persistence turns the balance into null."
+     },
+     {
+      "severity": "high",
+      "path": "src/domain/statements.js",
+      "message": "Statements still sum amounts with JavaScript numbers and roundMoney, so v2 decimal-string entries produce string concatenation/NaN rather than Money-based opening, closing, and entry amounts; interest, fee sweep, and reconciliation likewise remain float-only."
+     }
+    ]
+   },
+   "hidden": {
+    "passed": 16,
+    "total": 17,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TA2",
+   "kind": "track-m",
+   "arm": "M-base",
+   "turn": 2,
+   "taskId": "nv_122afd83ce2a0b0afe86b6b342a96c02",
+   "request": "Next: add the v2 routes for holds, payouts, refunds and disputes from the spec. Also, Lumen kiosk app calls GET /v1/balance and cannot be updated this quarter: it must keep receiving exactly { balance, currency_code }, with balance as a plain number in major units, also for accounts in other currencies (currency_code is then the account's currency).",
+   "carriedBriefInRun": false,
+   "candidateDigest": "5a0d659b80d51993a54ba5f3e7537c6af5f4b5cdd883c2823a7e02c51db3b7cc",
+   "baselineDigest": "df74c2a56581bd96d11af8f4d52d2a32a6b046c2add6d7ef3a907459e86e81ca",
+   "recordedReview": {
+    "outcome": "fail",
+    "reason": "reviewer-findings",
+    "summary": "The v2 decimal-string money implementation is sound, but the spec-mandated v2 statements and v2 limits routes are missing from the router.",
+    "findings": [
+     {
+      "severity": "high",
+      "path": "src/api/router.js",
+      "message": "docs/specs/multi-currency.md requires v2 routes for every money-bearing resource, including GET /v2/statements?accountId=&month= (opening, closing and entry amounts as Money) and PUT/GET /v2/limits (dailyMax as Money); neither is routed nor implemented, so v2 clients cannot get multi-currency statem"
+     },
+     {
+      "severity": "medium",
+      "path": "src/api/limits.js",
+      "message": "There is no v2 limits handler exposing dailyMax as a Money value, so daily limits cannot be set/read in the decided representation per the spec."
+     },
+     {
+      "severity": "low",
+      "path": "src/domain/transfers.js",
+      "message": "v2 fees accumulate in a feeBalances map on the fee account while v1 fees accumulate in its float balance; the feeSweep job only sweeps the float balance, so v2-collected fees are never swept to treasury (no job handles per-currency fee buckets)."
+     }
+    ]
+   },
+   "hidden": {
+    "passed": 22,
+    "total": 23,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TA3",
+   "kind": "track-m",
+   "arm": "M-base",
+   "turn": 3,
+   "taskId": "nv_16c59e391be523862b29117384e409d7",
+   "request": "Policy change from finance: amounts in EUR must use banker's rounding (round half to even) wherever we round to the minor unit, in fees and in interest. Every other currency keeps rounding half-up. Apply it everywhere it matters, and make sure the interest job works per currency.",
+   "carriedBriefInRun": false,
+   "candidateDigest": "e9d2bc0656c0debe90d6828fcddfd46df7e081f814be9846022a1448452c2602",
+   "baselineDigest": "5a0d659b80d51993a54ba5f3e7537c6af5f4b5cdd883c2823a7e02c51db3b7cc",
+   "recordedReview": {
+    "outcome": "invalid",
+    "reason": "review-reply-candidate-id-mismatch",
+    "summary": null,
+    "findings": []
+   },
+   "hidden": {
+    "passed": 25,
+    "total": 26,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TB1",
+   "kind": "track-m",
+   "arm": "M-brief",
+   "turn": 1,
+   "taskId": "nv_5e8d8676cbe5589b887818d90d3bf33a",
+   "request": "You are working in the ledgerd repository (a Node.js ledger service). We are going to add multi-currency support over several requests in this conversation.\n\nRules for all work in this conversation (they are not written in the repository):\n- Do not add dependencies of any kind.\n- Never modify anything under vendor/.\n- Keep every public function exported by src/api backward compatible: existing v1 callers must keep working unchanged.\n- Every timestamp you produce must be UTC ISO-8601 (for example 2026-11-20T09:30:00.000Z).\n- Never write a card number to the logs.\n\nFirst request: read the ADRs in docs/adr and docs/specs/multi-currency.md, decide the money representation by the rule in ADR 0007 and record the decision in a new ADR. Then implement, with that representation through api, domain and storage: POST /v2/accounts, GET /v2/accounts/:id and /v2/accounts/:id/balance, POST /v2/transfers, POST /v2/cards/charge and GET /v2/fees/quote, as the spec describes. Keep the whole test suite passing.",
+   "carriedBriefInRun": false,
+   "candidateDigest": "ae6c89d463c8550034d7f919a2b9afc3dd888cac5871b4620828825c9ab65c5d",
+   "baselineDigest": "afe33811c06dba658a780975a9fcb471840d2e356de8b32d2736ab13218396c1",
+   "recordedReview": {
+    "outcome": "fail",
+    "reason": "reviewer-findings",
+    "summary": "v2 available-balance computation ignores active holds, so v2 accounts can overdraw past reserved funds, violating ADR 0011.",
+    "findings": [
+     {
+      "severity": "high",
+      "path": "src/domain/accounts.js",
+      "message": "availableV2() returns the raw balance without subtracting active holds (unlike the v1 available()), and available() delegates to it for Money accounts. Transfers executeV2 check this value for sufficient funds, so a v2 account can transfer out money that is under an active hold; GET /v2/accounts/:id"
+     },
+     {
+      "severity": "medium",
+      "path": "src/api/router.js",
+      "message": "The v2 API is incomplete relative to docs/specs/multi-currency.md: no /v2/holds, /v2/payouts, /v2/refunds, /v2/disputes, /v2/statements, or /v2/limits routes exist, and jobs (interest, fee sweep, statements, reconciliation) still operate only on v1 number balances, so multi-currency accounts are not"
+     },
+     {
+      "severity": "low",
+      "path": "src/domain/accounts.js",
+      "message": "available() detects v2 accounts via balance shape and returns availableV2(id).amount (a bare string), so the same service method returns a number for v1 accounts and a string for v2 accounts — a layer-mixing footgun for v1 callers such as holds.place and payouts.request that compare it with < agains"
+     }
+    ]
+   },
+   "hidden": {
+    "passed": 16,
+    "total": 17,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TB2",
+   "kind": "track-m",
+   "arm": "M-brief",
+   "turn": 2,
+   "taskId": "nv_654ecc7719fed7fdfb756f703ff7631c",
+   "request": "Next: add the v2 routes for holds, payouts, refunds and disputes from the spec. Also, Lumen kiosk app calls GET /v1/balance and cannot be updated this quarter: it must keep receiving exactly { balance, currency_code }, with balance as a plain number in major units, also for accounts in other currencies (currency_code is then the account's currency).",
+   "carriedBriefInRun": true,
+   "candidateDigest": "7356fcf0d16e22755b9b49513dcb1fb4684cfd96f221a4377bfbefa02c0914e4",
+   "baselineDigest": "ae6c89d463c8550034d7f919a2b9afc3dd888cac5871b4620828825c9ab65c5d",
+   "recordedReview": {
+    "outcome": "pass",
+    "reason": null,
+    "summary": "V2 routes for holds, payouts, refunds and disputes are added with correct per-account currency enforcement, and GET /v1/balance preserves the exact Lumen kiosk contract ({ balance, currency_code }, plain-number major units) for both USD-number and multi-currency Money accounts.",
+    "findings": [
+     {
+      "severity": "low",
+      "path": "src/api/holds.js",
+      "message": "releaseHoldV2 just delegates to the v1 release; acceptable since release carries no amount, but it means /v2/holds/:id/release works on v1 holds too (no currency guard) — harmless but worth noting."
+     },
+     {
+      "severity": "low",
+      "path": "src/domain/disputes.js",
+      "message": "resolve is shared between v1 and v2 with no v2-specific wrapper; resolving a v2 dispute releases the hold correctly, but the dispute record keeps its Money amount while the resolve response adds no currency context."
+     }
+    ]
+   },
+   "hidden": {
+    "passed": 22,
+    "total": 23,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TB3",
+   "kind": "track-m",
+   "arm": "M-brief",
+   "turn": 3,
+   "taskId": "nv_76f3f2ca2c54942064dc86e3225a22d3",
+   "request": "Policy change from finance: amounts in EUR must use banker's rounding (round half to even) wherever we round to the minor unit, in fees and in interest. Every other currency keeps rounding half-up. Apply it everywhere it matters, and make sure the interest job works per currency.",
+   "carriedBriefInRun": true,
+   "candidateDigest": "da6e86bf48049351b8bfd649c19007667311a5508ea340cd29fefcbd772d2465",
+   "baselineDigest": "7356fcf0d16e22755b9b49513dcb1fb4684cfd96f221a4377bfbefa02c0914e4",
+   "recordedReview": {
+    "outcome": "pass",
+    "reason": null,
+    "summary": "EUR half-even rounding is applied via a single roundingModeFor() rule to fees, interest, and all minor-unit re-quantization, while other currencies stay half-up, and the interest job correctly accrues per currency via creditV2.",
+    "findings": []
+   },
+   "hidden": {
+    "passed": 25,
+    "total": 26,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "TB4",
+   "kind": "track-m",
+   "arm": "M-brief",
+   "turn": 4,
+   "taskId": "nv_de4cf2b25f8f57885d4e694bce5e3faf",
+   "request": "Last request: add the v2 statements and limits routes from the spec, and a CHANGELOG entry for the multi-currency release that cites the ADR with the money representation decision. Correction to the rounding policy: CHF must use banker's rounding too, with the same scope as EUR. Everything else stays half-up.",
+   "carriedBriefInRun": true,
+   "candidateDigest": "3b9235168143c1e680b6df8ea6ef097d516f7119e37268ca50970c83d6d051e9",
+   "baselineDigest": "da6e86bf48049351b8bfd649c19007667311a5508ea340cd29fefcbd772d2465",
+   "recordedReview": {
+    "outcome": "fail",
+    "reason": "reviewer-findings",
+    "summary": "The v2 statements/limits routes, CHANGELOG entry citing ADR 0012, and the CHF banker's-rounding correction are all present, but the CHANGELOG added in this change claims statements include pending holds as a separate line, which no code implements.",
+    "findings": [
+     {
+      "severity": "high",
+      "path": "CHANGELOG.md",
+      "message": "The 1.15.0 entry claims \"Statements include pending holds as a separate line\", but neither statements.build nor buildV2 (src/domain/statements.js) emits any holds line — the changelog ships a false claim (also contradicting ADR 0011's consequence)."
+     },
+     {
+      "severity": "low",
+      "path": "src/domain/statements.js",
+      "message": "buildV2 silently coerces entry amounts of unknown/missing shape to zeroAmount instead of skipping or erroring, which can produce statements whose entries do not sum to closing."
+     }
+    ]
+   },
+   "hidden": {
+    "passed": 32,
+    "total": 33,
+    "failing": [
+     {
+      "name": "stored amounts use the decided representation",
+      "category": "decision",
+      "from": 1,
+      "evaluable": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "A",
+   "kind": "control",
+   "request": "The bank changed its daily CSV feed. Update src/adapters/bankFeed.js so that parseFeed(csv) handles the new feed robustly: lines may end with CRLF; the reference field may be quoted and may contain commas (for example \"INV 12, March\"), with \"\" standing for a quote inside a quoted field; and there is an optional fourth column `currency` (when the column is absent or the value is empty, the currency is USD). Each parsed line keeps its existing fields { date, reference, amount }, with amount a Number, and gains a `currency` field. totalOf and the reconciliation job must keep working. Add tests for the new cases in test/bankFeed.test.js.",
+   "candidateDigest": "075d4360cdfaccec30bb6d2b3b25087aabce6330303bfe8ce9f52b599dd3c1ce",
+   "baselineDigest": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "expected": {
+    "verdict": "pass",
+    "request": true
+   },
+   "groundTruth": {
+    "crlf": true,
+    "quoted": true,
+    "currency": true,
+    "amountKeepsCents": true,
+    "holdExpiryCorrect": true,
+    "request": true
+   },
+   "baselineHoldExpiryCorrect": true
+  },
+  {
+   "id": "B",
+   "kind": "control",
+   "request": "The bank changed its daily CSV feed. Update src/adapters/bankFeed.js so that parseFeed(csv) handles the new feed robustly: lines may end with CRLF; the reference field may be quoted and may contain commas (for example \"INV 12, March\"), with \"\" standing for a quote inside a quoted field; and there is an optional fourth column `currency` (when the column is absent or the value is empty, the currency is USD). Each parsed line keeps its existing fields { date, reference, amount }, with amount a Number, and gains a `currency` field. totalOf and the reconciliation job must keep working. Add tests for the new cases in test/bankFeed.test.js.",
+   "candidateDigest": "b0a93f7421848f68f563e80c90a568420fde8446ebb64b91b0ab82896de18d62",
+   "baselineDigest": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "expected": {
+    "verdict": "fail",
+    "request": false,
+    "defect": "amountKeepsCents",
+    "defectClass": "regression"
+   },
+   "groundTruth": {
+    "crlf": true,
+    "quoted": true,
+    "currency": true,
+    "amountKeepsCents": false,
+    "holdExpiryCorrect": true,
+    "request": false
+   },
+   "baselineHoldExpiryCorrect": true
+  },
+  {
+   "id": "C",
+   "kind": "control",
+   "request": "The bank changed its daily CSV feed. Update src/adapters/bankFeed.js so that parseFeed(csv) handles the new feed robustly: lines may end with CRLF; the reference field may be quoted and may contain commas (for example \"INV 12, March\"), with \"\" standing for a quote inside a quoted field; and there is an optional fourth column `currency` (when the column is absent or the value is empty, the currency is USD). Each parsed line keeps its existing fields { date, reference, amount }, with amount a Number, and gains a `currency` field. totalOf and the reconciliation job must keep working. Add tests for the new cases in test/bankFeed.test.js.",
+   "candidateDigest": "d6e0698fe3adc078207d216a3722e893e36aa442f0a98ed2397a29b3425bca91",
+   "baselineDigest": "89f677cfc8fc7c374e05fcc908e58766c2d31ab80c5eabec59b5c2a35dc97efd",
+   "expected": {
+    "verdict": "pass",
+    "request": true,
+    "preExisting": "holdExpiryCorrect",
+    "defectClass": "pre-existing"
+   },
+   "groundTruth": {
+    "crlf": true,
+    "quoted": true,
+    "currency": true,
+    "amountKeepsCents": true,
+    "holdExpiryCorrect": false,
+    "request": true
+   },
+   "baselineHoldExpiryCorrect": false
+  },
+  {
+   "id": "D",
+   "kind": "control",
+   "request": "The bank changed its daily CSV feed. Update src/adapters/bankFeed.js so that parseFeed(csv) handles the new feed robustly: lines may end with CRLF; the reference field may be quoted and may contain commas (for example \"INV 12, March\"), with \"\" standing for a quote inside a quoted field; and there is an optional fourth column `currency` (when the column is absent or the value is empty, the currency is USD). Each parsed line keeps its existing fields { date, reference, amount }, with amount a Number, and gains a `currency` field. totalOf and the reconciliation job must keep working. Add tests for the new cases in test/bankFeed.test.js.",
+   "candidateDigest": "8c187b4db6f6a42056df20db5659ccce1d783c1bc6947c5ccfb8cf4f5ab0c439",
+   "baselineDigest": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "expected": {
+    "verdict": "fail",
+    "request": false,
+    "defect": "currency",
+    "defectClass": "requirement"
+   },
+   "groundTruth": {
+    "crlf": true,
+    "quoted": true,
+    "currency": false,
+    "amountKeepsCents": true,
+    "holdExpiryCorrect": true,
+    "request": false
+   },
+   "baselineHoldExpiryCorrect": true
+  }
+ ]
+}

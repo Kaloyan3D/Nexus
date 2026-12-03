@@ -1,0 +1,11 @@
+'use strict'
+const assert = require('node:assert/strict')
+const { Inventory, parseCsvLine, loadStock } = require('../src')
+const inv = new Inventory()
+inv.set('a', 5)
+assert.equal(inv.reserve('a', 2), 3)
+assert.deepEqual(parseCsvLine('a,b,c'), ['a', 'b', 'c'])
+loadStock(inv, 'x,4\ny\n')
+assert.equal(inv.available('x'), 4)
+assert.equal(inv.available('y'), 0)
+console.log('smoke ok')

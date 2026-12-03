@@ -1,0 +1,5 @@
+system/message 1 | assistant/message 0 | request/header 0 | tool/result 0
+user messages ['user: Add a function isEven(n) to src/index.js and export it. It r']
+turn ends ['blocked']
+distinct nodes 5 | node records 18
+nodes with duplicate or out-of-order revisions none

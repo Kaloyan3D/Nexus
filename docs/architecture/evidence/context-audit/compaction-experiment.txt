@@ -1,0 +1,60 @@
+
+== no compaction (1M window) (window 1048576)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 32566 32620 37367 37393 42044 42070
+final request: 18 messages, 142147 bytes, 42070 DeepSeek tokens (chars/4: 34449)
+facts in final request: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+  missing: none
+input tokens summed over all requests: 259345
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 100 100
+
+== pinned DSH compaction + tool-result pruner (window 100000)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 32566 32620 37367 37393 9606 9632
+final request: 18 messages, 35550 bytes, 9632 DeepSeek tokens (chars/4: 8323)
+facts in final request: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FINAL-REPORT NEXT-REQUEST
+  missing: FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE
+input tokens summed over all requests: 194469
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 6 100
+
+== pinned DSH compaction, pruner not loaded (window 100000)
+requests 9 | summary requests 1 | tokens per request 1360 13985 19940 32566 32620 37367 37393 22191 22217
+final request: 14 messages, 73906 bytes, 22217 DeepSeek tokens (chars/4: 17764)
+facts in final request: CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+  missing: CONSTRAINT-A CONSTRAINT-B FACT-FAILURE
+input tokens summed over all requests: 219639
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 0 100
+summariser was given: 67179 chars, missing CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+
+== SKETCH: identical tool results replaced when they arrive (no history rewrite) (window 1048576)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 19964 20018 24765 24791 29442 29468
+final request: 18 messages, 101348 bytes, 29468 DeepSeek tokens (chars/4: 24452)
+facts in final request: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+  missing: none
+input tokens summed over all requests: 183733
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 100 100
+
+== Nexus task-boundary compaction (AihController path) (window 1048576)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 32566 32620 37367 37393 42044 42070
+final request: 18 messages, 142147 bytes, 42070 DeepSeek tokens (chars/4: 34449)
+facts in final request: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+  missing: none
+input tokens summed over all requests: 259345
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 100 100
+nexus: {"applied":false,"segments":1,"appended":0,"failures":["surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node"],"shadowedNodes":16,"retainedNodes":1,"ownedExcluded":0,"checkpointChars":4492,"checkpointTruncated":false,"checkpointFacts":["CONSTRAINT-A","CONSTRAINT-NODE20","FINAL-REPORT"],"selectionMs":0.3,"renderProcessMs":342} | checkpoint copies in final request: 0
+
+== COUNTERFACTUAL Nexus compaction with the system node excluded, long task description (window 1048576)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 32566 32620 37367 37393 42044 946
+final request: 4 messages, 5230 bytes, 946 DeepSeek tokens (chars/4: 1159)
+facts in final request: CONSTRAINT-A CONSTRAINT-NODE20 FINAL-REPORT NEXT-REQUEST
+  missing: CONSTRAINT-B CONSTRAINT-NODE18 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE
+input tokens summed over all requests: 218221
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 100 0
+nexus: {"applied":true,"segments":1,"appended":1,"failures":[],"shadowedNodes":15,"retainedNodes":1,"ownedExcluded":0,"checkpointChars":4492,"checkpointTruncated":false,"checkpointFacts":["CONSTRAINT-A","CONSTRAINT-NODE20","FINAL-REPORT"],"selectionMs":0.1,"renderProcessMs":336} | checkpoint copies in final request: 1
+
+== Nexus task-boundary compaction, short task description (window 1048576)
+requests 9 | summary requests 0 | tokens per request 1360 13985 19940 32566 32620 37367 37393 42044 42070
+final request: 18 messages, 142147 bytes, 42070 DeepSeek tokens (chars/4: 34449)
+facts in final request: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE FINAL-REPORT NEXT-REQUEST
+  missing: none
+input tokens summed over all requests: 259345
+prefix of the previous request still reusable, per step (%): 100 100 100 100 100 100 100 100
+nexus: {"applied":false,"segments":1,"appended":0,"failures":["surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node"],"shadowedNodes":16,"retainedNodes":1,"ownedExcluded":0,"checkpointChars":500,"checkpointTruncated":false,"checkpointFacts":["CONSTRAINT-NODE20","FINAL-REPORT"],"selectionMs":0.1,"renderProcessMs":332} | checkpoint copies in final request: 0

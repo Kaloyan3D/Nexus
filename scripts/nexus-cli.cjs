@@ -16,6 +16,8 @@
  * Parsed and validated, then explicitly UNAVAILABLE (exit 4,
  * REQUIRED_CAPABILITY_UNAVAILABLE) until managed admission is proven safe:
  *   nexus submit | run | cancel | respond | workspace add | host start
+ *   nexus host stop [--timeout <duration>] [--json]        (NX-04: drain, then stop)
+ *   nexus nova …   the public Nova contract nexus.nova-cli/1 (scripts/nexus-nova-cli.cjs)
  * Nothing is ever routed around the Controller and no DSH API is called.
  *
  * Installation discovery: the installation that contains this script
@@ -60,8 +62,8 @@ function parseArgs(argv) {
   const args = [...argv]
   const positional = []
   const flags = {}
-  const takesValue = new Set(['--workspace', '--mode', '--prompt', '--prompt-file', '--idempotency-key', '--timeout', '--request', '--choice', '--revision', '--path', '--port'])
-  const booleans = new Set(['--json', '--stdin', '--interactive', '--open'])
+  const takesValue = new Set(['--workspace', '--mode', '--prompt', '--prompt-file', '--idempotency-key', '--timeout', '--request', '--choice', '--revision', '--path', '--port', '--since', '--task', '--gate', '--decision-file', '--conversation', '--kind'])
+  const booleans = new Set(['--json', '--stdin', '--interactive', '--open', '--follow'])
   while (args.length) {
     const item = args.shift()
     if (item === '--') { positional.push(...args); break }
@@ -163,7 +165,7 @@ function render(io, json, envelope, human) {
 }
 
 const MODE_PRESET = Object.freeze({ 'engineering-v1': 'aih-engineering', 'engineering-v2': 'aih-muse' })
-const PRESET_IDS = Object.freeze(['aih-engineering', 'aih-deepseek', 'aih-muse'])
+const PRESET_IDS = Object.freeze(['aih-engineering', 'aih-muse'])
 
 /**
  * `nexus host start` — start (or reuse) THIS installation's Nexus host through
@@ -191,7 +193,6 @@ async function hostStart(io, json, requestId, flags) {
     const tail = (launched.stderr || launched.stdout || '').trim().split('\n').slice(-3).join(' | ').slice(0, 400)
     throw new CliError('HOST_UNAVAILABLE', 'the Nexus launcher failed (exit ' + launched.code + ')' + (tail ? ': ' + tail : ''))
   }
-  const url = tokenizedUrl(launched.stdout) || tokenizedUrlFromState(io) || (launched.stdout.match(/https?:\/\/127\.0\.0\.1:\d+\S*/g) || []).pop() || null
   const deadline = Date.now() + (flags['--timeout'] ? parseDuration(flags['--timeout']) : 60000)
   let hello = null
   let lastError = null
@@ -201,10 +202,37 @@ async function hostStart(io, json, requestId, flags) {
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
   if (!hello || !hello.ok || !hello.data.ready) throw new CliError('HOST_NOT_READY', 'the host started but the Nexus Controller did not become ready' + (lastError ? ': ' + lastError.message : ''))
+  // read AFTER readiness: a freshly started host prints its login URL only once it serves (reading earlier returned the bare, unauthenticated URL)
+  const url = tokenizedUrl(launched.stdout) || tokenizedUrlFromState(io) || (launched.stdout.match(/https?:\/\/127\.0\.0\.1:\d+\S*/g) || []).pop() || null
   if (flags['--open'] && url) (io.openUrl || openInBrowser)(url)
   const data = { started: true, url, ready: true, controllerBuild: hello.data.controllerBuild, ownership: hello.data.ownership.state, managedAdmission: hello.data.managedAdmission, operations: hello.data.operations }
   render(io, json, { schemaVersion: 1, ok: true, requestId, data }, (d) => `Nexus host READY · ${d.url || 'url unknown'} · managed tasks ${d.managedAdmission}`)
   return EXIT.ok
+}
+
+/**
+ * `nexus host stop` — safe shutdown of THIS installation's host: the Controller drains first (no new admission, lifecycle stepper closed, live Nova
+ * sessions stopped, what still runs reported for restart recovery), then the host process — the one that answered the authenticated handshake and
+ * recorded its pid in the discovery file — is asked to terminate (SIGTERM: the Controller disposes, IPC closes, ownership is released last).
+ */
+async function hostStop(io, json, requestId, flags) {
+  const waitMs = flags['--timeout'] !== undefined ? parseDuration(flags['--timeout']) : 30000
+  if (waitMs > 300000) throw new CliError('USAGE', '--timeout must be at most 5m')
+  const drained = await call(io, 'hostDrain', { waitMs })
+  if (!drained.ok) { render(io, json, { ...drained, requestId }, () => ''); return exitFor(drained.error.code) }
+  let descriptor
+  try { descriptor = JSON.parse(fs.readFileSync(path.join(io.dataRoot, 'routing', 'nexus-ipc.json'), 'utf8')) } catch { throw new CliError('HOST_UNAVAILABLE', 'the host discovery record is unreadable') }
+  const pid = Number(descriptor && descriptor.pid)
+  // the process that drained is the one in the discovery record (the drain answer carries the host's own pid)
+  if (!Number.isInteger(pid) || pid <= 1 || pid !== drained.data.pid) throw new CliError('HOST_IDENTITY_MISMATCH', 'the drained host is not the process in the discovery record; nothing was signalled')
+  const kill = io.kill || ((p, sig) => process.kill(p, sig))
+  try { kill(pid, 'SIGTERM') } catch (error) { if (!error || error.code !== 'ESRCH') throw new CliError('FORBIDDEN', 'the host process could not be signalled') }
+  const deadline = Date.now() + 30000
+  let stopped = false
+  while (Date.now() < deadline) { try { kill(pid, 0) } catch { stopped = true; break } await new Promise((resolve) => setTimeout(resolve, io.pollMs || 250)) }
+  const data = { stopped, pid, drained: drained.data.drained, lifecycleIdle: drained.data.lifecycleIdle, stopRequested: drained.data.stopRequested, stillLive: drained.data.stillLive, recovery: drained.data.recovery }
+  render(io, json, { schemaVersion: 1, ok: true, requestId, data }, (d) => `Nexus host ${d.stopped ? 'stopped' : 'still stopping'} · drained ${d.drained}${d.stillLive.length ? ' · ' + d.stillLive.length + ' task(s) left for restart recovery' : ''}`)
+  return stopped ? (data.drained ? EXIT.ok : EXIT.cancelled) : EXIT.connection
 }
 
 function tokenizedUrl(text) {
@@ -334,11 +362,16 @@ async function run(argv, io) {
         if (rest.length !== 1) throw new CliError('USAGE', 'host start takes flags only')
         return await hostStart(io, json, requestId, flags)
       }
-      if (sub !== 'status' || rest.length !== 1) throw new CliError('USAGE', 'expected: nexus host status')
+      if (sub === 'stop') {
+        if (rest.length !== 1) throw new CliError('USAGE', 'host stop takes flags only')
+        return await hostStop(io, json, requestId, flags)
+      }
+      if (sub !== 'status' || rest.length !== 1) throw new CliError('USAGE', 'expected: nexus host start|status|stop')
       const response = await call(io, 'hello', {})
       render(io, json, { ...response, requestId }, (d) => `Nexus host ${d.ready ? 'READY' : 'NOT READY'} · controller ${d.controllerBuild} · ownership ${d.ownership.state} · managed tasks ${d.managedAdmission}`)
       return response.ok ? (response.data.ready ? EXIT.ok : EXIT.connection) : exitFor(response.error.code)
     }
+    if (command === 'nova') return await require('./nexus-nova-cli.cjs').runNova(rest, flags, io, { call, readPromptBytes, validateWorkspace, parseDuration, json, requestId })
     if (command === 'modes') {
       if (rest.length) throw new CliError('USAGE', 'modes takes no arguments')
       const response = await call(io, 'listModes', {})
@@ -473,6 +506,8 @@ function defaultIo() {
     installRoot,
     dataRoot: path.join(installRoot, 'data'),
     cwd: process.cwd(),
+    isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    ask: (question) => new Promise((resolve) => { const rl = require('node:readline').createInterface({ input: process.stdin, output: process.stderr }); rl.question(question, (answer) => { rl.close(); resolve(answer) }) }),
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
     readStdin(limit) {

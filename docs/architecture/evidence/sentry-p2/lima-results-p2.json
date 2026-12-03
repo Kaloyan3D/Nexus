@@ -1,0 +1,317 @@
+{
+ "stamp": "mwl5dpob",
+ "checks": [
+  {
+   "id": "LP1.clean-scan-accepted-with-no-findings-and-complete-agent-coverage",
+   "ok": true,
+   "detail": {
+    "findings": 0,
+    "agents": [
+     "completed"
+    ]
+   }
+  },
+  {
+   "id": "LP2.defect-reported-and-stored-with-agent-ids-severity-confidence-location-steps",
+   "ok": true,
+   "detail": {
+    "agent": "stack_opencode_main",
+    "severity": "high",
+    "confidence": "strong",
+    "class": "actionable"
+   }
+  },
+  {
+   "id": "LP2.triage-substantiated-actionable-and-no-merged-verdict",
+   "ok": true,
+   "detail": {
+    "state": "needs-repair"
+   }
+  },
+  {
+   "id": "LP3.repaired-candidate-imported-as-a-new-real-revision",
+   "ok": true,
+   "detail": {
+    "revisions": 2
+   }
+  },
+  {
+   "id": "LP3.real-retest-resolves-the-finding",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "resolved-by-retest",
+     "verdict": "no_longer_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "LP3.retest-ran-through-the-real-cli-on-the-current-revision-with-exact-items",
+   "ok": true,
+   "detail": {
+    "who": "reporter",
+    "items": 1
+   }
+  },
+  {
+   "id": "LP3.verdict-bound-to-run-revision-content-hash-and-finding-identity",
+   "ok": true,
+   "detail": {
+    "verdict": "no_longer_reproduces"
+   }
+  },
+  {
+   "id": "LP3.retest-did-not-create-a-revision",
+   "ok": true,
+   "detail": {
+    "real": 2,
+    "ledger": 2
+   }
+  },
+  {
+   "id": "LP3.a-resolved-finding-is-not-retested-again",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP4.retest-still-reproduces-keeps-the-finding-open",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "still-reproduces",
+     "verdict": "still_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "LP4.the-repaired-candidates-own-scan-reports-it-again-as-recurring",
+   "ok": true,
+   "detail": {
+    "kind": "recurring"
+   }
+  },
+  {
+   "id": "LP5.retest-cannot-tell-resolves-nothing",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "retest-inconclusive",
+     "verdict": "cannot_tell"
+    }
+   ]
+  },
+  {
+   "id": "LP5.an-inconclusive-retest-can-be-asked-again-as-a-new-recorded-retest",
+   "ok": true,
+   "detail": [
+    {
+     "findingKey": "run_<id>:find_<id>",
+     "findingId": "find_<id>",
+     "sourceRunId": "run_<id>",
+     "state": "resolved-by-retest",
+     "verdict": "no_longer_reproduces"
+    }
+   ]
+  },
+  {
+   "id": "LP6.regression-found-by-the-fresh-scan-of-the-repaired-candidate",
+   "ok": true,
+   "detail": {
+    "kind": "introduced-by-repair"
+   }
+  },
+  {
+   "id": "LP6.original-resolved-but-the-regression-stays-open",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP7.partial-scan-is-not-usable-evidence-and-accepts-nothing",
+   "ok": false,
+   "detail": {
+    "disposition": "evidence-accepted"
+   }
+  },
+  {
+   "id": "LP7.failed-scan-is-not-usable-evidence-and-accepts-nothing",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-rejected"
+   }
+  },
+  {
+   "id": "LP7.toolarge-scan-is-not-usable-evidence-and-accepts-nothing",
+   "ok": true,
+   "detail": {
+    "disposition": "evidence-unavailable"
+   }
+  },
+  {
+   "id": "LP9.a-prior-candidate-is-never-retested-against-later-code",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP9.a-revision-moved-outside-nexus-is-detected-and-no-retest-starts",
+   "ok": true,
+   "detail": {
+    "update": "ok",
+    "code": "SENTRY_PROJECT_CHANGED"
+   }
+  },
+  {
+   "id": "LP10a.response-lost-after-the-start-is-adopted-held-in-the-journal-until-released",
+   "ok": true,
+   "detail": {
+    "code": "TASK_HELD"
+   }
+  },
+  {
+   "id": "LP10a.continuing-completes-the-same-retest-without-a-second-start",
+   "ok": true,
+   "detail": {
+    "runs": 1
+   }
+  },
+  {
+   "id": "LP10b.nothing-visible-after-the-lost-start-is-held-and-never-replayed",
+   "ok": true,
+   "detail": {
+    "first": "HELD_FOR_OPERATOR",
+    "second": "HELD_FOR_OPERATOR"
+   }
+  },
+  {
+   "id": "LP10b.after-the-operator-resolution-one-new-recorded-retest-completes",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP11.crash-after-the-start-call-is-reconciled-by-the-exact-item-set-and-resumed",
+   "ok": true,
+   "detail": {
+    "reconciled": 1,
+    "resumed": 1
+   }
+  },
+  {
+   "id": "LP11.no-lease-no-unresolved-effect-and-every-finding-triaged",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP12.mode-only-change-is-not-a-reuse-of-the-revision-and-is-not-exempt",
+   "ok": true,
+   "detail": {
+    "profile": "full-fast"
+   }
+  },
+  {
+   "id": "LP13.retest-is-not-the-final-verification",
+   "ok": true,
+   "detail": {
+    "early": "FINAL_QA_NOT_ACCEPTED"
+   }
+  },
+  {
+   "id": "LP13.final-full-depth-scan-on-the-exact-final-candidate-without-an-unnecessary-revision",
+   "ok": true,
+   "detail": {
+    "depth": "full",
+    "revisions": [
+     2,
+     2
+    ]
+   }
+  },
+  {
+   "id": "LP13.final-qa-effects-are-effects-of-the-owner-task",
+   "ok": true,
+   "detail": {}
+  },
+  {
+   "id": "LP13.feature-accepted-only-after-the-owner-task-completed-on-the-final-content",
+   "ok": true,
+   "detail": {
+    "refused": "ACCEPTANCE_REFUSED",
+    "status": "accepted"
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1"
+    },
+    "after": {
+     "count": 9,
+     "digest": "661f8b51ace99ab1"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1"
+ },
+ "operatorAfter": {
+  "count": 9,
+  "digest": "661f8b51ace99ab1"
+ },
+ "brokerCommandCounts": {
+  "doctors:environment": 38,
+  "projects:list": 14,
+  "projects:add": 14,
+  "projects:get": 95,
+  "projects:revisions": 95,
+  "runs:list": 157,
+  "runs:start": 35,
+  "runs:status": 32,
+  "runs:export-content": 34,
+  "runs:get": 129,
+  "projects:update": 11,
+  "projects:findings-by-revision": 9
+ },
+ "cliStats": {
+  "calls": 408,
+  "mutating": 60,
+  "byCommand": {
+   "capabilities": 38,
+   "agent.list": 38,
+   "project.list": 14,
+   "project.add": 14,
+   "project.revisions": 95,
+   "run.list": 62,
+   "run.start": 25,
+   "run.status": 32,
+   "run.result": 34,
+   "project.update": 11,
+   "run.retest": 10,
+   "project.findings": 9,
+   "run.show": 26
+  }
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 31,
+ "failed": 1
+}

@@ -180,7 +180,7 @@ if ($modeInstallerCode.Contains('.Replace(') -or $modeInstallerCode.Contains('ds
 if ($modeInstaller -match '(?im)^\s*\$host\s*=') {
     throw 'FAIL: Install-NexusUi.ps1 shadows the read-only PowerShell $Host automatic variable.'
 }
-foreach ($uiPlugin in @('ui/nexus-mode-selector', 'ui/nexus-controller', 'ui/nexus-ui')) {
+foreach ($uiPlugin in @('ui/nexus-mode-selector', 'ui/nexus-controller', 'ui/nexus-ui', 'ui/nexus-nova-chat')) {
     if (-not $modeInstaller.Contains($uiPlugin)) { throw "FAIL: Install-NexusUi.ps1 no longer installs the Nexus-owned plugin from $uiPlugin." }
 }
 
@@ -307,7 +307,7 @@ if ($runningOnWindows) {
         Copy-Item -LiteralPath $probeNode -Destination (Join-Path $probeInstall 'runtime/node/node.exe')
         [IO.File]::WriteAllText((Join-Path $probeSource 'config/versions.json'), (@{ NodeVersion=$probeNodeVersion } | ConvertTo-Json))
         [IO.File]::WriteAllText((Join-Path $probeSource 'scripts/MusePresetDependencyClosure.cjs'), 'process.exit(0);')
-        foreach ($probeFile in @('settings.yaml', 'home.cordis.patch.yml', 'delegation-block.yml', 'preset.yml', 'preset-deepseek.yml', 'preset-muse.yml', 'DeepSeek-Isolation.cjs', 'Engineering-Isolation.cjs', 'Muse-Isolation.cjs', 'Muse-ReasoningGovernor.cjs', 'Muse-ReasoningRuntime.cjs', 'Muse-ReasoningSignals.cjs', 'Muse-ReasoningActivity.cjs', 'Controller-RequestBoundary.cjs', 'Preset-ShellEnvironment.cjs', 'Dsh-SessionEvents.cjs', 'OpenCode-SessionHeader.cjs', 'Routing-Integrity.cjs', 'AihController.cjs', 'ContextCompaction.cjs', 'deepseek-agent.cordis.yml', 'routing-policy.json', 'engineering-profiles.json', 'model-registry.json', 'nexus-profiles.json', 'muse-profiles.json', 'Engineering-Profiles.cjs', 'Nexus-Profiles.cjs')) {
+        foreach ($probeFile in @('settings.yaml', 'home.cordis.patch.yml', 'delegation-block.yml', 'preset.yml', 'preset-muse.yml', 'Engineering-Isolation.cjs', 'Muse-Isolation.cjs', 'Muse-ReasoningGovernor.cjs', 'Muse-ReasoningRuntime.cjs', 'Muse-ReasoningSignals.cjs', 'Muse-ReasoningActivity.cjs', 'Controller-RequestBoundary.cjs', 'Preset-ShellEnvironment.cjs', 'Dsh-SessionEvents.cjs', 'OpenCode-SessionHeader.cjs', 'Routing-Integrity.cjs', 'AihController.cjs', 'ContextCompaction.cjs', 'deepseek-agent.cordis.yml', 'routing-policy.json', 'engineering-profiles.json', 'model-registry.json', 'nexus-profiles.json', 'muse-profiles.json', 'Engineering-Profiles.cjs', 'Nexus-Profiles.cjs')) {
             [IO.File]::WriteAllText((Join-Path $probeSource ('config/' + $probeFile)), 'TASK-0032 probe fixture' + [Environment]::NewLine)
         }
         foreach ($probeFile in @('package.json', 'package-lock.json')) {
@@ -939,7 +939,7 @@ if (Test-Path -LiteralPath $builtHomePatch) {
     if (-not $museBuiltText.Contains("name: 'Muse Agent Plane'") -or -not $museBuiltText.Contains('order: 2')) { throw 'FAIL: the built aih-muse plane carries no preset metadata (name/order).' }
     Write-Host 'PASS: the built aih-muse plane has NO Dual delegation surface and carries the muse plane rows'
     # The Dual planes keep their FULL delegation surface (byte-compat regression guard).
-    foreach ($dualPlane in @('aih-engineering', 'aih-deepseek')) {
+    foreach ($dualPlane in @('aih-engineering')) {
         $dualBuiltText = Get-BuiltPlaneBlock $builtHomeText $dualPlane
         if ($null -eq $dualBuiltText) { throw "FAIL: the built home patch does not declare $dualPlane." }
         if (-not $dualBuiltText.Contains('aih-controller')) { throw "FAIL: the built Dual plane lost its controller row: $dualPlane" }

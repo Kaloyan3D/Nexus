@@ -1,0 +1,2 @@
+Load Avg: 4.05, 6.22, 5.69 
+CPU usage: 15.3% user, 18.53% sys, 66.43% idle 

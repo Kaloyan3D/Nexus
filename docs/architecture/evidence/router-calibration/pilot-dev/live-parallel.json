@@ -1,0 +1,464 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "parallel"
+ ],
+ "tasks": [
+  "T07"
+ ],
+ "summary": [
+  {
+   "task": "T07",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    113028,
+    79716
+   ],
+   "medianTotalMs": 96372,
+   "runMs": [
+    99312,
+    77349
+   ],
+   "tokens": [
+    82989,
+    73058
+   ],
+   "medianTokens": 78023.5,
+   "modelCalls": [
+    41,
+    37
+   ],
+   "toolCalls": [
+    50,
+    43
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    26470,
+    28411
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokenSource": "provider-reported",
+    "billing": "subscription: no per-request price is reported; no monetary cost is claimed"
+   },
+   "label": "T07.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~111500 tokens, ~196 s, cost 377.6 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "simple was admissible but costlier (206).",
+     "complex was admissible but costlier (229)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 120,
+      "tokens": 2000000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 99312,
+   "verifyMs": 13716,
+   "totalMs": 113028,
+   "finalStatus": "failed",
+   "statusReason": "verification-failed",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL §6 unknown kind toString should throw RangeError"
+   },
+   "completed": false,
+   "filesChanged": [
+    "email.js",
+    "hexcolor.js",
+    "iban.js",
+    "index.js",
+    "isbn10.js"
+   ],
+   "n03": {
+    "verdict": "failed",
+    "reviewDisposition": "not-required",
+    "reasons": [
+     "accept-t07:exit-code:1"
+    ]
+   },
+   "runResult": {
+    "strategy": "parallel",
+    "rounds": 1,
+    "decision": "ready",
+    "nodes": [
+     "integrated",
+     "integrated",
+     "integrated",
+     "integrated",
+     "integrated"
+    ],
+    "concurrency": {
+     "peak": 3,
+     "maxConcurrent": 3,
+     "timeline": [
+      {
+       "nodeId": "email",
+       "nodeAttempt": 1,
+       "startMs": 24547,
+       "endMs": 45383
+      },
+      {
+       "nodeId": "hexcolor",
+       "nodeAttempt": 1,
+       "startMs": 24562,
+       "endMs": 41598
+      },
+      {
+       "nodeId": "iban",
+       "nodeAttempt": 1,
+       "startMs": 24578,
+       "endMs": 40117
+      },
+      {
+       "nodeId": "isbn10",
+       "nodeAttempt": 1,
+       "startMs": 40203,
+       "endMs": 68592
+      },
+      {
+       "nodeId": "registry",
+       "nodeAttempt": 1,
+       "startMs": 68687,
+       "endMs": 96908
+      }
+     ]
+    },
+    "workerRequests": 38,
+    "orchestratorRequests": 2
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 2,
+    "workers": 38,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 4759,
+    "workers": 75928,
+    "reviewer": 2302,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 50,
+   "workerSessions": 5,
+   "workerLlmCalls": 0,
+   "workersRanTests": 5,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 26470,
+    "reviewMs": 13335
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 24337,
+     "usage": {
+      "input": 846,
+      "output": 1453,
+      "total": 2299,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "ms": 2133,
+     "usage": {
+      "input": 2419,
+      "output": 41,
+      "total": 2460,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 13335,
+     "usage": {
+      "input": 2137,
+      "output": 165,
+      "total": 2302,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "concurrentPeak": 3,
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 1
+  },
+  {
+   "task": "T07",
+   "family": "F4-independent-modules-shared-contract",
+   "set": "dev",
+   "budgetDeclared": {
+    "totalRequests": 150,
+    "totalTokens": 3000000
+   },
+   "usage": {
+    "tokenSource": "provider-reported",
+    "billing": "subscription: no per-request price is reported; no monetary cost is claimed"
+   },
+   "label": "T07.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "policyVersion": "nexus.strategy-policy/1.1.1",
+   "policyConfigDigest": "ffca647b7b7dbc68c639ecbe87a08e0aecf12a55cc4eff00e916e141ab481865",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~111500 tokens, ~196 s, cost 377.6 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "simple was admissible but costlier (206).",
+     "complex was admissible but costlier (229)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 120,
+      "tokens": 2000000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 77349,
+   "verifyMs": 2367,
+   "totalMs": 79716,
+   "finalStatus": "failed",
+   "statusReason": "verification-failed",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL §6 unknown kind toString should throw RangeError"
+   },
+   "completed": false,
+   "filesChanged": [
+    "email.js",
+    "hexcolor.js",
+    "iban.js",
+    "index.js",
+    "isbn10.js"
+   ],
+   "n03": {
+    "verdict": "failed",
+    "reviewDisposition": "not-required",
+    "reasons": [
+     "accept-t07:exit-code:1"
+    ]
+   },
+   "runResult": {
+    "strategy": "parallel",
+    "rounds": 1,
+    "decision": "ready",
+    "nodes": [
+     "integrated",
+     "integrated",
+     "integrated",
+     "integrated",
+     "integrated"
+    ],
+    "concurrency": {
+     "peak": 3,
+     "maxConcurrent": 3,
+     "timeline": [
+      {
+       "nodeId": "email",
+       "nodeAttempt": 1,
+       "startMs": 21529,
+       "endMs": 45195
+      },
+      {
+       "nodeId": "hexcolor",
+       "nodeAttempt": 1,
+       "startMs": 21550,
+       "endMs": 35598
+      },
+      {
+       "nodeId": "iban",
+       "nodeAttempt": 1,
+       "startMs": 21570,
+       "endMs": 45564
+      },
+      {
+       "nodeId": "isbn10",
+       "nodeAttempt": 1,
+       "startMs": 35698,
+       "endMs": 50095
+      },
+      {
+       "nodeId": "registry",
+       "nodeAttempt": 1,
+       "startMs": 50193,
+       "endMs": 69913
+      }
+     ]
+    },
+    "workerRequests": 34,
+    "orchestratorRequests": 2
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 2,
+    "workers": 34,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 4988,
+    "workers": 65719,
+    "reviewer": 2351,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 43,
+   "workerSessions": 5,
+   "workerLlmCalls": 0,
+   "workersRanTests": 5,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 28411,
+    "reviewMs": 1953
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 21280,
+     "usage": {
+      "input": 846,
+      "output": 1614,
+      "total": 2460,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "ms": 7131,
+     "usage": {
+      "input": 2366,
+      "output": 162,
+      "total": 2528,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 1953,
+     "usage": {
+      "input": 2130,
+      "output": 221,
+      "total": 2351,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "concurrentPeak": 3,
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 2
+  }
+ ],
+ "excludedAttempts": [],
+ "scenarios": []
+}

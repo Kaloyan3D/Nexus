@@ -1,0 +1,64 @@
+{
+  "schema": "nexus.nova-model-settings/1",
+  "revision": 1,
+  "updatedAt": "2026-11-28T06:57:04.846Z",
+  "assignments": {
+    "simple": {
+      "primaryWorker": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "reasoningEffort": "low",
+        "maxOutputTokens": 4096
+      }
+    },
+    "complex": {
+      "orchestrator": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "maxOutputTokens": 4096
+      },
+      "primaryWorker": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "reasoningEffort": "low",
+        "maxOutputTokens": 4096
+      }
+    },
+    "parallel": {
+      "orchestrator": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "maxOutputTokens": 4096
+      },
+      "primaryWorker": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "reasoningEffort": "low",
+        "maxOutputTokens": 4096
+      },
+      "secondaryWorker": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "reasoningEffort": "low",
+        "maxOutputTokens": 4096
+      }
+    },
+    "shared": {
+      "classifier": {
+        "provider": "opencode-go",
+        "model": "glm-5.3",
+        "maxOutputTokens": 4096
+      },
+      "reviewer": {
+        "provider": "opencode-go",
+        "model": "kimi-k3",
+        "maxOutputTokens": 4096
+      }
+    }
+  },
+  "sentry": {
+    "agents": [
+      "opencode"
+    ]
+  }
+}

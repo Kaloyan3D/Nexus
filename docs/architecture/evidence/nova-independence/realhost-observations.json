@@ -1,0 +1,116 @@
+{
+  "mode": "production",
+  "platform": "darwin",
+  "arch": "arm64",
+  "dsh": "0.2.2-rc.1",
+  "gatewayDigest": "91abae7edfaa2bf3154680829e77b1f341aa01ba9094795aa70b96ff3e15f52b",
+  "scenarios": {},
+  "perProfile": [
+    {
+      "profileId": "deepseek-codex",
+      "requests": [
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768"
+      ],
+      "persona": true
+    },
+    {
+      "profileId": "glm-codex",
+      "requests": [
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768"
+      ],
+      "persona": true
+    },
+    {
+      "profileId": "muse-spark-1.3-contributor",
+      "requests": [
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768"
+      ],
+      "persona": true
+    },
+    {
+      "profileId": "muse-spark-1.3-contributor-opencode",
+      "requests": [
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768",
+        "opencode-go/muse-spark-1.3-contributor|medium|32768"
+      ],
+      "persona": true
+    }
+  ],
+  "novaTools": [
+    "ask_user_question",
+    "bash",
+    "create_goal",
+    "edit",
+    "get_goal",
+    "glob",
+    "grep",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "plugin_manager",
+    "present",
+    "read",
+    "read_image",
+    "schedule_create",
+    "schedule_edit",
+    "schedule_list",
+    "schedule_view",
+    "skill",
+    "todo_write",
+    "update_goal",
+    "web_fetch",
+    "web_search",
+    "working_directory",
+    "write"
+  ],
+  "novaAuxiliary": [
+    "session-title opencode-go/muse-spark-1.3-contributor"
+  ],
+  "tamper": {
+    "requestsSent": 1,
+    "turnEnds": [
+      "error"
+    ],
+    "error": [
+      "Nexus Nova request refused (nova-route-mismatch): effective-route-differs-from-controller-target. No model was contacted."
+    ]
+  },
+  "undeclaredModel": {
+    "turnEnds": [
+      "error"
+    ],
+    "errors": [
+      "pi-ai provider \"opencode-go\" has no configured model \"fixture-undeclared-model\""
+    ],
+    "run": "SESSION_FAILED"
+  },
+  "engineeringBaseline": [
+    {
+      "profile": "deepseek-codex",
+      "preset": "aih-engineering",
+      "ends": [
+        "completed"
+      ],
+      "sent": [
+        "flash-high-direct/deepseek-v4-flash|high"
+      ]
+    },
+    {
+      "profile": "muse-spark-1.3-contributor-opencode",
+      "preset": "aih-muse",
+      "ends": [
+        "completed"
+      ],
+      "sent": [
+        "opencode-go/muse-spark-1.3-contributor|medium"
+      ]
+    }
+  ]
+}

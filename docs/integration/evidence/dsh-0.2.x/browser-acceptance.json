@@ -24,7 +24,7 @@
     {"test": "unauthenticated endpoint sweep", "result": "PASS", "evidence": "tests/diagnostics/NexusAuthSweep.cjs: 13 routes x 4 variants x 4 methods = 208 checks, 0 failures; no gate journal change; see auth-sweep-unauthenticated.json"},
     {"test": "authenticated routes", "result": "PASS", "evidence": "with the browser cookie: controller.json 200, control-room.json 200, engineering-profile.json 200, registry/v1/modes 200, assets 200 (png/svg), gate-action and workspace-registration 405 on GET"}
   ],
-  "incident": "A first page load hit host port 3080, which is the user's REAL Nexus install (PID 96363, not started by this work). The page performed its normal startup (blank session created under ~/.local/share/nexus/data/sessions/--Users-kaloyannikolov-AI--/session-85e9a396-..., workspace.json and session_projcache.json updated). No nexus file was edited, nothing was deleted; the blank session remains for the user to remove.",
+  "incident": "A first page load hit host port 3080, which is the user's REAL Nexus install (PID 96363, not started by this work). The page performed its normal startup (blank session created under ~/.local/share/nexus/data/sessions/--Users-<user>-AI--/session-85e9a396-..., workspace.json and session_projcache.json updated). No nexus file was edited, nothing was deleted; the blank session remains for the user to remove.",
   "cannotBeAutomatedOrVerified": [
     "live model turns, Controller routing on a real request, tool execution and Controller-owned completion (no credentials / no authorization)",
     "the legacy model chooser catalog (needs provider credentials)",

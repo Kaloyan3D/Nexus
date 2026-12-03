@@ -1,0 +1,114 @@
+{
+ "schema": "nexus.continuum-readall/1",
+ "note": "intercepted host (no provider); a scripted worker reads all 70 modules of incident-ledger at thresholdRatio 0.05, retainRatio 0.01; it does not do the task, so the runs end failed; native and recall-only from commit 7effddd8, full from d663577d",
+ "runs": [
+  {
+   "arm": "native",
+   "phase": "failed",
+   "hostMode": "intercepted",
+   "continuity": {
+    "sessions": 1,
+    "compactionsSucceeded": 2,
+    "compactionsFailed": 0,
+    "compactionFailures": {},
+    "summaryTokensShadowed": [
+     37890,
+     46241
+    ],
+    "reads": 70,
+    "repeatedReads": 0,
+    "repeatedUnchangedReadsAfterCompaction": 0,
+    "commands": 1,
+    "repeatedCommandsAfterCompaction": 0,
+    "zeroProgressIntervals": 0,
+    "recallCalls": 0,
+    "intervalsBetweenCompactions": 1,
+    "checkpointCharsTotal": 0,
+    "checkpointCharsLargest": 0
+   },
+   "workerContextTokens": {
+    "largest": 51239,
+    "median": 31325
+   },
+   "requests": {
+    "all": 15,
+    "workerSteps": 11,
+    "compaction": 2,
+    "controller": 1,
+    "auxiliaryUnbudgeted": 1
+   }
+  },
+  {
+   "arm": "recall-only",
+   "phase": "failed",
+   "hostMode": "intercepted",
+   "continuity": {
+    "sessions": 1,
+    "compactionsSucceeded": 2,
+    "compactionsFailed": 0,
+    "compactionFailures": {},
+    "summaryTokensShadowed": [
+     37950,
+     46310
+    ],
+    "reads": 70,
+    "repeatedReads": 0,
+    "repeatedUnchangedReadsAfterCompaction": 0,
+    "commands": 1,
+    "repeatedCommandsAfterCompaction": 0,
+    "zeroProgressIntervals": 0,
+    "recallCalls": 0,
+    "intervalsBetweenCompactions": 1,
+    "checkpointCharsTotal": 0,
+    "checkpointCharsLargest": 0
+   },
+   "workerContextTokens": {
+    "largest": 51521,
+    "median": 31579
+   },
+   "requests": {
+    "all": 15,
+    "workerSteps": 11,
+    "compaction": 2,
+    "controller": 1,
+    "auxiliaryUnbudgeted": 1
+   }
+  },
+  {
+   "arm": "full",
+   "phase": "failed",
+   "hostMode": "intercepted",
+   "continuity": {
+    "sessions": 1,
+    "compactionsSucceeded": 2,
+    "compactionsFailed": 0,
+    "compactionFailures": {},
+    "summaryTokensShadowed": [
+     37881,
+     46788
+    ],
+    "reads": 70,
+    "repeatedReads": 0,
+    "repeatedUnchangedReadsAfterCompaction": 0,
+    "commands": 1,
+    "repeatedCommandsAfterCompaction": 0,
+    "zeroProgressIntervals": 0,
+    "recallCalls": 0,
+    "intervalsBetweenCompactions": 1,
+    "checkpointCharsTotal": 5018,
+    "checkpointCharsLargest": 2809
+   },
+   "workerContextTokens": {
+    "largest": 52014,
+    "median": 32255
+   },
+   "requests": {
+    "all": 15,
+    "workerSteps": 11,
+    "compaction": 2,
+    "controller": 1,
+    "auxiliaryUnbudgeted": 1
+   }
+  }
+ ]
+}

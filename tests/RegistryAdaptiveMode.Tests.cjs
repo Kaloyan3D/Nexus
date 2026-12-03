@@ -282,7 +282,7 @@ check('the adaptive mode is the supported opt-in beta (S10-A): active, selectabl
   assert.equal(adaptive.runnable, true)
   assert.equal(adaptive.requestBudgetBytes, 440000)
   const closure = require('../scripts/MusePresetDependencyClosure.cjs')
-  for (const profile of ['muse', 'controller', 'engineering', 'deepseek']) {
+  for (const profile of ['muse', 'controller', 'engineering']) {
     const c = closure.closure(repoRoot, { profile })
     assert.equal(JSON.stringify(c).includes('engineering-v2-adaptive'), true, profile)
   }

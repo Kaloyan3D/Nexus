@@ -1,0 +1,172 @@
+{
+ "mode": "scripted",
+ "route": "opencode-go/muse-spark-1.3-contributor",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "SYNTHETIC (scripted model, harness self-test)",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_51286786ade02cbf5a19039978dc4e6b",
+   "workerModelRequests": 3,
+   "reviewerModelRequests": 1,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "rev:settled"
+   ],
+   "toolInvocations": 2,
+   "toolCalls": [
+    "read",
+    "edit"
+   ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 30,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 28599,
+   "filesChanged": [
+    "add.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 4 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "independent": true
+   },
+   "runResult": {
+    "turnEnd": "end",
+    "modelRequests": 3
+   },
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "B",
+   "title": "multi-step implementation",
+   "mode": "SYNTHETIC (scripted model, harness self-test)",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_a55de64eb03ee54311587af1b4c1ad08",
+   "workerModelRequests": 5,
+   "reviewerModelRequests": 1,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "rev:settled"
+   ],
+   "toolInvocations": 4,
+   "toolCalls": [
+    "read",
+    "read",
+    "write",
+    "write"
+   ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 50,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 27985,
+   "filesChanged": [
+    "index.js",
+    "inventory.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 2 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "independent": true
+   },
+   "runResult": {
+    "turnEnd": "end",
+    "modelRequests": 5
+   },
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "C",
+   "title": "budget-bounded failure",
+   "mode": "SYNTHETIC (scripted model, harness self-test)",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_bbe2e356684f75199c33a1bad83ba49f",
+   "workerModelRequests": 1,
+   "reviewerModelRequests": 0,
+   "permits": [
+    "eng:settled"
+   ],
+   "toolInvocations": 1,
+   "toolCalls": [
+    "read"
+   ],
+   "deniedByNovaBoundary": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "Nova Simple offers the worker no shell: acceptance was run by N03 checks and by the harness, never by the worker",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 10,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 27786,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './inventory.js'"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "details": {
+     "turnEnd": "error",
+     "cancel": null,
+     "modelRequests": 1,
+     "sessionId": "nova_bbe2e356684f75199c33a1bad83ba49f"
+    }
+   },
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "not-complete",
+   "outcomeVsExpectation": "as expected: stopped without completion"
+  }
+ ]
+}

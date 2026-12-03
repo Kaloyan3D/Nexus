@@ -1,0 +1,39 @@
+// DISPOSABLE SPIKE (S1-S3). Never part of the product.
+import { appendPluginRecord } from '@deepseek-ai/dsh-session'
+import { createSystemMessage } from '@deepseek-ai/dsh-llm'
+import { appendFileSync, existsSync, readFileSync, unlinkSync } from 'node:fs'
+export const name = 'nova-spike'
+export function apply(ctx) {
+  const log = (m) => appendFileSync(process.env.TMPDIR + '/spike.log', JSON.stringify(m) + '\n')
+  log({ applied: true })
+  const timer = setInterval(async () => { const f = process.env.TMPDIR + '/intrude'; if (!existsSync(f)) return; const id = readFileSync(f, 'utf8').trim(); unlinkSync(f)
+    try { await ctx.get('sessionController').prompt({ requestId: 'intruder-' + Date.now(), sessionId: id, mode: 'queue', content: [{ type: 'text', text: 'SPIKE-INTRUDE please run' }] }, new AbortController().signal); log({ intruded: 'accepted-by-rpc' }) } catch (e) { log({ intruded: 'rpc-refused', error: String(e.message).slice(0, 200) }) } }, 500)
+  ctx.effect(() => () => clearInterval(timer))
+  const seen = new Set()
+  const once = (k) => { if (!seen.has(k)) { seen.add(k); log({ event: k }) } }
+  ctx.on('agent/status', function () { once('agent/status') })
+  ctx.on('session/event', (s2, e) => once('session/event:' + e.type))
+  ctx.on('agent/request', async (p, next) => { once('agent/request'); return next() })
+  ctx.on('agent/pre-step', async (p, next) => { once('agent/pre-step-appendorder'); return next() })
+  ctx.on('llm/stream', (o, next) => { log({ llm: o && o.sessionId, purpose: o && o.purpose || null }); return next() })
+  const rpc = (m) => m && m.source && (m.source.rpcId || m.source.requestId || null)
+  const text = (m) => (m.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('')
+  ctx.on('agent/pre-step', async (payload, next) => {
+    const session = payload.agent.session
+    const users = payload.messages.filter((m) => m.source && m.source.kind === 'user')
+    log({ prestep: session.id, step: payload.step, kinds: payload.messages.map((m) => m.source && m.source.kind), source: users[0] && users[0].source })
+    if (session.id.startsWith('nova_') && users.length && String(users[0] && text(users[0])).startsWith('SPIKE-INTRUDE')) { log({ worker: 'rejected' }); return { kind: 'reject' } }
+    const spike = users.find((m) => text(m).startsWith('SPIKE'))
+    if (!spike) return next()
+    const target = text(spike).split(/\s+/)[1] || null
+    const k = String(payload.turn)
+    session.append('step/start', { turn: payload.turn, step: payload.step })
+    const hasHead = [...session.surface.nodes].some((q) => session.eventAt(q) && session.eventAt(q).type === 'system/message')
+    if (!hasHead) session.append('system/message', { turn: payload.turn, step: payload.step, message: createSystemMessage('Nexus Nova conversation: requests are executed by the Nexus Nova Controller.') }, { surfaceOp: 'append' })
+    session.append('user/message', spike, { surfaceOp: 'append' })
+    session.append('step/end', { turn: payload.turn, step: payload.step })
+    const off = ctx.on('session/event', (s3, e) => { if (s3.id === session.id && e.type === 'turn/end') { off(); setTimeout(() => { try { log({ appended: appendPluginRecord(session, 'plugin:nexus-nova-spike/node', { schema: 'spike/1', key: 'a' + k, status: 'running', target, rev: 1 }) }) } catch (x) { log({ appendError: x.message }) } }, 0) } })
+    setTimeout(() => { try { log({ later: appendPluginRecord(session, 'plugin:nexus-nova-spike/node', { schema: 'spike/1', key: 'a' + k, status: 'completed', target, rev: 2 }) }) } catch (e) { log({ laterError: e.message }) } }, 12000)
+    return { kind: 'reject' }
+  }, { prepend: true })
+}

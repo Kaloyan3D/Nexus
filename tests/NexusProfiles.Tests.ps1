@@ -46,6 +46,13 @@ try{
     Assert-AihTrue ($null-eq$unknown) 'unknown Nexus profile fails closed without engine fallback'
 
     foreach($name in @('routing-policy.json','engineering-profiles.json','model-registry.json','nexus-profiles.json','muse-profiles.json')){Copy-AihConfigFile $name $fixture}
+    # no shipped preset is locked any more; the rule stays, so this fixture COPY of the policy declares one
+    $lockedPolicyFile=Join-Path $fixture 'config/routing-policy.json'
+    $lockedPolicy=Get-Content -Raw -Encoding UTF8 -LiteralPath $lockedPolicyFile|ConvertFrom-Json
+    $lockedPreset=$lockedPolicy.presets.'aih-engineering'|ConvertTo-Json -Depth 10|ConvertFrom-Json
+    $lockedPreset.profile='deepseek-codex';$lockedPreset.profileOverrideAllowed=$false
+    $lockedPolicy.presets|Add-Member -NotePropertyName 'fixture-locked' -NotePropertyValue $lockedPreset
+    $lockedPolicy|ConvertTo-Json -Depth 10|Set-Content -Encoding UTF8 -LiteralPath $lockedPolicyFile
     New-Item -ItemType Directory -Force -Path (Join-Path $fixture 'data')|Out-Null
     [IO.File]::WriteAllText((Join-Path $fixture 'data/nexus-settings.yaml'),"engineering-profile: glm-codex`n",[Text.UTF8Encoding]::new($false))
     $custom=[ordered]@{
@@ -74,8 +81,8 @@ try{
     Assert-AihEqual $active.Engine 'muse' 'DSH_AIH_PROFILE can identify Muse without Dual fallback'
     Assert-AihTrue ([bool]$active.Runnable) 'active Muse metadata is runnable'
 
-    $active=Resolve-AihActiveNexusProfile -InstallRoot $fixture -Preset 'aih-deepseek'
-    Assert-AihEqual $active.Id 'deepseek-codex' 'DeepSeek-only preset remains locked against engine override'
+    $active=Resolve-AihActiveNexusProfile -InstallRoot $fixture -Preset 'fixture-locked'
+    Assert-AihEqual $active.Id 'deepseek-codex' 'a locked preset remains locked against engine override'
 
     $env:DSH_AIH_PROFILE='does-not-exist'
     $active=Resolve-AihActiveNexusProfile -InstallRoot $fixture -Preset 'aih-engineering'

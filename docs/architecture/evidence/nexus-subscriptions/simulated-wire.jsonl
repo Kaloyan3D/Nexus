@@ -1,0 +1,7 @@
+{"at":"2026-11-28T16:26:22.581Z","host":"auth.openai.com","path":"/api/accounts/oauth/token","grant":"authorization_code"}
+{"at":"2026-11-28T16:26:22.614Z","host":"api.openai.com","path":"/v1/models","auth":"simulated ChatGPT grant"}
+{"at":"2026-11-28T16:27:05.969Z","host":"api.openai.com","path":"/v1/responses","auth":"simulated ChatGPT grant","model":"gpt-6-sol","effort":"medium","store":false,"stream":true,"hasMaxOutputTokens":false,"topLevelTools":0,"additionalTools":25,"systemRoleItems":0}
+{"at":"2026-11-28T16:27:05.970Z","host":"api.openai.com","path":"/v1/responses","auth":"simulated ChatGPT grant","model":"gpt-6-sol","effort":"none","store":false,"stream":true,"hasMaxOutputTokens":false,"topLevelTools":0,"additionalTools":0,"systemRoleItems":0}
+{"at":"2026-11-28T16:27:06.057Z","host":"api.openai.com","path":"/v1/responses","auth":"simulated ChatGPT grant","model":"gpt-6-sol","effort":"medium","store":false,"stream":true,"hasMaxOutputTokens":false,"topLevelTools":0,"additionalTools":25,"systemRoleItems":0}
+{"at":"2026-11-28T16:27:06.127Z","host":"api.openai.com","path":"/v1/responses","auth":"simulated ChatGPT grant","model":"gpt-6-sol","effort":"medium","store":false,"stream":true,"hasMaxOutputTokens":false,"topLevelTools":0,"additionalTools":25,"systemRoleItems":0}
+{"at":"2026-11-28T16:27:06.503Z","host":"api.openai.com","path":"/v1/responses","auth":"simulated ChatGPT grant","model":"gpt-6-sol","effort":"low","store":false,"stream":true,"hasMaxOutputTokens":false,"topLevelTools":0,"additionalTools":0,"systemRoleItems":0}

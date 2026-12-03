@@ -1,0 +1,35 @@
+{
+  "name": "@nexus/nova-chat",
+  "description": "Nexus Nova inside the native DSH conversation: claims a Nova conversation's submissions for the Controller-owned lifecycle and renders its records as compact chat nodes that link to the native worker sessions.",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ],
+      "platform": "web"
+    }
+  },
+  "license": "UNLICENSED",
+  "files": [
+    "lib/index.js",
+    "lib/client.js"
+  ]
+}

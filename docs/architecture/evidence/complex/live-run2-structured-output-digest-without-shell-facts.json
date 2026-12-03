@@ -1,0 +1,524 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage.",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "LIVE real inference (orchestrator, worker with confined shell, independent reviewer)",
+   "routes": {
+    "orchestrator": "opencode-go/glm-5.3",
+    "worker": "opencode-go/muse-spark-1.3-contributor",
+    "reviewer": "opencode-go/kimi-k3"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Fix the buggy add function in add.js so it correctly returns the sum of its two arguments, as specified in README.md, and verify the project test suite (node add.test.js) passes. The plan is minimal-touch: reproduce the failure, inspect the three files, correct only add.js, re-run the test, and confirm a clean pass with no unrelated changes.",
+     "steps": [
+      "Inspect workspace files",
+      "Reproduce the failure",
+      "Diagnose the bug",
+      "Fix add.js",
+      "Run the project tests",
+      "Verify and finalize"
+     ],
+     "acceptance": [
+      "node add.test.js exits with code 0 and reports all tests passing",
+      "add(a, b) returns the numeric sum of its two arguments for representative inputs (e.g., 2+3=5, -1+1=0), consistent with README.md",
+      "The only modified file is add.js; README.md and add.test.js are unchanged",
+      "A final clean run of node add.test.js (after any fix) still passes"
+     ],
+     "model": "glm-5.3"
+    },
+    "rounds": 2,
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "continue",
+      "reason": "The add.js fix (a + b) looks correct per the spec, but the progress report contains no evidence that the worker ran the project test suite.",
+      "forcedByLimit": false,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     },
+     {
+      "round": 2,
+      "decision": "round-limit",
+      "reason": "The add.js fix (returning a + b) appears correct, but the progress shows no evidence that the worker ran the project test suite to confirm it passes.",
+      "forcedByLimit": true,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    ]
+   },
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 909,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 4211,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 237,
+       "output": 1408,
+       "total": 1645,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":4211,\"reasoningTokens\":422,\"hasOutputTextField\":false}",
+      "ms": 12961
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 1317,
+     "sawChange": true,
+     "workerTurnsEndedBefore": 1,
+     "outcome": {
+      "ok": true,
+      "replyChars": 382,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 332,
+       "output": 656,
+       "total": 988,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":382,\"reasoningTokens\":568,\"hasOutputTextField\":false}",
+      "ms": 5938
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 1317,
+     "sawChange": true,
+     "workerTurnsEndedBefore": 2,
+     "outcome": {
+      "ok": true,
+      "replyChars": 458,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 332,
+       "output": 671,
+       "total": 1003,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":458,\"reasoningTokens\":567,\"hasOutputTextField\":false}",
+      "ms": 5944
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "maxOutputTokens": 4096,
+     "inputChars": 983,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 2,
+     "outcome": {
+      "ok": true,
+      "replyChars": 381,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 411,
+       "output": 299,
+       "total": 710,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":381,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 9704
+     }
+    }
+   ],
+   "orchestratorOnlyAfterTurnEnd": true,
+   "permits": [
+    "orc:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "orc:settled",
+    "eng:settled",
+    "eng:settled",
+    "orc:settled",
+    "rev:settled"
+   ],
+   "ledgers": {
+    "orchestrator": {
+     "reportedTokens": 3636,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 3,
+     "remainingRequests": 1,
+     "remainingTokens": 36364
+    },
+    "worker": {
+     "reportedTokens": 23323,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 13,
+     "remainingRequests": 2,
+     "remainingTokens": 226677
+    },
+    "reviewer": {
+     "reportedTokens": 710,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 1,
+     "remainingRequests": 0,
+     "remainingTokens": 19290
+    }
+   },
+   "worker": {
+    "toolCalls": [
+     "read",
+     "read",
+     "read",
+     "bash",
+     "muse_update_reasoning_state",
+     "muse_update_reasoning_state",
+     "edit",
+     "bash",
+     "bash",
+     "bash",
+     "bash",
+     "muse_update_reasoning_state",
+     "bash"
+    ],
+    "turnEnds": [
+     "completed",
+     "completed"
+    ],
+    "llmCalls": 0,
+    "deniedByNovaBoundary": 0,
+    "ranTests": true,
+    "toolFailures": 0
+   },
+   "durationMs": 65420,
+   "filesChanged": [
+    "add.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 4 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "rounds": 2,
+    "decision": "round-limit",
+    "turnEnd": "end",
+    "workerRequests": 13,
+    "orchestratorRequests": 3
+   },
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "B",
+   "title": "multi-step implementation",
+   "mode": "LIVE real inference (orchestrator, worker with confined shell, independent reviewer)",
+   "routes": {
+    "orchestrator": "opencode-go/glm-5.3",
+    "worker": "opencode-go/muse-spark-1.3-contributor",
+    "reviewer": "opencode-go/kimi-k3"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Implement summarize(items) in a new inventory.js exactly per README: it takes an array of {name, category, qty, price} and returns {count, total, byCategory}, where count is the number of items, total is the sum of qty*price, and byCategory maps each category to its qty*price subtotal. Re-export it from index.js as summarize, make the existing node inventory.test.js pass, and harden against edge cases the test does not cover (empty input, missing fields, non-array input, floating-point sums).",
+     "steps": [
+      "Inspect workspace",
+      "Create inventory.js",
+      "Wire up index.js",
+      "Run the test",
+      "Edge-case checks",
+      "Final verification and report"
+     ],
+     "acceptance": [
+      "node inventory.test.js exits with code 0 and reports no failures",
+      "node -e \"const {summarize}=require('./index'); console.log(typeof summarize)\" prints function (adapt to import if the project is ESM)",
+      "summarize([]) returns {count:0, total:0, byCategory:{}}",
+      "summarize([{name:'a',category:'x',qty:2,price:3},{name:'b',category:'x',qty:1,price:4},{name:'c',category:'y',qty:5,price:2}]) returns {count:3,total:20,byCategory:{x:10,y:10}}",
+      "No new dependencies; only inventory.js is created and index.js is modified; inventory.test.js and README.md are untouched"
+     ],
+     "model": "glm-5.3"
+    },
+    "rounds": 2,
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "continue",
+      "reason": "The implementation appears complete per the README with sensible edge-case defaults, but there is no evidence the worker ran the existing test suite, and the plan's floating-point-sum hardening is not visibly addressed.",
+      "forcedByLimit": false,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     },
+     {
+      "round": 2,
+      "decision": "round-limit",
+      "reason": "The implementation matches the plan, but the worker has not reported running node inventory.test.js, so readiness cannot be confirmed.",
+      "forcedByLimit": true,
+      "model": {
+       "provider": "opencode-go",
+       "model": "glm-5.3"
+      }
+     }
+    ]
+   },
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 1240,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 2,
+     "outcome": {
+      "ok": true,
+      "replyChars": 5473,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 307,
+       "output": 3740,
+       "total": 4047,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":5473,\"reasoningTokens\":2373,\"hasOutputTextField\":false}",
+      "ms": 31085
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 2356,
+     "sawChange": true,
+     "workerTurnsEndedBefore": 3,
+     "outcome": {
+      "ok": true,
+      "replyChars": 697,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 609,
+       "output": 1368,
+       "total": 1977,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":697,\"reasoningTokens\":1217,\"hasOutputTextField\":false}",
+      "ms": 11534
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "maxOutputTokens": 8192,
+     "responseFormat": "json_object",
+     "inputChars": 2356,
+     "sawChange": true,
+     "workerTurnsEndedBefore": 4,
+     "outcome": {
+      "ok": true,
+      "replyChars": 600,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 609,
+       "output": 1463,
+       "total": 2072,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":600,\"reasoningTokens\":1329,\"hasOutputTextField\":false}",
+      "ms": 12967
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "maxOutputTokens": 4096,
+     "inputChars": 2026,
+     "sawChange": false,
+     "workerTurnsEndedBefore": 4,
+     "outcome": {
+      "ok": true,
+      "replyChars": 785,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 639,
+       "output": 396,
+       "total": 1035,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":785,\"reasoningTokens\":170,\"hasOutputTextField\":false}",
+      "ms": 6457
+     }
+    }
+   ],
+   "orchestratorOnlyAfterTurnEnd": true,
+   "permits": [
+    "orc:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "orc:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "orc:settled",
+    "rev:settled"
+   ],
+   "ledgers": {
+    "orchestrator": {
+     "reportedTokens": 8096,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 3,
+     "remainingRequests": 1,
+     "remainingTokens": 31904
+    },
+    "worker": {
+     "reportedTokens": 18169,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 11,
+     "remainingRequests": 4,
+     "remainingTokens": 231831
+    },
+    "reviewer": {
+     "reportedTokens": 1035,
+     "unknownTokenCalls": 0,
+     "authorizedCalls": 1,
+     "remainingRequests": 0,
+     "remainingTokens": 18965
+    }
+   },
+   "worker": {
+    "toolCalls": [
+     "read",
+     "read",
+     "read",
+     "muse_update_reasoning_state",
+     "write",
+     "edit",
+     "bash",
+     "muse_update_reasoning_state",
+     "bash",
+     "bash",
+     "bash"
+    ],
+    "turnEnds": [
+     "completed",
+     "completed"
+    ],
+    "llmCalls": 0,
+    "deniedByNovaBoundary": 0,
+    "ranTests": true,
+    "toolFailures": 2
+   },
+   "durationMs": 108949,
+   "filesChanged": [
+    "index.js",
+    "inventory.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 2 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "rounds": 2,
+    "decision": "round-limit",
+    "turnEnd": "end",
+    "workerRequests": 11,
+    "orchestratorRequests": 3
+   },
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  }
+ ]
+}

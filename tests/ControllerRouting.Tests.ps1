@@ -157,7 +157,7 @@ function Get-PresetBlock([string]$PresetId){
  if($start -lt 0){ return $null }
  return @($homePatchLines[$start..($end-1)])
 }
-foreach($presetName in @('aih-engineering','aih-deepseek')){
+foreach($presetName in @('aih-engineering')){
  $presetLines=Get-PresetBlock $presetName
  Assert-Aih ($null -ne $presetLines) "preset $presetName is declared in the home patch"
  $codexIndex=-1

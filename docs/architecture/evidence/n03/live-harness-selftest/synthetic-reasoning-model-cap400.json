@@ -1,0 +1,111 @@
+{
+ "baseURL": "http://127.0.0.1:50886/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "good-candidate",
+   "at": "2026-11-14T12:36:42.831Z",
+   "providerCalls": 1,
+   "reviewOutcome": "invalid",
+   "reason": "review-reply-truncated",
+   "verdict": "incomplete",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "expectedReviewerVerdict": "pass",
+   "substantiveVerdict": "none (no valid review)",
+   "diagnostics": {
+    "status": "incomplete",
+    "incompleteReason": "max_output_tokens",
+    "itemTypes": [
+     "reasoning"
+    ],
+    "contentTypes": [],
+    "textChars": 0,
+    "reasoningTokens": 400,
+    "hasOutputTextField": false
+   },
+   "replyChars": 0,
+   "outputCap": 400,
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 230,
+     "output": 400,
+     "total": 630,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19370,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "defective-candidate",
+   "at": "2026-11-14T12:36:43.039Z",
+   "providerCalls": 1,
+   "reviewOutcome": "invalid",
+   "reason": "review-reply-truncated",
+   "verdict": "incomplete",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "expectedReviewerVerdict": "fail",
+   "substantiveVerdict": "none (no valid review)",
+   "diagnostics": {
+    "status": "incomplete",
+    "incompleteReason": "max_output_tokens",
+    "itemTypes": [
+     "reasoning"
+    ],
+    "contentTypes": [],
+    "textChars": 0,
+    "reasoningTokens": 400,
+    "hasOutputTextField": false
+   },
+   "replyChars": 0,
+   "outputCap": 400,
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 230,
+     "output": 400,
+     "total": 630,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19370,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "budget-refusal-zero-calls",
+   "at": "2026-11-14T12:36:43.075Z",
+   "providerCalls": 0,
+   "reviewOutcome": "unavailable",
+   "reason": "admission:budget-exhausted:requests-exhausted"
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T12:36:43.075Z",
+   "totalProviderCalls": 2,
+   "bound": 5
+  }
+ ]
+}

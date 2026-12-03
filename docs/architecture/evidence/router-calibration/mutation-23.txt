@@ -1,0 +1,24 @@
+CAUGHT  M1 router: a held task is routed (escapes its hold)  by NexusNovaRouter.Tests.cjs
+CAUGHT  M2 router: unresolved operations do not block routing  by NexusNovaRouter.Tests.cjs
+CAUGHT  M3 router: a second classification may be bought after one was paid for  by NexusNovaRouter.Recovery.Tests.cjs
+CAUGHT  M4 router: the classifier scope is not reserved before the call  by NexusNovaRouter.Tests.cjs
+CAUGHT  M5 router: scopes are not allocated from the recorded decision on replay  by NexusNovaRouter.Recovery.Tests.cjs
+CAUGHT  M6 router: a decision of another task counts as the decision  by NexusNovaRouter.Tests.cjs
+CAUGHT  M7 router: Stage B affordability ignores availability  by NexusNovaRouter.Tests.cjs
+CAUGHT  M8 policy: an inadequate strategy is admissible  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M9 policy: Parallel without a confirmed structure  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M10 policy: no required saving for Parallel  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M11 policy: a strategy may exceed the remaining budget  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M12 policy: the reviewer is not reserved  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M13 foundation: verify ignores a routing mismatch  by NexusNovaRouter.Tests.cjs
+CAUGHT  M14 foundation: the adaptive run skips the caller revision check  by NexusNovaRouter.Tests.cjs
+CAUGHT  M15 foundation: the adaptive host accepts a per-role budget  by NexusNovaRouter.Tests.cjs
+CAUGHT  M16 classifier: a dependency cycle is accepted  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M17 classifier: an unsafe path is accepted  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M18 foundation: the decided kind is not used for verification readiness (always the host kind)  by NexusNovaRouter.Tests.cjs
+CAUGHT  M19 policy: the grounded-risk override is always on (the 1.2.0 default ignored)  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M20 policy: the default configuration turns the override back on  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M21 router: the policy configuration is not passed to the classification profile  by NexusNovaRouter.Tests.cjs
+CAUGHT  M22 policy: the override (when on) keeps difficulty but not the planning need  by NexusNovaRouter.Core.Tests.cjs
+CAUGHT  M23 policy: the previous configuration is not replayable (override flag ignored)  by NexusNovaRouter.Core.Tests.cjs
+escaped mutants: 0

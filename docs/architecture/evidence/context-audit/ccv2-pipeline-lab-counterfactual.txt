@@ -1,0 +1,13 @@
+diagnosis: {"asBuilt":{"liveTurn":"found","coverageCheck":"live-message-uncovered","uncoveredRoles":["0:system:system-prompt","17:user:user"],"exactMaterial":"ok"},"olderShape":{"liveTurn":"found","coverageCheck":null,"uncoveredRoles":["16:user:user"],"exactMaterial":"ok"}}
+older-shape trace: ["ContextCompilerV2.cjs failIfPendingProtocol: [object Object]","ContextCompilerV2.cjs failIfPendingProtocol: [object Object]"]
+prompt-cache reuse between two compiled requests: 7523 of 7610 chars identical from the start
+producer: 57 real DSH events -> sealed generation 3, 11 pages, tiers {"PINNED":2,"HOT":1,"WARM":11}
+typed constraints in the sealed checkpoint: [] | decisions: []
+native request: 42070 tokens, 142147 bytes
+
+the request exactly as the pinned DSH built it -> LEGACY (active-current-turn-invalid) in 116 ms
+
+system prompt moved to request.system (the pre-0.2 shape) -> CCV2_COMPILED in 94 ms
+  compiled: 2 messages, 1606 tokens, 8349 bytes
+  facts kept: CONSTRAINT-A CONSTRAINT-B CONSTRAINT-NODE18 CONSTRAINT-NODE20 DECISION-MUTEX ATTEMPT-FAILED FINAL-REPORT NEXT-REQUEST
+  facts lost: FACT-SIGNATURE FACT-FAILURE FACT-QUEUE FACT-ROUTE

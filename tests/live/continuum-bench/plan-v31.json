@@ -1,0 +1,42 @@
+{
+  "schema": "nexus.continuum-bench-plan/2",
+  "status": "Approved by the owner on 2026-11-29 without a campaign token ceiling; NOT RUN at the time of this freeze. Starting also needs extra usage verified, or confirmed, to be disabled.",
+  "arms": {
+    "native": { "nova-continuum": { "enabled": false } },
+    "recall-only": { "nova-continuum": { "enabled": true, "mode": "recall-only" } },
+    "full": { "nova-continuum": { "enabled": true, "mode": "full" } }
+  },
+  "identicalInEveryArm": {
+    "provider": "OpenCode Go subscription only; all other egress blocked by the guard; no paid API, purchase or overage",
+    "workerModel": "muse-spark-1.3-contributor, reasoning effort medium",
+    "otherRoles": "the host's configured Nova routes (Stage 1 used kimi-k3 as reviewer and glm-5.3 as Complex orchestrator)",
+    "settings": { "nova-compaction": { "thresholdRatio": 0.05, "retainRatio": 0.01 } },
+    "thresholdNote": "About 52,400 tokens, retaining about 10,400, of the route's configured 1,048,576-token window. Offline: no compaction failed at 35k-58k on 390k tokens of real Stage 1 tool batches, nor on a full read of each memory task.",
+    "budgets": "the benchmark profile used for Stage 1 (bench-force-* activation): unchanged",
+    "strategy": "forced per task",
+    "verification": "simulated-Sentry mode: real inference, fake Sentry; the hidden check is bench.cjs accept"
+  },
+  "gate": { "task": "audit-table", "arm": "native", "seed": "v31-gate", "counted": false, "continueOnlyIf": "at least 2 compactions succeeded, at most 20% of attempts failed, and the guard reports no violation" },
+  "instances": [
+    { "task": "audit-table", "seed": "v31-gate" },
+    { "task": "audit-table", "seed": "v31-audit-table" },
+    { "task": "incident-ledger", "seed": "v31-incident-ledger" },
+    { "task": "layered-spec", "seed": "v31-layered-spec" },
+    { "task": "moving-target", "seed": "v31-moving-target" }
+  ],
+  "runs": { "gate": 1, "counted": 12, "order": "each task's three runs back to back with the same seed; the arm order rotates from task to task" },
+  "regressionTasks": "the six stage 1 tasks are kept unchanged and are not part of this follow-up",
+  "decisionRules": "score.cjs (frozen). An arm shows a meaningful improvement over a baseline only if ALL hold: mean criteria fraction +0.05 or more (or more tasks fully passed with no lower mean); no category (work, evidence, constraint) lower by more than 0.02; no more constraint violations; input tokens, cached ones included, at most 1.15x; no more held runs; repeated unchanged reads after compaction at most max(1.5x, baseline+5). Competition build: native unless an arm meets this against native; full only if it also meets it against recall-only when recall-only qualifies. Invalid (no conclusion): a missing cell, fewer than 3 tasks in which some arm compacted, or more than 20% of any arm's compactions failing. If native passes 95% or more of criteria: no room to show improvement, build native.",
+  "rules": [
+    "Every run is reported. A run is repeated only if the provider or the harness cut it short (score.cjs calls it void); both attempts are listed. A completed run is never replaced.",
+    "No change to code, thresholds, prompts, tasks or rules after the freeze: campaign-v31.sh verifies it before every run.",
+    "Stop at once on a guard violation or an exhausted allowance, or on the second held run."
+  ],
+  "estimate": {
+    "basis": "A projection, not a measurement: each memory repository is about 97-111k tokens to read, with worker requests of 15-53k tokens.",
+    "perRun": "30-70 requests; 0.8-2.0 million input tokens counting cached ones",
+    "total13Runs": "10-26 million input tokens (Stage 1 used 4.6 million for 12 runs); about 1-2 hours",
+    "campaignCeiling": "none: removed by the owner when approving, before the first real run; the campaign is these 13 runs and no others",
+    "subscription": "OpenCode Go sends no usage headers, so allowance use cannot be seen from here: check the console before and after, and confirm extra usage is off."
+  }
+}

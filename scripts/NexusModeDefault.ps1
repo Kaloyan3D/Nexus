@@ -10,9 +10,9 @@ param(
 # settings namespace refuses writes ("overridden by a home patch"). The Nexus-owned
 # nexus-settings.yaml is the single source (the launcher reads it and regenerates the patch
 # on the next start), written through the same atomic, mutex-guarded writer the launcher
-# uses. Only the two supported presets are accepted; the request carries no path.
+# uses. Only the supported preset is accepted; the request carries no path.
 #
-# Payload: { "preset": "aih-engineering" | "aih-deepseek" }   Output: { ok, preset }
+# Payload: { "preset": "aih-engineering" }   Output: { ok, preset }
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -23,7 +23,7 @@ $InstallRoot = [System.IO.Path]::GetFullPath($InstallRoot)
 . (Join-Path $PSScriptRoot 'Routing.ps1')
 . (Join-Path $PSScriptRoot 'ControlRoom.ps1')
 
-$allowed = @('aih-engineering', 'aih-deepseek')
+$allowed = @('aih-engineering')
 if ([string]::IsNullOrWhiteSpace($PayloadFile) -or -not (Test-Path -LiteralPath $PayloadFile)) { throw 'Payload file not found.' }
 $payload = Get-Content -Raw -Encoding UTF8 -LiteralPath $PayloadFile | ConvertFrom-Json
 $preset = if ($null -ne $payload.PSObject.Properties['preset']) { [string]$payload.preset } else { '' }

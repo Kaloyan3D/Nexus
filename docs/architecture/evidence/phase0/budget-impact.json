@@ -1,0 +1,366 @@
+{
+  "schema": "nexus.phase0-budget-impact/1",
+  "realTasks": 37,
+  "workerCalls": 661,
+  "matched": 661,
+  "unmatched": 0,
+  "ambiguousMatches": 0,
+  "oldChargedTokens": 2127793,
+  "newChargedTokens": 10793971,
+  "tasksWithARefusedCall": 1,
+  "refusedAtBudget": {
+    "agent": 1
+  },
+  "rootLimits": {
+    "500000": 12,
+    "800000": 11,
+    "3000000": 14
+  },
+  "perTask": [
+    {
+      "workerCalls": 10,
+      "rootLimit": 800000,
+      "old": 21062,
+      "new": 90815,
+      "tightestBudgetUsedPercentOld": 5.1,
+      "tightestBudgetUsedPercentNew": 22.5,
+      "refused": null
+    },
+    {
+      "workerCalls": 11,
+      "rootLimit": 800000,
+      "old": 21494,
+      "new": 100719,
+      "tightestBudgetUsedPercentOld": 5.2,
+      "tightestBudgetUsedPercentNew": 25,
+      "refused": null
+    },
+    {
+      "workerCalls": 16,
+      "rootLimit": 3000000,
+      "old": 34341,
+      "new": 190916,
+      "tightestBudgetUsedPercentOld": 8,
+      "tightestBudgetUsedPercentNew": 47.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 11,
+      "rootLimit": 500000,
+      "old": 36506,
+      "new": 146948,
+      "tightestBudgetUsedPercentOld": 7.4,
+      "tightestBudgetUsedPercentNew": 31.4,
+      "refused": null
+    },
+    {
+      "workerCalls": 9,
+      "rootLimit": 3000000,
+      "old": 12672,
+      "new": 82312,
+      "tightestBudgetUsedPercentOld": 3,
+      "tightestBudgetUsedPercentNew": 20.4,
+      "refused": null
+    },
+    {
+      "workerCalls": 19,
+      "rootLimit": 3000000,
+      "old": 37780,
+      "new": 238086,
+      "tightestBudgetUsedPercentOld": 8.9,
+      "tightestBudgetUsedPercentNew": 58.9,
+      "refused": null
+    },
+    {
+      "workerCalls": 13,
+      "rootLimit": 500000,
+      "old": 45384,
+      "new": 204308,
+      "tightestBudgetUsedPercentOld": 9.4,
+      "tightestBudgetUsedPercentNew": 43.9,
+      "refused": null
+    },
+    {
+      "workerCalls": 15,
+      "rootLimit": 500000,
+      "old": 31980,
+      "new": 226586,
+      "tightestBudgetUsedPercentOld": 6.5,
+      "tightestBudgetUsedPercentNew": 48.8,
+      "refused": null
+    },
+    {
+      "workerCalls": 10,
+      "rootLimit": 3000000,
+      "old": 22277,
+      "new": 106991,
+      "tightestBudgetUsedPercentOld": 5.2,
+      "tightestBudgetUsedPercentNew": 26.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 4,
+      "rootLimit": 3000000,
+      "old": 8321,
+      "new": 29313,
+      "tightestBudgetUsedPercentOld": 1.5,
+      "tightestBudgetUsedPercentNew": 5.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 13,
+      "rootLimit": 500000,
+      "old": 33847,
+      "new": 158723,
+      "tightestBudgetUsedPercentOld": 11.6,
+      "tightestBudgetUsedPercentNew": 38.5,
+      "refused": null
+    },
+    {
+      "workerCalls": 13,
+      "rootLimit": 500000,
+      "old": 61223,
+      "new": 233203,
+      "tightestBudgetUsedPercentOld": 43.2,
+      "tightestBudgetUsedPercentNew": 53.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 13,
+      "rootLimit": 3000000,
+      "old": 34594,
+      "new": 202094,
+      "tightestBudgetUsedPercentOld": 10.5,
+      "tightestBudgetUsedPercentNew": 19.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 15,
+      "rootLimit": 800000,
+      "old": 23042,
+      "new": 182576,
+      "tightestBudgetUsedPercentOld": 5.5,
+      "tightestBudgetUsedPercentNew": 45.1,
+      "refused": null
+    },
+    {
+      "workerCalls": 69,
+      "rootLimit": 3000000,
+      "old": 268924,
+      "new": 1382076,
+      "tightestBudgetUsedPercentOld": 44.1,
+      "tightestBudgetUsedPercentNew": 97,
+      "refused": null
+    },
+    {
+      "workerCalls": 12,
+      "rootLimit": 500000,
+      "old": 62848,
+      "new": 232795,
+      "tightestBudgetUsedPercentOld": 42.5,
+      "tightestBudgetUsedPercentNew": 53.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 12,
+      "rootLimit": 500000,
+      "old": 44519,
+      "new": 152913,
+      "tightestBudgetUsedPercentOld": 11.8,
+      "tightestBudgetUsedPercentNew": 37.1,
+      "refused": null
+    },
+    {
+      "workerCalls": 21,
+      "rootLimit": 3000000,
+      "old": 48825,
+      "new": 322046,
+      "tightestBudgetUsedPercentOld": 10.3,
+      "tightestBudgetUsedPercentNew": 31.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 11,
+      "rootLimit": 800000,
+      "old": 17366,
+      "new": 115520,
+      "tightestBudgetUsedPercentOld": 6.2,
+      "tightestBudgetUsedPercentNew": 16.1,
+      "refused": null
+    },
+    {
+      "workerCalls": 9,
+      "rootLimit": 800000,
+      "old": 12467,
+      "new": 82348,
+      "tightestBudgetUsedPercentOld": 2.9,
+      "tightestBudgetUsedPercentNew": 20.3,
+      "refused": null
+    },
+    {
+      "workerCalls": 14,
+      "rootLimit": 500000,
+      "old": 38766,
+      "new": 195627,
+      "tightestBudgetUsedPercentOld": 8,
+      "tightestBudgetUsedPercentNew": 42.1,
+      "refused": null
+    },
+    {
+      "workerCalls": 9,
+      "rootLimit": 800000,
+      "old": 19054,
+      "new": 113255,
+      "tightestBudgetUsedPercentOld": 7.9,
+      "tightestBudgetUsedPercentNew": 20,
+      "refused": null
+    },
+    {
+      "workerCalls": 9,
+      "rootLimit": 800000,
+      "old": 34849,
+      "new": 117560,
+      "tightestBudgetUsedPercentOld": 7.7,
+      "tightestBudgetUsedPercentNew": 20.8,
+      "refused": null
+    },
+    {
+      "workerCalls": 11,
+      "rootLimit": 800000,
+      "old": 14132,
+      "new": 105103,
+      "tightestBudgetUsedPercentOld": 2.7,
+      "tightestBudgetUsedPercentNew": 18.9,
+      "refused": null
+    },
+    {
+      "workerCalls": 72,
+      "rootLimit": 3000000,
+      "old": 218374,
+      "new": 1392153,
+      "tightestBudgetUsedPercentOld": 39.7,
+      "tightestBudgetUsedPercentNew": 84,
+      "refused": null
+    },
+    {
+      "workerCalls": 11,
+      "rootLimit": 800000,
+      "old": 14005,
+      "new": 106783,
+      "tightestBudgetUsedPercentOld": 3.2,
+      "tightestBudgetUsedPercentNew": 26.4,
+      "refused": null
+    },
+    {
+      "workerCalls": 10,
+      "rootLimit": 500000,
+      "old": 46771,
+      "new": 160684,
+      "tightestBudgetUsedPercentOld": 11.4,
+      "tightestBudgetUsedPercentNew": 39,
+      "refused": null
+    },
+    {
+      "workerCalls": 12,
+      "rootLimit": 500000,
+      "old": 76186,
+      "new": 276725,
+      "tightestBudgetUsedPercentOld": 42.1,
+      "tightestBudgetUsedPercentNew": 64.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 62,
+      "rootLimit": 3000000,
+      "old": 243130,
+      "new": 1209541,
+      "tightestBudgetUsedPercentOld": 41.2,
+      "tightestBudgetUsedPercentNew": 82.4,
+      "refused": null
+    },
+    {
+      "workerCalls": 66,
+      "rootLimit": 3000000,
+      "old": 303640,
+      "new": 1450275,
+      "tightestBudgetUsedPercentOld": 43.5,
+      "tightestBudgetUsedPercentNew": 140,
+      "refused": "agent"
+    },
+    {
+      "workerCalls": 17,
+      "rootLimit": 800000,
+      "old": 23231,
+      "new": 205376,
+      "tightestBudgetUsedPercentOld": 5.3,
+      "tightestBudgetUsedPercentNew": 50.8,
+      "refused": null
+    },
+    {
+      "workerCalls": 13,
+      "rootLimit": 500000,
+      "old": 38329,
+      "new": 177398,
+      "tightestBudgetUsedPercentOld": 11.2,
+      "tightestBudgetUsedPercentNew": 43.2,
+      "refused": null
+    },
+    {
+      "workerCalls": 17,
+      "rootLimit": 800000,
+      "old": 73891,
+      "new": 375859,
+      "tightestBudgetUsedPercentOld": 12.8,
+      "tightestBudgetUsedPercentNew": 67.8,
+      "refused": null
+    },
+    {
+      "workerCalls": 12,
+      "rootLimit": 500000,
+      "old": 65123,
+      "new": 244286,
+      "tightestBudgetUsedPercentOld": 42.5,
+      "tightestBudgetUsedPercentNew": 56.1,
+      "refused": null
+    },
+    {
+      "workerCalls": 4,
+      "rootLimit": 3000000,
+      "old": 11332,
+      "new": 33175,
+      "tightestBudgetUsedPercentOld": 6,
+      "tightestBudgetUsedPercentNew": 7.7,
+      "refused": null
+    },
+    {
+      "workerCalls": 4,
+      "rootLimit": 3000000,
+      "old": 9974,
+      "new": 32073,
+      "tightestBudgetUsedPercentOld": 2.5,
+      "tightestBudgetUsedPercentNew": 8,
+      "refused": null
+    },
+    {
+      "workerCalls": 12,
+      "rootLimit": 3000000,
+      "old": 17534,
+      "new": 116810,
+      "tightestBudgetUsedPercentOld": 6,
+      "tightestBudgetUsedPercentNew": 28.6,
+      "refused": null
+    }
+  ],
+  "summary": {
+    "newOverOld": 5.07,
+    "medianTightestBudgetUsedPercent": {
+      "old": 8,
+      "new": 38.5
+    },
+    "maxTightestBudgetUsedPercent": {
+      "old": 44.1,
+      "new": 140
+    },
+    "maxRootTokensNew": 1450275
+  }
+}

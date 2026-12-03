@@ -7,6 +7,7 @@ const sessionReader = require('./Dsh-SessionEvents.cjs')
 // presets load separate copies of this module. Registration is synchronous.
 const OWNER = 'aih-session-preset'
 const KEY = 'DSH_AIH_PRESET'
+// 'aih-deepseek' (removed) stays recognised so a saved session keeps its own identity.
 const PRESETS = new Set(['aih-engineering', 'aih-deepseek', 'aih-muse'])
 
 function invalidIdentity() {

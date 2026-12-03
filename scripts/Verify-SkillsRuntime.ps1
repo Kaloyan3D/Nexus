@@ -98,7 +98,7 @@ $presetRows = @(
 # (data/cordis.patch.yml); there are no .agent-presets/<name>/agent.cordis.yml files.
 $homePatchPath = Join-Path $layout.Data 'cordis.patch.yml'
 $homePatchText = if (Test-Path -LiteralPath $homePatchPath) { Get-Content -Raw -Encoding UTF8 -LiteralPath $homePatchPath } else { '' }
-foreach ($presetName in @('aih-engineering', 'aih-deepseek')) {
+foreach ($presetName in @('aih-engineering')) {
     $presetMatch = [regex]::Match($homePatchText, '(?ms)^[ \t]*- id: preset-' + [regex]::Escape($presetName) + '[ \t]*$(.*?)(?=^[ \t]*- id: preset-aih-|^# ---- END NEXUS GENERATED|\z)')
     if (-not $presetMatch.Success) {
         foreach ($row in $presetRows) { $results[$row.bucket].evidence += ("MISSING deployed preset: " + $presetName) }

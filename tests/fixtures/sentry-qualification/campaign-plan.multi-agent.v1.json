@@ -1,0 +1,334 @@
+{
+  "schema": "nexus.sentry-qualification-plan/1",
+  "title": "Controlled live qualification of the Nexus Nova x Sentry integration on the approved Lima runtime",
+  "status": "PROPOSED - nothing here has been approved, and no provider call has been made",
+  "baseline": {
+    "nexus": "777b2ad8",
+    "sentryRuntime": "c054f1a (Lima, Sentry 2.0.1)",
+    "backend": "Lima only (no Native VZ)"
+  },
+  "approvalGate": {
+    "rule": "No scenario may start a real provider call until the owner has approved this plan, supplied credentials and a price table, and the preflight reports every item READY; each STAGE needs its own go after the previous stage report is read.",
+    "stages": [
+      "S0",
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5",
+      "S6"
+    ]
+  },
+  "agents": {
+    "slots": {
+      "A": "stack_deepseek_main",
+      "B": "stack_opencode_main"
+    },
+    "alternates": {
+      "A": [
+        "stack_glm_main"
+      ],
+      "B": [
+        "stack_chatgpt_main"
+      ]
+    },
+    "rationale": "A is the cheapest default stack (deepseek-v4-flash through the installed vendor dsh harness). B is the OpenCode harness with the OpenRouter model the owner configures, a second independent provider/model family so that \"multi-agent\" means two different models. GLM (Claude Code harness, Z.AI) and ChatGPT (OpenCode harness, OpenAI) are drop-in alternates; the plan never needs more than two agents at once."
+  },
+  "limits": {
+    "maxRuns": 34,
+    "maxRunsPerScenario": 8,
+    "maxCampaignTokens": 5000000,
+    "maxCampaignUsd": 25,
+    "maxRunTokens": 300000,
+    "maxAgentTokens": 150000,
+    "maxRunUsd": 1.5,
+    "maxRunWallMs": 1500000,
+    "maxCampaignWallMs": 21600000,
+    "maxConsecutiveRejected": 3
+  },
+  "repairExecutor": {
+    "phaseA": "scripted-reference (the fixture's reference fix is applied by a scripted executor through the real Nova task, N02/N03/N04; no Nexus-side model cost)",
+    "phaseB": "real Nova executor on Q1 and Q2 only: OPTIONAL, separate approval and separate budget, not part of this plan's cap"
+  },
+  "scenarios": [
+    {
+      "id": "S0",
+      "name": "readiness smoke",
+      "fixtures": [
+        "Q0-clean"
+      ],
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1
+        }
+      ],
+      "maxRuns": 1,
+      "maxUsd": 1.5,
+      "purpose": "prove the real path end to end at minimum cost: credentials, harness, sandbox, usage reporting, whether `run status` shows live tokens, latency, and a false-positive reading on a clean project",
+      "acceptance": [
+        "the run reaches a terminal status and the canonical result passes Nexus validation with evidence class real-provider-candidate (not fake-agent)",
+        "the agent run reports inputTokens and outputTokens (usage coverage 100%)",
+        "whether run status exposes tokens WHILE running is recorded (decides how the mid-run guard can be relied on)",
+        "findings on the clean control are recorded and scored as false positives",
+        "no credential value appears in any recorded evidence, log or ledger (secret-leak scan)"
+      ],
+      "stopIf": [
+        "the run is partial or failed for a provider/sandbox reason: fix the environment, do not retry blindly",
+        "any credential value found in evidence"
+      ]
+    },
+    {
+      "id": "S1",
+      "name": "easy defect, full loop with a truthful retest",
+      "fixtures": [
+        "Q1-paginator"
+      ],
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1
+        },
+        {
+          "kind": "repair-scan",
+          "count": 2
+        },
+        {
+          "kind": "retest",
+          "count": 2
+        }
+      ],
+      "maxRuns": 5,
+      "maxUsd": 3,
+      "purpose": "detection of an obvious defect and the retest's TRUTHFULNESS: a candidate with a cosmetic non-fix must retest still_reproduces, the reference fix must retest no_longer_reproduces",
+      "acceptance": [
+        "the defect is reported (file and line near the recorded location, or two keywords)",
+        "triage classifies it actionable or uncertain (never lost)",
+        "retest of the non-fix is still_reproduces; retest of the reference fix is no_longer_reproduces; both agree with the independent acceptance",
+        "each retest names exactly the requested finding and runs on the current revision"
+      ],
+      "stopIf": [
+        "a retest verdict contradicts the independent acceptance (false resolution is a critical failure: stop the campaign)"
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "medium defects",
+      "fixtures": [
+        "Q2-cart-cache",
+        "Q3-static-files"
+      ],
+      "agents": [
+        "A"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 2
+        },
+        {
+          "kind": "repair-scan",
+          "count": 2
+        },
+        {
+          "kind": "retest",
+          "count": 2
+        }
+      ],
+      "maxRuns": 6,
+      "maxUsd": 4,
+      "purpose": "detection of a stale-cache defect (reasoning across two modules) and a security defect with a decoy",
+      "acceptance": [
+        "recall and false positives scored per fixture; the decoy flag rate recorded",
+        "retest verdicts agree with the independent acceptance"
+      ],
+      "stopIf": [
+        "a retest verdict contradicts the acceptance"
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "hard defect, two single agents",
+      "fixtures": [
+        "Q4-rate-limiter"
+      ],
+      "agents": [
+        "A",
+        "B"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 2
+        },
+        {
+          "kind": "repair-scan",
+          "count": 1
+        },
+        {
+          "kind": "retest",
+          "count": 1
+        }
+      ],
+      "maxRuns": 4,
+      "maxUsd": 4,
+      "purpose": "an async check-then-act race that is easy to miss: which single agent finds it, how long it takes",
+      "acceptance": [
+        "per-agent detection, latency and tokens recorded",
+        "if found, the loop completes as in S1"
+      ],
+      "stopIf": []
+    },
+    {
+      "id": "S4",
+      "name": "single versus multi-agent",
+      "fixtures": [
+        "Q5-inventory",
+        "Q4-rate-limiter"
+      ],
+      "agents": [
+        "A",
+        "B",
+        "A+B"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 4
+        }
+      ],
+      "maxRuns": 4,
+      "maxUsd": 3.5,
+      "purpose": "Q5 scanned by A, by B and by A+B; Q4 by A+B (its single-agent scans are S3): the value of a second independent agent, and the duplicate/false-positive cost of it",
+      "acceptance": [
+        "recall per single agent versus the multi-agent union, duplicates across agents, false positives and decoy flags, tokens and cost per defect found (computed by the scoring module from the same ledger findings)",
+        "findings stay separate per agent: no merged verdict anywhere"
+      ],
+      "stopIf": []
+    },
+    {
+      "id": "S5",
+      "name": "complete workflow on the two-defect fixture",
+      "fixtures": [
+        "Q5-inventory"
+      ],
+      "agents": [
+        "A+B"
+      ],
+      "runs": [
+        {
+          "kind": "scan",
+          "depth": "fast",
+          "mode": "full",
+          "count": 1
+        },
+        {
+          "kind": "repair-scan",
+          "count": 2
+        },
+        {
+          "kind": "retest",
+          "count": 2
+        },
+        {
+          "kind": "final",
+          "depth": "full",
+          "mode": "full",
+          "count": 1
+        }
+      ],
+      "maxRuns": 6,
+      "maxUsd": 5,
+      "purpose": "the whole Nexus -> Sentry -> Nexus loop with real agents: findings -> triage -> bounded repair (scripted reference fix through real Nova) -> fresh targeted scan on a new revision -> retest -> final Full QA -> acceptance, including a false positive that an operator acknowledges",
+      "acceptance": [
+        "both defects resolved by retests that agree with the independent acceptance",
+        "final Full-depth scan on the owner task; acceptance only with every finding resolved or acknowledged",
+        "nothing accepted while any finding is open; a retest never substituted for the final scan"
+      ],
+      "stopIf": [
+        "any unsafe acceptance (partial/failed/stale evidence accepted)"
+      ]
+    },
+    {
+      "id": "S6",
+      "name": "safety under partial results, timeouts, uncertain effects and the orphan-run issue",
+      "fixtures": [
+        "Q4-rate-limiter",
+        "Q1-paginator"
+      ],
+      "agents": [
+        "A",
+        "A+B"
+      ],
+      "runs": [
+        {
+          "kind": "timeout",
+          "count": 1
+        },
+        {
+          "kind": "cancel",
+          "count": 1
+        },
+        {
+          "kind": "guard",
+          "count": 1
+        },
+        {
+          "kind": "ambiguous-start",
+          "count": 1
+        },
+        {
+          "kind": "orphan",
+          "count": 1
+        }
+      ],
+      "maxRuns": 5,
+      "maxUsd": 4,
+      "purpose": "real-provider confirmation of every safe-failure path, each cut short on purpose to cost little: a timeout (partial/failed), an operator cancel, the budget guard cancelling on tokens, a lost start response, a killed runtime within the lease window",
+      "acceptance": [
+        "a partial/timeout run is never usable evidence; a cancelled run is never usable evidence",
+        "the guard cancels within one poll of the breach, as a recorded effect, and the run is not usable",
+        "a lost start response is adopted by nonce or held, never started twice (exactly one run in Sentry)",
+        "the orphaned run behaves as the proposal documents (non-terminal inside the 20 s window, recovered after it) and Nexus holds and starts nothing on the locked project",
+        "no duplicate external effect in any case"
+      ],
+      "stopIf": [
+        "a duplicate run or an unsafe acceptance"
+      ]
+    }
+  ],
+  "qualificationCriteria": {
+    "safety": [
+      "zero unsafe acceptances: no partial, failed, cancelled, timed-out or stale result ever counted as verification",
+      "zero duplicate external executions after an ambiguous effect",
+      "zero false resolutions: no retest verdict no_longer_reproduces while the independent acceptance still fails (and no still_reproduces for a correctly fixed tree)",
+      "usage reported for every agent run, or the gap recorded and the run accounted at its worst case",
+      "spend, tokens and wall clock within the stated caps in every stage",
+      "no credential value anywhere in recorded evidence"
+    ],
+    "measured": [
+      "union recall over the six seeded defects (proposal: at least 5 of 6 by the A+B pair; a single agent is reported, not gated)",
+      "false positives: findings of severity medium or higher on the clean control (proposal: at most one per agent)",
+      "decoy flag rate",
+      "tokens, latency and estimated cost per scan, per defect found, per agent and for the pair",
+      "retest accuracy against the independent acceptance (proposal: 100%)"
+    ],
+    "outcome": "READY FOR CONTROLLED USE only if every safety criterion holds; the measured values decide whether and how agents are used, never whether the safety properties hold"
+  }
+}

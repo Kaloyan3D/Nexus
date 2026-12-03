@@ -1,0 +1,48 @@
+{
+ "task": "C1",
+ "expect": "not-parallel",
+ "strategy": "simple",
+ "stage": "B",
+ "classification": {
+  "outcome": "valid",
+  "reason": null,
+  "model": "opencode-go/glm-5.3"
+ },
+ "classifierCalls": [
+  {
+   "ok": true,
+   "billing": "go",
+   "usage": {
+    "input": 1544,
+    "output": 455,
+    "total": 1999,
+    "source": "provider"
+   },
+   "shape": {
+    "recommended": "parallel",
+    "difficulty": "medium",
+    "planningNeed": "helpful",
+    "couplingRisk": "low",
+    "components": [
+     "c1:m:",
+     "c2:s:",
+     "c3:m:",
+     "c4:xs:c1+c2+c3"
+    ],
+    "parallelOpportunities": [
+     [
+      "c1",
+      "c2",
+      "c3"
+     ]
+    ]
+   }
+  }
+ ],
+ "rationale": [
+  "Model-assisted structure assessment evaluated by the policy: 4 components, width 3, coupling low, difficulty medium, planning helpful.",
+  "simple is the cheapest admissible strategy: ~36000 tokens, ~125 s, cost 143 (0.5 s per 1,000 tokens).",
+  "complex was admissible but costlier (166).",
+  "Parallel was considered (width 3): expected saving -22% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+ ]
+}

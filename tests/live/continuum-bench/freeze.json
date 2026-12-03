@@ -1,0 +1,56 @@
+{
+  "schema": "nexus.continuum-freeze/1",
+  "files": {
+    "tests/live/continuum-bench/tasks.cjs": "e046d0c940573b87183388a2ff140ade214e8c12195ba6c02463e1346c3b120c",
+    "tests/live/continuum-bench/tasks-memory.cjs": "1e26544535af69d102c96a8ccf53a76178ffadace9a7b62299e50d83c2fc71a3",
+    "tests/live/continuum-bench/bench.cjs": "92b283b55a5672785435ab08e5f02261d253c684cfdb7c4552eb7f35b45acbd5",
+    "tests/live/continuum-bench/run-task.mjs": "78b2ea4777699670e35493a51398e09a3177b35e37afa10af753b6eeefc139a9",
+    "tests/live/continuum-bench/continuity.cjs": "a4dab11bfb065fd942efbe2c9c459073746f8af03c433952ddb07708722d748d",
+    "tests/live/continuum-bench/egress-guard.cjs": "6f903efb3438b2c1c900f7b8cc419d5aa26b55c35b3016406438942b68696d42",
+    "tests/live/continuum-bench/score.cjs": "7b8166d8a7b1794fbf713dbf8675f39e784ba82fa4ba9b45f707a57a117f1730",
+    "tests/live/continuum-bench/freeze.cjs": "fb95abbf4c6dd9923e93770180b1656f42128e964429c96e27206f5d93583575",
+    "tests/live/continuum-bench/campaign-v31.sh": "7d1a97e2c64a11dee9f0cce03ed027fa9d16b7db10c26de143f9423167b330e8",
+    "tests/live/continuum-bench/plan-v31.json": "785723aa976f6ec7bc2badf77d45fc883f256de35668fccb935ea8ac6c7b1624",
+    "config/nexus/continuum-pages.cjs": "932ca9fbf8cc6cd27f118338ca145263510ff6fd99fd4959839358f83ae54d67",
+    "config/nexus/continuum-records.cjs": "379628eadd7f97cd2dc843fe7dfa25938fc02feb2a9ecc4cd362c970a7635c55",
+    "config/nexus/continuum-settings.cjs": "05d149f3c5379af745f8813508feea9224f9ae807ad7f7271139c0e3ae694cd0",
+    "config/nexus/nova-continuum.cjs": "47e7a7e922807e1a232634d1d819b42385ef18fd75e8f78ee1c37fc36b177065",
+    "config/nexus/nova-simple.cjs": "15085a5337738cd2378cbbea695eda71fff9098c1b3115f913237fd7c1e1ab27",
+    "config/nexus/dev/nova-dev-composition.cjs": "489fb6883b7f98077f966c78f96c8498a02be899d80e7cbf800526540d97c0a0",
+    "config/Nova-ContinuumPlane.cjs": "e561619e546a33cf194dac6b500726b22e9437a726be4c90f9d9954eb89580eb",
+    "config/Nova-ContinuumPrunerGuard.cjs": "2a1d5b7755fdac62c0fc728ef38c91dfc480fbaff1fafdb9cb8c80eb9a6508ac",
+    "scripts/Build-NexusHomePatch.cjs": "e3ce2d31f11a42004d061aca2735bfc44c6f64daa72cd416101e83e4f91a199d"
+  },
+  "repositories": {
+    "v31-gate": {
+      "task": "audit-table",
+      "strategy": "simple",
+      "tree": "b88a9b16dfe184bdb5f8f8f09df13b7129ec5b75",
+      "promptSha256": "29d55b32900da456d23060d0a58585c3c87c388e2654e5258a2e834443ceb088"
+    },
+    "v31-audit-table": {
+      "task": "audit-table",
+      "strategy": "simple",
+      "tree": "d0ee56cbca7728c96ddfaff36b2f37e51704fa9d",
+      "promptSha256": "29d55b32900da456d23060d0a58585c3c87c388e2654e5258a2e834443ceb088"
+    },
+    "v31-incident-ledger": {
+      "task": "incident-ledger",
+      "strategy": "simple",
+      "tree": "b1f8a3751dd61125b60f07d2daf38337b8572086",
+      "promptSha256": "3ea1e83c017193c8b55017442f8d84385ca4e39584fa98284b576283900c782d"
+    },
+    "v31-layered-spec": {
+      "task": "layered-spec",
+      "strategy": "complex",
+      "tree": "7c1fe5ee8801312d2110d00210bc2272c279d35d",
+      "promptSha256": "36f2850495bc43941dd6afa6a30fa6ecb8ba1d4bc407e4e5aad0a2c0da5b0307"
+    },
+    "v31-moving-target": {
+      "task": "moving-target",
+      "strategy": "simple",
+      "tree": "d74a6d248f1fa654e6ca507d4b4395e671e5beda",
+      "promptSha256": "e22e542f3ef86e67e19040c00f3b75c6318f1338e151e225e4c2d02823f53da9"
+    }
+  }
+}

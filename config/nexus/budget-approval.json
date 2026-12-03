@@ -1,0 +1,7 @@
+{
+  "schema": "nexus-nova-budget-approval/1",
+  "proposal": "docs/architecture/evidence/d5-defaults/proposal.json",
+  "approvedBy": "owner",
+  "approvedAt": "2026-12-02T19:00:00Z",
+  "note": "Owner approved the NX-12 budget proposal in the final delivery sprint (chat, 2026-12-02). Seeded into new installations by scripts/Install-NexusDesktop.sh."
+}

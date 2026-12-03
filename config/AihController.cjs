@@ -10,8 +10,7 @@
  * no routing decision, and no way for an explicit user review request to
  * reach the independent review service.
  *
- * This plugin is mounted in the aih-engineering and aih-deepseek agent
- * presets (see Setup.ps1). It:
+ * This plugin is mounted in the Engineering agent presets (see Setup.ps1). It:
  *
  *  - binds every GUI session to a TaskController task and records the routing
  *    decision (execution class) as real controller state;
@@ -2678,9 +2677,9 @@ function apply(ctx) {
     }
     // Resolve the selected profile before creating a task. A late Web profile
     // fetch must never let a Muse preference enter the Dual agent plane (or
-    // vice versa). DeepSeek-only is intentionally locked to its preset route.
+    // vice versa).
     const preparation = authoritative && authoritative.preparation
-    if (!preparation && preset !== 'aih-deepseek') {
+    if (!preparation) {
       const profileState = await invokePowerShell('EngineeringProfile.ps1', ['-Action', 'get', '-InstallRoot', installRoot])
       const preferred = profileState && profileState.preferredProfile
       const profileEngine = profileState && profileState.preferredEngine
@@ -2792,7 +2791,7 @@ function apply(ctx) {
     if (!request || typeof request !== 'object' || Array.isArray(request) ||
         Object.keys(request).some((key) => !allowed.includes(key)) ||
         allowed.some((key) => typeof request[key] !== 'string' || !request[key].trim()) ||
-        !['aih-engineering', 'aih-deepseek', 'aih-muse'].includes(request.preset) ||
+        !['aih-engineering', 'aih-muse'].includes(request.preset) ||
         !path.isAbsolute(request.cwd)) fail('session-prepare-invalid', 'Expected sessionId, absolute cwd, supported preset and profileId only.')
     request = Object.freeze({ ...request })
     const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions
@@ -3385,6 +3384,9 @@ function apply(ctx) {
         log({ event: 'session-held-step-refused', sessionId: session.id, reason: heldHistory.reason, gate: 'bridge' })
         return { kind: 'reject' }
       }
+      // A Nexus Nova conversation never runs this plane: the host claims its input for the Controller-owned lifecycle and rejects the step further down the chain.
+      // No engineering task, attempt, notice or workspace ledger is created for it.
+      if (typeof turnController.isNovaConversation === 'function' && turnController.isNovaConversation(session.id)) return next()
       // P2-A: Nexus-managed sessions (registered by the future shared task API)
       // are refused while managed admission is disabled; ordinary sessions pass.
       // P2-B2B: the same idempotent admission ticket as the host gate (either

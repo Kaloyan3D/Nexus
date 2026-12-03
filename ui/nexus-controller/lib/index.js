@@ -26,6 +26,7 @@ import detail from './detail.cjs'
 import gate from './gate.cjs'
 import engineering from './engineering.cjs'
 import registryAdapter from './registry.cjs'
+import novaDashboard from './nova-dashboard.cjs'
 
 const name = 'nexus-controller'
 
@@ -657,7 +658,7 @@ function apply(ctx) {
      * atomic writer (scripts/NexusModeDefault.ps1). The body carries only a whitelisted preset
      * id - never a path - and the route is admission-gated like every /nexus/* route.
      */
-    const MODE_DEFAULT_PRESETS = new Set(['aih-engineering', 'aih-deepseek'])
+    const MODE_DEFAULT_PRESETS = new Set(['aih-engineering'])
     const modeDefaultHandler = async (req, res) => {
       const respond = (statusCode, body) => {
         res.writeHead(statusCode, {
@@ -746,6 +747,13 @@ function apply(ctx) {
     const registryServiceModule = createRequire(import.meta.url)(
       join(installRoot, 'config', 'registry', 'service.cjs'),
     )
+    // Nexus Nova execution dashboard (read-only page): four exact, admitted routes; the page talks only to POST /nexus/tasks/v1/*
+    for (const novaRoute of novaDashboard.ROUTES) {
+      webCtx.effect(
+        () => webCtx.webServer.register({ kind: 'exact', path: novaRoute, handler: protect(webCtx, novaDashboard.handlerFor(novaRoute)) }),
+        'nexus-controller: Nova execution dashboard ' + novaRoute,
+      )
+    }
     const registryService = registryServiceModule.createService({ installRoot, dataRoot })
     const registryHandlers = registryAdapter.createRegistryHandlers(registryService)
     webCtx.effect(

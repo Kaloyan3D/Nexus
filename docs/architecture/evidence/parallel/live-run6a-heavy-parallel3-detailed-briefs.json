@@ -1,0 +1,544 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine and one run each unless a second trial is listed: they are measurements, not statistics.",
+ "results": [
+  {
+   "task": "H",
+   "title": "HEAVY task, fixed plan, 3 slots (concurrent)",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 123279,
+   "totalMs": 231946,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 122 passed"
+   },
+   "filesChanged": [
+    "csv.js",
+    "index.js",
+    "lru.js",
+    "semver.js"
+   ],
+   "tokens": {
+    "orchestrator": 2362,
+    "workers": 96162,
+    "reviewer": 7936
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 101,
+      "tokens": 1340000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 96,
+      "tokens": 1200000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 1
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 20000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 7936,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 12064
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "authorizedCalls": 2,
+     "reportedTokens": 2362,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 117638
+    },
+    {
+     "agentId": "worker-semver",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 15,
+     "reportedTokens": 28265,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 12,
+     "remainingTokens": 314592
+    },
+    {
+     "agentId": "worker-csv",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 20,
+     "reportedTokens": 32697,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 7,
+     "remainingTokens": 310160
+    },
+    {
+     "agentId": "worker-lru",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 11,
+     "reportedTokens": 17371,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 16,
+     "remainingTokens": 325486
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 13,
+      "tokens": 171428
+     },
+     "authorizedCalls": 11,
+     "reportedTokens": 17829,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 153599
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1973,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 225,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 2190,
+       "output": 42,
+       "total": 2232,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":225,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 1018
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "fixedPlan": false,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1123,
+      "finish": {
+       "status": "completed",
+       "reason": null,
+       "truncated": false
+      },
+      "usage": {
+       "input": 4546,
+       "output": 3390,
+       "total": 7936,
+       "source": "provider"
+      },
+      "diagnostics": "{\"status\":\"completed\",\"incompleteReason\":null,\"itemTypes\":[\"reasoning\",\"message\"],\"contentTypes\":[\"output_text\"],\"textChars\":1123,\"reasoningTokens\":0,\"hasOutputTextField\":false}",
+      "ms": 108287
+     }
+    }
+   ],
+   "runResult": {
+    "decision": "ready",
+    "rounds": 1,
+    "nodes": [
+     {
+      "id": "semver",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "csv",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "lru",
+      "state": "integrated",
+      "attempts": 1
+     },
+     {
+      "id": "entry",
+      "state": "integrated",
+      "attempts": 1
+     }
+    ],
+    "concurrency": {
+     "peak": 3,
+     "maxConcurrent": 3,
+     "timeline": [
+      {
+       "nodeId": "csv",
+       "nodeAttempt": 1,
+       "startMs": 183,
+       "endMs": 97111
+      },
+      {
+       "nodeId": "lru",
+       "nodeAttempt": 1,
+       "startMs": 201,
+       "endMs": 49687
+      },
+      {
+       "nodeId": "semver",
+       "nodeAttempt": 1,
+       "startMs": 220,
+       "endMs": 60298
+      },
+      {
+       "nodeId": "entry",
+       "nodeAttempt": 1,
+       "startMs": 97194,
+       "endMs": 122040
+      }
+     ]
+    },
+    "workerRequests": 57,
+    "orchestratorRequests": 2,
+    "published": {
+     "writes": 4,
+     "deletes": 0,
+     "digest": "d297612e856a430f10339fb73dbccdbdd066bca80cb7492531c13d2a845f1176"
+    }
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "orchestration": {
+    "plan": {
+     "summary": "Implement semver, csv and lru independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "semver",
+       "title": "semver.js",
+       "dependsOn": [],
+       "paths": [
+        "semver.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "csv",
+       "title": "csv.js",
+       "dependsOn": [],
+       "paths": [
+        "csv.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "lru",
+       "title": "lru.js",
+       "dependsOn": [],
+       "paths": [
+        "lru.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "csv",
+        "lru",
+        "semver"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "csv",
+       "lru",
+       "semver",
+       "entry"
+      ],
+      "levels": [
+       [
+        "csv",
+        "lru",
+        "semver"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [
+     {
+      "round": 1,
+      "decision": "ready",
+      "reason": "All four modules are implemented and integrated with no conflicts, and every worker ran shell commands successfully (likely including module tests), so it is ready for independent verification."
+     }
+    ],
+    "publish": {
+     "state": "succeeded",
+     "writes": 4,
+     "deletes": 0
+    }
+   },
+   "nodes": [
+    {
+     "id": "semver",
+     "title": "semver.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-semver",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 15,
+      "reportedTokens": 28265,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 12,
+      "remainingTokens": 314592
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 6,
+        "bash": 6,
+        "muse_update_reasoning_state": 2,
+        "write": 2,
+        "edit": 2
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794765559587,
+       "turnEndAt": 1794765613075
+      }
+     ]
+    },
+    {
+     "id": "csv",
+     "title": "csv.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-csv",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 20,
+      "reportedTokens": 32697,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 7,
+      "remainingTokens": 310160
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 4,
+        "bash": 7,
+        "muse_update_reasoning_state": 2,
+        "write": 2,
+        "edit": 5
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794765559085,
+       "turnEndAt": 1794765649888
+      }
+     ]
+    },
+    {
+     "id": "lru",
+     "title": "lru.js",
+     "dependsOn": [],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-lru",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 11,
+      "reportedTokens": 17371,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 16,
+      "remainingTokens": 325486
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 4,
+        "bash": 4,
+        "muse_update_reasoning_state": 2,
+        "write": 2
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 1,
+       "firstMessageAt": 1794765559490,
+       "turnEndAt": 1794765602464
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "csv",
+      "lru",
+      "semver"
+     ],
+     "state": "integrated",
+     "attempts": 1,
+     "workerRole": "secondaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 1,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 13,
+       "tokens": 171428
+      },
+      "authorizedCalls": 11,
+      "reportedTokens": 17829,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 2,
+      "remainingTokens": 153599
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 5,
+        "bash": 3,
+        "muse_update_reasoning_state": 2,
+        "write": 1,
+        "glob": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "completed"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": true,
+       "toolFailures": 0,
+       "firstMessageAt": 1794765655107,
+       "turnEndAt": 1794765674817
+      }
+     ]
+    }
+   ],
+   "dshDiagnostics": {
+    "agentErrors": [],
+    "lastAdapterRefusal": null,
+    "abnormalTurnEnds": []
+   },
+   "outcomeVsExpectation": "as expected: completed and acceptance passes",
+   "overBudget": []
+  }
+ ]
+}

@@ -1,0 +1,310 @@
+{
+ "trials": [
+  {
+   "trial": "cancel-async-tasks/nexus-nova/rep_1",
+   "requests": 17,
+   "uncachedInputTokens": 21792,
+   "cachedInputTokens": 184351,
+   "cacheWriteTokens": 0,
+   "outputTokens": 13802,
+   "reasoning": 8642,
+   "maxInputPerRequest": 19680,
+   "maxOutputPerRequest": 4185,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "cancel-async-tasks/nexus-nova/rep_2",
+   "requests": 12,
+   "uncachedInputTokens": 17831,
+   "cachedInputTokens": 99882,
+   "cacheWriteTokens": 0,
+   "outputTokens": 12040,
+   "reasoning": 7426,
+   "maxInputPerRequest": 17048,
+   "maxOutputPerRequest": 4016,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "cancel-async-tasks/nexus-nova/rep_3",
+   "requests": 25,
+   "uncachedInputTokens": 41001,
+   "cachedInputTokens": 495384,
+   "cacheWriteTokens": 0,
+   "outputTokens": 29655,
+   "reasoning": 19671,
+   "maxInputPerRequest": 42201,
+   "maxOutputPerRequest": 5648,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "db-wal-recovery/nexus-nova/rep_1",
+   "requests": 20,
+   "uncachedInputTokens": 26977,
+   "cachedInputTokens": 268771,
+   "cacheWriteTokens": 0,
+   "outputTokens": 10961,
+   "reasoning": 6046,
+   "maxInputPerRequest": 26136,
+   "maxOutputPerRequest": 1548,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "db-wal-recovery/nexus-nova/rep_2",
+   "requests": 19,
+   "uncachedInputTokens": 23870,
+   "cachedInputTokens": 243299,
+   "cacheWriteTokens": 0,
+   "outputTokens": 9530,
+   "reasoning": 5662,
+   "maxInputPerRequest": 22956,
+   "maxOutputPerRequest": 1847,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "db-wal-recovery/nexus-nova/rep_3",
+   "requests": 25,
+   "uncachedInputTokens": 28503,
+   "cachedInputTokens": 358793,
+   "cacheWriteTokens": 0,
+   "outputTokens": 13346,
+   "reasoning": 7927,
+   "maxInputPerRequest": 27647,
+   "maxOutputPerRequest": 1893,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "flipt-metrics/nexus-nova/rep_1",
+   "requests": 62,
+   "uncachedInputTokens": 113036,
+   "cachedInputTokens": 4224493,
+   "cacheWriteTokens": 0,
+   "outputTokens": 43697,
+   "reasoning": 29200,
+   "maxInputPerRequest": 104713,
+   "maxOutputPerRequest": 10034,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "flipt-metrics/nexus-nova/rep_2",
+   "requests": 68,
+   "uncachedInputTokens": 132622,
+   "cachedInputTokens": 5690131,
+   "cacheWriteTokens": 0,
+   "outputTokens": 47448,
+   "reasoning": 32073,
+   "maxInputPerRequest": 124470,
+   "maxOutputPerRequest": 7684,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "flipt-metrics/nexus-nova/rep_3",
+   "requests": 64,
+   "uncachedInputTokens": 126238,
+   "cachedInputTokens": 4544591,
+   "cacheWriteTokens": 0,
+   "outputTokens": 44571,
+   "reasoning": 31465,
+   "maxInputPerRequest": 118452,
+   "maxOutputPerRequest": 7168,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "kv-store-grpc/nexus-nova/rep_1",
+   "requests": 36,
+   "uncachedInputTokens": 41471,
+   "cachedInputTokens": 566914,
+   "cacheWriteTokens": 0,
+   "outputTokens": 25916,
+   "reasoning": 16502,
+   "maxInputPerRequest": 38244,
+   "maxOutputPerRequest": 8750,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "kv-store-grpc/nexus-nova/rep_2",
+   "requests": 54,
+   "uncachedInputTokens": 47779,
+   "cachedInputTokens": 1001701,
+   "cacheWriteTokens": 0,
+   "outputTokens": 21968,
+   "reasoning": 12306,
+   "maxInputPerRequest": 43614,
+   "maxOutputPerRequest": 4206,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "kv-store-grpc/nexus-nova/rep_3",
+   "requests": 38,
+   "uncachedInputTokens": 25619,
+   "cachedInputTokens": 456149,
+   "cacheWriteTokens": 0,
+   "outputTokens": 14122,
+   "reasoning": 6394,
+   "maxInputPerRequest": 22601,
+   "maxOutputPerRequest": 1823,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "navidrome-jwt/nexus-nova/rep_1",
+   "requests": 1,
+   "uncachedInputTokens": 3029,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0,
+   "outputTokens": 265,
+   "reasoning": 0,
+   "maxInputPerRequest": 3029,
+   "maxOutputPerRequest": 265,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "navidrome-jwt/nexus-nova/rep_2",
+   "requests": 1,
+   "uncachedInputTokens": 85,
+   "cachedInputTokens": 2944,
+   "cacheWriteTokens": 0,
+   "outputTokens": 340,
+   "reasoning": 0,
+   "maxInputPerRequest": 3029,
+   "maxOutputPerRequest": 340,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "navidrome-jwt/nexus-nova/rep_3",
+   "requests": 1,
+   "uncachedInputTokens": 3029,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0,
+   "outputTokens": 319,
+   "reasoning": 15,
+   "maxInputPerRequest": 3029,
+   "maxOutputPerRequest": 319,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "qutebrowser-keyinfo/nexus-nova/rep_1",
+   "requests": 95,
+   "uncachedInputTokens": 130675,
+   "cachedInputTokens": 6444218,
+   "cacheWriteTokens": 0,
+   "outputTokens": 45596,
+   "reasoning": 22175,
+   "maxInputPerRequest": 114791,
+   "maxOutputPerRequest": 5920,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "qutebrowser-keyinfo/nexus-nova/rep_2",
+   "requests": 93,
+   "uncachedInputTokens": 113934,
+   "cachedInputTokens": 5493976,
+   "cacheWriteTokens": 0,
+   "outputTokens": 39487,
+   "reasoning": 19959,
+   "maxInputPerRequest": 97428,
+   "maxOutputPerRequest": 6282,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "qutebrowser-keyinfo/nexus-nova/rep_3",
+   "requests": 84,
+   "uncachedInputTokens": 133124,
+   "cachedInputTokens": 5734849,
+   "cacheWriteTokens": 0,
+   "outputTokens": 51685,
+   "reasoning": 21799,
+   "maxInputPerRequest": 122309,
+   "maxOutputPerRequest": 5255,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "tutanota-mail-decrypt/nexus-nova/rep_1",
+   "requests": 85,
+   "uncachedInputTokens": 159428,
+   "cachedInputTokens": 8594900,
+   "cacheWriteTokens": 0,
+   "outputTokens": 45060,
+   "reasoning": 26922,
+   "maxInputPerRequest": 152356,
+   "maxOutputPerRequest": 5827,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "tutanota-mail-decrypt/nexus-nova/rep_2",
+   "requests": 66,
+   "uncachedInputTokens": 163504,
+   "cachedInputTokens": 7056689,
+   "cacheWriteTokens": 0,
+   "outputTokens": 42965,
+   "reasoning": 25667,
+   "maxInputPerRequest": 159645,
+   "maxOutputPerRequest": 8295,
+   "policy": {
+    "verdict": "admitted"
+   }
+  },
+  {
+   "trial": "tutanota-mail-decrypt/nexus-nova/rep_3",
+   "requests": 117,
+   "uncachedInputTokens": 187752,
+   "cachedInputTokens": 13463250,
+   "cacheWriteTokens": 0,
+   "outputTokens": 50742,
+   "reasoning": 28439,
+   "maxInputPerRequest": 172888,
+   "maxOutputPerRequest": 7521,
+   "policy": {
+    "verdict": "admitted"
+   }
+  }
+ ],
+ "policy": {
+  "name": "candidate",
+  "perRequestInputTokens": 200000,
+  "perRequestOutputTokens": 32768,
+  "task": {
+   "requests": 160,
+   "uncachedInputTokens": 450000,
+   "cachedInputTokens": 20000000,
+   "cacheWriteTokens": 1000000,
+   "outputTokens": 120000
+  }
+ }
+}

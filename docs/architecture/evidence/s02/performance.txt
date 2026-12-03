@@ -1,0 +1,2 @@
+PERF(shell, ms): {"confineArgvBuildMicros":48.7,"bareTrivialCommandMsP50":2.5,"confinedTrivialCommandMsP50":14.4,"confinementOverheadMsP50":11.8}
+PERF(ms, fsync included): {"requests":12,"bareLoopMs":0.06,"novaSessionRunMs":594.8,"permitsInJournal":12,"bindSessionMs":0.19,"admitAndStartPerRequestMs":{"n":12,"p50":33.02,"p95":41.43},"settlePerRequestMs":{"n":12,"p50":16.56,"p95":20.94},"perRequestOverheadMsP50":49.58}

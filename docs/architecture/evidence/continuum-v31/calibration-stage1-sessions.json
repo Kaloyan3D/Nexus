@@ -1,0 +1,58 @@
+{
+ "schema": "nexus.continuum-calibration/1",
+ "sessions": 8,
+ "toolResultChars": {
+  "total": 576030,
+  "largestSession": 97381
+ },
+ "summaryChars": 2250,
+ "retainTokens": 4200,
+ "recorded": {
+  "ok": 19,
+  "notSmaller": 35,
+  "other": 0,
+  "failureRate": "65%"
+ },
+ "replayed": [
+  {
+   "threshold": 19922,
+   "ok": 5,
+   "notSmaller": 32,
+   "other": 0,
+   "failureRate": "86%",
+   "sessionsThatCompacted": 4,
+   "largestRequestTokens": 29387,
+   "largestBatch": 15
+  },
+  {
+   "threshold": 35000,
+   "ok": 0,
+   "notSmaller": 0,
+   "other": 0,
+   "failureRate": "–",
+   "sessionsThatCompacted": 0,
+   "largestRequestTokens": 31425,
+   "largestBatch": 15
+  },
+  {
+   "threshold": 50000,
+   "ok": 0,
+   "notSmaller": 0,
+   "other": 0,
+   "failureRate": "–",
+   "sessionsThatCompacted": 0,
+   "largestRequestTokens": 31425,
+   "largestBatch": 15
+  },
+  {
+   "threshold": 60000,
+   "ok": 0,
+   "notSmaller": 0,
+   "other": 0,
+   "failureRate": "–",
+   "sessionsThatCompacted": 0,
+   "largestRequestTokens": 31425,
+   "largestBatch": 15
+  }
+ ]
+}

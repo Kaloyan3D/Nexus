@@ -1,0 +1,125 @@
+{
+ "baseURL": "https://opencode.ai/zen/go/v1",
+ "model": "muse-spark-1.3-contributor",
+ "records": [
+  {
+   "scenario": "good-candidate",
+   "at": "2026-11-14T12:45:28.795Z",
+   "providerCalls": 1,
+   "reviewOutcome": "pass",
+   "reason": null,
+   "verdict": "passed",
+   "reviewDisposition": "independent-pass",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "summary": "Addition function correctly implements the documented behavior.",
+   "expectedReviewerVerdict": "pass",
+   "substantiveVerdict": "appropriate",
+   "diagnostics": {
+    "status": "completed",
+    "incompleteReason": null,
+    "itemTypes": [
+     "reasoning",
+     "message"
+    ],
+    "contentTypes": [
+     "output_text"
+    ],
+    "textChars": 278,
+    "reasoningTokens": 566,
+    "hasOutputTextField": false
+   },
+   "outputCap": 2048,
+   "findings": [],
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 249,
+     "output": 680,
+     "total": 929,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19071,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "defective-candidate",
+   "at": "2026-11-14T12:45:33.856Z",
+   "providerCalls": 1,
+   "reviewOutcome": "fail",
+   "reason": "reviewer-findings",
+   "verdict": "failed",
+   "reviewDisposition": "not-required",
+   "reviewer": {
+    "agentId": "rev1",
+    "model": "muse-spark-1.3-contributor"
+   },
+   "summary": "The add function subtracts instead of adding.",
+   "expectedReviewerVerdict": "fail",
+   "substantiveVerdict": "appropriate",
+   "diagnostics": {
+    "status": "completed",
+    "incompleteReason": null,
+    "itemTypes": [
+     "reasoning",
+     "message"
+    ],
+    "contentTypes": [
+     "output_text"
+    ],
+    "textChars": 373,
+    "reasoningTokens": 445,
+    "hasOutputTextField": false
+   },
+   "outputCap": 2048,
+   "findings": [
+    {
+     "severity": "high",
+     "path": "add.js",
+     "message": "exports.add returns a - b instead of a + b, contradicting README."
+    }
+   ],
+   "usage": {
+    "disposition": "settled-trusted",
+    "tokens": {
+     "input": 244,
+     "output": 574,
+     "total": 818,
+     "source": "provider"
+    },
+    "reportedModel": "muse-spark-1.3-contributor",
+    "issues": []
+   },
+   "remaining": {
+    "requests": 0,
+    "tokens": 19182,
+    "costMicros": null,
+    "concurrent": null,
+    "retries": null
+   }
+  },
+  {
+   "scenario": "budget-refusal-zero-calls",
+   "at": "2026-11-14T12:45:33.904Z",
+   "providerCalls": 0,
+   "reviewOutcome": "unavailable",
+   "reason": "admission:budget-exhausted:requests-exhausted"
+  },
+  {
+   "scenario": "summary",
+   "at": "2026-11-14T12:45:33.904Z",
+   "totalProviderCalls": 2,
+   "bound": 5
+  }
+ ]
+}

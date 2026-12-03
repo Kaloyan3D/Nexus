@@ -1,7 +1,7 @@
 # ── delegation and workflows (DSH 0.2.x) ───────────────────────────────────
 # Single source for the Nexus delegation surface; scripts/Build-NexusHomePatch.cjs
-# inserts this group into the aih-engineering and aih-deepseek planes (the codex
-# row is dropped structurally for aih-deepseek; aih-muse has no delegation group).
+# inserts this group into the aih-engineering plane (aih-muse has no
+# delegation group).
 #
 # Differences from DSH 0.1.x (the upstream tool config changed):
 #   - per-worker `persona`, `backgroundMode` and `enableRunInBackground` no

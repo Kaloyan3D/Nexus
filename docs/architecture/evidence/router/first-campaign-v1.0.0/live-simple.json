@@ -1,0 +1,893 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "simple"
+ ],
+ "tasks": [
+  "A",
+  "B",
+  "C1",
+  "C2"
+ ],
+ "summary": [
+  {
+   "task": "A",
+   "arm": "simple",
+   "n": 2,
+   "strategies": [
+    "simple",
+    "simple"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    13959,
+    13955
+   ],
+   "medianTotalMs": 13957,
+   "runMs": [
+    13959,
+    13955
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    0,
+    0
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "simple",
+   "n": 2,
+   "strategies": [
+    "simple",
+    "simple"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    13940,
+    13963
+   ],
+   "medianTotalMs": 13951.5,
+   "runMs": [
+    13940,
+    13963
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    0,
+    0
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "simple",
+   "n": 2,
+   "strategies": [
+    "simple",
+    "simple"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    13965,
+    13973
+   ],
+   "medianTotalMs": 13969,
+   "runMs": [
+    13965,
+    13973
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    0,
+    0
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "simple",
+   "n": 2,
+   "strategies": [
+    "simple",
+    "simple"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    14002,
+    13896
+   ],
+   "medianTotalMs": 13949,
+   "runMs": [
+    14002,
+    13896
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    0,
+    0
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "A",
+   "label": "A.simple.1",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~10000 tokens, ~47 s, cost 52 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (75)."
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "inadequate: fewer than two genuinely concurrent components (width 1)"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13959,
+   "verifyMs": null,
+   "totalMs": 13959,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_b82c959885c2dbdee8f92f20bd2efa09",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 1
+  },
+  {
+   "task": "A",
+   "label": "A.simple.2",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~10000 tokens, ~47 s, cost 52 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (75)."
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "inadequate: fewer than two genuinely concurrent components (width 1)"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13955,
+   "verifyMs": null,
+   "totalMs": 13955,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_0abc8ca3e4225c9ec025c3819d4da777",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 2
+  },
+  {
+   "task": "B",
+   "label": "B.simple.1",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~31000 tokens, ~113 s, cost 128.5 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (151.5).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13940,
+   "verifyMs": null,
+   "totalMs": 13940,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_594dfb10dc40e6410d463abbed9a193e",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 1
+  },
+  {
+   "task": "B",
+   "label": "B.simple.2",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~31000 tokens, ~113 s, cost 128.5 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (151.5).",
+     "Parallel was considered (width 2): expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving -111% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13963,
+   "verifyMs": null,
+   "totalMs": 13963,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_3a1d2859807a80ef754f19bc6d456c7a",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 2
+  },
+  {
+   "task": "C1",
+   "label": "C1.simple.1",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~70000 tokens, ~227 s, cost 262 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (285).",
+     "Parallel was considered (width 3): expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13965,
+   "verifyMs": null,
+   "totalMs": 13965,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_8b16a9d7a91ed2bf7f322716260c1d86",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 1
+  },
+  {
+   "task": "C1",
+   "label": "C1.simple.2",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~70000 tokens, ~227 s, cost 262 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (285).",
+     "Parallel was considered (width 3): expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving 13% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13973,
+   "verifyMs": null,
+   "totalMs": 13973,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_2e53b5c28219be0b59dcaf570e865a3f",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 2
+  },
+  {
+   "task": "C2",
+   "label": "C2.simple.1",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~110000 tokens, ~347 s, cost 402 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (425).",
+     "Parallel was considered (width 5): expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 14002,
+   "verifyMs": null,
+   "totalMs": 14002,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_4877c1f3bca781a4b048dbe5e6bb78f1",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 1
+  },
+  {
+   "task": "C2",
+   "label": "C2.simple.2",
+   "mode": "LIVE real inference",
+   "arm": "simple",
+   "strategy": "simple",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): simple",
+     "Hard constraints checked for the forced strategy.",
+     "simple is the cheapest admissible strategy: ~110000 tokens, ~347 s, cost 402 (0.5 s per 1,000 tokens).",
+     "complex was admissible but costlier (425).",
+     "Parallel was considered (width 5): expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+    ],
+    "rejected": {
+     "complex": [],
+     "parallel": [
+      "expected saving 16% of the best sequential strategy is below the required 20% after orchestration, start-up, integration and verification overhead"
+     ]
+    },
+    "allocation": {
+     "worker": {
+      "requests": 24,
+      "tokens": 400000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 13896,
+   "verifyMs": null,
+   "totalMs": 13896,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_c56ab15c9579f63ddb7b016787b7e63a",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "message": "The agent session ended without completing its turn (error).",
+    "details": {
+     "strategy": "simple"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 1,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 1,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 0,
+    "reviewMs": 0
+   },
+   "providerCalls": [],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Request timed out.\",\"code\":\"TIMEOUT\"}}"
+    }
+   ],
+   "rep": 2
+  }
+ ],
+ "scenarios": []
+}

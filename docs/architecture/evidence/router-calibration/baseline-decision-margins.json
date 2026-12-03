@@ -1,0 +1,284 @@
+{
+ "decisions": [
+  {
+   "label": "A.router.1",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "A",
+   "profile": null,
+   "chosenCost": 52,
+   "runnerUpCost": 75,
+   "relativeMargin": "44.2%",
+   "classifierRecommended": null,
+   "classifierTokens": null
+  },
+  {
+   "label": "A.router.2",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "A",
+   "profile": null,
+   "chosenCost": 52,
+   "runnerUpCost": 75,
+   "relativeMargin": "44.2%",
+   "classifierRecommended": null,
+   "classifierTokens": null
+  },
+  {
+   "label": "C1.router.1",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "B",
+   "profile": {
+    "components": 4,
+    "width": 3,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planning": "helpful"
+   },
+   "chosenCost": 156,
+   "runnerUpCost": 179,
+   "relativeMargin": "14.7%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 1872
+  },
+  {
+   "label": "C1.router.2",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "B",
+   "profile": {
+    "components": 4,
+    "width": 3,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planning": "helpful"
+   },
+   "chosenCost": 143,
+   "runnerUpCost": 166,
+   "relativeMargin": "16.1%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 1959
+  },
+  {
+   "label": "C2.router.1",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 6,
+    "width": 5,
+    "coupling": "low",
+    "difficulty": "high",
+    "planning": "helpful"
+   },
+   "chosenCost": 230,
+   "runnerUpCost": 310.5,
+   "relativeMargin": "35%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 2798
+  },
+  {
+   "label": "C2.router.2",
+   "source": "run2",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 6,
+    "width": 5,
+    "coupling": "low",
+    "difficulty": "high",
+    "planning": "helpful"
+   },
+   "chosenCost": 230,
+   "runnerUpCost": 310.5,
+   "relativeMargin": "35%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 2737
+  },
+  {
+   "label": "B.router.1",
+   "source": "run3-B",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 5,
+    "width": 2,
+    "coupling": "high",
+    "difficulty": "high",
+    "planning": "required"
+   },
+   "chosenCost": 177,
+   "runnerUpCost": null,
+   "relativeMargin": null,
+   "classifierRecommended": "complex",
+   "classifierTokens": 1769
+  },
+  {
+   "label": "B.router.2",
+   "source": "run3-B",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 2,
+    "width": 1,
+    "coupling": "medium",
+    "difficulty": "high",
+    "planning": "required"
+   },
+   "chosenCost": 89,
+   "runnerUpCost": null,
+   "relativeMargin": null,
+   "classifierRecommended": "simple",
+   "classifierTokens": 1628
+  },
+  {
+   "label": "A.router.1",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "A",
+   "profile": null,
+   "chosenCost": 52,
+   "runnerUpCost": 75,
+   "relativeMargin": "44.2%",
+   "classifierRecommended": null,
+   "classifierTokens": null
+  },
+  {
+   "label": "A.router.2",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "A",
+   "profile": null,
+   "chosenCost": 52,
+   "runnerUpCost": 75,
+   "relativeMargin": "44.2%",
+   "classifierRecommended": null,
+   "classifierTokens": null
+  },
+  {
+   "label": "B.router.1",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 2,
+    "width": 1,
+    "coupling": "high",
+    "difficulty": "high",
+    "planning": "required"
+   },
+   "chosenCost": 89,
+   "runnerUpCost": null,
+   "relativeMargin": null,
+   "classifierRecommended": "simple",
+   "classifierTokens": 1634
+  },
+  {
+   "label": "B.router.2",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 4,
+    "width": 2,
+    "coupling": "high",
+    "difficulty": "high",
+    "planning": "required"
+   },
+   "chosenCost": 117,
+   "runnerUpCost": null,
+   "relativeMargin": null,
+   "classifierRecommended": "simple",
+   "classifierTokens": 1698
+  },
+  {
+   "label": "C1.router.1",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "B",
+   "profile": {
+    "components": 4,
+    "width": 3,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planning": "helpful"
+   },
+   "chosenCost": 156,
+   "runnerUpCost": 179,
+   "relativeMargin": "14.7%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 1873
+  },
+  {
+   "label": "C1.router.2",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "B",
+   "profile": {
+    "components": 4,
+    "width": 3,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planning": "helpful"
+   },
+   "chosenCost": 156,
+   "runnerUpCost": 179,
+   "relativeMargin": "14.7%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 1994
+  },
+  {
+   "label": "C2.router.1",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "simple",
+   "stage": "B",
+   "profile": {
+    "components": 6,
+    "width": 5,
+    "coupling": "low",
+    "difficulty": "medium",
+    "planning": "helpful"
+   },
+   "chosenCost": 207,
+   "runnerUpCost": 230,
+   "relativeMargin": "11.1%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 2726
+  },
+  {
+   "label": "C2.router.2",
+   "source": "extra-pass",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "strategy": "complex",
+   "stage": "B",
+   "profile": {
+    "components": 6,
+    "width": 5,
+    "coupling": "low",
+    "difficulty": "high",
+    "planning": "helpful"
+   },
+   "chosenCost": 243,
+   "runnerUpCost": 330,
+   "relativeMargin": "35.8%",
+   "classifierRecommended": "parallel",
+   "classifierTokens": 2789
+  }
+ ]
+}

@@ -9,7 +9,7 @@
   "passLines": 0,
   "ms": 27,
   "firstFailure": "Error: Cannot find module '../config/ContextActiveApplyV2.cjs'",
-  "tail": "    at require (node:internal/modules/helpers:153:16) |     at main (/home/kaloyannikolov.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs:20:18) |     at Object.<anonymous> (/home/kaloyannikolov.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs:175:1)"
+  "tail": "    at require (node:internal/modules/helpers:153:16) |     at main (/home/<user>.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs:20:18) |     at Object.<anonymous> (/home/<user>.guest/nx-cand/tests/ContextRestrictedProductionV2.Tests.cjs:175:1)"
  },
  {
   "lane": "production",
@@ -68,7 +68,7 @@
   "verdict": "PASS",
   "passLines": 43,
   "ms": 1454,
-  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/kaloyannikolov.guest/tmp-suites/suite-f29Pxz/aih-update-roots-e81e3629b5f94da6adb830ab1f67d7d3/installed-nexus-no-metadata/scripts/Pl",
+  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/<user>.guest/tmp-suites/suite-f29Pxz/aih-update-roots-e81e3629b5f94da6adb830ab1f67d7d3/installed-nexus-no-metadata/scripts/Pl",
   "tail": "PASS: Update.ps1 no longer aliases InstallRoot to SourceRoot (the reported defect) | NOTE: Windows live same-root probe runs on the Windows plane only; the plane-agnostic same-root contract is asserted above. | RESULT: 43 root-resolution contract assertions passed."
  },
  {
@@ -249,7 +249,7 @@
   "passLines": 7,
   "ms": 14557,
   "firstFailure": "SUITE RESULT: PASS 7 | FAIL 0 | total 7",
-  "tail": "    at file:///home/kaloyannikolov.guest/nx-cand/app/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:2710:77 |     at adapted (file:///home/kaloyannikolov.guest/nx-cand/app/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:2675:15) |     at file:///home/kaloyannikolov.guest/nx-cand/app/node_mo"
+  "tail": "    at file:///home/<user>.guest/nx-cand/app/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:2710:77 |     at adapted (file:///home/<user>.guest/nx-cand/app/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js:2675:15) |     at file:///home/<user>.guest/nx-cand/app/node_mo"
  },
  {
   "lane": "production",
@@ -717,7 +717,7 @@
   "passLines": 0,
   "ms": 21,
   "firstFailure": "FAIL: Cannot find module '/home/kaloyan/.local/share/nexus/app/node_modules/@deepseek-ai/dsh-session/lib/index.js'",
-  "tail": "Require stack: | - /home/kaloyannikolov.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF2Prod.Tests.cjs"
+  "tail": "Require stack: | - /home/<user>.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/<user>.guest/nx-cand/tests/ContextCompactionF2Prod.Tests.cjs"
  },
  {
   "lane": "production",
@@ -729,7 +729,7 @@
   "passLines": 0,
   "ms": 21,
   "firstFailure": "FAIL: Cannot find module '/home/kaloyan/.local/share/nexus/app/node_modules/@deepseek-ai/dsh-session/lib/index.js'",
-  "tail": "Require stack: | - /home/kaloyannikolov.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF5Prod.Tests.cjs"
+  "tail": "Require stack: | - /home/<user>.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/<user>.guest/nx-cand/tests/ContextCompactionF5Prod.Tests.cjs"
  },
  {
   "lane": "production",
@@ -765,7 +765,7 @@
   "passLines": 0,
   "ms": 20,
   "firstFailure": "FAIL: Cannot find module '/home/kaloyan/.local/share/nexus/app/node_modules/@deepseek-ai/dsh-session/lib/index.js'",
-  "tail": "Require stack: | - /home/kaloyannikolov.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionPartial.Tests.cjs"
+  "tail": "Require stack: | - /home/<user>.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/<user>.guest/nx-cand/tests/ContextCompactionPartial.Tests.cjs"
  },
  {
   "lane": "production",
@@ -777,7 +777,7 @@
   "passLines": 0,
   "ms": 23,
   "firstFailure": "FAIL: Cannot find module '/home/kaloyan/.local/share/nexus/app/node_modules/@deepseek-ai/dsh-session/lib/index.js'",
-  "tail": "Require stack: | - /home/kaloyannikolov.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/kaloyannikolov.guest/nx-cand/tests/ContextCompactionF5Slow.Tests.cjs"
+  "tail": "Require stack: | - /home/<user>.guest/nx-cand/tests/lib/ContextCompactionProdHarness.cjs | - /home/<user>.guest/nx-cand/tests/ContextCompactionF5Slow.Tests.cjs"
  },
  {
   "lane": "production",
@@ -848,7 +848,7 @@
   "verdict": "PASS",
   "passLines": 163,
   "ms": 3187,
-  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/kaloyannikolov.guest/tmp-suites/suite-fcQijX/aih-update-fixture-55b13b7f71cc43988171532b7efa288f Nexus install root: ",
+  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/<user>.guest/tmp-suites/suite-fcQijX/aih-update-fixture-55b13b7f71cc43988171532b7efa288f Nexus install root: ",
   "tail": "PASS: no Join-Path with backslash-only subpaths remains (0 found) | PASS: Get-AihLauncherExtension keeps .cmd on Windows | RESULT: 163 platform-support assertions passed."
  },
  {

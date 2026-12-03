@@ -1,0 +1,8 @@
+{
+  "name": "static-files",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Qualification fixture project (no dependencies).",
+  "main": "src/index.js",
+  "scripts": { "test": "node test/smoke.test.js" }
+}

@@ -26,6 +26,7 @@
  * informational and never a lookup key.
  */
 
+const briefModule = require('./nova-conversation-brief.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -67,13 +68,20 @@ const HOLD_GUIDANCE = Object.freeze({
   'intake-record-missing': 'The task\'s intake record is missing; the session stays protected. Restore the record file from backup to recover the task (no action is possible without it).',
   'operator-closed': 'Closed by an operator. Identity, history and tombstone are kept.',
 })
-const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read' })
+const CAPABILITY_OF = Object.freeze({ hello: 'tasks:read', listModes: 'tasks:read', getStatus: 'tasks:read', getResult: 'tasks:read', follow: 'tasks:read', submit: 'tasks:submit', continueTask: 'tasks:submit', cancel: 'tasks:cancel', respond: 'tasks:respond', registerWorkspace: 'workspaces:register', listCredentials: 'credentials:read', setCredential: 'credentials:write', unsetCredential: 'credentials:write', checkSession: 'tasks:read', novaSubmit: 'nova:operate', novaRun: 'nova:operate', novaVerify: 'nova:operate', novaOverride: 'nova:operate', novaComplete: 'nova:operate', novaCancel: 'nova:operate', novaInspectHold: 'nova:operate', novaResolveHold: 'nova:resolve', novaAbandon: 'nova:resolve', novaTimeline: 'tasks:read', novaLifecycleStart: 'nova:operate', novaLifecycleStatus: 'tasks:read', novaFindings: 'tasks:read', novaGate: 'tasks:read', novaDecide: 'nova:resolve', novaLifecycleResume: 'nova:operate', hostDrain: 'host:control' })
 // Credential references Nexus providers resolve (shown by `nexus credentials list`).
 const DEFAULT_CREDENTIAL_REFS = Object.freeze(['OPENCODE_API_KEY', 'DEEPSEEK_API_KEY', 'ZAI_API_KEY', 'MODEL_API_KEY'])
 const CREDENTIAL_REF = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/
 const MAX_CREDENTIAL_BYTES = 16384
 // One installation owner: GUI and CLI share idempotency and task authority.
 const OWNER_PRINCIPAL_ID = 'local-owner'
+// The ONE definition of the host-derived owner principal. The IPC transport
+// (CLI) and the GUI route both call this; neither lets a client choose it, and
+// both therefore carry exactly the same capabilities.
+const OWNER_CAPABILITIES = Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write', 'nova:operate', 'nova:resolve', 'host:control'])
+function localOwnerPrincipal(via) { return Object.freeze({ kind: 'local-owner', via, capabilities: OWNER_CAPABILITIES }) }
+const NOVA_TASK_ID = /^nv_[0-9a-f]{32}$/
+const NOVA_KEY = /^[A-Za-z0-9._:-]{1,100}$/
 
 function ok(data) { return Object.freeze({ schemaVersion: SCHEMA_MAJOR, ok: true, data: Object.freeze(data) }) }
 function fail(code, message, retryable = false, details) {
@@ -172,6 +180,19 @@ function createTaskApi(options) {
 
   async function locate(principal, input) {
     const taskId = input && input.taskId
+    // P3/N01: a Nova identity belongs to the Nova journal. Nova admission is
+    // disabled (N04 exposes it), so this API answers explicitly and never
+    // routes it to the legacy ledger or the managed intake.
+    if (typeof taskId === 'string' && NOVA_TASK_ID.test(taskId) && core.nova) {
+      // N04: an enabled Nova Foundation exposes its own journal's tasks read-only here.
+      // Workspace authorization is re-resolved on every request; foreign tasks are concealed.
+      const located = core.nova.workspaceOf(taskId)
+      if (located.error && located.error.code === 'HOST_NOT_READY') return { error: fail('HOST_NOT_READY', located.error.message, true, located.error.details) }
+      const root = located.root
+      if (!root || !(await workspaceAllowed(principal, { workspace: root }))) { metrics.notFound += 1; return { error: fail('NOT_FOUND', 'No authorized task with that id.') } }
+      return { nova: taskId }
+    }
+    if (typeof taskId === 'string' && /^(nv|nova|na|nop|ne)_[0-9a-f]{32}$/.test(taskId)) return { error: fail('MODE_UNAVAILABLE', 'Nova tasks are not exposed through this API yet.') }
     if (typeof taskId !== 'string' || !TASK_ID.test(taskId)) return { error: fail('USAGE', 'taskId must be an opaque Nexus task id.') }
     if (MANAGED_TASK_ID.test(taskId)) {
       const record = core.intake ? core.intake.byTaskId(taskId) : null
@@ -436,7 +457,8 @@ function createTaskApi(options) {
     verification: { state: 'unavailable', required: true, snapshotDigest: null, checks: 0 }, review: { state: 'not_required', required: false },
     operatorActions: [], intake: { state: 'record-missing', acceptedAt: null, hold: 'intake-record-missing' }, guidance: HOLD_GUIDANCE['intake-record-missing'], cohort: 'managed', revision: '1', updatedAt: new Date().toISOString(),
   })
-  const viewOf = (located) => located.orphan ? orphanView(located.orphan) : located.record ? projectManaged(located.record.taskId) : project(located.binding)
+  const novaView = (located) => { const r = core.nova.status(located.nova); return r.ok ? r.data : null }
+  const viewOf = (located) => located.nova ? novaView(located) : located.orphan ? orphanView(located.orphan) : located.record ? projectManaged(located.record.taskId) : project(located.binding)
   // Fill the session-health cache before projecting a managed task, so a held
   // history is never reported as a healthy task.
   async function ensureHealth(located) {
@@ -463,6 +485,8 @@ function createTaskApi(options) {
       refusedOperations: active ? [] : ['submit'],
       managedAdmission: core.admission.state,
       managedBlockedBy: active ? [] : core.activation ? core.activation().problems : ['managed-intake-not-configured'],
+      ...(core.novaActivation ? { novaActivation: core.novaActivation } : {}),
+      ...(core.nova ? { nova: { enabled: true, ready: core.nova.health().ready, executor: core.nova.health().executor, lifecycle: Boolean(core.lifecycle), operations: ['novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel'] } } : {}),
     })
   }
 
@@ -470,20 +494,28 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'listModes'); if (denied) return denied
     const rows = core.readiness().strategies
     const active = core.admission.state === 'active'
+    const novaRow = core.nova ? [{ id: 'nova-foundation', strategyId: 'nova-foundation', ready: core.nova.health().ready, submittable: false, blockedReason: 'nova-foundation-controlled-lifecycle-only' }] : []
     return ok({
-      modes: rows.filter((row) => row.engines.some((engine) => MODE_OF_ENGINE[engine])).map((row) => {
+      modes: novaRow.concat(rows.filter((row) => row.engines.some((engine) => MODE_OF_ENGINE[engine])).map((row) => {
         const id = MODE_OF_ENGINE[row.engines.find((engine) => MODE_OF_ENGINE[engine])]
         const profile = active && row.ready ? core.managedTasks.modeProfile(id) : null
         const blockedReason = !active ? 'managed-admission-disabled' : !row.ready ? 'strategy-not-ready' : !profile ? 'mode-profile-unresolved' : null
         return { id, strategyId: row.id, ready: row.ready, submittable: blockedReason === null, blockedReason }
-      }),
+      })),
     })
+  }
+
+  // Nova Foundation tasks: the view is the journal-derived projection (read-only).
+  function novaRead(located) {
+    const r = core.nova.status(located.nova)
+    return r.ok ? { view: r.data } : { error: fail(r.code, r.message, Boolean(r.retryable), r.details) }
   }
 
   async function getStatus(principal, input) {
     const denied = authorize(principal, 'getStatus'); if (denied) return denied
     metrics.reads += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) { const n = novaRead(located); return n.error || ok(n.view) }
     await ensureHealth(located)
     return ok(await withReply(viewOf(located)))
   }
@@ -492,6 +524,7 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'getResult'); if (denied) return denied
     metrics.reads += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) { const n = novaRead(located); if (n.error) return n.error; return ok({ ...n.view, outcome: TERMINAL.has(n.view.status) ? n.view.status : 'pending', summary: null, artifacts: [] }) }
     await ensureHealth(located)
     const view = await withReply(viewOf(located))
     const outcome = TERMINAL.has(view.status) ? view.status : 'pending'
@@ -502,6 +535,18 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'follow'); if (denied) return denied
     metrics.follows += 1
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) {
+      const after = input.afterRevision === undefined ? null : String(input.afterRevision)
+      if (after !== null && !/^\d+$/.test(after)) return fail('USAGE', 'afterRevision must be a decimal string.')
+      const deadline = Date.now() + Math.max(0, Math.min(Number.isFinite(input.waitMs) ? input.waitMs : 0, 30000))
+      for (;;) {
+        const n = novaRead(located); if (n.error) return n.error
+        if (after === null || n.view.revision !== after || TERMINAL.has(n.view.status)) return ok({ view: n.view, unchanged: false })
+        if (Date.now() >= deadline) return ok({ unchanged: true, revision: n.view.revision })
+        if (core.closed) return fail('HOST_NOT_READY', 'The Nexus Controller is shutting down.', true)
+        await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(1, deadline - Date.now()))))
+      }
+    }
     await ensureHealth(located)
     const after = input.afterRevision === undefined ? null : String(input.afterRevision)
     if (after !== null && !/^\d+$/.test(after)) return fail('USAGE', 'afterRevision must be a decimal string.')
@@ -546,6 +591,7 @@ function createTaskApi(options) {
     if (!input || typeof input !== 'object' || Object.keys(input).some((key) => !['taskId', 'idempotencyKey', 'prompt', 'expectedRevision'].includes(key))) return fail('USAGE', 'continueTask accepts taskId, idempotencyKey, prompt and expectedRevision only.')
     if (typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', 'continueTask needs a decimal expectedRevision (from getStatus).')
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'continueTask is not available for Nova Foundation tasks.', false, { reason: 'nova-continueTask-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The task\'s intake record is missing; no turn is possible until it is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'continue is available for Nexus-managed tasks only.', false, { reason: 'legacy-task' })
     await ensureHealth(located)
@@ -651,6 +697,7 @@ function createTaskApi(options) {
   async function cancel(principal, input) {
     const denied = authorize(principal, 'cancel'); if (denied) return denied
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'cancel is not available for Nova Foundation tasks.', false, { reason: 'nova-cancel-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'the task\'s intake record is missing; it is held until the record is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'cancel is available for Nexus-managed tasks only.', false, { reason: 'legacy-task' })
     const result = await core.managedTasks.cancel(located.record.taskId)
@@ -664,6 +711,7 @@ function createTaskApi(options) {
     const denied = authorize(principal, 'respond'); if (denied) return denied
     if (!input || typeof input.actionId !== 'string' || typeof input.choiceId !== 'string' || typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', 'respond needs taskId, actionId, decimal expectedRevision and choiceId.')
     const located = await locate(principal, input); if (located.error) return located.error
+    if (located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'respond is not available for Nova Foundation tasks.', false, { reason: 'nova-respond-not-available' })
     if (located.orphan) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The task\'s intake record is missing; no action is possible until it is restored.', false, { reason: 'intake-record-missing' })
     if (!located.record || !core.broker) return fail('NOT_FOUND', 'No such operator action.')
     const responder = principal.kind === 'internal' ? { kind: 'local-owner', via: 'internal', capabilities: ['tasks:respond'] } : principal
@@ -711,6 +759,208 @@ function createTaskApi(options) {
     return ok({ taskId: record.taskId, actionId: action.id, revision: projectManaged(record.taskId).revision, disposition: closed.disposition })
   }
 
+  // ── Nova Foundation (N04): the controlled lifecycle behind the shared API ──
+  // Every mutation: capability `nova:operate` -> enabled Foundation -> input
+  // validation -> workspace authorization -> the Foundation service (which uses
+  // the INTERNAL principal against the N01 journal). The caller identity is
+  // derived from the transport; a client cannot supply or widen it.
+  function novaActor(principal) { return { principalId: OWNER_PRINCIPAL_ID, operatorId: principal.kind === 'internal' ? 'internal' : OWNER_PRINCIPAL_ID + ':' + principal.via } }
+  function novaDisabled(principal, operation) {
+    metrics.refusedMutations += 1
+    return fail('REQUIRED_CAPABILITY_UNAVAILABLE', `${operation} is not available: the Nova Foundation is not enabled on this host.`, false, { reason: 'nova-foundation-disabled' })
+  }
+  const strictFields = (input, allowed) => input && typeof input === 'object' && !Array.isArray(input) && Object.keys(input).every((key) => allowed.includes(key))
+  const fromResult = (r) => r.ok ? ok(r.data) : fail(r.code, r.message, Boolean(r.retryable), r.details)
+  /**
+   * Privileged OPERATOR actions (gate decisions, hold resolution/abandon, check override, waiving the independent review) need a human-presence confirmation when the trusted host
+   * configured one (operator-presence.cjs; mandatory in the real/provider development activations): the operator identity is derived from the authenticated owner principal, which an
+   * AI agent driving the owner's browser session also holds, so the principal alone is not proof that a person decided. Returns { presence } (to be recorded) or { refusal } (a manager-
+   * or result-shaped refusal). Hosts without the control behave as before.
+   */
+  async function presenceFor(operation, subject, lines) {
+    const gate = core.operatorPresence; if (!gate) return { presence: null }
+    const r = await gate.confirm({ operation, subject, lines })
+    return r.ok ? { presence: r.presence } : { refusal: { ok: false, code: r.code, message: r.message, retryable: true, details: { reason: 'operator-presence' } } }
+  }
+
+  const drainingRefusal = () => fail('HOST_DRAINING', 'The Nexus host is shutting down: no new work is admitted.', true)
+  /** NX-04: the safe-shutdown drain (`nexus host stop`); the owner only. The host process is stopped by the CLI afterwards. */
+  async function hostDrain(principal, input) {
+    const denied = authorize(principal, 'hostDrain'); if (denied) return denied
+    const q = input === undefined ? {} : input
+    if (!strictFields(q, ['waitMs'])) return fail('USAGE', 'hostDrain accepts waitMs only.')
+    if (q.waitMs !== undefined && !(Number.isInteger(q.waitMs) && q.waitMs >= 0 && q.waitMs <= 300000)) return fail('USAGE', 'waitMs must be an integer from 0 to 300000.')
+    if (typeof core.drain !== 'function') return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'This host cannot drain.')
+    return ok({ ...(await core.drain({ waitMs: q.waitMs === undefined ? 30000 : q.waitMs })), pid: process.pid })
+  }
+
+  async function novaSubmit(principal, input) {
+    const denied = authorize(principal, 'novaSubmit'); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, 'novaSubmit')
+    if (core.draining) return drainingRefusal()
+    if (!strictFields(input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'context'])) return fail('USAGE', 'novaSubmit accepts idempotencyKey, workspace, prompt, budget and context only.')
+    // `context`: a Controller-built conversation brief (nova-conversation-brief.cjs). The IPC boundary does not accept it; only in-process Controller code passes one.
+    const briefCheck = briefModule.validateBrief(input.context); if (!briefCheck.ok) return fail('USAGE', 'context is not a valid conversation brief (' + briefCheck.reason + ').')
+    if (typeof input.idempotencyKey !== 'string' || !NOVA_KEY.test(input.idempotencyKey)) return fail('USAGE', 'idempotencyKey must be 1-100 of letters, digits . _ : -.')
+    if (typeof input.workspace !== 'string' || !path.isAbsolute(input.workspace)) return fail('USAGE', 'workspace must be an absolute directory path.')
+    if (typeof input.prompt !== 'string' || input.prompt.trim() === '' || input.prompt.length > 4000) return fail('USAGE', 'prompt must be 1-4000 characters.')
+    if (input.budget !== undefined && !(strictFields(input.budget, ['engineerRequests', 'engineerTokens', 'reviewerRequests', 'reviewerTokens', 'orchestratorRequests', 'orchestratorTokens', 'totalRequests', 'totalTokens']) && Object.values(input.budget).every((n) => Number.isSafeInteger(n) && n >= 0))) return fail('USAGE', 'budget accepts non-negative integer engineerRequests, engineerTokens, reviewerRequests, reviewerTokens, orchestratorRequests, orchestratorTokens, totalRequests, totalTokens only (the adaptive host takes totalRequests and totalTokens only).')
+    if (!(await workspaceAllowed(principal, { workspace: input.workspace }))) { metrics.notFound += 1; return fail('WORKSPACE_NOT_REGISTERED', 'The workspace is not registered with this host.') }
+    return fromResult(await core.nova.submit(novaActor(principal), { idempotencyKey: input.idempotencyKey, workspaceRoot: input.workspace, prompt: input.prompt, budget: input.budget, ...(briefCheck.brief ? { context: briefCheck.brief } : {}) }))
+  }
+
+  async function novaOperation(principal, operation, input, extra, run) {
+    const denied = authorize(principal, operation); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, operation)
+    if (!strictFields(input, ['taskId', 'expectedRevision', ...extra])) return fail('USAGE', `${operation} accepts taskId, expectedRevision${extra.length ? ', ' + extra.join(', ') : ''} only.`)
+    if (typeof input.expectedRevision !== 'string' || !/^\d+$/.test(input.expectedRevision)) return fail('USAGE', `${operation} needs a decimal expectedRevision (from getStatus).`)
+    const located = await locate(principal, input); if (located.error) return located.error
+    if (!located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', `${operation} applies to Nova Foundation tasks only.`, false, { reason: 'not-a-nova-task' })
+    return fromResult(await run(novaActor(principal)))
+  }
+  const novaRun = (principal, input) => novaOperation(principal, 'novaRun', input, [], (actor) => core.nova.run(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaCancel = (principal, input) => novaOperation(principal, 'novaCancel', input, [], (actor) => core.nova.cancel(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaComplete = (principal, input) => novaOperation(principal, 'novaComplete', input, [], (actor) => core.nova.complete(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision }))
+  const novaOverride = (principal, input) => novaOperation(principal, 'novaOverride', input, ['reason'], async (actor) => { const pr = await presenceFor('Override a failed verification check', input.taskId, ['Reason given: ' + input.reason]); return pr.refusal || core.nova.override(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }) })
+  // HELD-TASK RESOLUTION (authenticated, Controller-owned). Resolving or abandoning needs `nova:resolve`, which only the host-derived local-owner
+  // principal carries (never a plugin principal), and the operator named in the journal is derived HERE from that principal, never from the request.
+  const holdActor = (principal) => ({ ...novaActor(principal), via: principal.kind === 'internal' ? 'internal' : principal.via })
+  const DECISION_OPID = /^nop_[0-9a-f]{32}$/
+  async function novaInspectHold(principal, input) {
+    const denied = authorize(principal, 'novaInspectHold'); if (denied) return denied
+    if (!core.nova) return novaDisabled(principal, 'novaInspectHold')
+    if (!strictFields(input, ['taskId'])) return fail('USAGE', 'novaInspectHold accepts taskId only.')
+    const located = await locate(principal, input); if (located.error) return located.error
+    if (!located.nova) return fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'novaInspectHold applies to Nova Foundation tasks only.', false, { reason: 'not-a-nova-task' })
+    return fromResult(await core.nova.inspectHold(holdActor(principal), { taskId: input.taskId }))
+  }
+  const decisionsValid = (d) => Array.isArray(d) && d.length >= 0 && d.length <= 64 && d.every((x) => strictFields(x, ['opId', 'decision']) && typeof x.opId === 'string' && DECISION_OPID.test(x.opId) && ['confirm', 'assert-failed'].includes(x.decision))
+  const reasonValid = (r) => typeof r === 'string' && r.trim() !== '' && r.length <= 300
+  function novaResolveHold(principal, input) {
+    if (principal && principal.kind === 'local-owner' && !authorize(principal, 'novaResolveHold') && input && typeof input === 'object') {
+      if (!decisionsValid(input.decisions)) return Promise.resolve(fail('USAGE', 'decisions must be up to 64 of {opId, decision: confirm|assert-failed}.'))
+      if (!reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'a resolution needs a reason of 1-300 characters.'))
+      if (input.release !== undefined && typeof input.release !== 'boolean') return Promise.resolve(fail('USAGE', 'release must be true or false.'))
+    }
+    return novaOperation(principal, 'novaResolveHold', input, ['decisions', 'release', 'reason'], async (actor) => { const pr = await presenceFor('Resolve a held task', input.taskId, [(input.decisions || []).length + ' effect decision(s)', input.release === true ? 'release the hold' : 'keep the hold', 'Reason given: ' + input.reason]); if (pr.refusal) return pr.refusal; return core.nova.resolveHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, decisions: input.decisions, release: input.release === true, reason: input.reason }) })
+  }
+  function novaAbandon(principal, input) {
+    if (principal && principal.kind === 'local-owner' && !authorize(principal, 'novaAbandon') && input && typeof input === 'object' && !reasonValid(input.reason)) return Promise.resolve(fail('USAGE', 'abandoning a task needs a reason of 1-300 characters.'))
+    return novaOperation(principal, 'novaAbandon', input, ['reason'], async (actor) => { const pr = await presenceFor('Abandon a held task', input.taskId, ['Reason given: ' + input.reason]); return pr.refusal || core.nova.abandonHold(holdActor(principal), { taskId: input.taskId, expectedRevision: input.expectedRevision, reason: input.reason }) })
+  }
+  const novaVerify = (principal, input) => {
+    if (input && typeof input === 'object' && input.checks !== undefined && !(Array.isArray(input.checks) && input.checks.length <= 16 && input.checks.every((id) => typeof id === 'string' && /^[A-Za-z0-9._:-]{1,64}$/.test(id)))) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'checks must be up to 16 catalog check ids.'))
+    if (input && typeof input === 'object' && input.review !== undefined && !['required', 'none'].includes(input.review)) return Promise.resolve(authorize(principal, 'novaVerify') || fail('USAGE', 'review must be required or none.'))
+    return novaOperation(principal, 'novaVerify', input, ['checks', 'review'], async (actor) => { if (input.review === 'none') { const pr = await presenceFor('Waive the independent review', input.taskId, ['The verification would run WITHOUT the independent reviewer']); if (pr.refusal) return pr.refusal } return core.nova.verify(actor, { taskId: input.taskId, expectedRevision: input.expectedRevision, checks: input.checks, review: input.review }) })
+  }
+
+  /**
+   * novaTimeline — READ-ONLY execution history (tasks:read). Projects the durable, hash-chained Nova task journals and the feature verification ledger
+   * (replayed through the stores' own integrity checks, never written, never repaired) into the model the execution dashboard renders. It starts
+   * nothing, decides nothing and acknowledges nothing.
+   *   {}                          index of Nova tasks and verified features
+   *   { taskId }                  the task's lifecycle (the whole feature when a ledger registered the task)
+   *   { featureId }               the whole feature: every task journal it registered + its ledger
+   *   + after: { <source>: seq }  only events newer than the client's per-source cursor (stages and summary are always complete)
+   *   + activity: true            ALSO project the DSH session records of the sessions the task's own journal links (session-activity.cjs): supplementary,
+   *                               observational, trust `dsh-session-record`; bounded by `activityLimit` and resumable with `activityAfter: { "session:<id>": seq }`.
+   *                               Session ids come only from the verified journal, never from this request.
+   */
+  let activityReader = null
+  const activityReaderOf = () => {
+    if (activityReader) return activityReader
+    if (typeof core.sessionRecords !== 'function') return null
+    activityReader = require('./session-activity.cjs').createSessionActivityReader({ persistence: core.sessionRecords, dataRoot: core.dataRoot, authorizeWorkspace: typeof core.workspaceAuthorizer === 'function' ? core.workspaceAuthorizer : undefined })
+    return activityReader
+  }
+  const timelineRecords = require('./execution-records.cjs')
+  const timelineProjection = require('./nova-timeline.cjs')
+  async function novaTimeline(principal, input) {
+    const denied = authorize(principal, 'novaTimeline'); if (denied) return denied
+    metrics.reads += 1
+    const q = input === undefined ? {} : input
+    if (!strictFields(q, ['taskId', 'featureId', 'after', 'activity', 'activityAfter', 'activityLimit'])) return fail('USAGE', 'novaTimeline accepts taskId, featureId, after, activity, activityAfter and activityLimit only.')
+    if (q.activity !== undefined && typeof q.activity !== 'boolean') return fail('USAGE', 'activity must be a boolean.')
+    if ((q.activityAfter !== undefined || q.activityLimit !== undefined) && q.activity !== true) return fail('USAGE', 'activityAfter and activityLimit need activity: true.')
+    if (q.activityLimit !== undefined && !(Number.isInteger(q.activityLimit) && q.activityLimit >= 1 && q.activityLimit <= 1000)) return fail('USAGE', 'activityLimit must be an integer from 1 to 1000.')
+    if (q.activityAfter !== undefined && !(q.activityAfter && typeof q.activityAfter === 'object' && !Array.isArray(q.activityAfter) && Object.keys(q.activityAfter).length <= 64 && Object.entries(q.activityAfter).every(([k, v]) => /^session:nova_[0-9a-f]{32}$/.test(k) && Number.isInteger(v) && v >= -1 && v < 1e12))) return fail('USAGE', 'activityAfter must map "session:<nova session id>" to an integer seq (-1 or more).')
+    if (q.taskId !== undefined && !NOVA_TASK_ID.test(String(q.taskId))) return fail('USAGE', 'taskId must be a Nova task id.')
+    if (q.featureId !== undefined && !/^ft_[0-9a-f]{12,40}$/.test(String(q.featureId))) return fail('USAGE', 'featureId must be a feature id.')
+    if (q.taskId !== undefined && q.featureId !== undefined) return fail('USAGE', 'give a taskId or a featureId, not both.')
+    if (q.after !== undefined && !(q.after && typeof q.after === 'object' && !Array.isArray(q.after) && Object.keys(q.after).length <= 256 && Object.entries(q.after).every(([k, v]) => /^(journal|ledger|lifecycle):[A-Za-z0-9_]{1,64}$/.test(k) && Number.isInteger(v) && v >= 0))) return fail('USAGE', 'after must map "<journal|ledger|lifecycle>:<id>" to a non-negative integer seq.')
+    const dataRoot = core.dataRoot
+    if (!dataRoot) return fail('HOST_NOT_READY', 'The Controller has no data root.', true)
+    const R = timelineRecords; const P = timelineProjection
+    const featureTasks = (l) => [...new Set(l.records.filter((r) => ['task_registered', 'repair_task_bound', 'owner_bound'].includes(r.type)).map((r) => r.taskId))]
+    if (q.taskId === undefined && q.featureId === undefined) {
+      const features = R.listFeatureIds(dataRoot).map((featureId) => {
+        const l = R.readLedger(dataRoot, featureId); if (!l.ok) return { featureId, problem: l.problem }
+        const m = P.project({ ledgers: { [featureId]: l }, lifecycles: { [featureId]: R.readLifecycle(dataRoot, featureId) } })   // the Controller's own observations count: a lifecycle it ended as failed is not listed as in progress
+        return { featureId, outcome: m.summary.outcome, taskIds: featureTasks(l), createdAt: l.records[0] && l.records[0].at, updatedAt: l.records.at(-1) && l.records.at(-1).at, records: l.records.length }
+      })
+      const inFeature = new Map(); for (const f of features) for (const t of f.taskIds || []) inFeature.set(t, f.featureId)
+      const tasks = R.listTaskIds(dataRoot).map((taskId) => {
+        const j = R.readJournal(dataRoot, taskId); if (!j.ok) return { taskId, problem: j.problem }
+        const first = j.records[0] || {}; const dec = j.records.find((r) => r.type === 'evidence_recorded' && r.evidence && r.evidence.kind === 'strategy-decision')
+        return { taskId, state: j.state, hold: j.hold, createdAt: first.at, updatedAt: j.records.at(-1) && j.records.at(-1).at, prompt: String(first.request && first.request.prompt || '').slice(0, 200), strategy: dec ? dec.evidence.payload.strategy : null, featureId: inFeature.get(taskId) || null, records: j.records.length }
+      })
+      return ok({ subject: { kind: 'index' }, tasks, features })
+    }
+    let featureId = q.featureId || null; const viaTask = q.taskId || null
+    if (!featureId && viaTask) featureId = R.featureOfTask(dataRoot, viaTask)
+    const ledgers = {}; const journals = {}; const lifecycles = {}
+    if (featureId) {
+      const l = R.readLedger(dataRoot, featureId)
+      if (!l.ok && l.problem === 'not-found') return fail('NOT_FOUND', 'No such feature.')
+      ledgers[featureId] = l; lifecycles[featureId] = R.readLifecycle(dataRoot, featureId)
+      for (const t of l.ok ? featureTasks(l) : []) journals[t] = R.readJournal(dataRoot, t)
+    } else {
+      const j = R.readJournal(dataRoot, viaTask)
+      if (!j.ok && j.problem === 'not-found') return fail('NOT_FOUND', 'No such task.')
+      journals[viaTask] = j
+    }
+    let model = P.project({ journals, ledgers, lifecycles })
+    const cursor = P.cursorOf(model.events)
+    let activityPart = {}
+    if (q.activity === true) {
+      // Supplementary DSH session activity. Read-only: the reader opens DSH persistence READ handles only; it never writes, flushes, resumes or settles anything.
+      const activityModule = require('./session-activity.cjs')
+      const links = activityModule.linksFromJournals(journals).filter((l) => !(principal && principal.kind === 'local-owner' && l.principalId && l.principalId !== OWNER_PRINCIPAL_ID))
+      const reader = activityReaderOf()
+      const activity = reader ? await reader.read(links, { after: q.activityAfter, limit: q.activityLimit }) : { schema: activityModule.SCHEMA, trust: activityModule.TRUST, integrity: activityModule.INTEGRITY, sessions: [], events: [], cursor: {}, truncated: false, unavailable: 'DSH session persistence is not available on this host' }
+      model = P.mergeActivity(model, activity, links, activityModule.shellEffectsFromJournals(journals))
+      activityPart = { activityShell: model.activityShell, activity: model.activity, activitySessions: model.activitySessions, activityCursor: model.activityCursor, activityTruncated: model.activityTruncated, activityTrust: model.activityTrust, activityIntegrity: model.activityIntegrity, ...(activity.unavailable ? { activityUnavailable: activity.unavailable } : {}) }
+    }
+    return ok({ subject: featureId ? { kind: 'feature', featureId, viaTask } : { kind: 'task', taskId: viaTask }, schema: model.schema, cursor, eventCount: model.events.length, events: P.eventsAfter(model.events, q.after), stages: model.stages, summary: model.summary, ...activityPart })
+  }
+
+  // ── Controller-owned lifecycle (nova-lifecycle.cjs): these operations only DELEGATE to the manager the trusted host attached; they never accept, verify or
+  // acknowledge by themselves, derive the actor from the authenticated principal and refuse while no manager is attached. ──
+  const lifecycleOf = () => core.lifecycle || null
+  const lifecycleMissing = () => fail('REQUIRED_CAPABILITY_UNAVAILABLE', 'The Nexus Nova lifecycle is not enabled on this host: the trusted host has not attached a lifecycle manager.', false, { reason: 'lifecycle-not-attached' })
+  const actorOfPrincipal = (principal) => ({ principalId: principal && principal.kind === 'local-owner' ? OWNER_PRINCIPAL_ID : 'internal', via: principal && principal.kind === 'internal' ? 'internal' : principal && principal.via })
+  const fromManager = (r) => (r.ok ? ok(r.data) : fail(r.code, r.message, false, r.details))
+  async function lifecycleOperation(principal, operation, input, fields, run) {
+    const denied = authorize(principal, operation); if (denied) return denied
+    const m = lifecycleOf(); if (!core.nova || !m) return lifecycleMissing()
+    if (!strictFields(input === undefined ? {} : input, fields)) return fail('USAGE', operation + ' accepts ' + fields.join(', ') + ' only.')
+    if (core.closed) return fail('HOST_NOT_READY', 'The Nexus Controller is shutting down.', true)
+    metrics.reads += 1
+    return fromManager(await run(m, input || {}, actorOfPrincipal(principal)))
+  }
+  const novaLifecycleStart = (principal, input) => (core.draining && !authorize(principal, 'novaLifecycleStart') ? drainingRefusal() : lifecycleOperation(principal, 'novaLifecycleStart', input, ['idempotencyKey', 'workspace', 'prompt', 'budget', 'conversationId', 'workKind', 'context'], (m, i, actor) => m.start({ idempotencyKey: i.idempotencyKey, workspace: i.workspace, prompt: i.prompt, budget: i.budget, context: i.context, conversationId: i.conversationId, workKind: i.workKind, actor })))
+  const novaLifecycleResume = (principal, input) => lifecycleOperation(principal, 'novaLifecycleResume', input, ['featureId'], (m, i) => m.resume(i.featureId))
+  const novaLifecycleStatus = (principal, input) => lifecycleOperation(principal, 'novaLifecycleStatus', input, ['featureId'], (m, i) => m.status(i.featureId))
+  const novaFindings = (principal, input) => lifecycleOperation(principal, 'novaFindings', input, ['featureId', 'findingKey'], (m, i) => m.findings(i.featureId, i.findingKey))
+  const novaGate = (principal, input) => lifecycleOperation(principal, 'novaGate', input, ['featureId'], (m, i) => m.gate(i.featureId))
+  const decisionLines = (ds) => (Array.isArray(ds) ? ds : []).slice(0, 8).map((d) => d && d.decision === 'resolve-escalation' ? 'resolve an escalation' + (d.grantCycles ? ' and GRANT ' + Number(d.grantCycles) + ' more repair cycle(s)' : '') + ': ' + String(d.reason || '').slice(0, 100)
+    : d && d.decision === 'acknowledge' ? 'ACKNOWLEDGE a finding as ' + String(d.verdict || '?').slice(0, 40) + ': ' + String(d.reason || '').slice(0, 100)
+      : d && d.decision === 'reject-feature' ? 'REJECT the feature: ' + String(d.reason || '').slice(0, 100) : String(d && d.decision || '?').slice(0, 40))
+  const novaDecide = (principal, input) => lifecycleOperation(principal, 'novaDecide', input, ['featureId', 'gateId', 'idempotencyKey', 'decisions'], async (m, i, actor) => {
+    const pr = await presenceFor('Gate decision', i.featureId, decisionLines(i.decisions)); if (pr.refusal) return pr.refusal
+    return m.decide({ featureId: i.featureId, gateId: i.gateId, idempotencyKey: i.idempotencyKey, decisions: i.decisions, actor: { ...actor, ...m.actorOf(actor), ...(pr.presence ? { presence: pr.presence } : {}) } })
+  })
+
   return Object.freeze({
     hello,
     listModes,
@@ -726,8 +976,25 @@ function createTaskApi(options) {
     checkSession,
     setCredential,
     unsetCredential,
+    novaSubmit,
+    novaRun,
+    novaVerify,
+    novaOverride,
+    novaComplete,
+    novaCancel,
+    novaInspectHold,
+    novaResolveHold,
+    novaAbandon,
+    novaTimeline,
+    novaLifecycleStart,
+    novaLifecycleStatus,
+    hostDrain,
+    novaLifecycleResume,
+    novaFindings,
+    novaGate,
+    novaDecide,
     metrics: () => ({ ...metrics }),
   })
 }
 
-module.exports = { createTaskApi, LEGACY_STATUS, MODE_OF_ENGINE, SCHEMA_MAJOR, CAPABILITY_OF, OWNER_PRINCIPAL_ID, DEFAULT_CREDENTIAL_REFS }
+module.exports = { createTaskApi, localOwnerPrincipal, OWNER_CAPABILITIES, LEGACY_STATUS, MODE_OF_ENGINE, SCHEMA_MAJOR, CAPABILITY_OF, OWNER_PRINCIPAL_ID, DEFAULT_CREDENTIAL_REFS }

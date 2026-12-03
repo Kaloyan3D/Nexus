@@ -1,0 +1,929 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "parallel"
+ ],
+ "tasks": [
+  "A",
+  "B",
+  "C1",
+  "C2"
+ ],
+ "summary": [
+  {
+   "task": "A",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10714,
+    10665
+   ],
+   "medianTotalMs": 10689.5,
+   "runMs": [
+    10714,
+    10665
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10581,
+    10527
+   ]
+  },
+  {
+   "task": "B",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10679,
+    10683
+   ],
+   "medianTotalMs": 10681,
+   "runMs": [
+    10679,
+    10683
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10527,
+    10530
+   ]
+  },
+  {
+   "task": "C1",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10682,
+    10674
+   ],
+   "medianTotalMs": 10678,
+   "runMs": [
+    10682,
+    10674
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10523,
+    10521
+   ]
+  },
+  {
+   "task": "C2",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 0,
+   "acceptancePassed": 0,
+   "totalMs": [
+    10693,
+    10679
+   ],
+   "medianTotalMs": 10686,
+   "runMs": [
+    10693,
+    10679
+   ],
+   "tokens": [
+    0,
+    0
+   ],
+   "medianTokens": 0,
+   "modelCalls": [
+    1,
+    1
+   ],
+   "toolCalls": [
+    0,
+    0
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    10527,
+    10519
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "A",
+   "label": "A.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~27500 tokens, ~90 s, cost 103.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (52).",
+     "complex was admissible but costlier (75)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 450000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10714,
+   "verifyMs": null,
+   "totalMs": 10714,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_579a4089d4768f4e173ebc66cbe32457",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10581,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10581
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "A",
+   "label": "A.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~27500 tokens, ~90 s, cost 103.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (52).",
+     "complex was admissible but costlier (75)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 24,
+      "tokens": 450000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10665,
+   "verifyMs": null,
+   "totalMs": 10665,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_776e99c58e2968d7cca94e4c90d17802",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL discount 80 25 got -120 want 60"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10527,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10527
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "B",
+   "label": "B.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~78500 tokens, ~174 s, cost 319.9 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "complex was admissible but costlier (151.5)."
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10679,
+   "verifyMs": null,
+   "totalMs": 10679,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_ed561828b2613c8129f753f1e1c6206a",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10527,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10527
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "B",
+   "label": "B.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~78500 tokens, ~174 s, cost 319.9 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "complex was admissible but costlier (151.5)."
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10683,
+   "verifyMs": null,
+   "totalMs": 10683,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_9c5b782438b8d9368a4739fad6797311",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10530,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10530
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "C1",
+   "label": "C1.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~117500 tokens, ~170 s, cost 228.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (262).",
+     "complex was admissible but costlier (285)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10682,
+   "verifyMs": null,
+   "totalMs": 10682,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_ff7232b2ca2d6a6d2da506e4c3c0243d",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10523,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10523
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "C1",
+   "label": "C1.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~117500 tokens, ~170 s, cost 228.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (262).",
+     "complex was admissible but costlier (285)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10674,
+   "verifyMs": null,
+   "totalMs": 10674,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_fce26dc2c1f50a04fc7b9e996d2cbc15",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10521,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10521
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  },
+  {
+   "task": "C2",
+   "label": "C2.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~177500 tokens, ~250 s, cost 338.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (402).",
+     "complex was admissible but costlier (425)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 72,
+      "tokens": 1350000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10693,
+   "verifyMs": null,
+   "totalMs": 10693,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_46355d2f1ebac324297e7c8326b92e63",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10527,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10527
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 1
+  },
+  {
+   "task": "C2",
+   "label": "C2.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~177500 tokens, ~250 s, cost 338.8 (0.5 s per 1,000 tokens).",
+     "simple was admissible but costlier (402).",
+     "complex was admissible but costlier (425)."
+    ],
+    "rejected": {
+     "simple": [],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 72,
+      "tokens": 1350000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 10679,
+   "verifyMs": null,
+   "totalMs": 10679,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_688e4e862400b70d979de4a85f8c271e",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "The orchestrator call outcome is uncertain; the task is held and nothing is retried.",
+    "details": {
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 0,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 0,
+    "workers": 0,
+    "reviewer": 0,
+    "unknownTokenCalls": 1
+   },
+   "toolCalls": 0,
+   "workerSessions": 0,
+   "workerLlmCalls": 0,
+   "workersRanTests": 0,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 10519,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 10519
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "rep": 2
+  }
+ ],
+ "scenarios": []
+}

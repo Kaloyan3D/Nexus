@@ -126,6 +126,8 @@ function nexusRouteVerdict(controller, route, input = {}) {
   const admission = controller.admission
   if (typeof input.sessionId === 'string' && admission.isManaged(input.sessionId)) return { allowed: false, reason: 'nexus-managed-session' }
   if (typeof input.taskInstanceId === 'string' && admission.isManagedTaskInstance(input.taskInstanceId)) return { allowed: false, reason: 'nexus-managed-session' }
+  // P3/N01: legacy /nexus/* mutation routes never accept a Nova identity.
+  if ([input.taskInstanceId, input.taskId].some((value) => typeof value === 'string' && /^(nv|nova)_[0-9a-f]{32}$/.test(value))) return { allowed: false, reason: 'nexus-nova-identity-protected' }
   if (HOST_PROTECTED_ROUTES.some((prefix) => route.startsWith(prefix)) && admission.activeManagedSessions().length) return { allowed: false, reason: 'nexus-host-protected-while-active' }
   return { allowed: true, reason: null }
 }

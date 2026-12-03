@@ -1,0 +1,21 @@
+{
+ "name": "nx12-proposal-1",
+ "status": "PROPOSED — not active; production refuses a configuration without an owner-approved budget",
+ "perRequestInputTokens": 200000,
+ "perRequestOutputTokens": 32768,
+ "task": { "requests": 200, "tokens": 24000000, "uncachedInputTokens": 600000, "cachedInputTokens": 22000000, "cacheWriteTokens": 1000000, "outputTokens": 160000 },
+ "limits": { "maxRequests": 240, "maxTokens": 30000000 },
+ "routerPolicy": {
+  "ceiling": { "requests": 160, "tokens": 21000000 },
+  "shapes": {
+   "classifier": { "requests": 1, "tokens": 18000 },
+   "reviewer": { "requests": 1, "tokens": 120000 },
+   "simple": { "worker": { "min": { "requests": 12, "tokens": 200000 }, "preferred": { "requests": 150, "tokens": 21000000 } } },
+   "complex": { "orchestrator": { "min": { "requests": 3, "tokens": 40000 }, "preferred": { "requests": 4, "tokens": 120000 } }, "worker": { "min": { "requests": 12, "tokens": 200000 }, "preferred": { "requests": 140, "tokens": 20000000 } } },
+   "parallel": { "orchestrator": { "min": { "requests": 4, "tokens": 60000 }, "preferred": { "requests": 4, "tokens": 160000 } }, "perNode": { "min": { "requests": 8, "tokens": 120000 }, "preferred": { "requests": 40, "tokens": 6000000 } }, "minNodes": 2 }
+  }
+ },
+ "repair": { "maxCycles": 2, "maxPerFinding": 2, "maxScans": 10, "maxRequests": 60, "maxTokens": 8000000, "timeMs": 1800000, "findingsPerCycle": 1 },
+ "feature": { "recoveryLimit": 2, "grantableCycles": 1 },
+ "sessionTimeoutMs": 1800000
+}

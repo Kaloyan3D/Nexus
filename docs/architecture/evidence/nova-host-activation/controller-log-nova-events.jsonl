@@ -1,0 +1,16 @@
+{"ts":"2026-11-22T17:05:16.704Z","plugin":"nexus-controller","event":"nova-activation","active":true,"kind":"development-activation","mode":"scripted","scenario":"defect","issuedAt":"2026-11-22T17:05:15.575Z","expiresAt":"2026-11-23T17:05:15.575Z","activationId":"14b0f9103e9f0866","notForProduction":true}
+{"ts":"2026-11-22T17:05:17.682Z","plugin":"nexus-controller","event":"host-ownership","state":"held","lockPath":"~/Nexus-Nova-DevHost/root/data/routing/nexus-host.lock","reason":null}
+{"ts":"2026-11-22T17:05:17.710Z","plugin":"nexus-controller","event":"nova-recovery","tailsRepaired":0,"effectsHeld":0,"replayEligible":0,"corrupt":0,"rolledBack":0,"ioReloaded":0,"indexRebuilt":true}
+{"ts":"2026-11-22T17:05:17.720Z","plugin":"nexus-controller","event":"nova-recovery","tailsRepaired":0,"effectsHeld":0,"replayEligible":0,"corrupt":0,"rolledBack":0,"ioReloaded":0,"indexRebuilt":true}
+{"ts":"2026-11-22T17:05:17.761Z","plugin":"nexus-controller","event":"nova-dev-composition-ready","scenario":"defect","mode":"scripted"}
+{"ts":"2026-11-22T17:05:17.762Z","plugin":"nexus-controller","event":"nova-lifecycle-attached","recovered":0}
+{"ts":"2026-11-22T17:05:17.762Z","plugin":"nexus-controller","event":"managed-gate","gate":"hook","ok":false,"reason":"gateway-build-not-allowlisted","digest":"91abae7edfaa2bf3154680829e77b1f341aa01ba9094795aa70b96ff3e15f52b","build":null,"detail":null}
+{"ts":"2026-11-22T17:05:17.762Z","plugin":"nexus-controller","event":"managed-activation","active":false,"problems":["gateway-hook-unverified:gateway-build-not-allowlisted"]}
+{"ts":"2026-11-22T17:07:29.086Z","plugin":"nexus-controller","event":"nova-activation","active":true,"kind":"development-activation","mode":"scripted","scenario":"defect","issuedAt":"2026-11-22T17:07:27.291Z","expiresAt":"2026-11-23T17:07:27.291Z","activationId":"0e82229691959153","notForProduction":true}
+{"ts":"2026-11-22T17:07:30.435Z","plugin":"nexus-controller","event":"host-ownership","state":"held","lockPath":"~/Nexus-Nova-DevHost/root/data/routing/nexus-host.lock","reason":null}
+{"ts":"2026-11-22T17:07:30.462Z","plugin":"nexus-controller","event":"nova-recovery","tailsRepaired":0,"effectsHeld":0,"replayEligible":0,"corrupt":0,"rolledBack":0,"ioReloaded":0,"indexRebuilt":true}
+{"ts":"2026-11-22T17:07:30.473Z","plugin":"nexus-controller","event":"nova-recovery","tailsRepaired":0,"effectsHeld":0,"replayEligible":0,"corrupt":0,"rolledBack":0,"ioReloaded":0,"indexRebuilt":true}
+{"ts":"2026-11-22T17:07:30.532Z","plugin":"nexus-controller","event":"nova-dev-composition-ready","scenario":"defect","mode":"scripted"}
+{"ts":"2026-11-22T17:07:30.543Z","plugin":"nexus-controller","event":"nova-lifecycle-attached","recovered":1}
+{"ts":"2026-11-22T17:07:30.544Z","plugin":"nexus-controller","event":"managed-gate","gate":"hook","ok":false,"reason":"gateway-build-not-allowlisted","digest":"91abae7edfaa2bf3154680829e77b1f341aa01ba9094795aa70b96ff3e15f52b","build":null,"detail":null}
+{"ts":"2026-11-22T17:07:30.545Z","plugin":"nexus-controller","event":"managed-activation","active":false,"problems":["gateway-hook-unverified:gateway-build-not-allowlisted"]}

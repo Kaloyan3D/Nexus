@@ -1,0 +1,472 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine and one run each unless a second trial is listed: they are measurements, not statistics.",
+ "results": [
+  {
+   "task": "HT",
+   "title": "HEAVY task, fixed plan with TERSE briefs (same instruction detail as the Complex worker), 3 slots",
+   "host": "par3",
+   "mode": "LIVE real inference (orchestrator, workers with confined shell, independent reviewer)",
+   "plan": "fixed control plan",
+   "maxConcurrent": 3,
+   "runMs": 6888,
+   "totalMs": 6888,
+   "finalStatus": "held",
+   "statusReason": "uncertain-effect:nop_b442425de74b85292d5c85cebf05f224",
+   "expected": "complete",
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './semver.js'"
+   },
+   "filesChanged": [],
+   "tokens": {
+    "orchestrator": 130,
+    "workers": 16636,
+    "reviewer": 0
+   },
+   "scopes": [
+    {
+     "agentId": "controller",
+     "limits": {
+      "requests": 101,
+      "tokens": 1360000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 0,
+     "remainingTokens": 0
+    },
+    {
+     "agentId": "engineer-1",
+     "limits": {
+      "requests": 96,
+      "tokens": 1200000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 2,
+     "remainingTokens": 1
+    },
+    {
+     "agentId": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "tokens": 40000
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 1,
+     "remainingTokens": 40000
+    },
+    {
+     "agentId": "orchestrator-1",
+     "limits": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 130,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 3,
+     "remainingTokens": 119870
+    },
+    {
+     "agentId": "worker-semver",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 1,
+     "remainingRequests": 26,
+     "remainingTokens": 310665
+    },
+    {
+     "agentId": "worker-csv",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 8362,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 26,
+     "remainingTokens": 334495
+    },
+    {
+     "agentId": "worker-lru",
+     "limits": {
+      "requests": 27,
+      "tokens": 342857
+     },
+     "authorizedCalls": 1,
+     "reportedTokens": 8274,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 26,
+     "remainingTokens": 334583
+    },
+    {
+     "agentId": "worker-entry",
+     "limits": {
+      "requests": 13,
+      "tokens": 171428
+     },
+     "authorizedCalls": 0,
+     "reportedTokens": 0,
+     "unknownTokenCalls": 0,
+     "remainingRequests": 13,
+     "remainingTokens": 171428
+    }
+   ],
+   "orchestratorCalls": [
+    {
+     "kind": "plan",
+     "model": "glm-5.3",
+     "fixedPlan": true,
+     "liveSessionsAtCall": 0,
+     "outcome": {
+      "ok": true,
+      "replyChars": 1296,
+      "usage": {
+       "input": 100,
+       "output": 30,
+       "source": "provider"
+      },
+      "ms": 0
+     }
+    }
+   ],
+   "runResult": {
+    "code": "OUTCOME_UNCERTAIN",
+    "message": "A worker session outcome is unconfirmed; the task is held and nothing is retried.",
+    "details": {
+     "nodes": [
+      {
+       "id": "semver",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "csv",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "lru",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      },
+      {
+       "id": "entry",
+       "state": "pending",
+       "attempts": 0
+      }
+     ],
+     "cancel": null,
+     "concurrency": {
+      "peak": 3,
+      "maxConcurrent": 3,
+      "timeline": [
+       {
+        "nodeId": "csv",
+        "nodeAttempt": 1,
+        "startMs": 196,
+        "endMs": 5590
+       },
+       {
+        "nodeId": "lru",
+        "nodeAttempt": 1,
+        "startMs": 218,
+        "endMs": 6870
+       },
+       {
+        "nodeId": "semver",
+        "nodeAttempt": 1,
+        "startMs": 237,
+        "endMs": 5508
+       }
+      ]
+     }
+    }
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "completion": null,
+   "orchestration": {
+    "plan": {
+     "summary": "Implement semver, csv and lru independently, then wire them into index.js.",
+     "nodes": [
+      {
+       "id": "semver",
+       "title": "semver.js",
+       "dependsOn": [],
+       "paths": [
+        "semver.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "csv",
+       "title": "csv.js",
+       "dependsOn": [],
+       "paths": [
+        "csv.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "lru",
+       "title": "lru.js",
+       "dependsOn": [],
+       "paths": [
+        "lru.js"
+       ],
+       "weight": 2
+      },
+      {
+       "id": "entry",
+       "title": "index.js",
+       "dependsOn": [
+        "csv",
+        "lru",
+        "semver"
+       ],
+       "paths": [
+        "index.js"
+       ],
+       "weight": 1
+      }
+     ],
+     "topology": {
+      "order": [
+       "csv",
+       "lru",
+       "semver",
+       "entry"
+      ],
+      "levels": [
+       [
+        "csv",
+        "lru",
+        "semver"
+       ],
+       [
+        "entry"
+       ]
+      ],
+      "width": 3,
+      "criticalPath": 2
+     },
+     "model": "glm-5.3"
+    },
+    "decisions": [],
+    "publish": null
+   },
+   "nodes": [
+    {
+     "id": "semver",
+     "title": "semver.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-semver",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 1,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 1,
+      "remainingRequests": 26,
+      "remainingTokens": 310665
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {},
+       "llmCalls": 0,
+       "turnEnds": [
+        "error"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "turnEndAt": 1794766370990
+      }
+     ]
+    },
+    {
+     "id": "csv",
+     "title": "csv.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-csv",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 1,
+      "reportedTokens": 8362,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 26,
+      "remainingTokens": 334495
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 3
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "error"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 1,
+       "firstMessageAt": 1794766371014,
+       "turnEndAt": 1794766371073
+      }
+     ]
+    },
+    {
+     "id": "lru",
+     "title": "lru.js",
+     "dependsOn": [],
+     "state": "failed",
+     "attempts": 1,
+     "workerRole": "primaryWorker",
+     "route": "opencode-go/muse-spark-1.3-contributor",
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-lru",
+      "limits": {
+       "requests": 27,
+       "tokens": 342857
+      },
+      "authorizedCalls": 1,
+      "reportedTokens": 8274,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 26,
+      "remainingTokens": 334583
+     },
+     "sessions": [
+      {
+       "attempt": 1,
+       "toolCalls": {
+        "read": 1
+       },
+       "llmCalls": 0,
+       "turnEnds": [
+        "error"
+       ],
+       "deniedByNovaBoundary": 0,
+       "ranTests": false,
+       "toolFailures": 0,
+       "firstMessageAt": 1794766372310,
+       "turnEndAt": 1794766372352
+      }
+     ]
+    },
+    {
+     "id": "entry",
+     "title": "index.js",
+     "dependsOn": [
+      "csv",
+      "lru",
+      "semver"
+     ],
+     "state": "pending",
+     "attempts": 0,
+     "workerRole": null,
+     "route": null,
+     "changedFiles": 0,
+     "conflicts": 0,
+     "merged": 0,
+     "scope": {
+      "agentId": "worker-entry",
+      "limits": {
+       "requests": 13,
+       "tokens": 171428
+      },
+      "authorizedCalls": 0,
+      "reportedTokens": 0,
+      "unknownTokenCalls": 0,
+      "remainingRequests": 13,
+      "remainingTokens": 171428
+     },
+     "sessions": []
+    }
+   ],
+   "dshDiagnostics": {
+    "agentErrors": [
+     {
+      "session": "nova_c605a2b",
+      "code": "TRANSPORT",
+      "message": "Connection error."
+     },
+     {
+      "session": "nova_387e88d",
+      "code": "TASK_NOT_EXECUTING",
+      "message": "TASK_NOT_EXECUTING: the task is held"
+     },
+     {
+      "session": "nova_770f12c",
+      "code": "TASK_NOT_EXECUTING",
+      "message": "TASK_NOT_EXECUTING: the task is held"
+     }
+    ],
+    "lastAdapterRefusal": {
+     "code": "TASK_NOT_EXECUTING",
+     "message": "the task is held",
+     "at": "2026-11-15T18:12:52.351Z"
+    },
+    "abnormalTurnEnds": [
+     {
+      "session": "nova_c605a2b",
+      "reason": "error",
+      "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"Connection error.\",\"code\":\"TRANSPORT\"}}"
+     },
+     {
+      "session": "nova_387e88d",
+      "reason": "error",
+      "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"TASK_NOT_EXECUTING: the task is held\",\"code\":\"UNKNOWN\"}}"
+     },
+     {
+      "session": "nova_770f12c",
+      "reason": "error",
+      "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"TASK_NOT_EXECUTING: the task is held\",\"code\":\"UNKNOWN\"}}"
+     }
+    ]
+   },
+   "outcomeVsExpectation": "NOT AS EXPECTED",
+   "overBudget": []
+  }
+ ]
+}

@@ -1,0 +1,381 @@
+{
+ "mode": "live",
+ "note": "Real OpenCode Go inference (existing subscription). Raw model replies are not recorded; calls are described by outcome, size, finish reason and provider-reported usage. Timings are wall-clock on one machine, sequential arms; they are measurements of a handful of runs, not statistics.",
+ "reps": 2,
+ "arms": [
+  "parallel"
+ ],
+ "tasks": [
+  "B"
+ ],
+ "summary": [
+  {
+   "task": "B",
+   "arm": "parallel",
+   "n": 2,
+   "strategies": [
+    "parallel",
+    "parallel"
+   ],
+   "completed": 1,
+   "acceptancePassed": 1,
+   "totalMs": [
+    149646,
+    122570
+   ],
+   "medianTotalMs": 136108,
+   "runMs": [
+    149646,
+    114701
+   ],
+   "tokens": [
+    96675,
+    72577
+   ],
+   "medianTokens": 84626,
+   "modelCalls": [
+    38,
+    40
+   ],
+   "toolCalls": [
+    49,
+    45
+   ],
+   "classificationMs": [
+    0,
+    0
+   ],
+   "orchestratorCallMs": [
+    26169,
+    20077
+   ]
+  }
+ ],
+ "runs": [
+  {
+   "task": "B",
+   "label": "B.parallel.1",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "policyConfigDigest": "58fdc572462acdae0281d85d47c00eda5872f590bad4172e2a3263e2ece0f474",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~78500 tokens, ~174 s, cost 319.9 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "complex was admissible but costlier (151.5)."
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 149646,
+   "verifyMs": null,
+   "totalMs": 149646,
+   "finalStatus": "running",
+   "statusReason": null,
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL parse basic got [{\"sku\":\"PEN\",\"qty\":3,\"unitPrice\":1.1}] want [{\"sku\":\"PEN\",\"qty\":3,\"unitCents\":110}]"
+   },
+   "completed": false,
+   "filesChanged": [],
+   "n03": null,
+   "runResult": {
+    "code": "PARALLEL_INCOMPLETE",
+    "message": "Not every node completed and integrated; nothing was published.",
+    "details": {
+     "nodes": [
+      {
+       "id": "parse",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "rules",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "wire",
+       "state": "integrated",
+       "attempts": 1
+      },
+      {
+       "id": "verify",
+       "state": "failed",
+       "attempts": 1,
+       "reason": "session-error"
+      }
+     ],
+     "strategy": "parallel"
+    }
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 1,
+    "workers": 37,
+    "reviewer": 0
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 2019,
+    "workers": 94656,
+    "reviewer": 0,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 49,
+   "workerSessions": 4,
+   "workerLlmCalls": 0,
+   "workersRanTests": 4,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 26169,
+    "reviewMs": 0
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 26169,
+     "usage": {
+      "input": 866,
+      "output": 1153,
+      "total": 2019,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [
+    {
+     "reason": "error",
+     "detail": "{\"kind\":\"error\",\"error\":{\"message\":\"ADMISSION_REFUSED: N02 refused the model request: budget-exhausted:requests-exhausted\",\"code\":\"UNKNOWN\"}}"
+    }
+   ],
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 1
+  },
+  {
+   "task": "B",
+   "label": "B.parallel.2",
+   "mode": "LIVE real inference",
+   "arm": "parallel",
+   "policyVersion": "nexus.strategy-policy/1.1.0",
+   "policyConfigDigest": "58fdc572462acdae0281d85d47c00eda5872f590bad4172e2a3263e2ece0f474",
+   "strategy": "parallel",
+   "routing": {
+    "stage": "forced",
+    "forced": true,
+    "classifierUsed": false,
+    "classifierOutcome": "skipped",
+    "fallback": null,
+    "rationale": [
+     "FORCED by the trusted composition (evaluation baseline): parallel",
+     "Hard constraints checked for the forced strategy.",
+     "parallel is the cheapest admissible strategy: ~78500 tokens, ~174 s, cost 319.9 (0.5 s per 1,000 tokens, x1.5 risky).",
+     "complex was admissible but costlier (151.5)."
+    ],
+    "rejected": {
+     "simple": [
+      "inadequate: the task needs planning and supervision and is not small"
+     ],
+     "complex": []
+    },
+    "allocation": {
+     "orchestrator": {
+      "requests": 4,
+      "tokens": 120000
+     },
+     "worker": {
+      "requests": 48,
+      "tokens": 900000
+     },
+     "reviewer": {
+      "requests": 1,
+      "tokens": 40000
+     }
+    },
+    "classifierReserve": null
+   },
+   "routingState": "routed",
+   "classification": null,
+   "runMs": 114701,
+   "verifyMs": 7826,
+   "totalMs": 122570,
+   "finalStatus": "completed",
+   "statusReason": null,
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 60 passed"
+   },
+   "completed": true,
+   "filesChanged": [
+    "src/format/index.js",
+    "src/parse/index.js",
+    "src/rules/index.js"
+   ],
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass",
+    "reasons": []
+   },
+   "runResult": {
+    "strategy": "parallel",
+    "rounds": 1,
+    "decision": "ready",
+    "nodes": [
+     "integrated",
+     "integrated",
+     "integrated",
+     "integrated"
+    ],
+    "concurrency": {
+     "peak": 2,
+     "maxConcurrent": 3,
+     "timeline": [
+      {
+       "nodeId": "format",
+       "nodeAttempt": 1,
+       "startMs": 18106,
+       "endMs": 48082
+      },
+      {
+       "nodeId": "parse",
+       "nodeAttempt": 1,
+       "startMs": 18124,
+       "endMs": 49830
+      },
+      {
+       "nodeId": "rules",
+       "nodeAttempt": 1,
+       "startMs": 49940,
+       "endMs": 85474
+      },
+      {
+       "nodeId": "pipeline",
+       "nodeAttempt": 1,
+       "startMs": 85565,
+       "endMs": 112296
+      }
+     ]
+    },
+    "workerRequests": 37,
+    "orchestratorRequests": 2
+   },
+   "modelCalls": {
+    "classifier": 0,
+    "orchestrator": 2,
+    "workers": 37,
+    "reviewer": 1
+   },
+   "tokens": {
+    "classifier": 0,
+    "orchestrator": 4212,
+    "workers": 65898,
+    "reviewer": 2467,
+    "unknownTokenCalls": 0
+   },
+   "toolCalls": 45,
+   "workerSessions": 4,
+   "workerLlmCalls": 0,
+   "workersRanTests": 4,
+   "overhead": {
+    "classificationMs": 0,
+    "orchestratorCallMs": 20077,
+    "reviewMs": 7461
+   },
+   "providerCalls": [
+    {
+     "kind": "plan",
+     "planStrategy": "parallel",
+     "model": "glm-5.3",
+     "ms": 17908,
+     "usage": {
+      "input": 866,
+      "output": 1285,
+      "total": 2151,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "assess",
+     "model": "glm-5.3",
+     "ms": 2169,
+     "usage": {
+      "input": 2001,
+      "output": 60,
+      "total": 2061,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    },
+    {
+     "kind": "review",
+     "model": "kimi-k3",
+     "ms": 7461,
+     "usage": {
+      "input": 2155,
+      "output": 312,
+      "total": 2467,
+      "source": "provider"
+     },
+     "finish": {
+      "status": "completed",
+      "truncated": false
+     }
+    }
+   ],
+   "abnormalTurnEnds": [],
+   "concurrentPeak": 2,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "attempt": 1,
+   "excludedEarlierAttempts": 0,
+   "rep": 2
+  }
+ ],
+ "excludedAttempts": [],
+ "scenarios": []
+}

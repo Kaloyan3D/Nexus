@@ -1,0 +1,82 @@
+[
+  {
+    "name": "a tool result can be shrunk before any request carries it",
+    "ok": true,
+    "detail": "errors: none"
+  },
+  {
+    "name": "every earlier request stays a byte-identical prefix of the next one",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "the full original is still in the session log under its own sequence number",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "roles and tool-call pairing are unchanged",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "a tool can read the original from the running session (tool execution sees the session)",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "recovery only appends: the cached prefix is untouched",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "two non-adjacent results can be demoted at one boundary",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "rewriting sent history changes the request from the earliest rewritten message on",
+    "ok": true,
+    "detail": "first changed message index 3 of 8"
+  },
+  {
+    "name": "after a restart the surface is identical and the original is still recoverable",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "after DSH native compaction the original is still readable from the log",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "a changing task checkpoint can be appended as runtime context without touching earlier messages",
+    "ok": true,
+    "detail": "user:runtime-context, user:runtime-context"
+  },
+  {
+    "name": "the superseded checkpoint stays in context (it is not removed)",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "the after-tool hook can shrink a result before it is recorded",
+    "ok": true,
+    "detail": null
+  },
+  {
+    "name": "... but then the session log does NOT keep the original, so recovery needs a separate store",
+    "ok": true,
+    "detail": "original absent from the log"
+  },
+  {
+    "name": "a replaced tool result cannot be re-bound to another call",
+    "ok": true,
+    "detail": "tool/result surface replacement may change only content"
+  },
+  {
+    "name": "the system prompt cannot be overwritten by history compaction",
+    "ok": true,
+    "detail": "surface replace: node 0 holds the system prompt and may be rewritten only by a system/message over exactly that node"
+  }
+]

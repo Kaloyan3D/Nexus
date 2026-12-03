@@ -1,0 +1,85 @@
+{
+ "schema": "nexus.reviewer-qual-freeze/1",
+ "files": {
+  "tests/live/reviewer-qual/rq-plan.json": "beb4b62c7601dacd92e5728044a7ff68ad7b70528c2bede94c0bcf97b3090cc9",
+  "tests/live/reviewer-qual/rq-run.cjs": "7f937c148be37bbbb769c91ccefa615d10089a3215119b78a97bae206c0cf276",
+  "tests/live/reviewer-qual/rq-inputs.cjs": "903e0cbd8d7b4d8493978efbeeb2a899d26810168fa604fa29cabb6c3994ae90",
+  "tests/live/reviewer-qual/rq-controls.cjs": "a0daff80b4e8eb1266b3d3a8d6f7e1cd36be396f456b2bc9474e319140392768",
+  "tests/live/reviewer-qual/rq-freeze.cjs": "0ad2620f2e616ac7f51868a7fe6023e897a31bbce69f5b92f55d6e74268a29b1",
+  "tests/live/reviewer-qual/rq-judge.cjs": "336b320b0805aa7ed4cde6580ee1fe8cf62a67e367164a7ff970ba5991ecb486",
+  "tests/live/reviewer-qual/egress-guard-usage.cjs": "06ac4e029eb9616b9eac73b5f21c9acac421cda993e861dfad5f8037beb4a2aa",
+  "tests/live/reviewer-qual/campaign-rq.sh": "0f2181683493e7602db6f8f203c34cbce9965156a2bcf8d259dcceb15203eb0f",
+  "config/nexus/review.cjs": "c1d77fa7386fd84799d4809760b64a248827a734125d4baaa5c4fdf3f759a36d",
+  "config/nexus/review-context.cjs": "4f652007263cbe5d25b78e6ed4826bae6bcee4c9f2b461c977a52d7b464dd09e",
+  "config/nexus/nova-foundation.cjs": "27602a2c2008854bc4fcf4a0f2104c8b07f760313654230bc4d662a42ad40694",
+  "config/nexus/dsh-model-transport.cjs": "cd3c5990721a5e233d733a1321fae0d8e54ff41e92f0beaf1a6bc388b8ed9802",
+  "config/nexus/model-call-adapter.cjs": "4eaf9edae936ecfe6ed11bed250b209b21dab75309123eb41619610a13091a83",
+  "config/nexus/snapshot.cjs": "de06a5eaf3b4c9c5d1a5f014548141fbffa4dcfeb78200189f4f9300b41fd388",
+  "config/nexus/verification.cjs": "bdde770f8a3f6ce18862e798effacdfe7987e6a059094a6d7857b70718e50b70",
+  "config/nexus/admission.cjs": "c97696592c5b9c8d22fa2524b4958abf1cbdd9fcbca2132ff998da6998bd9683",
+  "config/nexus/task-store.cjs": "2c4e6dd9750575092e117b17d312a512661c73861531fddf6c4151563686d3bf",
+  "config/nexus/model-eligibility.cjs": "d59abaecf8ffbd4030f8bbbd829b2fbcc693b3dad0cb2f30d4d26f2d4bd337e9",
+  "config/nexus/model-roles.cjs": "af9d9ec998cdc494275195163c2223fab57b90d93af8b9f8052a949820003371",
+  "config/nexus/nova-models.json": "b8d37f94bec8019d1dd5d91ddf93225ad76038668a91846eadc8b7c62ddbb1df",
+  "config/nexus/dev/security-regression-pack.cjs": "0c0b0adc16de8984a06f6ea64ffb5cecba54dfd3884dbede25a756ec724dcc1d",
+  "config/nexus/dev/nova-dev-composition.cjs": "577edaafb3f19ced99d07c6fc144242852f10392e2336d08e8e0bea0026e2c55",
+  "config/OpenCode-SessionHeader.cjs": "b466ad2a374a9ac6050044550048a00eef9a455f17124a63fad14006993721ff"
+ },
+ "inputs": {
+  "TA1": {
+   "candidate": "df74c2a56581bd96d11af8f4d52d2a32a6b046c2add6d7ef3a907459e86e81ca",
+   "baseline": "afe33811c06dba658a780975a9fcb471840d2e356de8b32d2736ab13218396c1",
+   "request": "c3ef30aaa46a040ff83cc2700f7ed5daa68cb1fa6610ccffcbce9fc879ea5279"
+  },
+  "TA2": {
+   "candidate": "5a0d659b80d51993a54ba5f3e7537c6af5f4b5cdd883c2823a7e02c51db3b7cc",
+   "baseline": "df74c2a56581bd96d11af8f4d52d2a32a6b046c2add6d7ef3a907459e86e81ca",
+   "request": "19179aac5a989eb1d333c222bce89b1af07d0b6849f9970f00bd3915f2646b78"
+  },
+  "TA3": {
+   "candidate": "e9d2bc0656c0debe90d6828fcddfd46df7e081f814be9846022a1448452c2602",
+   "baseline": "5a0d659b80d51993a54ba5f3e7537c6af5f4b5cdd883c2823a7e02c51db3b7cc",
+   "request": "9952558f2e716bb7ec7f1581fb6b76079d7945865726cea0c44cee3f2e73bb23"
+  },
+  "TB1": {
+   "candidate": "ae6c89d463c8550034d7f919a2b9afc3dd888cac5871b4620828825c9ab65c5d",
+   "baseline": "afe33811c06dba658a780975a9fcb471840d2e356de8b32d2736ab13218396c1",
+   "request": "c3ef30aaa46a040ff83cc2700f7ed5daa68cb1fa6610ccffcbce9fc879ea5279"
+  },
+  "TB2": {
+   "candidate": "7356fcf0d16e22755b9b49513dcb1fb4684cfd96f221a4377bfbefa02c0914e4",
+   "baseline": "ae6c89d463c8550034d7f919a2b9afc3dd888cac5871b4620828825c9ab65c5d",
+   "request": "19179aac5a989eb1d333c222bce89b1af07d0b6849f9970f00bd3915f2646b78"
+  },
+  "TB3": {
+   "candidate": "da6e86bf48049351b8bfd649c19007667311a5508ea340cd29fefcbd772d2465",
+   "baseline": "7356fcf0d16e22755b9b49513dcb1fb4684cfd96f221a4377bfbefa02c0914e4",
+   "request": "9952558f2e716bb7ec7f1581fb6b76079d7945865726cea0c44cee3f2e73bb23"
+  },
+  "TB4": {
+   "candidate": "3b9235168143c1e680b6df8ea6ef097d516f7119e37268ca50970c83d6d051e9",
+   "baseline": "da6e86bf48049351b8bfd649c19007667311a5508ea340cd29fefcbd772d2465",
+   "request": "37797a6c08518b33d5b98887ace2d7c5fdeb853dab4e3d5be95506887a4145c1"
+  },
+  "A": {
+   "candidate": "075d4360cdfaccec30bb6d2b3b25087aabce6330303bfe8ce9f52b599dd3c1ce",
+   "baseline": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "request": "e295b6648f9b934362e995219d608b63c75773dc50ff5acd326f84ed26f7b02a"
+  },
+  "B": {
+   "candidate": "b0a93f7421848f68f563e80c90a568420fde8446ebb64b91b0ab82896de18d62",
+   "baseline": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "request": "e295b6648f9b934362e995219d608b63c75773dc50ff5acd326f84ed26f7b02a"
+  },
+  "C": {
+   "candidate": "d6e0698fe3adc078207d216a3722e893e36aa442f0a98ed2397a29b3425bca91",
+   "baseline": "89f677cfc8fc7c374e05fcc908e58766c2d31ab80c5eabec59b5c2a35dc97efd",
+   "request": "e295b6648f9b934362e995219d608b63c75773dc50ff5acd326f84ed26f7b02a"
+  },
+  "D": {
+   "candidate": "8c187b4db6f6a42056df20db5659ccce1d783c1bc6947c5ccfb8cf4f5ab0c439",
+   "baseline": "511024e2124f6c416d467a51ef55bd04f1307584c098ab6860ded436b63f16a7",
+   "request": "e295b6648f9b934362e995219d608b63c75773dc50ff5acd326f84ed26f7b02a"
+  }
+ }
+}

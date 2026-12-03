@@ -1,0 +1,236 @@
+{
+ "mode": "live",
+ "route": "opencode-go/muse-spark-1.3-contributor",
+ "results": [
+  {
+   "task": "A",
+   "title": "functional bug fix",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_16cc9d31f5189f4e82b6cc3a8daca382",
+   "workerModelRequests": 4,
+   "reviewerModelRequests": 0,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled"
+   ],
+   "toolInvocations": 6,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "bash",
+    "read",
+    "read",
+    "read",
+    "muse_update_reasoning_state"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 1,
+   "workerRanTests": true,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 9683,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 9016,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "FAIL add 2 3"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "details": {
+     "turnEnd": "error",
+     "cancel": null,
+     "modelRequests": 4,
+     "sessionId": "nova_16cc9d31f5189f4e82b6cc3a8daca382"
+    }
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": null,
+   "agentErrors": [
+    {
+     "session": "nova_16cc9d31f5189f4e82b6cc3a8daca382",
+     "message": "Nexus Muse execution blocked (effective-effort-differs-from-armed-effort) for task TASK-0001; preset=aih-muse; engine=muse; profile=muse-spark-1.3-contributor-opencode. The Muse plane executes only against a complete controller-produced muse target; there is no fallback provider, model, or reasoning level.",
+     "code": "nexus-execution-target-unavailable"
+    }
+   ],
+   "sessionEvents": {
+    "turnEnds": [
+     "error"
+    ],
+    "usages": 4
+   },
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "complete",
+   "outcomeVsExpectation": "NOT AS EXPECTED"
+  },
+  {
+   "task": "B",
+   "title": "multi-step implementation",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_97a5297f30653c3da9b53cb570bc7b35",
+   "workerModelRequests": 9,
+   "reviewerModelRequests": 1,
+   "permits": [
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "eng:settled",
+    "rev:settled"
+   ],
+   "toolInvocations": 11,
+   "toolCalls": [
+    "muse_update_reasoning_state",
+    "read",
+    "read",
+    "read",
+    "read",
+    "muse_update_reasoning_state",
+    "write",
+    "edit",
+    "bash",
+    "bash",
+    "muse_update_reasoning_state"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 2,
+   "workerRanTests": true,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 1,
+   "corrections": 0,
+   "providerReportedTokens": 12744,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 33601,
+   "filesChanged": [
+    "index.js",
+    "inventory.js"
+   ],
+   "independentAcceptance": {
+    "ok": true,
+    "out": "TESTS DONE: 2 passed"
+   },
+   "n03": {
+    "verdict": "passed",
+    "reviewDisposition": "independent-pass"
+   },
+   "reviewer": {
+    "outcome": "pass",
+    "reason": null,
+    "independent": true
+   },
+   "runResult": {
+    "turnEnd": "end",
+    "modelRequests": 9
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": null,
+   "agentErrors": [],
+   "sessionEvents": {
+    "turnEnds": [
+     "completed"
+    ],
+    "usages": 9
+   },
+   "finalStatus": "completed",
+   "statusReason": null,
+   "completion": {
+    "state": "complete",
+    "reviewDisposition": "independent-pass"
+   },
+   "expected": "complete",
+   "outcomeVsExpectation": "as expected: completed and acceptance passes"
+  },
+  {
+   "task": "C",
+   "title": "budget-bounded failure",
+   "mode": "LIVE real inference + confined shell",
+   "route": "opencode-go/muse-spark-1.3-contributor",
+   "sessionId": "nova_fcc16a959f9993f17dba0456e9a5e8db",
+   "workerModelRequests": 1,
+   "reviewerModelRequests": 0,
+   "permits": [
+    "eng:settled"
+   ],
+   "toolInvocations": 1,
+   "toolCalls": [
+    "read"
+   ],
+   "deniedByNovaBoundary": 0,
+   "shellEnabled": true,
+   "shellCommands": 0,
+   "workerRanTests": false,
+   "workerRanTestsNote": "the worker had the OS-confined shell; whether it ran the tests is read from its tool results",
+   "toolFailures": 0,
+   "corrections": 0,
+   "providerReportedTokens": 8017,
+   "unknownUsageCalls": 0,
+   "cost": "unknown (subscription; the provider reports no price)",
+   "durationMs": 5270,
+   "filesChanged": [],
+   "independentAcceptance": {
+    "ok": false,
+    "out": "Error: Cannot find module './inventory.js'"
+   },
+   "n03": null,
+   "reviewer": {
+    "outcome": null,
+    "reason": null,
+    "independent": null
+   },
+   "runResult": {
+    "code": "SESSION_FAILED",
+    "details": {
+     "turnEnd": "error",
+     "cancel": null,
+     "modelRequests": 1,
+     "sessionId": "nova_fcc16a959f9993f17dba0456e9a5e8db"
+    }
+   },
+   "lastProviderFailure": null,
+   "lastAdapterRefusal": {
+    "code": "ADMISSION_REFUSED",
+    "message": "N02 refused the model request: budget-exhausted:requests-exhausted",
+    "at": "2026-11-15T08:49:52.253Z"
+   },
+   "agentErrors": [
+    {
+     "session": "nova_fcc16a959f9993f17dba0456e9a5e8db",
+     "message": "ADMISSION_REFUSED: N02 refused the model request: budget-exhausted:requests-exhausted",
+     "code": "ADMISSION_REFUSED"
+    }
+   ],
+   "sessionEvents": {
+    "turnEnds": [
+     "error"
+    ],
+    "usages": 1
+   },
+   "finalStatus": "running",
+   "statusReason": null,
+   "completion": null,
+   "expected": "not-complete",
+   "outcomeVsExpectation": "as expected: stopped without completion"
+  }
+ ]
+}

@@ -44,8 +44,8 @@ const MAX_FRAME_BYTES = 2 * 1024 * 1024
 const HANDSHAKE_TIMEOUT_MS = 5000
 const MAX_CONNECTIONS = 16
 const REQUEST_ID = /^[A-Za-z0-9._:-]{1,128}$/
-const OPERATIONS = Object.freeze(['hello', 'listModes', 'getStatus', 'getResult', 'follow', 'submit', 'continueTask', 'cancel', 'respond', 'registerWorkspace', 'listCredentials', 'setCredential', 'unsetCredential', 'checkSession'])
-const INPUT_FIELDS = Object.freeze({ hello: [], listModes: [], getStatus: ['taskId'], getResult: ['taskId'], follow: ['taskId', 'afterRevision', 'waitMs'], submit: ['idempotencyKey', 'workspace', 'mode', 'prompt'], continueTask: ['taskId', 'idempotencyKey', 'prompt', 'expectedRevision'], cancel: ['taskId'], respond: ['taskId', 'actionId', 'expectedRevision', 'choiceId'], registerWorkspace: ['path'], listCredentials: ['refs'], setCredential: ['ref', 'value'], unsetCredential: ['ref'], checkSession: ['sessionId'] })
+const OPERATIONS = Object.freeze(['hello', 'listModes', 'getStatus', 'getResult', 'follow', 'submit', 'continueTask', 'cancel', 'respond', 'registerWorkspace', 'listCredentials', 'setCredential', 'unsetCredential', 'checkSession', 'novaSubmit', 'novaRun', 'novaVerify', 'novaOverride', 'novaComplete', 'novaCancel', 'novaInspectHold', 'novaResolveHold', 'novaAbandon', 'novaTimeline', 'novaLifecycleStart', 'novaLifecycleStatus', 'novaLifecycleResume', 'novaFindings', 'novaGate', 'novaDecide', 'hostDrain'])
+const INPUT_FIELDS = Object.freeze({ hello: [], listModes: [], getStatus: ['taskId'], getResult: ['taskId'], follow: ['taskId', 'afterRevision', 'waitMs'], submit: ['idempotencyKey', 'workspace', 'mode', 'prompt'], continueTask: ['taskId', 'idempotencyKey', 'prompt', 'expectedRevision'], cancel: ['taskId'], respond: ['taskId', 'actionId', 'expectedRevision', 'choiceId'], registerWorkspace: ['path'], listCredentials: ['refs'], setCredential: ['ref', 'value'], unsetCredential: ['ref'], checkSession: ['sessionId'], novaSubmit: ['idempotencyKey', 'workspace', 'prompt', 'budget'], novaRun: ['taskId', 'expectedRevision'], novaVerify: ['taskId', 'expectedRevision', 'checks', 'review'], novaOverride: ['taskId', 'expectedRevision', 'reason'], novaComplete: ['taskId', 'expectedRevision'], novaCancel: ['taskId', 'expectedRevision'], novaInspectHold: ['taskId'], novaResolveHold: ['taskId', 'expectedRevision', 'decisions', 'release', 'reason'], novaAbandon: ['taskId', 'expectedRevision', 'reason'], novaTimeline: ['taskId', 'featureId', 'after', 'activity', 'activityAfter', 'activityLimit'], novaLifecycleStart: ['idempotencyKey', 'workspace', 'prompt', 'budget', 'conversationId', 'workKind'], novaLifecycleStatus: ['featureId'], novaLifecycleResume: ['featureId'], novaFindings: ['featureId', 'findingKey'], novaGate: ['featureId'], novaDecide: ['featureId', 'gateId', 'idempotencyKey', 'decisions'], hostDrain: ['waitMs'] })
 
 class IpcError extends Error {
   constructor(code, message) { super(message); this.code = code }
@@ -151,7 +151,7 @@ async function startIpcServer(options) {
   // endpoint belongs to a dead generation of this same installation.
   try { if (fs.lstatSync(endpoint).isSocket()) fs.rmSync(endpoint) } catch (error) { if (error.code !== 'ENOENT') throw error }
   writePrivate(capabilityFile, capability.toString('hex'))
-  const principal = Object.freeze({ kind: 'local-owner', via: 'ipc', capabilities: Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write']) })
+  const principal = require('./task-api.cjs').localOwnerPrincipal('ipc')
   const stats = { connections: 0, authenticated: 0, authFailures: 0, requests: 0, refused: 0, overflows: 0 }
   const sockets = new Set()
 

@@ -1,0 +1,5 @@
+Independent probe of the fresh run's FINAL source (workspace copy, ini.js after repair cycle 1; cycle 2 was rejected and restored):
+  parse("[__proto__]\npolluted=yes\n") => Object.prototype.polluted === "yes" (global prototype pollution REPRODUCES)
+  parse("__proto__[]=1\n__proto__[]=2\n") => Array.prototype not polluted; Object.prototype gained 1 enumerable key
+  stringify/parse of an own "__proto__" key drops it (the finding Sentry reported, low)
+Hidden acceptance script (236 tests): passes. Sentry did not report the pollution in this run (only the low round-trip finding).

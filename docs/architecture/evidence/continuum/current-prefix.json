@@ -1,0 +1,24 @@
+{
+  "toolsOffered": 25,
+  "toolsAlwaysRefused": 16,
+  "schemaTokensEstimate": 5345,
+  "refusedSchemaTokensEstimate": 3400,
+  "refused": [
+    "ask_user_question",
+    "create_goal",
+    "get_goal",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "plugin_manager",
+    "present",
+    "schedule_create",
+    "schedule_edit",
+    "schedule_list",
+    "schedule_view",
+    "skill",
+    "update_goal",
+    "web_fetch",
+    "web_search"
+  ]
+}

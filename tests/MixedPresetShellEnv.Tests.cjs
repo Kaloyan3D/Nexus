@@ -5,7 +5,6 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const plugins = {
   'aih-engineering': require('../config/Engineering-Isolation.cjs'),
-  'aih-deepseek': require('../config/DeepSeek-Isolation.cjs'),
   'aih-muse': require('../config/Muse-Isolation.cjs'),
 }
 async function main() {
@@ -15,10 +14,8 @@ async function main() {
   const { Context } = await import(pathToFileURL(path.join(modules, 'cordis/lib/index.js')))
   const { ShellEnvRegistry } = await import(pathToFileURL(path.join(modules, 'dsh-shell-env/lib/index.js')))
   for (const order of [
-    ['aih-engineering', 'aih-deepseek', 'aih-muse'],
-    ['aih-muse', 'aih-deepseek', 'aih-engineering'],
-    ['aih-deepseek', 'aih-muse'], ['aih-muse', 'aih-deepseek'],
-    ['aih-engineering'], ['aih-deepseek'], ['aih-muse'],
+    ['aih-engineering', 'aih-muse'], ['aih-muse', 'aih-engineering'],
+    ['aih-engineering'], ['aih-muse'],
   ]) {
     const ctx = new Context()
     new ShellEnvRegistry(ctx, { dshHome: path.join(runtime, 'data') })

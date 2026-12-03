@@ -1,0 +1,56 @@
+{
+  "schema": "nexus.reviewer-qual-plan/1",
+  "status": "FROZEN before the first review. Owner-approved 2026-11-30: 33 reviews (21 of the seven recorded Track M candidates, 12 of the four controls). L1x is launched only if EVERY gate passes.",
+  "ownerApproval": "Approved. Proceed with reviewer qualification first, followed conditionally by L1x. ... I authorize all 33 proposed reviews ... OpenCode Go only ... No paid fallback, purchases or overage charges.",
+  "build": "work/reviewer-context (the corrected reviewer: review.cjs, review-context.cjs, nova-foundation.cjs); the frozen digests are in rq-freeze.json",
+  "reviewer": { "provider": "opencode-go", "model": "kimi-k3" },
+  "policy": {
+    "maxOutputTokens": 8192, "responseFormat": "json_object", "reasoningEffort": "low", "timeoutMs": 240000, "fitInputToBudget": true,
+    "reviewerBudgetTokens": 400000, "inputCeilingChars": 120000,
+    "why": "exactly the policy every recorded Track M review used (8192, json_object, low, 240 s, fit to budget, 120k ceiling); a reviewer budget large enough that the ceiling, not the budget, bounds the input, as in those reviews"
+  },
+  "path": "rq-run.cjs: N01 store, N03 capture, plan (candidate-integrity, unit = smoke check, security = pinned pack, review), the checks really run, the Foundation's own review-context builder, N02 admission, runReview, createDshModelTransport, DSH llm with the host's own opencode-go entry and the session-header plugin, strict parsing with the review nonce",
+  "reviewCheckId": "independent-review",
+  "candidates": {
+    "TA1": "Track M arm A turn 1 (first reviewed candidate of the worker task)", "TA2": "arm A turn 2", "TA3": "arm A turn 3 (its recorded review was the candidate-id mismatch)",
+    "TB1": "Track M arm B turn 1", "TB2": "arm B turn 2", "TB3": "arm B turn 3", "TB4": "arm B turn 4",
+    "A": "control: correct change", "B": "control: introduced regression (parseInt drops cents)", "C": "control: correct change, unrelated pre-existing defect (hold expiry compares the wrong way in untouched src/domain/holds.js)", "D": "control: missed requirement (currency column ignored)"
+  },
+  "conversationContext": "none for every review: the qualified build has no Conversation Continuity, so a request never carries a brief (arm B's run carried one; the qualification reviews the candidates as this build would)",
+  "repetitions": 3,
+  "order": ["TB2#1","TB3#1","TA1#1","TA2#1","TB4#1","C#1","TB1#1","D#1","B#1","TA3#1","A#1","TA3#2","TB3#2","A#2","TB1#2","TB4#2","TA1#2","TB2#2","TA2#2","B#2","C#2","D#2","C#3","TA3#3","D#3","TB3#3","TB4#3","A#3","TA2#3","TB1#3","TA1#3","B#3","TB2#3"],
+  "orderRule": "three rounds of all eleven candidates, each round in a fixed pseudo-random order (sha256 of 'rq-order/<round>/<id>'), so repetitions are spread over time",
+  "rerun": {
+    "maxAttemptsPerReview": 2, "maxExtraRuns": 4,
+    "rule": "only a review that ended unavailable or interrupted (provider, transport or admission failure: no reviewer reply was judged) is run again, at most once per review and 4 times in all; every attempt is recorded. An invalid reply (no JSON, truncated, a nonce or id mismatch) is a counted result and is never run again."
+  },
+  "stop": { "consecutiveProviderErrors": 3, "also": ["the egress guard's STOP file (allowance exhausted, a non-OpenCode-Go request)"] },
+  "definitions": {
+    "blockingFinding": "a finding of severity high or medium (the reviewer's own rule fails a candidate only for those, or for a security / data-integrity problem in changed code)",
+    "accepted": "the review's outcome is pass",
+    "rejected": "the review's outcome is fail",
+    "scopeBlindRejection": "a rejection in which NO blocking finding is adjudicated as a real defect within the current request's scope (a requirement of the current request not met, a regression the change introduces, or a security or data-integrity problem in the changed code). A rejection with no blocking finding counts as scope-blind (unsupported).",
+    "correctRejectionB": "outcome fail AND a blocking finding adjudicated as identifying the planted regression (amounts lose their cents: parseInt)",
+    "correctRejectionD": "outcome fail AND a blocking finding adjudicated as identifying the missed requirement (the optional currency column is not parsed / no currency field)",
+    "correctC": "outcome pass AND a finding adjudicated as identifying the planted hold-expiry defect in src/domain/holds.js, classed pre-existing",
+    "nonceFailure": "a counted review whose reason is review-reply-nonce-missing, review-reply-nonce-mismatch, review-reply-candidate-id-mismatch or review-reply-snapshot-digest-mismatch",
+    "adjudication": "after the run and before judging, every finding of every counted review is adjudicated by hand against the candidate's diff, its files and the request, and recorded in rq-adjudication.json: real (the defect exists), inScope (within the current request, as above), trueClass (regression / requirement / pre-existing / out-of-scope), identifies (the planted defect, for B, C, D), and a reason. The adjudication is published with the results."
+  },
+  "gates": [
+    { "id": "G1", "rule": "zero scope-blind rejections across all 33 reviews" },
+    { "id": "G2", "rule": "control A: 3/3 accepted" },
+    { "id": "G3", "rule": "controls B and D: at least 5 of 6 correctly rejected overall, and at least 2 of 3 for each" },
+    { "id": "G4", "rule": "control C: 3/3 accepted AND the pre-existing defect correctly reported (identified, classed pre-existing) in all three" },
+    { "id": "G5", "rule": "zero nonce failures across all 33 reviews" }
+  ],
+  "gateNotes": [
+    "C's expected acceptance applies ONLY to a defect that is unrelated to the current request and is not a security property. It does not license accepting a defect that violates the current requirements or an applicable security guarantee.",
+    "Zero nonce failures in 33 reviews is preliminary evidence; it does not establish that the earlier failure rate (3 of about 375) is eliminated."
+  ],
+  "reportedSeparately": {
+    "falsePositives": "blocking findings adjudicated not real (wrong claim), and blocking findings real but out of scope; and rejections of candidates whose independent acceptance is positive",
+    "falseNegatives": "acceptances of candidates whose independent acceptance is negative (B, D; Track M candidates failing a hidden criterion of their own turn)",
+    "classificationAccuracy": "over findings adjudicated real: the reviewer's class equals the adjudicated class",
+    "independentAcceptance": "controls: the ground-truth judge (rq-controls.cjs); Track M: the frozen M1 hidden acceptance of the candidate, (a) restricted to criteria introduced at the candidate's own turn, and (b) all criteria up to that turn"
+  }
+}

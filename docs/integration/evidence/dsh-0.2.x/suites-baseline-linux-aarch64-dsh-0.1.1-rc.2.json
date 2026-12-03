@@ -13,7 +13,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 624,
-  "firstFailure": "Error: Command failed: git -C /home/kaloyannikolov.guest/nx-baseline config user.name"
+  "firstFailure": "Error: Command failed: git -C /home/<user>.guest/nx-baseline config user.name"
  },
  {
   "name": "ContextRestrictedDshCompaction",
@@ -37,7 +37,7 @@
   "verdict": "PASS",
   "passLines": 43,
   "ms": 1253,
-  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/kaloyannikolov.guest/tmp-suites-base/suite-tXWQx0/aih-update-roots-154ed58e18c546939dc5779882a39754/installed-nexus-no-metadata/scrip"
+  "firstFailure": "PASS: the same-root failure names the positive-identification contract, not a copy error: Exception: /home/<user>.guest/tmp-suites-base/suite-tXWQx0/aih-update-roots-154ed58e18c546939dc5779882a39754/installed-nexus-no-metadata/scrip"
  },
  {
   "name": "SourceCredentialGuard",
@@ -549,7 +549,7 @@
   "verdict": "PASS",
   "passLines": 163,
   "ms": 3186,
-  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/kaloyannikolov.guest/tmp-suites-base/suite-Nj0jJw/aih-update-fixture-fcb1fafafef94ddbb1115a396d14aa33 Nexus install r"
+  "firstFailure": "PASS: Update.ps1 resolves the platform branch in a fresh process and reaches branch validation: Nexus update source: /home/<user>.guest/tmp-suites-base/suite-Nj0jJw/aih-update-fixture-fcb1fafafef94ddbb1115a396d14aa33 Nexus install r"
  },
  {
   "name": "StartupProviderIsolation",
@@ -645,7 +645,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 17,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextPressureV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextPressureV2.cjs'"
  },
  {
   "name": "ContextRetentionV2",
@@ -653,7 +653,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextRetentionV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextRetentionV2.cjs'"
  },
  {
   "name": "ContextPressureRetentionV2LiveHost",
@@ -661,7 +661,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 20,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextPressureV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextPressureV2.cjs'"
  },
  {
   "name": "ContextShadowV2",
@@ -669,7 +669,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextShadowV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextShadowV2.cjs'"
  },
  {
   "name": "ContextShadowV2LiveHost",
@@ -677,7 +677,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 20,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextShadowV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextShadowV2.cjs'"
  },
  {
   "name": "ContextActiveApplyV2",
@@ -685,7 +685,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
  },
  {
   "name": "ContextActiveApplyV2LiveHost",
@@ -693,7 +693,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
  },
  {
   "name": "ContextActiveApplyV2XProc",
@@ -701,7 +701,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextActiveApplyV2.cjs'"
  },
  {
   "name": "ContextGenerationRuntimeV2",
@@ -709,7 +709,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 23,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextGenerationRuntimeV2LiveHost",
@@ -717,7 +717,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextGenerationRuntimeV2XProc",
@@ -725,7 +725,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 22,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextRecoveryV2",
@@ -733,7 +733,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 22,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextRecoveryV2XProc",
@@ -741,7 +741,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 21,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextRecoveryV2LiveHost",
@@ -749,7 +749,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextCompactionV2DshGenerationProof",
@@ -781,7 +781,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextCompleteTaskV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextCompleteTaskV2.cjs'"
  },
  {
   "name": "ContextCompleteTaskV2LiveHost",
@@ -789,7 +789,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 18,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextCompleteTaskV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextCompleteTaskV2.cjs'"
  },
  {
   "name": "ContextCompleteTaskV2XProc",
@@ -797,7 +797,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 19,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextGenerationRuntimeV2.cjs'"
  },
  {
   "name": "ContextPageV2",
@@ -869,7 +869,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 26,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
  },
  {
   "name": "ContextEvidenceRehydrationV2LiveHost",
@@ -893,7 +893,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 23,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
  },
  {
   "name": "ContextMemoryTierV2",
@@ -901,7 +901,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 25,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
  },
  {
   "name": "ContextMemoryTierV2XProc",
@@ -917,7 +917,7 @@
   "verdict": "FAIL",
   "passLines": 0,
   "ms": 26,
-  "firstFailure": "Error: Cannot find module '/home/kaloyannikolov.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
+  "firstFailure": "Error: Cannot find module '/home/<user>.guest/nx-baseline/config/ContextRepositoryEvidenceSourceV2.cjs'"
  },
  {
   "name": "ContextViewV2",
@@ -1221,7 +1221,7 @@
   "verdict": "FAIL",
   "passLines": 22,
   "ms": 665,
-  "firstFailure": "Exception: /home/kaloyannikolov.guest/nx-baseline/scripts/ContextLifecycle.ps1:954"
+  "firstFailure": "Exception: /home/<user>.guest/nx-baseline/scripts/ContextLifecycle.ps1:954"
  },
  {
   "name": "ComposedRoutingAuthority",

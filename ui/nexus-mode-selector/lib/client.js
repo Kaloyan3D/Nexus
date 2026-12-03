@@ -8,19 +8,14 @@ window.__ModuleLoader__.load({
     let react = require("react");
 
     // Internal bootstrap ONLY (Phase M2.1): the MODE KEYS are the agent-preset
-    // ids a session carries for its whole life ("aih-engineering" /
-    // "aih-deepseek") and are the stable contract the controller's composer
+    // ids a session carries for its whole life ("aih-engineering")
+    // and are the stable contract the controller's composer
     // boot heuristic classifies on. The model values below are the LEGACY DSH
     // agent-default-model bindings applied at session creation; in engineering
     // mode the Engineering Profile selector supersedes them, so treat this
     // table as UI bootstrap plumbing, not as a model-preference surface.
     const MODE_SELECTIONS = Object.freeze({
       "aih-engineering": Object.freeze({
-        provider: "flash-max-direct",
-        model: "deepseek-v4-flash",
-        reasoningEffort: "max"
-      }),
-      "aih-deepseek": Object.freeze({
         provider: "flash-max-direct",
         model: "deepseek-v4-flash",
         reasoningEffort: "max"
@@ -97,7 +92,34 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function createModeController(scope) {
+    // Nexus Nova is ONE user-facing mode of the Controller (the Strategy Router chooses Simple, Complex or Parallel automatically). It has its OWN agent preset,
+    // so no Engineering plane runs in a Nova conversation: choosing it binds the BLANK conversation to the Controller on the host (@nexus/nova-chat) and puts the
+    // conversation on that preset, after which every message
+    // sent through the ordinary composer starts a Controller-owned lifecycle in that same conversation. The binding lives on the host; this is only its switch.
+    const NEXUS_NOVA_OPTION = "__nexus-nova";
+    const NOVA_PRESET = "aih-nova-worker";   // never a saved default and never one of the Engineering modes
+    // Owner decision 2026-12-03: Nexus Nova is the default mode of a NEW (blank) conversation whenever the host reports production Nova available.
+    // The DSH preset default stays an Engineering mode (a Nova preset without its Controller binding must never run); instead the blank conversation
+    // is bound to Nova here, exactly as choosing Nova does. Choosing an Engineering mode turns the default off (remembered in this browser profile);
+    // choosing Nova turns it back on. A host without Nova available keeps the Engineering default.
+    const NOVA_DEFAULT_KEY = "nexus.mode.novaDefault";
+    function novaDefaultOn() {
+      try { return typeof localStorage === "undefined" || localStorage.getItem(NOVA_DEFAULT_KEY) !== "off"; } catch { return true; }
+    }
+    function rememberNovaDefault(on) {
+      try { if (typeof localStorage !== "undefined") localStorage.setItem(NOVA_DEFAULT_KEY, on ? "on" : "off"); } catch { /* the default stays as it was */ }
+    }
+    const NOVA_CONVERSATION_ROUTE = "/nexus/nova-chat/conversation";
+    async function novaConversationRequest(sessionId, enabled) {
+      const response = enabled === undefined
+        ? await fetch(NOVA_CONVERSATION_ROUTE + "?sessionId=" + encodeURIComponent(sessionId), { credentials: "same-origin" })
+        : await fetch(NOVA_CONVERSATION_ROUTE, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionId, enabled }) });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body || !body.ok) throw new Error((body && (body.message || body.error)) || "Nexus Nova is unavailable (" + response.status + ").");
+      return body.data;
+    }
+
+    function createModeController(scope, novaRequest = novaConversationRequest) {
       // DSH 0.2.x: unary RPC and events both live on `ctx.remote` (`remote.<namespace>.<method>`).
       const remote = scope.remote;
       const store = createModeStore({ options: [], current: "", busy: false, error: null });
@@ -112,6 +134,26 @@ window.__ModuleLoader__.load({
       let stopEngineState = null;
       let knownPresetIds = new Set();
       let engineAutoApplyFailed = false;
+      const novaSessions = new Map();      // sessionId -> bound to Nexus Nova (as the host answered)
+      const novaLookups = new Set();
+      let novaAvailable = false;              // the host answered that production Nova can run conversations
+      const novaDefaultTried = new Set();     // blank sessions the Nova default was applied to (or refused for): never retried
+
+      function shownMode(session) {
+        if (session !== void 0 && (novaSessions.get(session.id) === true || presetOf(session) === NOVA_PRESET)) return NEXUS_NOVA_OPTION;
+        return session === void 0 ? fallback : displayedPreset(session, fallback);
+      }
+
+      // the host is asked once per session; a host without the integration simply has no Nova conversations
+      function lookupNova(session) {
+        if (session === void 0 || novaSessions.has(session.id) || novaLookups.has(session.id)) return;
+        novaLookups.add(session.id);
+        Promise.resolve(novaRequest(session.id)).then((data) => {
+          novaSessions.set(session.id, Boolean(data && data.nova));
+          novaAvailable = Boolean(data && data.available === true);
+          if (!disposed && staged === void 0) void applyStaged();
+        }).catch(() => {}).finally(() => novaLookups.delete(session.id));
+      }
 
       async function load() {
         try {
@@ -129,9 +171,10 @@ window.__ModuleLoader__.load({
         const defaultPreset = presets.find((preset) => SUPPORTED_MODES.has(preset.id) && preset.isDefault && preset.broken === void 0);
         fallback = defaultPreset ? defaultPreset.id : options[0] ? options[0].id : "";
         const session = currentSession(scope);
+        lookupNova(session);
         store.patch({
           options,
-          current: staged !== void 0 ? staged : session === void 0 ? fallback : displayedPreset(session, fallback),
+          current: staged !== void 0 ? staged : shownMode(session),
           error: options.length === 0 ? "Nexus modes are not installed." : null
         });
         } catch (error) {
@@ -182,8 +225,18 @@ window.__ModuleLoader__.load({
         const id = staged;
         if (id === void 0) {
           const session = currentSession(scope);
-          const current = session === void 0 ? fallback : displayedPreset(session, fallback);
+          lookupNova(session);
+          const current = shownMode(session);
           if (current && current !== store.getSnapshot().current) store.patch({ current });
+          // the Nova default: a blank conversation the host has answered for, not yet on Nova, applied once
+          if (session !== void 0 && session.blank && novaAvailable && novaDefaultOn() && novaSessions.get(session.id) === false
+            && presetOf(session) !== NOVA_PRESET && !novaDefaultTried.has(session.id)) {
+            novaDefaultTried.add(session.id);
+            staged = NEXUS_NOVA_OPTION;
+            store.patch({ current: NEXUS_NOVA_OPTION });
+            void applyStaged();
+            return;
+          }
           // Phase M3: engine-derived plane auto-application. The preferred
           // profile's engine decides the agent plane for every NEW (blank)
           // session even without an explicit mode re-selection: a muse
@@ -202,6 +255,40 @@ window.__ModuleLoader__.load({
         }
         const session = currentSession(scope);
         if (session === void 0) return;
+
+        if (id === NEXUS_NOVA_OPTION) {
+          // like a preset, Nova is applied only to a blank Session: the stage waits while an older conversation is on screen
+          if (!session.blank) {
+            if (novaSessions.get(session.id) === true) {
+              staged = void 0;
+              store.patch({ current: id, busy: false, error: null });
+            }
+            return;
+          }
+          applying = true;
+          store.patch({ busy: true, error: null });
+          try {
+            await novaRequest(session.id, true);
+            novaSessions.set(session.id, true);
+            if (knownPresetIds.has(NOVA_PRESET) && presetOf(session) !== NOVA_PRESET) {
+              const result = await remote.agentPresets.select(session.id, NOVA_PRESET);
+              if (!result.ok) {
+                // all or nothing: a conversation never stays bound to Nova while an Engineering plane still runs in it
+                await novaRequest(session.id, false);
+                novaSessions.set(session.id, false);
+                throw new Error(result.error.message || "Failed to apply Nexus Nova.");
+              }
+            }
+            staged = void 0;
+            store.patch({ current: id, busy: false, error: null });
+          } catch (error) {
+            staged = void 0;
+            if (!disposed) store.patch({ busy: false, current: shownMode(currentSession(scope)), error: error instanceof Error ? error.message : String(error) });
+          } finally {
+            applying = false;
+          }
+          return;
+        }
 
         // Permanent replacement for the old upstream monkey patch: choosing a
         // mode while an older running Session is still current keeps the stage
@@ -224,6 +311,11 @@ window.__ModuleLoader__.load({
         applying = true;
         store.patch({ busy: true, error: null });
         try {
+          if (novaSessions.get(session.id) === true || presetOf(session) === NOVA_PRESET) {
+            // leaving Nova on a still-blank Session: the host removes the binding before the preset is applied
+            await novaRequest(session.id, false);
+            novaSessions.set(session.id, false);
+          }
           if (presetOf(session) !== effectiveId) {
             const result = await remote.agentPresets.select(session.id, effectiveId);
             if (!result.ok) throw new Error(result.error.message || "Failed to apply the Nexus mode.");
@@ -240,7 +332,7 @@ window.__ModuleLoader__.load({
             const actual = currentSession(scope);
             store.patch({
               busy: false,
-              current: actual === void 0 ? fallback : displayedPreset(actual, fallback),
+              current: shownMode(actual),
               error: error instanceof Error ? error.message : String(error)
             });
           }
@@ -250,7 +342,10 @@ window.__ModuleLoader__.load({
       }
 
       async function select(id) {
-        if (!SUPPORTED_MODES.has(id) || store.getSnapshot().busy) return;
+        if (!(SUPPORTED_MODES.has(id) || id === NEXUS_NOVA_OPTION) || store.getSnapshot().busy) return;
+        rememberNovaDefault(id === NEXUS_NOVA_OPTION);
+        const chosenFor = currentSession(scope);
+        if (chosenFor !== void 0) novaDefaultTried.add(chosenFor.id);
         staged = id;
         store.patch({ current: id, error: null });
         await applyStaged();
@@ -294,8 +389,24 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function useNovaAvailability() {
+      const [availability, setAvailability] = react.useState("unknown");
+      react.useEffect(() => {
+        let live = true;
+        try {
+          fetch("/nexus/tasks/v1/hello", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ schemaVersion: 1, requestId: "mode-selector-hello", input: {} }) })
+            .then((response) => response.json())
+            .then((body) => { if (live) setAvailability(body && body.ok && body.data && body.data.nova && body.data.nova.enabled && body.data.nova.lifecycle ? "enabled" : "disabled"); })
+            .catch(() => { if (live) setAvailability("unknown"); });
+        } catch { /* availability stays unknown */ }
+        return () => { live = false; };
+      }, []);
+      return availability;
+    }
+
     function NexusModePicker({ useNexusMode, load, select }) {
       const state = useNexusMode((value) => value);
+      const novaAvailability = useNovaAvailability();
       react.useEffect(() => { void load(); }, [load]);
       if (!state || (state.options.length === 0 && !state.error)) return null;
       return react_jsx_runtime.jsxs("div", {
@@ -309,7 +420,9 @@ window.__ModuleLoader__.load({
             value: state.current,
             disabled: state.busy || state.options.length === 0,
             title: state.error || "Choose the Nexus mode for the next session",
-            onChange: (event) => { void select(event.target.value); },
+            onChange: (event) => {
+              void select(event.target.value);
+            },
             style: {
               height: 30,
               maxWidth: 260,
@@ -322,11 +435,15 @@ window.__ModuleLoader__.load({
               fontWeight: 600,
               cursor: state.busy ? "wait" : "pointer"
             },
-            children: state.options.map((option) => react_jsx_runtime.jsx("option", {
+            children: [...state.options.map((option) => react_jsx_runtime.jsx("option", {
               value: option.id,
               title: option.description,
               children: option.name
-            }, option.id))
+            }, option.id)), react_jsx_runtime.jsx("option", {
+              value: NEXUS_NOVA_OPTION,
+              title: "Send your request in this conversation: the Controller selects Simple, Complex or Parallel automatically, shows why, and runs Sentry verification here.",
+              children: novaAvailability === "disabled" ? "Nexus Nova (not enabled on this host)" : "Nexus Nova (automatic strategy)"
+            }, NEXUS_NOVA_OPTION)]
           }),
           state.busy ? react_jsx_runtime.jsx("span", {
             style: { fontSize: 10, color: "var(--dsw-alias-label-tertiary)" },
@@ -436,7 +553,7 @@ window.__ModuleLoader__.load({
         const controller = createModeController(scope);
         // Phase M2.1 (TASK-0038): publish this picker's authoritative client
         // state as the shared `nexusModeState` cordis service. `current` is
-        // the STABLE agent-preset id ("aih-engineering" / "aih-deepseek") —
+        // the STABLE agent-preset id ("aih-engineering") —
         // never a display label and never a model id — so the controller's
         // composer seat classifies the pre-session (hero) posture from the
         // exact state this picker renders, including a mode change staged
@@ -477,6 +594,7 @@ window.__ModuleLoader__.load({
     exports.sameSelection = sameSelection;
     exports.resolveEnginePreset = resolveEnginePreset;
     exports.createModeController = createModeController;
+    exports.NEXUS_NOVA_OPTION = NEXUS_NOVA_OPTION;
     return module.exports;
   }
 });

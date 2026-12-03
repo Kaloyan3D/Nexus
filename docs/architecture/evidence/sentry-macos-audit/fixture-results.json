@@ -1,0 +1,186 @@
+{
+ "sequence": {
+  "R1": {
+   "id": "rev_01M7JY6DBA7ECNQ040EJJATNRV",
+   "hashVersion": 2,
+   "files": 4
+  },
+  "R2": {
+   "id": "rev_01M7JY6DBYP7D77SRKXEYKDZC0",
+   "hashDiffersFromR1": true,
+   "r1Retained": true
+  },
+  "select": {
+   "r1RunUsesR1Bytes": true,
+   "r2RunUsesR2Bytes": true,
+   "currentStillR2": true,
+   "revisionCountAfterRuns": 2
+  },
+  "targeted": {
+   "changed": [
+    "src/a.txt",
+    "src/c.txt"
+   ],
+   "deleted": [
+    "src/b.txt"
+   ],
+   "boundSnapshotRevisionIsR2": true
+  },
+  "targetErrors": {
+   "deletedPathOnCurrent": "INVALID_TARGET",
+   "samePathOnR1": "accepted",
+   "failedRunRowsLeft": 1,
+   "lockReleased": true,
+   "noScope": "INVALID_TARGET",
+   "fullWithScope": "INVALID_TARGET"
+  },
+  "R3": {
+   "id": "rev_01M7JY6DHX0C45606HBCFQWT8R",
+   "oldRunsKeepRevisions": true,
+   "noR4AfterFullRuns": true
+  },
+  "identicalUpdate": {
+   "newId": true,
+   "sameContentHash": true,
+   "revisionCount": 4
+  },
+  "locking": {
+   "updateWhileLocked": "ACTIVE_RUN_EXISTS",
+   "runWhileLocked": "ACTIVE_RUN_EXISTS",
+   "revisionsUnchanged": true
+  },
+  "staleRevisions": {
+   "malformed": "INVALID_TARGET",
+   "unknownWellFormed": "INVALID_TARGET",
+   "materialMissing": "INVALID_TARGET:Revision rev_01M7JY6DBA7ECNQ040EJJATNRV predates retained ru",
+   "tamperedMaterial": "PROJECT_COPY_DRIFT"
+  },
+  "resultJson": {
+   "topLevelKeys": [
+    "schemaVersion",
+    "exportKind",
+    "qaRun",
+    "projectRevision",
+    "projectSnapshot",
+    "projectContextSnapshot",
+    "agentRuns",
+    "investigationPlans",
+    "emergentHypotheses",
+    "runActivities",
+    "harnessEvents",
+    "findings",
+    "evidence",
+    "targetSpecs",
+    "artifacts"
+   ],
+   "exportKind": "sentry.fake-run",
+   "projectRevisionKeys": [
+    "schemaVersion",
+    "id",
+    "projectId",
+    "sourcePath",
+    "importedAt",
+    "contentHash",
+    "hashVersion",
+    "stats"
+   ],
+   "projectSnapshotKeys": [
+    "schemaVersion",
+    "id",
+    "projectId",
+    "projectRevisionId",
+    "createdAt",
+    "sourceState",
+    "manifest",
+    "contentHash"
+   ],
+   "hasSourcePathInRevision": true,
+   "sizeBytes": 35302
+  }
+ },
+ "faults": {
+  "abortedImport": {
+   "error": "PROJECT_COPY_FAILED",
+   "projectsUnchanged": true
+  },
+  "fault:after_context_prepared": {
+   "revisionsUnchanged": true,
+   "workingCopyRestored": true,
+   "state": "ready"
+  },
+  "fault:after_backup_created": {
+   "revisionsUnchanged": true,
+   "workingCopyRestored": true,
+   "state": "ready"
+  },
+  "fault:after_staging_promoted": {
+   "revisionsUnchanged": true,
+   "workingCopyRestored": true,
+   "state": "ready"
+  },
+  "uncertainUpdate": {
+   "callerSawError": true,
+   "revisionCommittedAnyway": true,
+   "recovery": "list revisions and compare contentHash before retrying"
+  }
+ },
+ "retest": {
+  "engineRetestWithOlderRevision": "ACCEPTED on R1 (older)",
+  "engineRetestDefaultsToCurrent": true,
+  "engineDropsDepthForRetest": true,
+  "unknownFinding": "INVALID_TARGET"
+ },
+ "exclusions": {
+  "linkScopeSourceVsManagedCopy": {
+   "external-link": {
+    "source": "external",
+    "managedCopy": "broken"
+   },
+   "broken-link": {
+    "source": "broken",
+    "managedCopy": "broken"
+   },
+   "internal-link": {
+    "source": "internal",
+    "managedCopy": "internal"
+   }
+  },
+  "hashes": {
+   "fileModeChangeKeepsHash": true,
+   "generatedSourceSelectionPlusExclusionsOnSourceEqualsRevision": false,
+   "naiveEqualsRevision": false,
+   "exclusionOnlyOnSourceEqualsRevision": false,
+   "exclusionOnWorkingCopyEqualsRevision": true,
+   "hashVersion": 2
+  },
+  "excludedOnlyChange": {
+   "sameContentHash": true,
+   "newRevisionId": true
+  },
+  "symlinkTargetChange": {
+   "hashChanged": true
+  },
+  "targetedOnInertLink": {
+   "currentRevision": "accepted",
+   "olderRetainedRevision": "rejected:INVALID_TARGET"
+  },
+  "cleanTreeReproducible": {
+   "sourceSideImportViewEqualsRevisionHash": true
+  },
+  "retainedEntries": [
+   "internal-link",
+   "src"
+  ],
+  "targetedOnExcludedDir": "rejected:INVALID_TARGET"
+ },
+ "inFlight": {
+  "inFlight": {
+   "lockedWhileRunning": true,
+   "updateWhileRunning": "ACTIVE_RUN_EXISTS",
+   "secondRunWhileRunning": "ACTIVE_RUN_EXISTS",
+   "revisionsUnchangedWhileLocked": true,
+   "runSettledStatus": "cancelled",
+   "updateAfterRelease": "ok"
+  }
+ }
+}

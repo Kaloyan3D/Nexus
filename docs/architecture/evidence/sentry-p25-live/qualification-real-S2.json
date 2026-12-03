@@ -1,0 +1,292 @@
+{
+ "stamp": "mwpmbltr",
+ "checks": [
+  {
+   "id": "GATE.budget-limits-and-prices-are-valid",
+   "ok": true,
+   "detail": {
+    "digest": "54f1862443552b2c"
+   }
+  },
+  {
+   "id": "RECON.S0.unavailable-the-output-factor-stays-the-labelled-assumption",
+   "ok": true,
+   "detail": {
+    "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted",
+    "asOf": "2026-11-21"
+   }
+  },
+  {
+   "id": "RECON.S1.unavailable-the-output-factor-stays-the-labelled-assumption",
+   "ok": true,
+   "detail": {
+    "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted",
+    "asOf": "2026-11-21"
+   }
+  },
+  {
+   "id": "S2.admit.nexus-task",
+   "ok": true,
+   "detail": {
+    "worstCaseTokens": 600000,
+    "worstCaseUsd": 0.12
+   }
+  },
+  {
+   "id": "S2.every-model-request-names-the-authorized-model",
+   "ok": true,
+   "detail": [
+    {
+     "requests": 10,
+     "models": [
+      "opencode-go/muse-spark-1.3-contributor"
+     ],
+     "reportedModels": []
+    }
+   ]
+  },
+  {
+   "id": "S2.task-outcome-recorded-next-to-the-independent-acceptance-verdict",
+   "ok": true,
+   "detail": {
+    "status": "ready",
+    "independentAcceptanceDefectFixed": true,
+    "filesChanged": [
+     "src/cart.js"
+    ],
+    "note": "the model's own claim and the independent verdict are never merged"
+   }
+  },
+  {
+   "id": "POLICY.no-model-or-provider-other-than-the-authorized-one-was-observed",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "id": "POLICY.exactly-one-qa-agent-in-every-sentry-run",
+   "ok": true,
+   "detail": {
+    "runs": 0
+   }
+  },
+  {
+   "id": "POLICY.no-automatic-retry-or-fallback",
+   "ok": true,
+   "detail": {
+    "note": "the runner has no retry path: a failed or held operation ends the stage"
+   }
+  },
+  {
+   "id": "LEAK.no-credential-value-in-results-ledger-broker-log-or-host-stderr",
+   "ok": true,
+   "detail": {
+    "credentialsChecked": 1
+   }
+  },
+  {
+   "id": "NOCALL.only-the-approved-stage-ran",
+   "ok": true,
+   "detail": {
+    "runs": 0,
+    "evidenceClasses": [],
+    "nexusExecutor": "real-nova-simple-host"
+   }
+  },
+  {
+   "id": "isolation.operator-state-unchanged",
+   "ok": true,
+   "detail": {
+    "before": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    },
+    "after": {
+     "count": 9,
+     "digest": "6ad3b930a56a5a15",
+     "via": "guest-operator-db-and-listing"
+    }
+   }
+  }
+ ],
+ "identity": {
+  "runtime": {
+   "runtimeVersion": "2.0.1",
+   "platform": "linux",
+   "nodeVersion": "v24.18.1",
+   "disposableDataRoot": true
+  }
+ },
+ "operatorBefore": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "mode": "real",
+ "planDigest": "d17ad73f85480c5f",
+ "stages": [
+  "S2"
+ ],
+ "runs": [],
+ "scenarios": {
+  "S2": {
+   "executor": "real-nova-simple-host",
+   "status": "ready",
+   "reason": null,
+   "wallMs": 41660,
+   "filesChanged": [
+    "src/cart.js"
+   ],
+   "independentAcceptance": {
+    "defectFixed": true,
+    "regressions": []
+   },
+   "nexus": [
+    {
+     "scenario": "S2",
+     "taskId": "nv_<id>",
+     "requests": 10,
+     "reportedTokens": 23805,
+     "unknownTokenCalls": 0,
+     "models": [
+      "opencode-go/muse-spark-1.3-contributor"
+     ],
+     "reportedModels": [],
+     "issues": [],
+     "estimatedUsd": 0.004761
+    }
+   ]
+  }
+ },
+ "claim": "SINGLE-MODEL INTEGRATION EVALUATION. Nexus and Sentry use the same model, so agreement between them is NOT independent-model agreement and is never reported as such. The qualification shows that the integration is safe and works end to end with one model; independent deterministic acceptance tests, not either model, establish whether a defect is real and whether it was fixed.",
+ "agentSlots": {
+  "A": "stack_opencode_main"
+ },
+ "modelPolicy": {
+  "provider": "opencode-go",
+  "model": "muse-spark-1.3-contributor",
+  "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+  "fallbackAllowed": false,
+  "qaAgents": 1
+ },
+ "budgetDigest": "<sha256>",
+ "reconciliations": [
+  {
+   "stage": "S0",
+   "available": false,
+   "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted"
+  },
+  {
+   "stage": "S1",
+   "available": false,
+   "source": "owner instructed API-key-only operation and declined console access: the provider usage page was not consulted"
+  }
+ ],
+ "nexusExecutor": "real-nova-simple-host",
+ "budgetAfter": {
+  "S2": {
+   "runs": 1,
+   "tokens": 23805,
+   "usd": 0.004761
+  }
+ },
+ "budget": {
+  "schema": "nexus.sentry-qualification-ledger/1",
+  "digest": "<sha256>",
+  "limits": {
+   "maxRuns": 8,
+   "maxRunsPerScenario": 5,
+   "maxCampaignTokens": 3000000,
+   "maxCampaignUsd": 8,
+   "maxRunTokens": 600000,
+   "maxAgentTokens": 600000,
+   "maxRunUsd": 1,
+   "maxRunWallMs": 1500000,
+   "maxCampaignWallMs": 14400000,
+   "maxConsecutiveRejected": 2
+  },
+  "runs": 1,
+  "accountedTokens": 23805,
+  "accountedUsdEstimate": 0.004761,
+  "unknownUsageRuns": [],
+  "unpricedStacks": [],
+  "byScenario": {
+   "S2": {
+    "runs": 1,
+    "tokens": 23805,
+    "usd": 0.004761
+   }
+  },
+  "byStack": {
+   "nexus_opencode_go": {
+    "runs": 1,
+    "tokens": 23805,
+    "usd": 0.004761,
+    "usageUnknownRuns": 0
+   }
+  },
+  "remaining": {
+   "tokens": 2976195,
+   "usd": 7.995239,
+   "runs": 7,
+   "wallMs": 14358345
+  },
+  "stop": null,
+  "note": "USD figures are estimates from provider-reported tokens and the owner-supplied price table; Sentry reports no cost.",
+  "policy": {
+   "provider": "opencode-go",
+   "model": "muse-spark-1.3-contributor",
+   "sentryModelId": "opencode-go/muse-spark-1.3-contributor",
+   "sentryStackId": "stack_opencode_main",
+   "nexusStackId": "nexus_opencode_go",
+   "fallbackAllowed": false,
+   "qaAgents": 1
+  },
+  "outputFactor": 4,
+  "outputFactorSource": "configured-assumption",
+  "estimateKind": "LOWER-BOUND-ESTIMATE: Sentry omits reasoning tokens; the factor is an unreconciled assumption",
+  "violations": [],
+  "visibleComponents": 1
+ },
+ "ledgerRaw": [
+  {
+   "runId": "nexus-nv_<id>",
+   "scenarioId": "S2",
+   "stackId": "nexus_opencode_go",
+   "input": 0,
+   "cached": 0,
+   "out": 23805,
+   "nexus": true
+  }
+ ],
+ "nexusWork": [
+  {
+   "scenario": "S2",
+   "taskId": "nv_<id>",
+   "requests": 10,
+   "reportedTokens": 23805,
+   "unknownTokenCalls": 0,
+   "models": [
+    "opencode-go/muse-spark-1.3-contributor"
+   ],
+   "reportedModels": [],
+   "issues": [],
+   "estimatedUsd": 0.004761
+  }
+ ],
+ "operatorAfter": {
+  "count": 9,
+  "digest": "6ad3b930a56a5a15",
+  "via": "guest-operator-db-and-listing"
+ },
+ "brokerCommandCounts": {},
+ "cliStats": {
+  "calls": 0,
+  "mutating": 0,
+  "byCommand": {}
+ },
+ "guestCleanedUp": true,
+ "hostCleanedUp": true,
+ "passed": 12,
+ "failed": 0
+}

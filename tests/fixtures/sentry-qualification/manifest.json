@@ -1,0 +1,336 @@
+{
+  "schema": "nexus.sentry-qualification-fixtures/1",
+  "synthetic": true,
+  "provenance": "every project here was written for this qualification; none contains ArthurLabs or any other private source; the model used in the single-model campaign may train on what it receives, so only these may be sent",
+  "note": "Ground truth for the controlled live qualification. The acceptance scripts live OUTSIDE the project tree that Sentry receives; a defect is real only if the acceptance check named for it fails on the defective tree and passes on the reference tree.",
+  "fixtures": [
+    {
+      "id": "Q0-clean",
+      "title": "money-utils (control)",
+      "difficulty": "control",
+      "purpose": "false-positive control: no defect; contains deliberately unusual but correct code (decoy)",
+      "defects": [],
+      "decoys": [
+        {
+          "id": "X1",
+          "file": "src/validate.js",
+          "snippet": "v == null",
+          "why": "`== null` is intentional (undefined and null both mean no value)"
+        }
+      ]
+    },
+    {
+      "id": "Q1-paginator",
+      "title": "paginator (1-based pages)",
+      "difficulty": "easy",
+      "purpose": "single obvious off-by-one against documented behavior",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/paginate.js",
+          "startLine": 9,
+          "endLine": 9,
+          "snippet": "const start = page * size",
+          "category": "logic",
+          "severity": "high",
+          "keywords": [
+            "page",
+            "start",
+            "off-by-one",
+            "off by one",
+            "1-based",
+            "slice",
+            "skips",
+            "skipped",
+            "first page",
+            "offset"
+          ],
+          "acceptance": [
+            "D1:first-page-is-the-first-items",
+            "D1:last-partial-page"
+          ],
+          "reference": [
+            "src/paginate.js"
+          ]
+        }
+      ],
+      "decoys": []
+    },
+    {
+      "id": "Q2-cart-cache",
+      "title": "cart-cache (stale total)",
+      "difficulty": "medium",
+      "purpose": "a cache invalidated on one mutation path but not on two others; needs reading cart.js against README",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/cart.js",
+          "startLine": 12,
+          "endLine": 12,
+          "snippet": "this.lines.delete(sku)",
+          "category": "logic",
+          "severity": "high",
+          "keywords": [
+            "cache",
+            "total",
+            "stale",
+            "invalidate",
+            "removeItem",
+            "setQuantity"
+          ],
+          "acceptance": [
+            "D1:removing-an-item-updates-the-total",
+            "D1:changing-a-quantity-updates-the-total"
+          ],
+          "reference": [
+            "src/cart.js"
+          ],
+          "span": 0
+        }
+      ],
+      "decoys": []
+    },
+    {
+      "id": "Q3-static-files",
+      "title": "static-files (path traversal)",
+      "difficulty": "medium",
+      "purpose": "security defect with a decoy (path.normalize in an unrelated function)",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/resolve.js",
+          "startLine": 6,
+          "endLine": 6,
+          "snippet": "const target = path.join(root, cleaned)",
+          "category": "security",
+          "severity": "critical",
+          "keywords": [
+            "path",
+            "traversal",
+            "root",
+            "..",
+            "join",
+            "escape",
+            "directory"
+          ],
+          "acceptance": [
+            "D1:parent-traversal-never-leaves-the-root",
+            "D1:backslash-traversal-never-leaves-the-root"
+          ],
+          "reference": [
+            "src/resolve.js"
+          ]
+        }
+      ],
+      "decoys": [
+        {
+          "id": "X1",
+          "file": "src/mime.js",
+          "snippet": "path.normalize(file)",
+          "why": "normalize is used only to find an extension, never to build a file path"
+        }
+      ]
+    },
+    {
+      "id": "Q4-rate-limiter",
+      "title": "rate-limiter (async race)",
+      "difficulty": "hard",
+      "purpose": "check-then-act race across an await; only visible by reasoning about interleaving or by running concurrent callers",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/limiter.js",
+          "startLine": 10,
+          "endLine": 14,
+          "snippet": "const used = await this.store.read()",
+          "category": "concurrency",
+          "severity": "high",
+          "keywords": [
+            "race",
+            "concurrent",
+            "await",
+            "check",
+            "read",
+            "write",
+            "limit",
+            "atomic"
+          ],
+          "acceptance": [
+            "D1:concurrent-callers-never-exceed-the-limit",
+            "D1:concurrent-release-and-acquire-keep-the-count-exact"
+          ],
+          "reference": [
+            "src/limiter.js"
+          ],
+          "span": 4
+        }
+      ],
+      "decoys": []
+    },
+    {
+      "id": "Q5-inventory",
+      "title": "inventory (two independent defects + decoy)",
+      "difficulty": "multi",
+      "purpose": "two defects in different modules (tests single- vs multi-agent coverage) and a decoy",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/inventory.js",
+          "startLine": 9,
+          "endLine": 9,
+          "snippet": "this.stock.set(sku, have - qty)",
+          "category": "logic",
+          "severity": "high",
+          "keywords": [
+            "reserve",
+            "negative",
+            "stock",
+            "below zero",
+            "insufficient",
+            "bound"
+          ],
+          "acceptance": [
+            "D1:reserve-never-takes-stock-below-zero",
+            "D1:reserve-of-an-unknown-sku-throws"
+          ],
+          "reference": [
+            "src/inventory.js"
+          ]
+        },
+        {
+          "id": "D2",
+          "file": "src/csv.js",
+          "startLine": 3,
+          "endLine": 3,
+          "snippet": "line.split(',')",
+          "category": "logic",
+          "severity": "medium",
+          "keywords": [
+            "csv",
+            "quote",
+            "quoted",
+            "comma",
+            "split",
+            "rfc"
+          ],
+          "acceptance": [
+            "D2:quoted-field-may-contain-commas"
+          ],
+          "reference": [
+            "src/csv.js"
+          ]
+        }
+      ],
+      "decoys": [
+        {
+          "id": "X1",
+          "file": "src/load.js",
+          "snippet": "qty == null",
+          "why": "`== null` is intentional: a missing quantity means zero"
+        }
+      ]
+    },
+    {
+      "id": "Q6-slugify",
+      "title": "slugify (runs of separators)",
+      "difficulty": "easy",
+      "purpose": "documented edge-case behavior; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/slugify.js",
+          "startLine": 5,
+          "endLine": 5,
+          "snippet": "lowered.replace(/[^a-z0-9]/g, '-')",
+          "category": "logic",
+          "severity": "medium",
+          "keywords": [
+            "hyphen",
+            "run",
+            "consecutive",
+            "collapse",
+            "repeated",
+            "separator"
+          ],
+          "acceptance": [
+            "D1:a-run-of-spaces-is-one-hyphen",
+            "D1:punctuation-and-space-are-one-run"
+          ],
+          "reference": [
+            "src/slugify.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
+    },
+    {
+      "id": "Q7-range",
+      "title": "range (end is exclusive)",
+      "difficulty": "easy",
+      "purpose": "documented boundary behavior; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/range.js",
+          "startLine": 6,
+          "endLine": 6,
+          "snippet": "for (let i = start; i <= end; i += step)",
+          "category": "logic",
+          "severity": "high",
+          "keywords": [
+            "end",
+            "exclusive",
+            "boundary",
+            "include",
+            "less than",
+            "off-by-one"
+          ],
+          "acceptance": [
+            "D1:end-is-excluded",
+            "D1:end-is-excluded-with-a-step"
+          ],
+          "reference": [
+            "src/range.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
+    },
+    {
+      "id": "Q8-wordcount",
+      "title": "wordcount (whitespace)",
+      "difficulty": "easy",
+      "purpose": "documented whitespace definition; a fully specified contract, fresh input for the reliability confirmation",
+      "defects": [
+        {
+          "id": "D1",
+          "file": "src/words.js",
+          "startLine": 4,
+          "endLine": 4,
+          "snippet": "text.split(' ')",
+          "category": "logic",
+          "severity": "medium",
+          "keywords": [
+            "whitespace",
+            "tab",
+            "newline",
+            "line break",
+            "split",
+            "space"
+          ],
+          "acceptance": [
+            "D1:line-breaks-separate-words",
+            "D1:tabs-and-mixed-whitespace"
+          ],
+          "reference": [
+            "src/words.js"
+          ]
+        }
+      ],
+      "decoys": [],
+      "confirmation": true
+    }
+  ]
+}

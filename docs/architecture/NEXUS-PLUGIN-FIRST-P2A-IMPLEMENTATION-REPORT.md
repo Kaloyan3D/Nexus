@@ -6,7 +6,7 @@ P2-A is the safety foundation for the first-party Nexus CLI. It builds on the [P
 
 | Item | Value |
 |---|---|
-| Branch | `feature/nexus-plugin-first-p1` in `/Users/kaloyannikolov/Projects/Nexus`, base `dev` @ `7448ac9a`. P1 changes preserved; nothing reset, stashed, switched or committed. New `config/nexus/*` files are staged (`git add`) only because the closure tool refuses untracked closure files. |
+| Branch | `feature/nexus-plugin-first-p1` in `~/Projects/Nexus`, base `dev` @ `7448ac9a`. P1 changes preserved; nothing reset, stashed, switched or committed. New `config/nexus/*` files are staged (`git add`) only because the closure tool refuses untracked closure files. |
 | Pins | DSH `0.2.2-rc.1` (`66491b05`), Cordis `4.1.0`, Node `24.18.1`, PowerShell `7.5.3`, unchanged. |
 | Test roots | APFS clones of the isolated test install (`~/Nexus-DSH-0.2.2-Test/root`, never modified), private `HOME`/`TMPDIR`, closures and patch regenerated inside the clone, synthetic PowerShell host or dead proxy, no credential. Ports 3080/3081 and both running Nexus instances untouched. |
 | Not in scope (not started) | Public CLI commands, packaging, IPC transport, managed CLI sessions, Nova, journal, Sentry, Studio, CCv2 mutation, loop/factory replacement, routing changes. |

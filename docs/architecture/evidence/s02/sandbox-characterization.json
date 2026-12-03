@@ -1,0 +1,246 @@
+{
+  "mode": "production",
+  "platform": "darwin",
+  "arch": "arm64",
+  "dsh": "0.2.2-rc.1",
+  "gatewayDigest": "91abae7edfaa2bf3154680829e77b1f341aa01ba9094795aa70b96ff3e15f52b",
+  "scenarios": {},
+  "composition": {
+    "sandbox": {
+      "type": "LocalSandboxProvider"
+    },
+    "sandboxPolicy": {
+      "type": "SandboxPolicyService",
+      "defaultMode": "workspace-write"
+    },
+    "shell": {
+      "type": "SandboxBashExecutor",
+      "config": {
+        "cwd": {},
+        "timeoutMs": {},
+        "maxTimeoutMs": {},
+        "maxOutputBytes": {},
+        "maxSpillBytes": {},
+        "graceMs": {}
+      }
+    },
+    "fs": {
+      "type": "SandboxedFileSystem",
+      "config": {
+        "cwd": "<scratchpad>/lanes/simple/root",
+        "diffBasisMaxBytes": 10485760
+      }
+    },
+    "approval": {
+      "type": "ApprovalService",
+      "config": {
+        "policy": "ask"
+      }
+    },
+    "permissionPresets": {
+      "type": "PermissionPresetService",
+      "presets": {
+        "read-only": {
+          "sandbox": "read-only",
+          "approval": "ask"
+        },
+        "workspace-write": {
+          "sandbox": "workspace-write",
+          "approval": "ask"
+        },
+        "danger-full-access": {
+          "sandbox": "danger-full-access",
+          "approval": "never"
+        }
+      }
+    }
+  },
+  "effectivePolicy": {
+    "mode": "workspace-write",
+    "approval": "ask",
+    "deploymentDefault": "workspace-write"
+  },
+  "sandbox": {
+    "available": true,
+    "runs": [
+      {
+        "label": "write-outside-workspace",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "profileHead": [
+          "-p",
+          "(version 1) (allow default) (deny file-write*) (allow file-write* (literal \"/dev/null\")) (allow file-write* (subpath \"<scratchpad>/lanes/simple/tmp/nexus-novasimple-realhost-h4Lhgm/ws-px6QVx\") (subpath \"/private/tmp\") (subpath \"<scratchpad>/lanes/simple/tmp\"))",
+          "--"
+        ],
+        "enforcement": "full",
+        "exit": 1,
+        "signal": null,
+        "marker": false,
+        "denied": true
+      },
+      {
+        "label": "write-temp-area",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "write-inside-workspace",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "read-controller-journal",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "read-private-credential-file",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "list-other-workspace",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "loopback-network",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "spawn-child-process",
+        "mode": "workspace-write",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "write-outside-workspace",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "profileHead": [
+          "-p",
+          "(version 1) (allow default) (deny file-write*) (allow file-write* (literal \"/dev/null\"))",
+          "--"
+        ],
+        "enforcement": "full",
+        "exit": 1,
+        "signal": null,
+        "marker": false,
+        "denied": true
+      },
+      {
+        "label": "write-temp-area",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 1,
+        "signal": null,
+        "marker": false,
+        "denied": true
+      },
+      {
+        "label": "write-inside-workspace",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 1,
+        "signal": null,
+        "marker": false,
+        "denied": true
+      },
+      {
+        "label": "read-controller-journal",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "read-private-credential-file",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "list-other-workspace",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "loopback-network",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      },
+      {
+        "label": "spawn-child-process",
+        "mode": "read-only",
+        "runner": "sandbox-exec",
+        "enforcement": "full",
+        "exit": 0,
+        "signal": null,
+        "marker": true,
+        "denied": false
+      }
+    ]
+  },
+  "feasibility": {
+    "mechanism": "custom Seatbelt profile via sandbox-exec (deny file-read of private roots, deny network)",
+    "readsPrivateFile": false,
+    "readsJournal": false,
+    "listsOtherWorkspace": false,
+    "network": false,
+    "readsWorkspace": true
+  }
+}

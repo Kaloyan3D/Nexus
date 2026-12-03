@@ -1,0 +1,198 @@
+{
+ "note": "Blocked-worker-turn diagnostics. The original episode (two of three concurrent workers ended blocked before any model request, 114-128 s after start) was NOT reproduced; its cause is NOT established. Real DSH 0.2.2 host: an outermost agent/pre-step recorder (decision and duration of the whole gate chain), the Controller refusal log and the legacy PowerShell bridge counters. decision enter = the step was let through; reject would be a refusal. No content, no credential.",
+ "deterministicStress": {
+  "idle": {
+   "conditions": "idle machine, scripted model, 4 rounds x 3 simultaneous real worker starts",
+   "rounds": 4,
+   "workerSessions": 12,
+   "firstStepGateMs": {
+    "min": 4228,
+    "max": 5568
+   },
+   "legacyBridge": {
+    "invocations": 72,
+    "failures": 0,
+    "timeouts": 0,
+    "inFlight": 0,
+    "maxInFlight": 3,
+    "byScript": {
+     "NexusWorkspace.ps1": 12,
+     "EngineeringProfile.ps1": 12,
+     "Task.ps1": 24,
+     "Route.ps1": 12,
+     "ContextLifecycleCli.ps1": 12
+    }
+   }
+  },
+  "cpuOversubscribed": {
+   "conditions": "24 busy loops on 8 cores (3x oversubscription), 3 rounds x 3 workers",
+   "rounds": 3,
+   "workerSessions": 9,
+   "firstStepGateMs": {
+    "min": 10593,
+    "max": 15334
+   },
+   "legacyBridge": {
+    "invocations": 54,
+    "failures": 0,
+    "timeouts": 0,
+    "inFlight": 0,
+    "maxInFlight": 3,
+    "byScript": {
+     "NexusWorkspace.ps1": 9,
+     "EngineeringProfile.ps1": 9,
+     "Task.ps1": 18,
+     "Route.ps1": 9,
+     "ContextLifecycleCli.ps1": 9
+    }
+   }
+  }
+ },
+ "liveInstrumented": {
+  "conditions": "real OpenCode Go inference, tasks B (3 concurrent workers + dependent) and A",
+  "rows": [
+   {
+    "task": "B",
+    "title": "fixed plan, 3 slots (concurrent)",
+    "runMs": 34565,
+    "finalStatus": "completed",
+    "independentAcceptance": {
+     "ok": true
+    },
+    "sessions": [
+     {
+      "node": "slug",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 7,
+       "maxMs": 5120,
+       "decisions": {
+        "enter": 7
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "chunk",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 8,
+       "maxMs": 4809,
+       "decisions": {
+        "enter": 8
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "dedupe",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 7,
+       "maxMs": 4587,
+       "decisions": {
+        "enter": 7
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "entry",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 9,
+       "maxMs": 3328,
+       "decisions": {
+        "enter": 9
+       }
+      },
+      "notCompleted": null
+     }
+    ]
+   },
+   {
+    "task": "A",
+    "title": "real plan, 3 slots",
+    "runMs": 51146,
+    "finalStatus": "completed",
+    "independentAcceptance": {
+     "ok": true
+    },
+    "sessions": [
+     {
+      "node": "slugify",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 6,
+       "maxMs": 5344,
+       "decisions": {
+        "enter": 6
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "chunk",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 8,
+       "maxMs": 4416,
+       "decisions": {
+        "enter": 8
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "dedupe",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 7,
+       "maxMs": 5634,
+       "decisions": {
+        "enter": 7
+       }
+      },
+      "notCompleted": null
+     },
+     {
+      "node": "index",
+      "attempt": 1,
+      "turnEnds": [
+       "completed"
+      ],
+      "preStep": {
+       "steps": 9,
+       "maxMs": 3382,
+       "decisions": {
+        "enter": 9
+       }
+      },
+      "notCompleted": null
+     }
+    ]
+   }
+  ]
+ }
+}

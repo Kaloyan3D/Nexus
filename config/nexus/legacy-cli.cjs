@@ -173,6 +173,22 @@ function controllerCliFailure(script, args, error) {
 }
 
 
+// P3/N01: Nova identities (nv_/nova_/na_/nop_/ne_/cand_) are owned by the
+// Controller's Nova journal and are never valid input to a legacy CLI. This is
+// the single bounded runner for those CLIs, so the refusal sits here as well
+// as inside TaskController.ps1 (defence in depth). Only exact identity-shaped
+// values are refused: free text is never scanned, so legacy behaviour for
+// ordinary descriptions is unchanged.
+const NOVA_IDENTITY_VALUE = /^(nv|nova|na|nop|ne)_[0-9a-f]{32}$|^cand_[0-9a-f]{64}$/
+const IDENTITY_FIELD = /^(task(instance)?id|attemptid|sessionkey)$/i
+function novaIdentityIn(value, key, depth = 0) {
+  if (depth > 6 || value === null || value === undefined) return null
+  if (typeof value === 'string') return (key === null || IDENTITY_FIELD.test(key)) && NOVA_IDENTITY_VALUE.test(value) ? value : null
+  if (Array.isArray(value)) { for (const item of value) { const hit = novaIdentityIn(item, key, depth + 1); if (hit) return hit } return null }
+  if (typeof value === 'object') { for (const [name, item] of Object.entries(value)) { const hit = novaIdentityIn(item, name, depth + 1); if (hit) return hit } }
+  return null
+}
+
 /**
  * Create the runner.
  * @param {object} options
@@ -284,6 +300,12 @@ function createLegacyCli(options) {
    * @param {object} [invokeOptions.envOverlay] child-only environment additions
    */
   async function invoke(script, args, invokeOptions) {
+    const novaIdentity = novaIdentityIn(Array.isArray(args) ? args : [], null) || novaIdentityIn(invokeOptions && invokeOptions.payload, '')
+    if (novaIdentity) {
+      const refusal = new Error('aih-controller: ' + script + ' refused a Nova identity; the Nova task journal is its only lifecycle authority')
+      refusal.code = 'nova-identity-refused-by-legacy-cli'
+      throw refusal
+    }
     const diagnosticArgs = Array.isArray(args) ? [...args] : []
     const payload = invokeOptions && invokeOptions.payload
     let payloadPath = null

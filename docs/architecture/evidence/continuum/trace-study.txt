@@ -1,0 +1,190 @@
+{
+ "transcripts": 9,
+ "segments": 36,
+ "requests": 10639,
+ "median_requests_per_segment": 308.5,
+ "context_token_share_percent": {
+  "user": 3.5,
+  "call": 41.0,
+  "result": 53.5,
+  "assistant": 2.0
+ },
+ "tool_results": 11760,
+ "result_tokens_median": 159.0,
+ "share_of_result_tokens_in_results_over_2k_percent": 29.5,
+ "identical_repeat_share_of_result_tokens_percent": 0.34,
+ "file_reads": 131,
+ "rereads_identical": 0,
+ "rereads_changed": 17,
+ "measured_provider_input_split_percent": {
+  "uncached": 0.0,
+  "cache_read": 99.1,
+  "cache_write": 0.9
+ },
+ "requests_with_a_verbatim_dependency_percent": 4.8,
+ "dependency_edges": 709,
+ "dependency_age_requests_percent_older_than": {
+  "1": 81.0,
+  "3": 69.1,
+  "5": 64.5,
+  "10": 55.9,
+  "20": 43.6,
+  "40": 26.8,
+  "80": 17.3
+ },
+ "dependency_age_tokens_percent_older_than": {
+  "5000": 63.9,
+  "20000": 47.5,
+  "50000": 33.4,
+  "100000": 17.5
+ },
+ "sim_request_size_over_provider_measured": {
+  "median": 0.56,
+  "p10": 0.47,
+  "p90": 0.74,
+  "samples": 1044
+ },
+ "chance_an_old_result_is_reused_later_percent": {
+  "age 10-19": [
+   3.84,
+   6405
+  ],
+  "age 20-39": [
+   2.8,
+   12279
+  ],
+  "age 40-79": [
+   2.25,
+   22263
+  ],
+  "age 80+": [
+   1.41,
+   85398
+  ],
+  "all old results": [
+   1.82,
+   126345
+  ],
+  "already reused once before": [
+   10.07,
+   10868
+  ],
+  "file not touched recently (or no file)": [
+   1.76,
+   120288
+  ],
+  "never reused before": [
+   1.04,
+   115477
+  ],
+  "result over 2k tokens": [
+   8.78,
+   11043
+  ],
+  "result up to 2k tokens": [
+   1.15,
+   115302
+  ],
+  "same file touched in last 10 requests": [
+   2.99,
+   6057
+  ],
+  "unresolved error": [
+   0.51,
+   791
+  ]
+ },
+ "edit_old_text_dependencies": 76,
+ "edit_dependency_age_requests_percent_older_than": {
+  "1": 77.6,
+  "5": 61.8,
+  "10": 56.6,
+  "20": 46.1,
+  "40": 1.3
+ }
+}
+
+== all segments: 36 segments, 10639 requests (all values relative to keeping everything)
+policy              logical cost pc=0.02 cost pc=0.1 cost pc=0.2 cost pc=0.1 w   missed extra req rewrites
+keep                 100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+dedup                 99.8%       99.8%       99.8%       99.8%       99.8%    0.00%      0.0%        0
+cap                   99.2%       99.6%       99.3%       99.2%       99.3%    5.78%      0.4%        0
+arrival               99.0%       99.4%       99.0%       99.0%       99.1%    5.78%      0.4%        0
+mask-every-step       71.2%      162.5%       90.9%       80.2%       96.1%   39.77%      2.7%     6157
+mask-batched          72.8%       90.0%       76.5%       74.5%       77.5%   30.18%      2.0%      231
+cliff                 72.7%       89.9%       76.4%       74.4%       77.4%   29.76%      2.0%      229
+signals-batched       73.2%       91.5%       77.2%       75.0%       78.2%   27.64%      1.8%      205
+signals-gated         75.6%       89.8%       78.7%       77.0%       79.5%   24.96%      1.7%      165
+arrival+cliff         73.1%       89.7%       76.7%       74.7%       77.6%   31.03%      2.1%      229
+arrival+signals       73.5%       91.1%       77.3%       75.3%       78.3%   27.08%      1.8%      192
+reuse-batched         75.7%       92.1%       79.3%       77.3%       80.2%   23.70%      1.6%      206
+oracle-eager          64.8%       90.1%       70.3%       67.3%       71.7%    0.00%      0.0%     6097
+oracle-batched        67.8%       88.1%       72.2%       69.8%       73.4%    0.00%      0.0%      234
+
+== PESSIMISTIC BOUND: content missing from transcripts (x0.79 of history) can never be evicted: 36 segments, 10639 requests (all values relative to keeping everything)
+policy              logical cost pc=0.02 cost pc=0.1 cost pc=0.2 cost pc=0.1 w   missed extra req rewrites
+keep                 100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+dedup                 99.9%       99.9%       99.9%       99.9%       99.9%    0.00%      0.0%        0
+cap                   99.6%       99.8%       99.6%       99.6%       99.6%    5.78%      0.4%        0
+arrival               99.4%       99.7%       99.5%       99.4%       99.5%    5.78%      0.4%        0
+mask-every-step       82.4%      183.2%      104.3%       92.3%      110.0%   39.77%      2.7%     6157
+mask-batched          82.9%      105.8%       87.9%       85.2%       89.2%   34.41%      2.3%      404
+cliff                 83.2%      102.2%       87.3%       85.1%       88.4%   30.18%      2.0%      231
+signals-batched       82.9%      107.7%       88.3%       85.4%       89.7%   32.30%      2.2%      373
+signals-gated         84.6%      102.5%       88.5%       86.4%       89.5%   27.93%      1.9%      261
+arrival+cliff         83.5%      102.2%       87.5%       85.3%       88.6%   31.45%      2.1%      231
+arrival+signals       83.2%      107.4%       88.4%       85.6%       89.8%   33.43%      2.2%      366
+reuse-batched         84.2%      106.1%       89.0%       86.4%       90.2%   28.07%      1.9%      369
+oracle-eager          77.5%      113.1%       85.2%       81.0%       87.2%    0.00%      0.0%     6097
+oracle-batched        79.4%      106.3%       85.2%       82.1%       86.8%    0.00%      0.0%      234
+
+== short segments (5-20 requests): 4 segments, 49 requests (all values relative to keeping everything)
+policy              logical cost pc=0.02 cost pc=0.1 cost pc=0.2 cost pc=0.1 w   missed extra req rewrites
+keep                 100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+dedup                100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+cap                   99.7%       99.2%       99.4%       99.5%       99.4%    0.00%      0.0%        0
+arrival               99.7%       99.2%       99.4%       99.5%       99.4%    0.00%      0.0%        0
+mask-every-step       99.2%      112.8%      106.6%      103.5%      107.6%    0.00%      0.0%        6
+mask-batched         100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+cliff                100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+signals-batched      100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+signals-gated        100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+arrival+cliff         99.7%       99.2%       99.4%       99.5%       99.4%    0.00%      0.0%        0
+arrival+signals       99.7%       99.2%       99.4%       99.5%       99.4%    0.00%      0.0%        0
+reuse-batched        100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+oracle-eager          95.9%       99.5%       97.9%       97.1%       98.2%    0.00%      0.0%       21
+oracle-batched       100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+
+== medium segments (21-100 requests): 1 segments, 45 requests (all values relative to keeping everything)
+policy              logical cost pc=0.02 cost pc=0.1 cost pc=0.2 cost pc=0.1 w   missed extra req rewrites
+keep                 100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+dedup                100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+cap                  100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+arrival              100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+mask-every-step       93.8%      140.9%      109.4%      101.5%      112.7%    0.00%      0.0%       18
+mask-batched         100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+cliff                100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+signals-batched      100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+signals-gated        100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+arrival+cliff        100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+arrival+signals      100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+reuse-batched        100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+oracle-eager          91.2%       96.8%       93.0%       92.1%       93.4%    0.00%      0.0%       20
+oracle-batched       100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+
+== long segments (over 100 requests): 31 segments, 10545 requests (all values relative to keeping everything)
+policy              logical cost pc=0.02 cost pc=0.1 cost pc=0.2 cost pc=0.1 w   missed extra req rewrites
+keep                 100.0%      100.0%      100.0%      100.0%      100.0%    0.00%      0.0%        0
+dedup                 99.8%       99.8%       99.8%       99.8%       99.8%    0.00%      0.0%        0
+cap                   99.2%       99.6%       99.3%       99.2%       99.3%    5.78%      0.4%        0
+arrival               99.0%       99.4%       99.0%       99.0%       99.1%    5.78%      0.4%        0
+mask-every-step       71.2%      162.9%       90.9%       80.1%       96.1%   39.77%      2.7%     6133
+mask-batched          72.7%       89.9%       76.4%       74.4%       77.4%   30.18%      2.0%      231
+cliff                 72.6%       89.8%       76.3%       74.3%       77.3%   29.76%      2.0%      229
+signals-batched       73.2%       91.5%       77.1%       74.9%       78.1%   27.64%      1.9%      205
+signals-gated         75.5%       89.8%       78.6%       76.9%       79.4%   24.96%      1.7%      165
+arrival+cliff         73.0%       89.7%       76.6%       74.7%       77.6%   31.03%      2.1%      229
+arrival+signals       73.5%       91.0%       77.2%       75.2%       78.2%   27.08%      1.8%      192
+reuse-batched         75.7%       92.0%       79.2%       77.3%       80.1%   23.70%      1.6%      206
+oracle-eager          64.7%       90.0%       70.2%       67.2%       71.6%    0.00%      0.0%     6056
+oracle-batched        67.8%       88.0%       72.1%       69.7%       73.3%    0.00%      0.0%      234

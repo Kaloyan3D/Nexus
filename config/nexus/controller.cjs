@@ -82,6 +82,39 @@ function resolveDataRoot(installRoot, env) {
 }
 
 /**
+ * GUI adapter of the SAME task API (P2-B2B): `/nexus/tasks/v1/<operation>`,
+ * admitted exactly like /api (Host/Origin fence + launch-token cookie), the
+ * same versioned envelope and field validation as local IPC. The principal is
+ * derived from the admitted transport, never from the request. Exported so the
+ * real handler (not a copy) can be exercised over HTTP in tests.
+ */
+function createGuiTaskHandler({ core, connection, log = () => {} }) {
+  const guiPrincipal = taskApiModule.localOwnerPrincipal('gui')
+  return async (req, res) => {
+    const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
+    const admitted = connection && typeof connection.admit === 'function' ? connection.admit(req) : { rejection: 503 }
+    if (!admitted || 'rejection' in admitted) return reply(admitted ? admitted.rejection : 503, { ok: false, error: 'not-admitted' })
+    if (req.method !== 'POST') return reply(405, { ok: false, error: 'method-not-allowed' })
+    const operation = new URL(req.url || '/', 'http://nexus.invalid').pathname.slice('/nexus/tasks/v1/'.length)
+    let size = 0
+    const chunks = []
+    for await (const chunk of req) { size += chunk.length; if (size > ipcModule.MAX_FRAME_BYTES) return reply(413, { ok: false, error: 'request-too-large' }); chunks.push(chunk) }
+    let message
+    try { message = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return reply(400, { schemaVersion: 1, ok: false, error: { code: 'USAGE', message: 'invalid JSON', retryable: false } }) }
+    const checked = ipcModule.validateRequest(message && typeof message === 'object' && !Array.isArray(message) ? { ...message, operation } : message)
+    if (checked.error) return reply(200, checked.error)
+    if (core.closed) return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'HOST_NOT_READY', message: 'The Nexus Controller is shutting down.', retryable: true } })
+    try {
+      const result = await core.tasks[checked.request.operation](guiPrincipal, checked.request.input)
+      return reply(200, { ...result, requestId: checked.request.requestId })
+    } catch (error) {
+      log({ event: 'gui-task-request-failed', operation, error: String(error && error.message ? error.message : error) })
+      return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'INTERNAL', message: 'internal error', retryable: false } })
+    }
+  }
+}
+
+/**
  * Create the Controller core. Pure JS, no Cordis dependency: the host plugin
  * provides it as a service, and bare (non-Cordis) unit harnesses embed it.
  */
@@ -454,19 +487,55 @@ function createControllerCore(options = {}) {
       bridges.clear()
       managed.clear()
       if (broker) broker.dispose()
+      if (lifecycleSlot.manager) { lifecycleSlot.manager.close(); await lifecycleSlot.manager.idle().catch(() => {}) }
+      if (novaService) novaService.close()
       if (intakeStore) intakeStore.close()
       log({ event: 'controller-disposed' })
     })()
     return disposal
   }
 
+  let novaService = null
+  const lifecycleSlot = { manager: null }
+  /**
+   * Safe shutdown, first half (NX-04 `nexus host stop`): close Nova admission and the lifecycle stepper, let in-flight steps finish for half the
+   * allowance, stop every task that still has a live session (a stop request; the run records the outcome), then wait out the rest. Never assumes
+   * a stop: what still runs is reported, and the next host's durable-journal recovery classifies it (held effects stay held). Idempotent.
+   */
+  let draining = false; let drainPromise = null
+  function drain({ waitMs = 30000 } = {}) {
+    if (drainPromise) return drainPromise
+    draining = true
+    drainPromise = (async () => {
+      const started = Date.now()
+      const within = (promise, ms) => new Promise((resolve) => { const t = setTimeout(() => resolve(false), Math.max(0, ms)); promise.then(() => { clearTimeout(t); resolve(true) }, () => { clearTimeout(t); resolve(true) }) })
+      const m = lifecycleSlot.manager
+      if (m) m.close()
+      let idle = m ? await within(m.idle(), Math.floor(waitMs / 2)) : true
+      const stopRequested = []
+      if (novaService && typeof novaService.liveTaskIds === 'function') {
+        for (const taskId of novaService.liveTaskIds()) { try { const r = await novaService.cancel({ principalId: 'local-owner', operatorId: 'internal' }, { taskId }); if (r && r.ok) stopRequested.push(taskId) } catch { /* reported as still live */ } }
+      }
+      if (!idle && m) idle = await within(m.idle(), waitMs - (Date.now() - started))
+      const stillLive = novaService && typeof novaService.liveTaskIds === 'function' ? novaService.liveTaskIds() : []
+      log({ event: 'controller-drained', idle, stopRequested: stopRequested.length, stillLive: stillLive.length, ms: Date.now() - started })
+      return Object.freeze({ drained: idle && stillLive.length === 0, lifecycleIdle: idle, stopRequested, stillLive, recovery: stillLive.length ? 'the next host start recovers these tasks from their journals (uncertain effects are held, never assumed)' : null })
+    })()
+    return drainPromise
+  }
   let transport = { state: 'none' }
   function setTransport(next) { transport = Object.freeze({ ...next }) }
   function setOwnership(next) {
+    const previouslyHeld = ownership.state === 'held'
     ownership = Object.freeze({ state: next.state, enforced: enforceOwnership, lockPath: next.lockPath || null, reason: next.reason || null, generation: next.generation || null })
     log({ event: 'host-ownership', state: ownership.state, lockPath: ownership.lockPath, reason: ownership.reason })
+    // N04: the Nova Foundation (when the trusted host enabled it) opens its journal only under the held lock.
+    if (novaService && ownership.state === 'held' && !previouslyHeld) novaService.ensure()
   }
 
+  const workerPrompts = new Set()
+  let conversationAdapter = null
+  let subscriptions = null
   const service = {
     contractMajor: CONTROLLER_CONTRACT_MAJOR,
     build: CONTROLLER_BUILD,
@@ -483,6 +552,8 @@ function createControllerCore(options = {}) {
     readiness,
     metrics: snapshotMetrics,
     dispose,
+    drain,
+    get draining() { return draining },
     admission,
     setOwnership,
     get ownership() { return ownership },
@@ -490,8 +561,14 @@ function createControllerCore(options = {}) {
     get transport() { return transport },
     workspaceAuthorizer: typeof options.workspaceAuthorizer === 'function' ? options.workspaceAuthorizer : null,
     sessionHealth: options.sessionHealth && typeof options.sessionHealth.check === 'function' ? options.sessionHealth : null,
+    /** () => the DSH sessionPersistence service (or undefined): the READ-only source of the session activity view. */
+    sessionRecords: typeof options.sessionRecords === 'function' ? options.sessionRecords : null,
+    /** { confirm } or null: the human-presence confirmation privileged operator operations require (operator-presence.cjs). Set only by trusted host composition. */
+    operatorPresence: options.operatorPresence && typeof options.operatorPresence.confirm === 'function' ? options.operatorPresence : null,
     workspaceRegistrar: typeof options.workspaceRegistrar === 'function' ? options.workspaceRegistrar : null,
     credentials: options.credentials && typeof options.credentials === 'object' ? options.credentials : null,
+    /** Plain-data summary of the development activation (or of why none was accepted); null when the host never asked. Reported by hello and shown by the UI. */
+    novaActivation: options.novaActivation && typeof options.novaActivation === 'object' ? Object.freeze({ ...options.novaActivation }) : null,
     get ownershipHeld() { return ownershipHeld() },
     get closed() { return closed },
     intake: intakeStore,
@@ -520,7 +597,56 @@ function createControllerCore(options = {}) {
       return () => gates.routeGuards.delete(token)
     },
     routeVerdict(route, input) { return gatewayPolicyModule.nexusRouteVerdict(service, route, input) },
+    /**
+     * Trusted-composition seam for the Controller-owned Nova lifecycle (nova-lifecycle.cjs). Host code that built the feature verifier attaches the manager ONCE; the
+     * Task API's lifecycle operations delegate to it and refuse while it is absent. A client can never attach one. Closing the core closes the manager.
+     */
+    attachLifecycle(manager) {
+      if (!novaService) throw new Error('the lifecycle needs the Nova Foundation')
+      if (lifecycleSlot.manager) throw new Error('a lifecycle manager is already attached')
+      if (!manager || typeof manager.start !== 'function' || typeof manager.decide !== 'function') throw new Error('not a lifecycle manager')
+      lifecycleSlot.manager = manager
+    },
+    get lifecycle() { return lifecycleSlot.manager },
+    /** The trusted Nova composition declares every prompt its drivers are about to send into a worker session; a worker session runs nothing else. */
+    authorizeWorkerPrompt(sessionId, requestId) {
+      if (typeof sessionId !== 'string' || typeof requestId !== 'string' || !sessionId || !requestId) return
+      workerPrompts.add(sessionId + '\n' + requestId)
+    },
+    isWorkerPromptAuthorized(sessionId, requestId) { return workerPrompts.has(sessionId + '\n' + requestId) },
+    /**
+     * The native DSH conversation adapter (nova-conversation.cjs). The @nexus/nova-chat host plugin supplies the pinned DSH functions it needs and mounts its hooks;
+     * the adapter reads and starts lifecycles ONLY through this core's Task API.
+     */
+    createConversationAdapter({ dsh, getSession }) {
+      conversationAdapter = require('./nova-conversation.cjs').createNovaConversations({
+        core: service, principal: taskApiModule.localOwnerPrincipal('gui'), dsh, getSession,
+        isWorkerPromptAuthorized: (sessionId, requestId) => service.isWorkerPromptAuthorized(sessionId, requestId), log,
+      })
+      return conversationAdapter
+    },
+    /** The ChatGPT plan route (chatgpt-subscription.cjs). The @nexus/nova-chat host plugin supplies DSH's credential record and the pinned pi-ai functions. */
+    createSubscriptions(ports) {
+      subscriptions = require('./chatgpt-subscription.cjs').createChatGptSubscription({ stateDir: path.join(service.dataRoot, 'nexus', 'subscriptions'), log, ...ports })
+      return subscriptions
+    },
+    /** What Model Registry may offer for a provider whose sign-in Nexus manages, or null. Without the service that provider is not connected. */
+    async providerState(providerId) {
+      if (subscriptions) return subscriptions.providerState(providerId)
+      return providerId === require('./chatgpt-subscription.cjs').PROVIDER ? { connected: false, reason: 'the ChatGPT subscription service is not running on this host' } : null
+    },
+    /** The Nova model-settings service of an activated host (Settings, Model Registry), or null. */
+    novaSettings() { return options.novaSettings || null },
+    /** True only while the adapter that claims (and rejects) the conversation's steps exists on this host. */
+    isNovaConversation(sessionId) { return Boolean(conversationAdapter && conversationAdapter.view(sessionId).nova) },
     get managedGates() { return { hook: gates.hook, policyInstalled: gates.policyInstalled, fetchGuardInstalled: gates.fetchGuardInstalled, brokerInstalled: gates.brokerInstalled, routeGuards: gates.routeGuards.size, workspaceGuardInstalled: gates.workspaceGuardInstalled, dshServicesReady: gates.dshServicesReady } },
+  }
+  // N04: the Nova Foundation exists only when the TRUSTED host enables it in code
+  // (`options.nova.enabled === true`). The shipped host plugin never does, so Nova
+  // admission, runs and completion stay disabled and every Nova API refuses.
+  if (options.nova && options.nova.enabled === true) {
+    novaService = require('./nova-foundation.cjs').createNovaFoundation({ core: service, dataRoot, config: options.nova, log })
+    service.nova = novaService
   }
   service.tasks = taskApiModule.createTaskApi({ core: service })
   return Object.freeze(service)
@@ -669,8 +795,35 @@ function apply(ctx) {
     },
     log,
   })
+  // Nexus Nova stays OFF unless EITHER the owner's production record (nova-production-activation.cjs, NX-03) OR an explicit, expiring, host-bound
+  // DEVELOPMENT activation (nova-activation.cjs) is accepted — never both: with a production record present the development activation is refused, and
+  // a production record with a development activation requested refuses itself. The shipped host has neither.
+  const novaActivationModule = require('./nova-activation.cjs')
+  const novaProductionModule = require('./nova-production-activation.cjs')
+  const production = novaProductionModule.resolveProductionActivation({ installRoot, dataRoot })
+  const activation = production.requested
+    ? Object.freeze({ active: false, requested: Boolean(process.env[novaActivationModule.ENV_VAR]), reason: 'production-record-present' })
+    : novaActivationModule.resolveActivation({ installRoot, dataRoot })
+  let novaActivationNote = production.requested ? novaProductionModule.describe(production) : novaActivationModule.describe(activation)
+  let composition = null
+  if (production.active) {
+    try { composition = require('./nova-production-composition.cjs').compose({ ctx, installRoot, dataRoot, activation: production, log }) } catch (error) {
+      novaActivationNote = novaProductionModule.describe({ active: false, requested: true, reason: 'production-composition-failed' })
+      log({ event: 'nova-production-composition-failed', error: String(error && error.message ? error.message : error).slice(0, 300) })
+    }
+  } else if (activation.active) {
+    try { composition = novaActivationModule.loadComposition(activation).compose({ ctx, installRoot, dataRoot, activation, log }) } catch (error) {
+      novaActivationNote = novaActivationModule.describe({ active: false, requested: true, reason: 'development-composition-failed' })
+      log({ event: 'nova-activation-composition-failed', error: String(error && error.message ? error.message : error).slice(0, 300) })
+    }
+  }
+  if (production.requested) log({ event: 'nova-production-activation', active: Boolean(composition), ...novaActivationNote, ...(activation.requested ? { developmentActivation: 'refused: production-record-present' } : {}) })
+  else if (activation.requested) log({ event: 'nova-activation', active: Boolean(composition), ...novaActivationNote })
   const core = createControllerCore({
     installRoot, dataRoot, log, enforceOwnership: true, sessionHealth,
+    ...(composition ? { nova: composition.nova, ...(composition.settings ? { novaSettings: composition.settings } : {}), ...(composition.operatorPresence ? { operatorPresence: composition.operatorPresence } : {}) } : {}),
+    ...(activation.requested || production.requested ? { novaActivation: novaActivationNote } : {}),
+    sessionRecords: () => { try { return ctx.get('sessionPersistence') } catch { return undefined } },
     sessionLookup: (id) => { const store = sessions(); try { return store && typeof store.get === 'function' ? store.get(id) : undefined } catch { return undefined } },
     // DSH's credentials controller (the Models page service); values pass
     // through, never logged or returned.
@@ -712,6 +865,26 @@ function apply(ctx) {
       servicesCtx.effect(() => () => { if (!core.closed) core.setManagedGate('dshServicesReady', false) }, 'nexus-controller: managed DSH services')
     })
   }
+  // Nova (production or development activation): the DSH services its worker sessions run on. Their loss never attaches anything twice; it only delays the first attach.
+  let markNovaServices
+  const novaServicesReady = new Promise((resolve) => { markNovaServices = resolve })
+  if (composition) ctx.inject(['sessionController', 'sessionPersistence', 'sessions', 'workspaceRegistry'], () => { markNovaServices(true) })
+  let novaAttached = false
+  /** Exactly once per core: wait for ownership + DSH services + a ready Foundation, build THE lifecycle manager, attach it, resume unfinished lifecycles. */
+  async function activateNova() {
+    if (novaAttached || !composition || core.closed) return
+    if (await Promise.race([novaServicesReady, disposed]) !== true || core.closed) return
+    const ready = core.nova.ensure()
+    if (!ready || ready.ok === false) { log({ event: 'nova-lifecycle-not-attached', reason: 'foundation-not-ready', detail: ready && ready.code ? String(ready.code) : null }); return }
+    if (novaAttached || core.lifecycle) return
+    novaAttached = true
+    try {
+      const parts = composition.afterCore(core)
+      core.attachLifecycle(parts.manager)
+      const resumed = parts.manager.recoverAll()
+      log({ event: 'nova-lifecycle-attached', recovered: resumed.length })
+    } catch (error) { log({ event: 'nova-lifecycle-attach-failed', error: String(error && error.message ? error.message : error).slice(0, 300) }) }
+  }
   const acquisition = (async () => {
     let result
     for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -721,6 +894,7 @@ function apply(ctx) {
     }
     if (core.closed) { await result.release(); return result }
     core.setOwnership(result)
+    if (result.state === 'held' && composition) activateNova().catch((error) => log({ event: 'nova-activation-failed', error: String(error && error.message ? error.message : error).slice(0, 300) }))
     if (result.state === 'held' && process.env.NEXUS_IPC !== '0') {
       try {
         ipcServer = await ipcModule.startIpcServer({ core, dataRoot, generation: result.generation, log })
@@ -964,30 +1138,8 @@ function apply(ctx) {
   // admitted exactly like /api (Host/Origin fence + launch-token cookie), the
   // same versioned envelope and field validation as local IPC. The principal is
   // derived from the admitted transport, never from the request.
-  const guiPrincipal = Object.freeze({ kind: 'local-owner', via: 'gui', capabilities: Object.freeze(['tasks:read', 'tasks:submit', 'tasks:cancel', 'tasks:respond', 'workspaces:register', 'credentials:read', 'credentials:write']) })
   ctx.inject(['webServer', 'connection'], (webCtx) => {
-    const handler = async (req, res) => {
-      const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
-      const admitted = webCtx.connection && typeof webCtx.connection.admit === 'function' ? webCtx.connection.admit(req) : { rejection: 503 }
-      if (!admitted || 'rejection' in admitted) return reply(admitted ? admitted.rejection : 503, { ok: false, error: 'not-admitted' })
-      if (req.method !== 'POST') return reply(405, { ok: false, error: 'method-not-allowed' })
-      const operation = new URL(req.url || '/', 'http://nexus.invalid').pathname.slice('/nexus/tasks/v1/'.length)
-      let size = 0
-      const chunks = []
-      for await (const chunk of req) { size += chunk.length; if (size > ipcModule.MAX_FRAME_BYTES) return reply(413, { ok: false, error: 'request-too-large' }); chunks.push(chunk) }
-      let message
-      try { message = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return reply(400, { schemaVersion: 1, ok: false, error: { code: 'USAGE', message: 'invalid JSON', retryable: false } }) }
-      const checked = ipcModule.validateRequest(message && typeof message === 'object' && !Array.isArray(message) ? { ...message, operation } : message)
-      if (checked.error) return reply(200, checked.error)
-      if (core.closed) return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'HOST_NOT_READY', message: 'The Nexus Controller is shutting down.', retryable: true } })
-      try {
-        const result = await core.tasks[checked.request.operation](guiPrincipal, checked.request.input)
-        return reply(200, { ...result, requestId: checked.request.requestId })
-      } catch (error) {
-        log({ event: 'gui-task-request-failed', operation, error: String(error && error.message ? error.message : error) })
-        return reply(200, { schemaVersion: 1, ok: false, requestId: checked.request.requestId, error: { code: 'INTERNAL', message: 'internal error', retryable: false } })
-      }
-    }
+    const handler = createGuiTaskHandler({ core, connection: webCtx.connection, log })
     webCtx.effect(() => webCtx.webServer.register({ kind: 'prefix', path: '/nexus/tasks/v1', handler }), 'nexus-controller: task API route')
   })
 
@@ -1009,6 +1161,7 @@ module.exports = {
   name: 'nexus-controller',
   provide: CONTROLLER_SERVICE,
   apply,
+  createGuiTaskHandler,
   CONTROLLER_SERVICE,
   CONTROLLER_CONTRACT_MAJOR,
   CONTROLLER_BUILD,

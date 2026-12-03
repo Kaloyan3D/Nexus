@@ -1,0 +1,16 @@
+{
+  "schema": "nexus.sentry-runtime-identity/1",
+  "note": "The approved Lima Sentry runtime (audited commit c054f1a, Sentry 2.0.1). SHA-256 of built files inside the guest at ~/.local/share/sentry/demo-source, compared read-only by the preflight; a mismatch means the runtime changed and the campaign must not start.",
+  "sentryCommit": "c054f1a",
+  "productVersion": "2.0.1",
+  "guestNode": "v24.18.1",
+  "files": {
+    "apps/runtime/dist/runtime.js": "57c35be3598e38956c59283a773d17d615ed60b794ca22585520558db7a8c339",
+    "apps/runtime/dist/host.js": "120a98c584df140da761d813228dede66d208311332e8c125d36f45e150355d6",
+    "packages/run-engine/dist/index.js": "e438eab8ab44c8aec5e0611c75e95c3c7b5f8d2ba591f5abb1c7f9e95adc79c5",
+    "packages/persistence/dist/index.js": "7404f26329d1bb3337e453e8e2e7ad1bb95c4c38468ba71d7a5f3ede7b566b3c",
+    "packages/schemas/dist/index.js": "3767cb5d1a19719ac54b84a89af596ce8a766846dacca2832cee111f017698c8",
+    "packages/project-manager/dist/index.js": "a8d923ad9413c5af41602027fd8ee7d3394cc8b98399e50158fe0c5514107b92",
+    "packages/snapshot-engine/dist/index.js": "c0ffdd773f9e0a81d776bcef1f92f6b3c99922b9eeae1e220b782fd63b48d25a"
+  }
+}

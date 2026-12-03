@@ -81,7 +81,7 @@ Copy-Item -LiteralPath (Join-Path $layout.Config 'OpenCode-SessionHeader.cjs') -
 # Supported-plugin Nexus UI (no upstream bundle patching on DSH 0.2.x).
 & (Join-Path $layout.Scripts 'Install-NexusUi.ps1') -InstallRoot $InstallRoot -SourceRoot $InstallRoot
 
-# The three Nexus agent planes (engineering, deepseek, muse): closures, the
+# The Nexus agent planes (engineering, muse, Nova worker): closures, the
 # generated home patch, and verification against the real DSH composition.
 & (Join-Path $layout.Scripts 'Install-NexusPresets.ps1') -InstallRoot $InstallRoot
 if ($LASTEXITCODE -ne 0) { throw 'The Nexus agent planes could not be installed.' }

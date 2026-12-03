@@ -1,0 +1,132 @@
+## modules, by how they can be loaded
+require chain from an Engineering plane          38 modules  24268 code lines
+    ContextActivationPressureV2.cjs                  229 
+    ContextAuthorityCertificationV2.cjs              321 
+    ContextBudgetAllocatorV2.cjs                     683 
+    ContextCheckpointV2.cjs                          887 
+    ContextCheckpointabilityV2.cjs                  1173 
+    ContextCompaction.cjs                            939 
+    ContextCompilerActiveHostV2.cjs                  485 
+    ContextCompilerActiveMuseV2.cjs                  819 
+    ContextCompilerActiveOpencodeHostV2.cjs         1045 
+    ContextCompilerActiveOpencodeV2.cjs              370 
+    ContextCompilerActiveV2.cjs                      382 
+    ContextCompilerShadowAdapterV2.cjs               199 
+    ContextCompilerShadowHostV2.cjs                  852 
+    ContextCompilerShadowV2.cjs                     1118 
+    ContextCompilerV2.cjs                           1627 
+    ContextCompressionLadderV2.cjs                   762 
+    ContextDurableMutationPolicyV2.cjs                 9 
+    ContextEvidenceIndexV2.cjs                       243 
+    ContextEvidenceRehydrationV2.cjs                 764 
+    ContextMemoryProducerHostV2.cjs                  220 
+    ContextMemoryProducerV2.cjs                      799 
+    ContextMemoryTierV2.cjs                          812 
+    ContextModelCapabilityV2.cjs                     327 
+    ContextPageStoreV2.cjs                           948 
+    ContextPageV2.cjs                                752 
+    ContextPromptLayoutV2.cjs                        783 
+    ContextPromptRendererV2.cjs                      499 
+    ContextRemoteCounterMuseV2.cjs                   968 
+    ContextRetrieverV2.cjs                           834 
+    ContextSafePointV2.cjs                           526 
+    ContextSessionEvidenceSourceV2.cjs               129 
+    ContextSnapshotV2.cjs                            510 
+    ContextTaskAuthorityV2.cjs                       562 
+    ContextTokenCounterV2.cjs                         84 
+    ContextTokenizerRegistryV2.cjs                   393 
+    ContextTrustV2.cjs                               586 
+    ContextViewV2.cjs                                925 
+    ContextWireProjectorResponsesV2.cjs              704 
+named only in a string by a reachable module      0 modules      0 code lines
+only named by a script or UI file                 0 modules      0 code lines
+no runtime path (tests only)                      9 modules   7440 code lines
+    ContextActiveApplyLockClientV2.cjs               126 
+    ContextActiveApplyV2.cjs                         983 
+    ContextCompleteTaskV2.cjs                       1231 
+    ContextGenerationRuntimeV2.cjs                  2054 
+    ContextPressureV2.cjs                            548 
+    ContextRecoveryFaultV2.cjs                       101 
+    ContextRepositoryEvidenceSourceV2.cjs            185 
+    ContextRetentionV2.cjs                           786 
+    ContextShadowV2.cjs                             1426 
+## context modules reachable from the Nova worker plane: none
+## context modules reachable from the host Controller: none
+## who requires each module (runtime sources only)
+    ContextActivationPressureV2.cjs                <- ContextCompilerActiveOpencodeHostV2
+    ContextActiveApplyLockClientV2.cjs             <- ContextActiveApplyV2
+    ContextActiveApplyV2.cjs                       <- ContextGenerationRuntimeV2
+    ContextAuthorityCertificationV2.cjs            <- ContextCompilerActiveOpencodeHostV2
+    ContextBudgetAllocatorV2.cjs                   <- ContextCompilerActiveMuseV2, ContextCompilerShadowHostV2, ContextCompilerShadowV2, ContextCompressionLadderV2
+    ContextCheckpointV2.cjs                        <- ContextActiveApplyV2, ContextAuthorityCertificationV2, ContextBudgetAllocatorV2, ContextCheckpointabilityV2, ContextCompilerActiveHostV2, ContextCompilerActiveMuseV2, ContextCompilerActiveOpencodeHostV2, ContextCompilerActiveOpencodeV2, ContextCompilerActiveV2, ContextCompilerShadowAdapterV2, ContextCompilerShadowHostV2, ContextCompilerShadowV2, ContextCompilerV2, ContextCompressionLadderV2, ContextEvidenceIndexV2, ContextEvidenceRehydrationV2, ContextGenerationRuntimeV2, ContextMemoryProducerV2, ContextMemoryTierV2, ContextPageStoreV2, ContextPageV2, ContextPromptLayoutV2, ContextPromptRendererV2, ContextRemoteCounterMuseV2, ContextRetrieverV2, ContextSessionEvidenceSourceV2, ContextShadowV2, ContextTaskAuthorityV2, ContextTokenizerRegistryV2, ContextTrustV2, ContextViewV2
+    ContextCheckpointabilityV2.cjs                 <- ContextActiveApplyV2, ContextCompleteTaskV2, ContextMemoryProducerV2, ContextRetentionV2, ContextShadowV2
+    ContextCompaction.cjs                          <- AihController, ContextActiveApplyV2, ContextCompleteTaskV2, ContextGenerationRuntimeV2, ContextShadowV2
+    ContextCompilerActiveHostV2.cjs                <- AihController
+    ContextCompilerActiveMuseV2.cjs                <- ContextCompilerActiveOpencodeHostV2, ContextCompilerActiveOpencodeV2
+    ContextCompilerActiveOpencodeHostV2.cjs        <- AihController
+    ContextCompilerActiveOpencodeV2.cjs            <- ContextActivationPressureV2, ContextCompilerActiveOpencodeHostV2
+    ContextCompilerActiveV2.cjs                    <- ContextCompilerActiveHostV2, ContextCompilerActiveOpencodeHostV2
+    ContextCompilerShadowAdapterV2.cjs             <- ContextCompilerShadowHostV2
+    ContextCompilerShadowHostV2.cjs                <- AihController, ContextCompilerActiveHostV2, ContextCompilerActiveOpencodeHostV2
+    ContextCompilerShadowV2.cjs                    <- ContextCompilerActiveMuseV2, ContextCompilerActiveV2, ContextCompilerShadowAdapterV2, ContextCompilerShadowHostV2
+    ContextCompilerV2.cjs                          <- ContextCompilerActiveHostV2, ContextCompilerActiveOpencodeHostV2, ContextCompilerShadowHostV2, ContextCompilerShadowV2
+    ContextCompleteTaskV2.cjs                      <- -
+    ContextCompressionLadderV2.cjs                 <- ContextCompilerShadowV2
+    ContextDurableMutationPolicyV2.cjs             <- ContextActiveApplyV2, ContextCheckpointV2, ContextCompaction, ContextCompleteTaskV2, ContextGenerationRuntimeV2, ContextMemoryProducerHostV2, ContextMemoryProducerV2, ContextTrustV2
+    ContextEvidenceIndexV2.cjs                     <- ContextRetrieverV2
+    ContextEvidenceRehydrationV2.cjs               <- ContextCompilerShadowHostV2, ContextCompilerV2, ContextMemoryTierV2, ContextRetrieverV2, ContextViewV2
+    ContextGenerationRuntimeV2.cjs                 <- ContextCompleteTaskV2
+    ContextMemoryProducerHostV2.cjs                <- AihController
+    ContextMemoryProducerV2.cjs                    <- ContextMemoryProducerHostV2
+    ContextMemoryTierV2.cjs                        <- ContextCompilerShadowHostV2, ContextCompilerV2, ContextCompressionLadderV2, ContextMemoryProducerV2, ContextViewV2
+    ContextModelCapabilityV2.cjs                   <- ContextCompilerActiveHostV2, ContextCompilerActiveV2
+    ContextPageStoreV2.cjs                         <- ContextCompilerShadowHostV2, ContextEvidenceRehydrationV2, ContextMemoryProducerV2, ContextRetrieverV2
+    ContextPageV2.cjs                              <- ContextCompilerShadowHostV2, ContextCompilerV2, ContextCompressionLadderV2, ContextEvidenceIndexV2, ContextEvidenceRehydrationV2, ContextMemoryProducerV2, ContextMemoryTierV2, ContextPageStoreV2, ContextRetrieverV2, ContextViewV2
+    ContextPressureV2.cjs                          <- ContextCompleteTaskV2, ContextRetentionV2, ContextShadowV2
+    ContextPromptLayoutV2.cjs                      <- ContextCompilerShadowV2, ContextPromptRendererV2
+    ContextPromptRendererV2.cjs                    <- ContextCompilerActiveMuseV2, ContextCompilerActiveOpencodeHostV2, ContextCompilerActiveV2
+    ContextRecoveryFaultV2.cjs                     <- ContextGenerationRuntimeV2
+    ContextRemoteCounterMuseV2.cjs                 <- ContextCompilerActiveMuseV2, ContextCompilerActiveOpencodeHostV2, ContextCompilerActiveOpencodeV2
+    ContextRepositoryEvidenceSourceV2.cjs          <- -
+    ContextRetentionV2.cjs                         <- ContextActiveApplyV2, ContextCompleteTaskV2, ContextShadowV2
+    ContextRetrieverV2.cjs                         <- ContextCompilerShadowV2
+    ContextSafePointV2.cjs                         <- ContextActiveApplyV2, ContextCheckpointabilityV2, ContextCompleteTaskV2, ContextMemoryProducerV2, ContextRetentionV2, ContextShadowV2
+    ContextSessionEvidenceSourceV2.cjs             <- ContextCompilerShadowHostV2, ContextEvidenceRehydrationV2, ContextMemoryProducerHostV2
+    ContextShadowV2.cjs                            <- ContextActiveApplyV2, ContextCompleteTaskV2, ContextGenerationRuntimeV2
+    ContextSnapshotV2.cjs                          <- ContextActiveApplyV2, ContextCheckpointV2, ContextCheckpointabilityV2, ContextCompleteTaskV2, ContextMemoryProducerV2, ContextRetentionV2, ContextShadowV2, ContextTaskAuthorityV2
+    ContextTaskAuthorityV2.cjs                     <- ContextMemoryProducerV2
+    ContextTokenCounterV2.cjs                      <- ContextBudgetAllocatorV2, ContextCompilerActiveHostV2, ContextCompilerActiveMuseV2, ContextCompilerActiveOpencodeHostV2, ContextCompilerActiveV2, ContextCompilerShadowHostV2, ContextCompilerShadowV2, ContextCompressionLadderV2, ContextModelCapabilityV2, ContextPromptRendererV2
+    ContextTokenizerRegistryV2.cjs                 <- ContextCompilerActiveHostV2, ContextModelCapabilityV2
+    ContextTrustV2.cjs                             <- ContextActiveApplyV2, ContextCheckpointabilityV2, ContextCompilerShadowHostV2, ContextCompilerV2, ContextCompleteTaskV2, ContextGenerationRuntimeV2, ContextMemoryProducerV2, ContextPageV2, ContextShadowV2, ContextTaskAuthorityV2, ContextViewV2
+    ContextViewV2.cjs                              <- ContextBudgetAllocatorV2, ContextCompilerActiveMuseV2, ContextCompilerActiveV2, ContextCompilerShadowV2, ContextCompilerV2, ContextCompressionLadderV2, ContextPromptLayoutV2, ContextPromptRendererV2
+    ContextWireProjectorResponsesV2.cjs            <- ContextCompilerActiveOpencodeHostV2
+## exports with no caller in any other runtime source (static, by name)
+    609 of 894 exported names have no runtime caller outside their own module
+    ContextGenerationRuntimeV2.cjs                  42 of  51
+    ContextCheckpointV2.cjs                         28 of  54
+    ContextPressureV2.cjs                           27 of  36
+    ContextSnapshotV2.cjs                           25 of  38
+    ContextCompilerActiveOpencodeHostV2.cjs         24 of  25
+    ContextCompaction.cjs                           22 of  49
+    ContextViewV2.cjs                               21 of  31
+    ContextPageStoreV2.cjs                          20 of  26
+    ContextPromptLayoutV2.cjs                       18 of  21
+    ContextRemoteCounterMuseV2.cjs                  17 of  23
+    ContextAuthorityCertificationV2.cjs             16 of  19
+    ContextCheckpointabilityV2.cjs                  16 of  20
+    ContextCompressionLadderV2.cjs                  16 of  18
+    ContextRetrieverV2.cjs                          16 of  18
+## helper functions defined again in module after module (context modules)
+    sha256HexUtf8                      defined in 30 modules
+    isPlainObject                      defined in 25 modules
+    unknownKeyOf                       defined in 22 modules
+    canonicalJsonOf                    defined in 17 modules
+    deepClone                          defined in 12 modules
+    isBoundedString                    defined in 10 modules
+    isIsoUtc                           defined in  6 modules
+    byteLengthUtf8                     defined in  6 modules
+    freezeDeep                         defined in  5 modules
+    canonicalize                       defined in  5 modules
+    isBoundedId                        defined in  4 modules
+    sha256HexBytes                     defined in  4 modules
+    function names defined in more than one module: 39 (166 extra definitions)

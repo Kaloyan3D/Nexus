@@ -23,9 +23,8 @@ function New-Fixture([string]$Name){$path=Join-Path ([IO.Path]::GetTempPath()) (
 $layout=Get-AihLayout $InstallRoot;$policy=Get-AihRoutingPolicy $layout.RoutingPolicy
 Assert-Aih ($policy.version-eq3) 'routing policy v3 loads (Phase 2 generalized classes)'
 Assert-Aih ($policy.defaultExecutionClass-eq'engineer_normal') 'engineer_normal is the default execution class'
-$normal=Resolve-AihPreset $policy normal;$deep=Resolve-AihPreset $policy deepseek
+$normal=Resolve-AihPreset $policy normal
 Assert-Aih ($normal.Config.rootExecutor.model-eq'deepseek-v4-flash') 'normal GUI mode has DeepSeek Flash root'
-Assert-Aih ($deep.Config.rootExecutor.model-eq'deepseek-v4-flash') 'DeepSeek-only GUI mode has DeepSeek Flash root'
 $normalMode=Get-AihControlRoomMode $policy normal
 Assert-Aih ($normalMode.Provider-eq'flash-max-direct'-and-not$normalMode.RequiresOpenAI) 'Control Room root selection no longer requires permanent Sol'
 
@@ -545,7 +544,7 @@ try {
     $sentinelHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureApp 'client.js')).Hash
 
     & (Join-Path $fixture 'scripts/Install-NexusUi.ps1') -InstallRoot $fixture -SourceRoot $fixture
-    foreach ($plugin in @('ui-brand', 'controller', 'mode-selector')) {
+    foreach ($plugin in @('ui-brand', 'controller', 'mode-selector', 'nova-chat')) {
         Assert-Aih (Test-Path -LiteralPath (Join-Path $fixture "data/profiles/node_modules/@nexus/$plugin/package.json")) "fixture: @nexus/$plugin installed into the profile module fallback"
     }
     Assert-Aih ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fixtureApp 'client.js')).Hash -eq $sentinelHash) 'fixture: the installer never touches upstream bundles'

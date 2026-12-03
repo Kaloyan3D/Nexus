@@ -1,0 +1,4685 @@
+{
+ "schemaVersion": 1,
+ "ok": true,
+ "data": {
+  "subject": {
+   "kind": "feature",
+   "featureId": "ft_c98be75b9d92dfef28cb2316",
+   "viaTask": null
+  },
+  "schema": "nexus.execution-timeline/1",
+  "cursor": {
+   "lifecycle:ft_c98be75b9d92dfef28cb2316": 1,
+   "ledger:ft_c98be75b9d92dfef28cb2316": 29,
+   "journal:nv_b0dfc29d67d141028f538c5e06114d48": 70,
+   "journal:nv_ad223028cb602788f5e58d260f3362ef": 16
+  },
+  "eventCount": 118,
+  "events": [
+   {
+    "id": "lifecycle:ft_c98be75b9d92dfef28cb2316#1",
+    "source": "lifecycle:ft_c98be75b9d92dfef28cb2316",
+    "seq": 1,
+    "at": "2026-11-22T19:31:38.457Z",
+    "recordType": "lifecycle_started",
+    "trust": "controller-lifecycle-log-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "lifecycle-started",
+    "title": "Controller accepted the task and owns its lifecycle",
+    "detail": {
+     "workspace": "real1",
+     "promptDigest": "5b8eec7214967b7f…"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#1",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 1,
+    "at": "2026-11-22T19:31:38.462Z",
+    "recordType": "feature_created",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "feature-created",
+    "title": "Feature verification ledger opened",
+    "detail": {
+     "featureId": "ft_c98be75b9d92dfef28cb2316"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#1",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 1,
+    "at": "2026-11-22T19:31:38.469Z",
+    "recordType": "task_created",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "task-submitted",
+    "title": "Task submitted",
+    "detail": {
+     "prompt": "The function add in add.js returns the wrong result. Run the project test with `node add.test.js`, read its output, find the defect, fix it, and run the test again to confirm.",
+     "mode": "nova-foundation",
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#2",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 2,
+    "at": "2026-11-22T19:31:38.481Z",
+    "recordType": "attempt_opened",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "attempt-opened",
+    "title": "Attempt 1 opened",
+    "detail": {
+     "attemptId": "na_cfeb324bee82c9f9add5eee61626775e"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#3",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 3,
+    "at": "2026-11-22T19:31:38.491Z",
+    "recordType": "budget_allocated",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "budget-allocated",
+    "title": "Budget allocated",
+    "detail": {
+     "owner": "controller",
+     "limits": {
+      "requests": 60,
+      "concurrent": null,
+      "retries": null,
+      "tokens": 800000,
+      "costMicros": null
+     }
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#2",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 2,
+    "at": "2026-11-22T19:31:38.502Z",
+    "recordType": "task_registered",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "task-registered",
+    "title": "Task registered in the feature",
+    "detail": {
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#4",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 4,
+    "at": "2026-11-22T19:31:38.513Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "strategy-decision",
+    "title": "Strategy selected: simple",
+    "detail": {
+     "strategy": "simple",
+     "executorKind": "emv2-muse",
+     "stage": "A",
+     "forced": false,
+     "rationale": [
+      "Deterministic rule: at most 2 components, 0 requirement items, no architectural cue, size s; no model call was needed.",
+      "simple is the cheapest admissible strategy: ~10000 tokens, ~47 s, cost 52 (0.5 s per 1,000 tokens)."
+     ],
+     "rejected": [
+      "complex",
+      "parallel"
+     ],
+     "policyVersion": "nexus.strategy-policy/1.2.0",
+     "selectedRoutes": {
+      "primaryWorker": "opencode-go/muse-spark-1.3-contributor",
+      "reviewer": "opencode-go/kimi-k3"
+     },
+     "classifier": {
+      "recommendedStrategy": null,
+      "agreement": null
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#5",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 5,
+    "at": "2026-11-22T19:31:38.526Z",
+    "recordType": "budget_allocated",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "budget-allocated",
+    "title": "Budget allocated",
+    "detail": {
+     "owner": "engineer-1",
+     "limits": {
+      "requests": 24,
+      "concurrent": null,
+      "retries": null,
+      "tokens": 400000,
+      "costMicros": null
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#6",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 6,
+    "at": "2026-11-22T19:31:38.538Z",
+    "recordType": "budget_allocated",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "budget-allocated",
+    "title": "Budget allocated",
+    "detail": {
+     "owner": "reviewer-1",
+     "limits": {
+      "requests": 1,
+      "concurrent": null,
+      "retries": null,
+      "tokens": 40000,
+      "costMicros": null
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#7",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 7,
+    "at": "2026-11-22T19:31:38.552Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "worker-started",
+    "worker": "engineer",
+    "title": "Worker started",
+    "detail": {
+     "opId": "nop_0c9233a38688ea31e7d7504de40423a5",
+     "executorKind": "emv2-muse",
+     "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+     "preset": "aih-muse"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#8",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 8,
+    "at": "2026-11-22T19:31:42.185Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_66fba46061df1230a097d28c7bf3d44f",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#9",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 9,
+    "at": "2026-11-22T19:31:42.199Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#10",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 10,
+    "at": "2026-11-22T19:31:43.581Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_66fba46061df1230a097d28c7bf3d44f",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 7832,
+       "output": 97,
+       "total": 7929,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#11",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 11,
+    "at": "2026-11-22T19:31:43.630Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_05e7eff584ad05533b9711a9833ec422",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#12",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 12,
+    "at": "2026-11-22T19:31:43.644Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#13",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 13,
+    "at": "2026-11-22T19:31:44.762Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_05e7eff584ad05533b9711a9833ec422",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 236,
+       "output": 75,
+       "total": 311,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#14",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 14,
+    "at": "2026-11-22T19:31:44.778Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-started",
+    "title": "Command run by agent engineer-1 (11 characters)",
+    "detail": {
+     "opId": "nop_3caddb716a28e2b98ffa433262ee5a92",
+     "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+     "agent": "engineer-1",
+     "workdir": null,
+     "confinement": "nova-seatbelt-v1",
+     "commandDigest": "6adfb5dcf0b10af0f1aa4873…",
+     "note": "The Controller records the command by digest and length, never its text."
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#15",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 15,
+    "at": "2026-11-22T19:31:44.839Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "shell-command succeeded",
+    "detail": {
+     "opId": "nop_3caddb716a28e2b98ffa433262ee5a92",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#16",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 16,
+    "at": "2026-11-22T19:31:44.873Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_d3ef51352fdbe524374dd860ff04b255",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#17",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 17,
+    "at": "2026-11-22T19:31:44.887Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#18",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 18,
+    "at": "2026-11-22T19:31:46.054Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_d3ef51352fdbe524374dd860ff04b255",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 399,
+       "output": 139,
+       "total": 538,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#19",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 19,
+    "at": "2026-11-22T19:31:46.110Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_2e393251a7215d5b596b085edb016378",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#20",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 20,
+    "at": "2026-11-22T19:31:46.124Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#21",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 21,
+    "at": "2026-11-22T19:31:47.242Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_2e393251a7215d5b596b085edb016378",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 473,
+       "output": 101,
+       "total": 574,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#22",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 22,
+    "at": "2026-11-22T19:31:47.282Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_464de5960ce3cbc2b1b613bffd566e9e",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#23",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 23,
+    "at": "2026-11-22T19:31:47.296Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#24",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 24,
+    "at": "2026-11-22T19:31:48.283Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_464de5960ce3cbc2b1b613bffd566e9e",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 290,
+       "output": 74,
+       "total": 364,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#25",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 25,
+    "at": "2026-11-22T19:31:48.300Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-started",
+    "title": "Command run by agent engineer-1 (40 characters)",
+    "detail": {
+     "opId": "nop_4ff341b8694dd680550752575f86a6f7",
+     "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+     "agent": "engineer-1",
+     "workdir": null,
+     "confinement": "nova-seatbelt-v1",
+     "commandDigest": "7f8a61d2426a71db0986e8b8…",
+     "note": "The Controller records the command by digest and length, never its text."
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#26",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 26,
+    "at": "2026-11-22T19:31:48.391Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "shell-command succeeded",
+    "detail": {
+     "opId": "nop_4ff341b8694dd680550752575f86a6f7",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#27",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 27,
+    "at": "2026-11-22T19:31:48.416Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_ba294bd102e95e9c17ce01eaf89a6c6c",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#28",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 28,
+    "at": "2026-11-22T19:31:48.430Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#29",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 29,
+    "at": "2026-11-22T19:31:49.654Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_ba294bd102e95e9c17ce01eaf89a6c6c",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 9104,
+       "output": 108,
+       "total": 9212,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#30",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 30,
+    "at": "2026-11-22T19:31:49.695Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_78d29ec630188609ad91ba99571edee2",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#31",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 31,
+    "at": "2026-11-22T19:31:49.709Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#32",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 32,
+    "at": "2026-11-22T19:31:50.628Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_78d29ec630188609ad91ba99571edee2",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 245,
+       "output": 96,
+       "total": 341,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#33",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 33,
+    "at": "2026-11-22T19:31:50.680Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_1a7f8accf6019208783383fd5fe8ce56",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#34",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 34,
+    "at": "2026-11-22T19:31:50.697Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#35",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 35,
+    "at": "2026-11-22T19:31:52.195Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_1a7f8accf6019208783383fd5fe8ce56",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 264,
+       "output": 69,
+       "total": 333,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#36",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 36,
+    "at": "2026-11-22T19:31:52.230Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_45c14203532a94ee172bbe606e71da34",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#37",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 37,
+    "at": "2026-11-22T19:31:52.245Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#38",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 38,
+    "at": "2026-11-22T19:31:53.318Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_45c14203532a94ee172bbe606e71da34",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 694,
+       "output": 74,
+       "total": 768,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#39",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 39,
+    "at": "2026-11-22T19:31:53.335Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-started",
+    "title": "Command run by agent engineer-1 (40 characters)",
+    "detail": {
+     "opId": "nop_4d30b97d8e294d048b5ceefc77667f37",
+     "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+     "agent": "engineer-1",
+     "workdir": null,
+     "confinement": "nova-seatbelt-v1",
+     "commandDigest": "7f8a61d2426a71db0986e8b8…",
+     "note": "The Controller records the command by digest and length, never its text."
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#40",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 40,
+    "at": "2026-11-22T19:31:53.432Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "shell-command succeeded",
+    "detail": {
+     "opId": "nop_4d30b97d8e294d048b5ceefc77667f37",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#41",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 41,
+    "at": "2026-11-22T19:31:53.458Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_e7058fdf9863a2adac763d95e713fe39",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#42",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 42,
+    "at": "2026-11-22T19:31:53.471Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#43",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 43,
+    "at": "2026-11-22T19:31:54.819Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_e7058fdf9863a2adac763d95e713fe39",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 171,
+       "output": 52,
+       "total": 223,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#44",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 44,
+    "at": "2026-11-22T19:31:54.861Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_52c5b06587c22bc372ef065b7993823e",
+     "role": "engineer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#45",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 45,
+    "at": "2026-11-22T19:31:54.875Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#46",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 46,
+    "at": "2026-11-22T19:31:57.983Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_52c5b06587c22bc372ef065b7993823e",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 195,
+       "output": 145,
+       "total": 340,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#47",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 47,
+    "at": "2026-11-22T19:31:58.006Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "worker-finished",
+    "worker": "engineer",
+    "title": "Worker succeeded",
+    "detail": {
+     "opId": "nop_0c9233a38688ea31e7d7504de40423a5",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#48",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 48,
+    "at": "2026-11-22T19:31:58.054Z",
+    "recordType": "candidate_registered",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "candidate-registered",
+    "title": "Candidate revision registered",
+    "detail": {
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "manifestDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#49",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 49,
+    "at": "2026-11-22T19:31:58.069Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: snapshot-capture",
+    "detail": {
+     "evidenceKind": "snapshot-capture",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#50",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 50,
+    "at": "2026-11-22T19:31:58.086Z",
+    "recordType": "state_transition",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "state",
+    "title": "Controller state: candidate_frozen → verifying",
+    "detail": {
+     "from": "candidate_frozen",
+     "to": "verifying",
+     "reason": null
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#51",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 51,
+    "at": "2026-11-22T19:31:58.105Z",
+    "recordType": "verification_planned",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "verification-planned",
+    "title": "Verification planned",
+    "detail": {
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "checks": [
+      "candidate-integrity",
+      "unit",
+      "independent-review"
+     ]
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#52",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 52,
+    "at": "2026-11-22T19:31:58.125Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-started",
+    "title": "Check started: candidate-integrity",
+    "detail": {
+     "checkId": "candidate-integrity",
+     "verdict": null,
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#53",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 53,
+    "at": "2026-11-22T19:31:58.142Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-result",
+    "title": "Check pass: candidate-integrity",
+    "detail": {
+     "checkId": "candidate-integrity",
+     "checkKind": "evidence-validation",
+     "verdict": "pass",
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#54",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 54,
+    "at": "2026-11-22T19:31:58.158Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-started",
+    "title": "Check started: unit",
+    "detail": {
+     "checkId": "unit",
+     "verdict": null,
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#55",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 55,
+    "at": "2026-11-22T19:31:58.217Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-result",
+    "title": "Check pass: unit",
+    "detail": {
+     "checkId": "unit",
+     "checkKind": "test",
+     "verdict": "pass",
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#56",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 56,
+    "at": "2026-11-22T19:31:58.236Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-started",
+    "title": "Check started: independent-review",
+    "detail": {
+     "checkId": "independent-review",
+     "verdict": null,
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#57",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 57,
+    "at": "2026-11-22T19:31:58.255Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "model-request-admitted",
+    "title": "Model request admitted",
+    "detail": {
+     "opId": "nop_9ad958e347e48b598c80a1b179bb2e73",
+     "role": "reviewer",
+     "operation": "model-call"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#58",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 58,
+    "at": "2026-11-22T19:31:58.270Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "evidence",
+    "title": "Evidence: permit-start",
+    "detail": {
+     "evidenceKind": "permit-start",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#59",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 59,
+    "at": "2026-11-22T19:32:02.683Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "model-permit succeeded",
+    "detail": {
+     "opId": "nop_9ad958e347e48b598c80a1b179bb2e73",
+     "outcome": "succeeded",
+     "usage": {
+      "tokens": {
+       "input": 426,
+       "output": 135,
+       "total": 561,
+       "source": "provider"
+      },
+      "source": "provider"
+     }
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#60",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 60,
+    "at": "2026-11-22T19:32:02.701Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "check-result",
+    "title": "Check pass: independent-review",
+    "detail": {
+     "checkId": "independent-review",
+     "checkKind": "review",
+     "verdict": "pass",
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#61",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 61,
+    "at": "2026-11-22T19:32:02.724Z",
+    "recordType": "verification_verdict",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "verification-verdict",
+    "title": "Verification verdict: passed",
+    "detail": {
+     "planId": "nvp_2f7425243a7076d94811263a0ac9386d",
+     "outcome": "passed",
+     "reviewDisposition": "independent-pass",
+     "reasons": [],
+     "results": [
+      {
+       "checkId": "candidate-integrity",
+       "outcome": "pass",
+       "required": true
+      },
+      {
+       "checkId": "unit",
+       "outcome": "pass",
+       "required": true
+      },
+      {
+       "checkId": "independent-review",
+       "outcome": "pass",
+       "required": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#62",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 62,
+    "at": "2026-11-22T19:32:02.740Z",
+    "recordType": "state_transition",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "state",
+    "title": "Controller state: verifying → reviewing_or_exempt",
+    "detail": {
+     "from": "verifying",
+     "to": "reviewing_or_exempt",
+     "reason": null
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#3",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 3,
+    "at": "2026-11-22T19:32:02.769Z",
+    "recordType": "plan_recorded",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-planned",
+    "title": "Sentry QA planned: full-fast",
+    "detail": {
+     "profile": "full-fast",
+     "positionKind": "feature-first",
+     "candidate": {
+      "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+      "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19",
+      "manifestDigest": null
+     },
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+     "agents": [
+      "opencode"
+     ],
+     "mode": "full",
+     "depth": "fast"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#63",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 63,
+    "at": "2026-11-22T19:32:02.774Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "sentry-verification-plan",
+    "title": "Controller records sentry-verification-plan",
+    "detail": {
+     "profile": "full-fast",
+     "reason": ""
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#4",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 4,
+    "at": "2026-11-22T19:32:02.789Z",
+    "recordType": "lease_acquired",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "lease-acquired",
+    "title": "lease acquired",
+    "detail": {
+     "holder": "nexus-controller:0bd8414d3bc707de32229bcf71dc7f84:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e:1",
+     "purpose": "verify"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#64",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 64,
+    "at": "2026-11-22T19:32:03.166Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "sentry-effect-intent",
+    "title": "Controller issues sentry-project-add",
+    "detail": {
+     "opId": "nop_0c69f2a21227eb8ada4040cec4f2e92b"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#5",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 5,
+    "at": "2026-11-22T19:32:03.179Z",
+    "recordType": "effect_intent",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-command-intent",
+    "title": "Controller → Sentry: project-add",
+    "detail": {
+     "kind": "project-add"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#65",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 65,
+    "at": "2026-11-22T19:32:03.229Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "sentry-project-add succeeded",
+    "detail": {
+     "opId": "nop_0c69f2a21227eb8ada4040cec4f2e92b",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#6",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 6,
+    "at": "2026-11-22T19:32:03.242Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "qa-command-outcome",
+    "title": "Sentry command succeeded",
+    "detail": {
+     "outcome": "succeeded",
+     "reason": ""
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#7",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 7,
+    "at": "2026-11-22T19:32:03.246Z",
+    "recordType": "project_bound",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "project-bound",
+    "title": "Sentry project bound",
+    "detail": {
+     "projectId": "proj_SDJJ1Q6EP2YQ316DVBPP42KJ2C"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#8",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 8,
+    "at": "2026-11-22T19:32:03.295Z",
+    "recordType": "revision_bound",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-revision-bound",
+    "title": "Candidate imported as Sentry revision",
+    "detail": {
+     "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG",
+     "projectId": "proj_SDJJ1Q6EP2YQ316DVBPP42KJ2C",
+     "contentHash": "e54738ebb2932626cc9143297f352ab7a3c9fbc5ff6820e378e1e09d55df5801",
+     "expectedHash": "e54738ebb2932626cc9143297f352ab7a3c9fbc5ff6820e378e1e09d55df5801",
+     "hashMatches": true
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#66",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 66,
+    "at": "2026-11-22T19:32:03.385Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "sentry-effect-intent",
+    "title": "Controller issues sentry-run-start",
+    "detail": {
+     "opId": "nop_39dae99c68aa94173f435e2cd5ee39c8"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#9",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 9,
+    "at": "2026-11-22T19:32:03.398Z",
+    "recordType": "effect_intent",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-command-intent",
+    "title": "Controller → Sentry: run-start",
+    "detail": {
+     "kind": "run-start"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#67",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 67,
+    "at": "2026-11-22T19:32:03.445Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "tool-finished",
+    "title": "sentry-run-start succeeded",
+    "detail": {
+     "opId": "nop_39dae99c68aa94173f435e2cd5ee39c8",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#10",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 10,
+    "at": "2026-11-22T19:32:03.459Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "qa-command-outcome",
+    "title": "Sentry command succeeded",
+    "detail": {
+     "outcome": "succeeded",
+     "reason": ""
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#11",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 11,
+    "at": "2026-11-22T19:32:03.464Z",
+    "recordType": "run_registered",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-run-started",
+    "title": "Sentry QA run started (full/fast)",
+    "detail": {
+     "runId": "run_D5H7W6HWZFZXA9E192GDTY4ZG4",
+     "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG",
+     "mode": "full",
+     "depth": "fast",
+     "status": "agents_running"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#12",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 12,
+    "at": "2026-11-22T19:32:03.610Z",
+    "recordType": "run_observed",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-run-status",
+    "title": "Sentry run status: completed",
+    "detail": {
+     "runId": "run_D5H7W6HWZFZXA9E192GDTY4ZG4",
+     "status": "completed"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#13",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 13,
+    "at": "2026-11-22T19:32:03.661Z",
+    "recordType": "evidence_ingested",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-result",
+    "title": "Sentry QA result: completed (evidence accepted)",
+    "detail": {
+     "runId": "run_D5H7W6HWZFZXA9E192GDTY4ZG4",
+     "outcome": "completed",
+     "accepted": true,
+     "evidenceClass": "fake-agent",
+     "digest": "49420bd4e24cc88c99780d31ea2cb4a47e19748ca6a13da3f23f95579597f698",
+     "findingCount": 0,
+     "agentRunCount": 1,
+     "reasons": [],
+     "facts": {
+      "exportKind": "sentry.agent-run",
+      "qaRunStatus": "completed",
+      "runId": "run_D5H7W6HWZFZXA9E192GDTY4ZG4",
+      "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG",
+      "snapshotId": "snap_F7GF97T0MXVS3MJZ3YVRG2SY9M",
+      "hashVersion": 2,
+      "findingCount": 0,
+      "agentRunCount": 1
+     }
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#13:agent:arun_6DADFDF6E01A3B47C179C01340",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 13,
+    "at": "2026-11-22T19:32:03.661Z",
+    "recordType": "evidence_ingested",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "part": "agent:arun_6DADFDF6E01A3B47C179C01340",
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-agent",
+    "agent": "stack_opencode_main",
+    "title": "QA agent stack_opencode_main: completed",
+    "detail": {
+     "agentRunId": "arun_6DADFDF6E01A3B47C179C01340",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "fake-model",
+     "evidenceClass": "fake-agent",
+     "failure": null,
+     "usage": null
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#14",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 14,
+    "at": "2026-11-22T19:32:03.665Z",
+    "recordType": "verification_concluded",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "qa-concluded",
+    "title": "QA verification concluded: evidence-accepted",
+    "detail": {
+     "disposition": "evidence-accepted",
+     "reason": "bound, complete, trustworthy evidence of class fake-agent"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#68",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 68,
+    "at": "2026-11-22T19:32:03.669Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "sentry-verification-outcome",
+    "title": "Controller records sentry-verification-outcome",
+    "detail": {
+     "disposition": "evidence-accepted",
+     "profile": "full-fast",
+     "reason": "bound, complete, trustworthy evidence of class fake-agent"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#15",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 15,
+    "at": "2026-11-22T19:32:03.682Z",
+    "recordType": "lease_released",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "lease-released",
+    "title": "lease released",
+    "detail": {
+     "holder": "nexus-controller:0bd8414d3bc707de32229bcf71dc7f84:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e:1"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#16",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 16,
+    "at": "2026-11-22T19:32:03.686Z",
+    "recordType": "candidate_accepted",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "candidate-accepted",
+    "title": "Candidate accepted into the feature baseline",
+    "detail": {
+     "n03": "passed"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#69",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 69,
+    "at": "2026-11-22T19:32:03.694Z",
+    "recordType": "completion_decided",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "completion",
+    "title": "Completion ready (ready_to_complete)",
+    "detail": {
+     "stage": "ready",
+     "from": "reviewing_or_exempt",
+     "to": "ready_to_complete",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "journal:nv_b0dfc29d67d141028f538c5e06114d48#70",
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48",
+    "seq": 70,
+    "at": "2026-11-22T19:32:03.707Z",
+    "recordType": "completion_decided",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "completion",
+    "title": "Completion complete (complete)",
+    "detail": {
+     "stage": "complete",
+     "from": "ready_to_complete",
+     "to": "complete",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#17",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 17,
+    "at": "2026-11-22T19:32:03.726Z",
+    "recordType": "feature_completed",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "feature-completed",
+    "title": "Implementation completed by the task journals",
+    "detail": {
+     "authority": {
+      "kind": "controller"
+     },
+     "taskStates": [
+      {
+       "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+       "state": "complete"
+      }
+     ]
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#1",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 1,
+    "at": "2026-11-22T19:32:03.733Z",
+    "recordType": "task_created",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "task-submitted",
+    "title": "Task submitted",
+    "detail": {
+     "prompt": "NEXUS FEATURE OWNER: final verification and acceptance of feature ft_c98be75b9d92dfef28cb2316",
+     "mode": "nova-foundation",
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#2",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 2,
+    "at": "2026-11-22T19:32:03.747Z",
+    "recordType": "attempt_opened",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "attempt-opened",
+    "title": "Attempt 1 opened",
+    "detail": {
+     "attemptId": "na_07aea0bff80d165b7f8fbf4c181b1f64"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#3",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 3,
+    "at": "2026-11-22T19:32:03.759Z",
+    "recordType": "budget_allocated",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "budget-allocated",
+    "title": "Budget allocated",
+    "detail": {
+     "owner": "controller",
+     "limits": {
+      "requests": 60,
+      "concurrent": null,
+      "retries": null,
+      "tokens": 800000,
+      "costMicros": null
+     }
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#18",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 18,
+    "at": "2026-11-22T19:32:03.772Z",
+    "recordType": "owner_bound",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "owner-bound",
+    "title": "Final QA owner task bound",
+    "detail": {
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#19",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 19,
+    "at": "2026-11-22T19:32:03.777Z",
+    "recordType": "plan_recorded",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-planned",
+    "title": "Sentry QA planned: full-full (final)",
+    "detail": {
+     "profile": "full-full",
+     "positionKind": "feature-final",
+     "candidate": {
+      "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+      "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19",
+      "manifestDigest": null
+     },
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+     "agents": [
+      "opencode"
+     ],
+     "mode": "full",
+     "depth": "full"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#20",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 20,
+    "at": "2026-11-22T19:32:03.780Z",
+    "recordType": "lease_acquired",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "lease-acquired",
+    "title": "lease acquired",
+    "detail": {
+     "holder": "nexus-controller:0bd8414d3bc707de32229bcf71dc7f84:final/0:2",
+     "purpose": "verify"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#21",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 21,
+    "at": "2026-11-22T19:32:03.919Z",
+    "recordType": "revision_reused",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "qa:final/0",
+    "kind": "qa-revision-reused",
+    "title": "Sentry revision reused",
+    "detail": {
+     "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#4",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 4,
+    "at": "2026-11-22T19:32:04.003Z",
+    "recordType": "effect_intent",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "sentry-effect-intent",
+    "title": "Controller issues sentry-run-start",
+    "detail": {
+     "opId": "nop_9de8343cee572a9d38a016aa0a283bb8"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#22",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 22,
+    "at": "2026-11-22T19:32:04.015Z",
+    "recordType": "effect_intent",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-command-intent",
+    "title": "Controller → Sentry: run-start",
+    "detail": {
+     "kind": "run-start"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#5",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 5,
+    "at": "2026-11-22T19:32:04.062Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "tool-finished",
+    "title": "sentry-run-start succeeded",
+    "detail": {
+     "opId": "nop_9de8343cee572a9d38a016aa0a283bb8",
+     "outcome": "succeeded"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#23",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 23,
+    "at": "2026-11-22T19:32:04.075Z",
+    "recordType": "effect_outcome",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "qa-command-outcome",
+    "title": "Sentry command succeeded",
+    "detail": {
+     "outcome": "succeeded",
+     "reason": ""
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#24",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 24,
+    "at": "2026-11-22T19:32:04.079Z",
+    "recordType": "run_registered",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-run-started",
+    "title": "Sentry QA run started (full/full)",
+    "detail": {
+     "runId": "run_6QHZZMKNEB9DVZ75HC295XSYDR",
+     "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG",
+     "mode": "full",
+     "depth": "full",
+     "status": "agents_running"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#25",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 25,
+    "at": "2026-11-22T19:32:04.225Z",
+    "recordType": "run_observed",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-run-status",
+    "title": "Sentry run status: completed",
+    "detail": {
+     "runId": "run_6QHZZMKNEB9DVZ75HC295XSYDR",
+     "status": "completed"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#26",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 26,
+    "at": "2026-11-22T19:32:04.271Z",
+    "recordType": "evidence_ingested",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-result",
+    "title": "Sentry QA result: completed (evidence accepted)",
+    "detail": {
+     "runId": "run_6QHZZMKNEB9DVZ75HC295XSYDR",
+     "outcome": "completed",
+     "accepted": true,
+     "evidenceClass": "fake-agent",
+     "digest": "97cc860f6c449979606799f7603b52ae11a6190cf16a9ed5df1477e5edbcbf99",
+     "findingCount": 0,
+     "agentRunCount": 1,
+     "reasons": [],
+     "facts": {
+      "exportKind": "sentry.agent-run",
+      "qaRunStatus": "completed",
+      "runId": "run_6QHZZMKNEB9DVZ75HC295XSYDR",
+      "revisionId": "rev_TCNX9VQHBAEBWMYR76DHHGF5NG",
+      "snapshotId": "snap_V12M97FDSRG3X7ZFGNX2A0BYZF",
+      "hashVersion": 2,
+      "findingCount": 0,
+      "agentRunCount": 1
+     }
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#26:agent:arun_D2B0BB16066819F15C8E8B3F35",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 26,
+    "at": "2026-11-22T19:32:04.271Z",
+    "recordType": "evidence_ingested",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "ok",
+    "technical": false,
+    "part": "agent:arun_D2B0BB16066819F15C8E8B3F35",
+    "stage": "qa:final/0",
+    "kind": "qa-agent",
+    "agent": "stack_opencode_main",
+    "title": "QA agent stack_opencode_main: completed",
+    "detail": {
+     "agentRunId": "arun_D2B0BB16066819F15C8E8B3F35",
+     "status": "completed",
+     "adapterId": "fake-harness",
+     "provider": null,
+     "modelId": "fake-model",
+     "evidenceClass": "fake-agent",
+     "failure": null,
+     "usage": null
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#27",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 27,
+    "at": "2026-11-22T19:32:04.275Z",
+    "recordType": "verification_concluded",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "qa:final/0",
+    "kind": "qa-concluded",
+    "title": "QA verification concluded: evidence-accepted",
+    "detail": {
+     "disposition": "evidence-accepted",
+     "reason": "bound, complete, trustworthy evidence of class fake-agent"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#6",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 6,
+    "at": "2026-11-22T19:32:04.278Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "sentry-verification-outcome",
+    "title": "Controller records sentry-verification-outcome",
+    "detail": {
+     "disposition": "evidence-accepted",
+     "profile": "full-full",
+     "reason": "bound, complete, trustworthy evidence of class fake-agent"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#28",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 28,
+    "at": "2026-11-22T19:32:04.288Z",
+    "recordType": "lease_released",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "sentry",
+    "severity": "info",
+    "technical": true,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "lease-released",
+    "title": "lease released",
+    "detail": {
+     "holder": "nexus-controller:0bd8414d3bc707de32229bcf71dc7f84:final/0:2"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#7",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 7,
+    "at": "2026-11-22T19:32:04.318Z",
+    "recordType": "candidate_registered",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "candidate-registered",
+    "title": "Candidate revision registered",
+    "detail": {
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6",
+     "manifestDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#8",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 8,
+    "at": "2026-11-22T19:32:04.332Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": true,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "evidence",
+    "title": "Evidence: snapshot-capture",
+    "detail": {
+     "evidenceKind": "snapshot-capture",
+     "class": "controller_observation",
+     "verdict": "pass"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#9",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 9,
+    "at": "2026-11-22T19:32:04.346Z",
+    "recordType": "state_transition",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "state",
+    "title": "Controller state: candidate_frozen → verifying",
+    "detail": {
+     "from": "candidate_frozen",
+     "to": "verifying",
+     "reason": null
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#10",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 10,
+    "at": "2026-11-22T19:32:04.358Z",
+    "recordType": "verification_planned",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "verification-planned",
+    "title": "Verification planned",
+    "detail": {
+     "planId": "nvp_bcafe54797bcd320a84342d996ff82b5",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6",
+     "checks": [
+      "candidate-integrity"
+     ]
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#11",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 11,
+    "at": "2026-11-22T19:32:04.371Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "check-started",
+    "title": "Check started: candidate-integrity",
+    "detail": {
+     "checkId": "candidate-integrity",
+     "verdict": null,
+     "planId": "nvp_bcafe54797bcd320a84342d996ff82b5",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#12",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 12,
+    "at": "2026-11-22T19:32:04.389Z",
+    "recordType": "evidence_recorded",
+    "trust": "controller-journal-hash-chained",
+    "lane": "nexus",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "check-result",
+    "title": "Check pass: candidate-integrity",
+    "detail": {
+     "checkId": "candidate-integrity",
+     "checkKind": "evidence-validation",
+     "verdict": "pass",
+     "planId": "nvp_bcafe54797bcd320a84342d996ff82b5",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#13",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 13,
+    "at": "2026-11-22T19:32:04.403Z",
+    "recordType": "verification_verdict",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "verification-verdict",
+    "title": "Verification verdict: passed",
+    "detail": {
+     "planId": "nvp_bcafe54797bcd320a84342d996ff82b5",
+     "outcome": "passed",
+     "reviewDisposition": "not-required",
+     "reasons": [],
+     "results": [
+      {
+       "checkId": "candidate-integrity",
+       "outcome": "pass",
+       "required": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#14",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 14,
+    "at": "2026-11-22T19:32:04.418Z",
+    "recordType": "state_transition",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "state",
+    "title": "Controller state: verifying → reviewing_or_exempt",
+    "detail": {
+     "from": "verifying",
+     "to": "reviewing_or_exempt",
+     "reason": null
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#15",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 15,
+    "at": "2026-11-22T19:32:04.435Z",
+    "recordType": "completion_decided",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "info",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "completion",
+    "title": "Completion ready (ready_to_complete)",
+    "detail": {
+     "stage": "ready",
+     "from": "reviewing_or_exempt",
+     "to": "ready_to_complete",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "journal:nv_ad223028cb602788f5e58d260f3362ef#16",
+    "source": "journal:nv_ad223028cb602788f5e58d260f3362ef",
+    "seq": 16,
+    "at": "2026-11-22T19:32:04.450Z",
+    "recordType": "completion_decided",
+    "trust": "controller-journal-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "completion",
+    "title": "Completion complete (complete)",
+    "detail": {
+     "stage": "complete",
+     "from": "ready_to_complete",
+     "to": "complete",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6",
+     "snapshotDigest": "c10e60b4de4e9c82c297a7481c094409f9b24035105f08b4140b43a0effb4b19"
+    }
+   },
+   {
+    "id": "ledger:ft_c98be75b9d92dfef28cb2316#29",
+    "source": "ledger:ft_c98be75b9d92dfef28cb2316",
+    "seq": 29,
+    "at": "2026-11-22T19:32:04.466Z",
+    "recordType": "feature_accepted",
+    "trust": "controller-ledger-hash-chained",
+    "lane": "controller",
+    "severity": "ok",
+    "technical": false,
+    "stage": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "feature-accepted",
+    "title": "Controller accepted the exact final candidate",
+    "detail": {
+     "outcome": "accepted",
+     "authority": {
+      "kind": "controller"
+     },
+     "at": "2026-11-22T19:32:04.466Z",
+     "seq": 29,
+     "finalAttemptKey": "final/0",
+     "finalTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+     "ownerTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+     "owner": {
+      "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+      "state": "complete"
+     }
+    }
+   }
+  ],
+  "stages": [
+   {
+    "id": "controller:ft_c98be75b9d92dfef28cb2316",
+    "kind": "controller",
+    "lane": "controller",
+    "label": "Controller decisions",
+    "taskId": null,
+    "role": null,
+    "attemptKey": null,
+    "retestKey": null,
+    "cycle": null,
+    "status": "completed",
+    "firstAt": "2026-11-22T19:31:38.457Z",
+    "lastAt": "2026-11-22T19:32:04.466Z",
+    "eventCount": 14,
+    "technicalEventCount": 9
+   },
+   {
+    "id": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "kind": "nexus",
+    "lane": "nexus",
+    "label": "Nexus execution",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "role": "initial",
+    "attemptKey": null,
+    "retestKey": null,
+    "cycle": null,
+    "status": "completed",
+    "firstAt": "2026-11-22T19:31:38.469Z",
+    "lastAt": "2026-11-22T19:32:03.707Z",
+    "eventCount": 70,
+    "technicalEventCount": 47,
+    "sessions": [
+     {
+      "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+      "workerId": "engineer",
+      "status": "ok",
+      "origin": "provider"
+     }
+    ]
+   },
+   {
+    "id": "qa:nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "kind": "sentry",
+    "lane": "sentry",
+    "label": "Sentry QA — baseline (full-fast)",
+    "taskId": null,
+    "role": null,
+    "attemptKey": "nv_b0dfc29d67d141028f538c5e06114d48/na_cfeb324bee82c9f9add5eee61626775e",
+    "retestKey": null,
+    "cycle": null,
+    "status": "completed",
+    "firstAt": "2026-11-22T19:32:02.769Z",
+    "lastAt": "2026-11-22T19:32:03.686Z",
+    "eventCount": 10,
+    "technicalEventCount": 1
+   },
+   {
+    "id": "task:nv_ad223028cb602788f5e58d260f3362ef",
+    "kind": "nexus",
+    "lane": "nexus",
+    "label": "Final QA owner task",
+    "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+    "role": "owner",
+    "attemptKey": null,
+    "retestKey": null,
+    "cycle": null,
+    "status": "completed",
+    "firstAt": "2026-11-22T19:32:03.733Z",
+    "lastAt": "2026-11-22T19:32:04.450Z",
+    "eventCount": 16,
+    "technicalEventCount": 6
+   },
+   {
+    "id": "qa:final/0",
+    "kind": "sentry",
+    "lane": "sentry",
+    "label": "Sentry final QA (full-full)",
+    "taskId": null,
+    "role": null,
+    "attemptKey": "final/0",
+    "retestKey": null,
+    "cycle": null,
+    "status": "completed",
+    "firstAt": "2026-11-22T19:32:03.777Z",
+    "lastAt": "2026-11-22T19:32:04.275Z",
+    "eventCount": 8,
+    "technicalEventCount": 1
+   }
+  ],
+  "summary": {
+   "outcome": "accepted",
+   "driver": null,
+   "pendingDecision": false,
+   "decision": {
+    "outcome": "accepted",
+    "authority": {
+     "kind": "controller"
+    },
+    "at": "2026-11-22T19:32:04.466Z",
+    "seq": 29,
+    "finalAttemptKey": "final/0",
+    "finalTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+    "ownerTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+    "owner": {
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+     "state": "complete"
+    }
+   },
+   "cleanAcceptance": true,
+   "strategy": {
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "strategy": "simple",
+    "executorKind": "emv2-muse",
+    "stage": "A",
+    "forced": false,
+    "rationale": [
+     "Deterministic rule: at most 2 components, 0 requirement items, no architectural cue, size s; no model call was needed.",
+     "simple is the cheapest admissible strategy: ~10000 tokens, ~47 s, cost 52 (0.5 s per 1,000 tokens)."
+    ],
+    "rejected": [
+     "complex",
+     "parallel"
+    ],
+    "policyVersion": "nexus.strategy-policy/1.2.0",
+    "classifierAgreement": null
+   },
+   "tasks": [
+    {
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+     "role": "initial",
+     "state": "complete",
+     "health": "ok",
+     "hold": null
+    },
+    {
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+     "role": "owner",
+     "state": "complete",
+     "health": "ok",
+     "hold": null
+    }
+   ],
+   "findings": [],
+   "unresolvedFindings": [],
+   "operatorAcknowledgements": [],
+   "retests": [],
+   "repairIterations": [],
+   "escalations": [],
+   "holds": [],
+   "checks": [
+    {
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+     "checkId": "candidate-integrity",
+     "verdict": "pass",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "at": "2026-11-22T19:31:58.142Z"
+    },
+    {
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+     "checkId": "unit",
+     "verdict": "pass",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "at": "2026-11-22T19:31:58.217Z"
+    },
+    {
+     "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+     "checkId": "independent-review",
+     "verdict": "pass",
+     "candidateId": "cand_f4c864c536b5818e2e6b7509aaacc2d02899f0ddd494f02c523d60640ce7576f",
+     "at": "2026-11-22T19:32:02.701Z"
+    },
+    {
+     "taskId": "nv_ad223028cb602788f5e58d260f3362ef",
+     "checkId": "candidate-integrity",
+     "verdict": "pass",
+     "candidateId": "cand_228b16e02493c74ef708815e588c5dbd8e5df81489cf51b2e310370bd790c3c6",
+     "at": "2026-11-22T19:32:04.389Z"
+    }
+   ],
+   "sourceRevision": {
+    "finalTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+    "ownerTreeDigest": "07b2f1f5e71c71614f687d048aa2d41d15e11f7acc2590b6afc5bb40aac4f72a",
+    "treeDigestsMatch": true,
+    "finalAttemptKey": "final/0",
+    "finalQaProfile": "full-full",
+    "sentryRevisionIds": [
+     "rev_TCNX9VQHBAEBWMYR76DHHGF5NG"
+    ]
+   },
+   "problems": [],
+   "note": null
+  },
+  "activityShell": {
+   "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c": {
+    "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "outcome": "succeeded",
+    "isError": false,
+    "timedOut": null,
+    "terminatedByController": null,
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48#15",
+    "trust": "controller-journal-hash-chained"
+   },
+   "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08": {
+    "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "outcome": "succeeded",
+    "isError": false,
+    "timedOut": null,
+    "terminatedByController": null,
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48#26",
+    "trust": "controller-journal-hash-chained"
+   },
+   "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee": {
+    "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "outcome": "succeeded",
+    "isError": false,
+    "timedOut": null,
+    "terminatedByController": null,
+    "source": "journal:nv_b0dfc29d67d141028f538c5e06114d48#40",
+    "trust": "controller-journal-hash-chained"
+   }
+  },
+  "activity": [
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#4",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 4,
+    "at": "2026-11-22T19:31:38.606Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": null,
+    "kind": "turn-start",
+    "title": "Turn 1 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#6",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 6,
+    "at": "2026-11-22T19:31:38.612Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "model-selection",
+    "title": "Model route selected: opencode-go/muse-spark-1.3-contributor",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#7",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 7,
+    "at": "2026-11-22T19:31:42.183Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 1,
+    "kind": "step-start",
+    "title": "Step 1 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#19",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 19,
+    "at": "2026-11-22T19:31:43.579Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 1,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": true,
+     "usage": {
+      "inputTokens": 7832,
+      "outputTokens": 97,
+      "reasoningTokens": null,
+      "cacheReadTokens": null,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#20",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 20,
+    "at": "2026-11-22T19:31:43.594Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 1,
+    "kind": "tool-call",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be31e570fba0f503c646ebf9d3|fc_01a204be31e570fba0f503c646ebf9d3",
+    "internalTool": true,
+    "title": "muse_update_reasoning_state",
+    "detail": {
+     "argumentKeys": [
+      "phase"
+     ],
+     "argumentBytes": 20,
+     "target": null,
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#21",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 21,
+    "at": "2026-11-22T19:31:43.607Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 1,
+    "kind": "tool-result",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be31e570fba0f503c646ebf9d3|fc_01a204be31e570fba0f503c646ebf9d3",
+    "isError": false,
+    "failed": false,
+    "title": "muse_update_reasoning_state completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 271,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#22",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 22,
+    "at": "2026-11-22T19:31:43.608Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 1,
+    "kind": "step-end",
+    "title": "Step 1 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#23",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 23,
+    "at": "2026-11-22T19:31:43.629Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 2,
+    "kind": "step-start",
+    "title": "Step 2 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#24",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 24,
+    "at": "2026-11-22T19:31:44.761Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 2,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 236,
+      "outputTokens": 75,
+      "reasoningTokens": null,
+      "cacheReadTokens": 7793,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#25",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 25,
+    "at": "2026-11-22T19:31:44.776Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 2,
+    "kind": "tool-call",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+    "internalTool": false,
+    "title": "bash",
+    "detail": {
+     "argumentKeys": [
+      "command",
+      "description"
+     ],
+     "argumentBytes": 62,
+     "target": null,
+     "shell": {
+      "commandChars": 11,
+      "commandDigest": "6adfb5dcf0b10af0",
+      "workdir": null,
+      "note": "The command is recorded by digest and length only; its text is never shown."
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#26",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 26,
+    "at": "2026-11-22T19:31:44.805Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-registered",
+    "failed": false,
+    "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+    "toolClass": "shell",
+    "title": "Shell job started",
+    "detail": {
+     "jobId": "bash-1de9f7d8a7464cfc",
+     "jobKind": "bash",
+     "status": null,
+     "cause": null,
+     "producerReported": false,
+     "exitCode": null,
+     "signal": null,
+     "durationMs": null,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#27",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 27,
+    "at": "2026-11-22T19:31:44.836Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-settled",
+    "failed": false,
+    "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+    "toolClass": "shell",
+    "title": "Shell job completed (exit 0)",
+    "detail": {
+     "jobId": "bash-1de9f7d8a7464cfc",
+     "jobKind": "bash",
+     "status": "completed",
+     "cause": "producer",
+     "producerReported": true,
+     "exitCode": 0,
+     "signal": null,
+     "durationMs": 31,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#28",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 28,
+    "at": "2026-11-22T19:31:44.854Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 2,
+    "kind": "tool-result",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be35df77fb96fd2bce6fcdbe0c|fc_01a204be35df77fb96fd2bce6fcdbe0c",
+    "isError": false,
+    "failed": false,
+    "title": "bash completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 441,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": {
+      "cwd": {
+       "path": ".",
+       "status": "workspace-relative",
+       "root": "task"
+      },
+      "exitCode": null,
+      "timedOut": null,
+      "signal": null,
+      "basis": "the exit status is taken from DSH’s job record only; the result carries the error flag alone"
+     },
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#29",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 29,
+    "at": "2026-11-22T19:31:44.855Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 2,
+    "kind": "step-end",
+    "title": "Step 2 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#30",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 30,
+    "at": "2026-11-22T19:31:44.872Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "step-start",
+    "title": "Step 3 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#31",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 31,
+    "at": "2026-11-22T19:31:46.052Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "model-response",
+    "title": "Model response requesting 3 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 3,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 399,
+      "outputTokens": 139,
+      "reasoningTokens": null,
+      "cacheReadTokens": 7921,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#32",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 32,
+    "at": "2026-11-22T19:31:46.070Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-call",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3aab720f88ec14cff12b96d2|fc_01a204be3aab720f88ec14cff12b96d2",
+    "internalTool": false,
+    "title": "read add.js",
+    "detail": {
+     "argumentKeys": [
+      "file_path"
+     ],
+     "argumentBytes": 22,
+     "target": {
+      "path": "add.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#33",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 33,
+    "at": "2026-11-22T19:31:46.073Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-call",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3b3d7491abe1a5e6ef749d77|fc_01a204be3b3d7491abe1a5e6ef749d77",
+    "internalTool": false,
+    "title": "read add.test.js",
+    "detail": {
+     "argumentKeys": [
+      "file_path"
+     ],
+     "argumentBytes": 27,
+     "target": {
+      "path": "add.test.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#34",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 34,
+    "at": "2026-11-22T19:31:46.074Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-call",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3bcd76ffb4e32f68ae9c9e2f|fc_01a204be3bcd76ffb4e32f68ae9c9e2f",
+    "internalTool": false,
+    "title": "read README.md",
+    "detail": {
+     "argumentKeys": [
+      "file_path"
+     ],
+     "argumentBytes": 25,
+     "target": {
+      "path": "README.md",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#35",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 35,
+    "at": "2026-11-22T19:31:46.087Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-result",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3aab720f88ec14cff12b96d2|fc_01a204be3aab720f88ec14cff12b96d2",
+    "isError": false,
+    "failed": false,
+    "title": "read completed — add.js",
+    "detail": {
+     "operation": null,
+     "outputChars": 184,
+     "target": {
+      "path": "add.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "files": null,
+     "read": {
+      "offset": 1,
+      "lineCount": 1,
+      "totalLines": 1
+     },
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#36",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 36,
+    "at": "2026-11-22T19:31:46.088Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-result",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3b3d7491abe1a5e6ef749d77|fc_01a204be3b3d7491abe1a5e6ef749d77",
+    "isError": false,
+    "failed": false,
+    "title": "read completed — add.test.js",
+    "detail": {
+     "operation": null,
+     "outputChars": 339,
+     "target": {
+      "path": "add.test.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "files": null,
+     "read": {
+      "offset": 1,
+      "lineCount": 3,
+      "totalLines": 3
+     },
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#37",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 37,
+    "at": "2026-11-22T19:31:46.089Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "tool-result",
+    "tool": "read",
+    "toolClass": "file-read",
+    "callId": "call_01a204be3bcd76ffb4e32f68ae9c9e2f|fc_01a204be3bcd76ffb4e32f68ae9c9e2f",
+    "isError": false,
+    "failed": false,
+    "title": "read completed — README.md",
+    "detail": {
+     "operation": null,
+     "outputChars": 199,
+     "target": {
+      "path": "README.md",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "files": null,
+     "read": {
+      "offset": 1,
+      "lineCount": 1,
+      "totalLines": 1
+     },
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#38",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 38,
+    "at": "2026-11-22T19:31:46.089Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 3,
+    "kind": "step-end",
+    "title": "Step 3 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#39",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 39,
+    "at": "2026-11-22T19:31:46.109Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 4,
+    "kind": "step-start",
+    "title": "Step 4 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#40",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 40,
+    "at": "2026-11-22T19:31:47.241Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 4,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 473,
+      "outputTokens": 101,
+      "reasoningTokens": null,
+      "cacheReadTokens": 8305,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#41",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 41,
+    "at": "2026-11-22T19:31:47.256Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 4,
+    "kind": "tool-call",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be4050709c87f30cb0a7668d03|fc_01a204be4050709c87f30cb0a7668d03",
+    "internalTool": true,
+    "title": "muse_update_reasoning_state",
+    "detail": {
+     "argumentKeys": [
+      "phase"
+     ],
+     "argumentBytes": 20,
+     "target": null,
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#42",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 42,
+    "at": "2026-11-22T19:31:47.269Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 4,
+    "kind": "tool-result",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be4050709c87f30cb0a7668d03|fc_01a204be4050709c87f30cb0a7668d03",
+    "isError": false,
+    "failed": false,
+    "title": "muse_update_reasoning_state completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 271,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#43",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 43,
+    "at": "2026-11-22T19:31:47.270Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 4,
+    "kind": "step-end",
+    "title": "Step 4 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#44",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 44,
+    "at": "2026-11-22T19:31:47.278Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "model-selection",
+    "title": "Model route selected: opencode-go/muse-spark-1.3-contributor",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "high"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#45",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 45,
+    "at": "2026-11-22T19:31:47.280Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 5,
+    "kind": "step-start",
+    "title": "Step 5 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#46",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 46,
+    "at": "2026-11-22T19:31:48.281Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 5,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 290,
+      "outputTokens": 74,
+      "reasoningTokens": null,
+      "cacheReadTokens": 8689,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#47",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 47,
+    "at": "2026-11-22T19:31:48.298Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 5,
+    "kind": "tool-call",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+    "internalTool": false,
+    "title": "bash",
+    "detail": {
+     "argumentKeys": [
+      "command",
+      "description"
+     ],
+     "argumentBytes": 104,
+     "target": null,
+     "shell": {
+      "commandChars": 40,
+      "commandDigest": "7f8a61d2426a71db",
+      "workdir": null,
+      "note": "The command is recorded by digest and length only; its text is never shown."
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#48",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 48,
+    "at": "2026-11-22T19:31:48.321Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-registered",
+    "failed": false,
+    "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+    "toolClass": "shell",
+    "title": "Shell job started",
+    "detail": {
+     "jobId": "bash-fe1141a15bae4a05",
+     "jobKind": "bash",
+     "status": null,
+     "cause": null,
+     "producerReported": false,
+     "exitCode": null,
+     "signal": null,
+     "durationMs": null,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#49",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 49,
+    "at": "2026-11-22T19:31:48.390Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-settled",
+    "failed": false,
+    "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+    "toolClass": "shell",
+    "title": "Shell job completed (exit 0)",
+    "detail": {
+     "jobId": "bash-fe1141a15bae4a05",
+     "jobKind": "bash",
+     "status": "completed",
+     "cause": "producer",
+     "producerReported": true,
+     "exitCode": 0,
+     "signal": null,
+     "durationMs": 70,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#50",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 50,
+    "at": "2026-11-22T19:31:48.405Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 5,
+    "kind": "tool-result",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be43bc706baf5044b9b99f6a08|fc_01a204be43bc706baf5044b9b99f6a08",
+    "isError": false,
+    "failed": false,
+    "title": "bash completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 60,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": {
+      "cwd": {
+       "path": ".",
+       "status": "workspace-relative",
+       "root": "task"
+      },
+      "exitCode": null,
+      "timedOut": null,
+      "signal": null,
+      "basis": "the exit status is taken from DSH’s job record only; the result carries the error flag alone"
+     },
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#51",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 51,
+    "at": "2026-11-22T19:31:48.405Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 5,
+    "kind": "step-end",
+    "title": "Step 5 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#52",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 52,
+    "at": "2026-11-22T19:31:48.415Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 6,
+    "kind": "step-start",
+    "title": "Step 6 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#54",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 54,
+    "at": "2026-11-22T19:31:49.652Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 6,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": true,
+     "usage": {
+      "inputTokens": 9104,
+      "outputTokens": 108,
+      "reasoningTokens": null,
+      "cacheReadTokens": null,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#55",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 55,
+    "at": "2026-11-22T19:31:49.669Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 6,
+    "kind": "tool-call",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be498b76928c2aced0e77cc81c|fc_01a204be498b76928c2aced0e77cc81c",
+    "internalTool": true,
+    "title": "muse_update_reasoning_state",
+    "detail": {
+     "argumentKeys": [
+      "markRootCauseEstablished",
+      "phase"
+     ],
+     "argumentBytes": 50,
+     "target": null,
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#56",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 56,
+    "at": "2026-11-22T19:31:49.681Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 6,
+    "kind": "tool-result",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be498b76928c2aced0e77cc81c|fc_01a204be498b76928c2aced0e77cc81c",
+    "isError": false,
+    "failed": false,
+    "title": "muse_update_reasoning_state completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 294,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#57",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 57,
+    "at": "2026-11-22T19:31:49.682Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 6,
+    "kind": "step-end",
+    "title": "Step 6 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#58",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 58,
+    "at": "2026-11-22T19:31:49.693Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 7,
+    "kind": "step-start",
+    "title": "Step 7 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#59",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 59,
+    "at": "2026-11-22T19:31:50.627Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 7,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 245,
+      "outputTokens": 96,
+      "reasoningTokens": null,
+      "cacheReadTokens": 9073,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#60",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 60,
+    "at": "2026-11-22T19:31:50.646Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 7,
+    "kind": "tool-call",
+    "tool": "edit",
+    "toolClass": "file-write",
+    "callId": "call_01a204be4d13735ea721a61909a4ea07|fc_01a204be4d13735ea721a61909a4ea07",
+    "internalTool": false,
+    "title": "edit add.js",
+    "detail": {
+     "argumentKeys": [
+      "file_path",
+      "new_string",
+      "old_string"
+     ],
+     "argumentBytes": 112,
+     "target": {
+      "path": "add.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#61",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 61,
+    "at": "2026-11-22T19:31:50.664Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 7,
+    "kind": "tool-result",
+    "tool": "edit",
+    "toolClass": "file-write",
+    "callId": "call_01a204be4d13735ea721a61909a4ea07|fc_01a204be4d13735ea721a61909a4ea07",
+    "isError": false,
+    "failed": false,
+    "title": "edit completed — add.js",
+    "detail": {
+     "operation": null,
+     "outputChars": 108,
+     "target": {
+      "path": "add.js",
+      "status": "workspace-relative",
+      "root": "task"
+     },
+     "files": {
+      "entries": [
+       {
+        "path": "add.js",
+        "status": "workspace-relative",
+        "root": "task",
+        "oldChars": 29,
+        "newChars": 29,
+        "oldLines": 1,
+        "newLines": 1
+       }
+      ],
+      "total": 1,
+      "truncated": false
+     },
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#62",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 62,
+    "at": "2026-11-22T19:31:50.664Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 7,
+    "kind": "step-end",
+    "title": "Step 7 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#63",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 63,
+    "at": "2026-11-22T19:31:50.672Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "model-selection",
+    "title": "Model route selected: opencode-go/muse-spark-1.3-contributor",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "reasoningEffort": "medium"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#64",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 64,
+    "at": "2026-11-22T19:31:50.679Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 8,
+    "kind": "step-start",
+    "title": "Step 8 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#65",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 65,
+    "at": "2026-11-22T19:31:52.193Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 8,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 264,
+      "outputTokens": 69,
+      "reasoningTokens": null,
+      "cacheReadTokens": 9201,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#66",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 66,
+    "at": "2026-11-22T19:31:52.210Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 8,
+    "kind": "tool-call",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be511b77a89c2e129b3a14c75e|fc_01a204be511b77a89c2e129b3a14c75e",
+    "internalTool": true,
+    "title": "muse_update_reasoning_state",
+    "detail": {
+     "argumentKeys": [
+      "markSolutionEstablished",
+      "phase"
+     ],
+     "argumentBytes": 52,
+     "target": null,
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#67",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 67,
+    "at": "2026-11-22T19:31:52.218Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 8,
+    "kind": "tool-result",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be511b77a89c2e129b3a14c75e|fc_01a204be511b77a89c2e129b3a14c75e",
+    "isError": false,
+    "failed": false,
+    "title": "muse_update_reasoning_state completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 295,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#68",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 68,
+    "at": "2026-11-22T19:31:52.218Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 8,
+    "kind": "step-end",
+    "title": "Step 8 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#69",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 69,
+    "at": "2026-11-22T19:31:52.229Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 9,
+    "kind": "step-start",
+    "title": "Step 9 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#71",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 71,
+    "at": "2026-11-22T19:31:53.316Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 9,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 694,
+      "outputTokens": 74,
+      "reasoningTokens": null,
+      "cacheReadTokens": 8945,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#72",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 72,
+    "at": "2026-11-22T19:31:53.332Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 9,
+    "kind": "tool-call",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+    "internalTool": false,
+    "title": "bash",
+    "detail": {
+     "argumentKeys": [
+      "command",
+      "description"
+     ],
+     "argumentBytes": 99,
+     "target": null,
+     "shell": {
+      "commandChars": 40,
+      "commandDigest": "7f8a61d2426a71db",
+      "workdir": null,
+      "note": "The command is recorded by digest and length only; its text is never shown."
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#73",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 73,
+    "at": "2026-11-22T19:31:53.361Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-registered",
+    "failed": false,
+    "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+    "toolClass": "shell",
+    "title": "Shell job started",
+    "detail": {
+     "jobId": "bash-13b2d57e5e1b4469",
+     "jobKind": "bash",
+     "status": null,
+     "cause": null,
+     "producerReported": false,
+     "exitCode": null,
+     "signal": null,
+     "durationMs": null,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#74",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 74,
+    "at": "2026-11-22T19:31:53.431Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": null,
+    "step": null,
+    "kind": "shell-job-settled",
+    "failed": false,
+    "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+    "toolClass": "shell",
+    "title": "Shell job completed (exit 0)",
+    "detail": {
+     "jobId": "bash-13b2d57e5e1b4469",
+     "jobKind": "bash",
+     "status": "completed",
+     "cause": "producer",
+     "producerReported": true,
+     "exitCode": 0,
+     "signal": null,
+     "durationMs": 70,
+     "endedByHost": false,
+     "basis": "DSH job record (written by DSH; not authenticated)"
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#75",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 75,
+    "at": "2026-11-22T19:31:53.445Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 9,
+    "kind": "tool-result",
+    "tool": "bash",
+    "toolClass": "shell",
+    "callId": "call_01a204be572875bcb3c6e27b5bf7caee|fc_01a204be572875bcb3c6e27b5bf7caee",
+    "isError": false,
+    "failed": false,
+    "title": "bash completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 33,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": {
+      "cwd": {
+       "path": ".",
+       "status": "workspace-relative",
+       "root": "task"
+      },
+      "exitCode": null,
+      "timedOut": null,
+      "signal": null,
+      "basis": "the exit status is taken from DSH’s job record only; the result carries the error flag alone"
+     },
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#76",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 76,
+    "at": "2026-11-22T19:31:53.445Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 9,
+    "kind": "step-end",
+    "title": "Step 9 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#77",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 77,
+    "at": "2026-11-22T19:31:53.456Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 10,
+    "kind": "step-start",
+    "title": "Step 10 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#78",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 78,
+    "at": "2026-11-22T19:31:54.818Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 10,
+    "kind": "model-response",
+    "title": "Model response requesting 1 tool call(s)",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 1,
+     "hasText": false,
+     "usage": {
+      "inputTokens": 171,
+      "outputTokens": 52,
+      "reasoningTokens": null,
+      "cacheReadTokens": 9585,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#79",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 79,
+    "at": "2026-11-22T19:31:54.835Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 10,
+    "kind": "tool-call",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be5ccc74b9afcf63354c4d80b1|fc_01a204be5ccc74b9afcf63354c4d80b1",
+    "internalTool": true,
+    "title": "muse_update_reasoning_state",
+    "detail": {
+     "argumentKeys": [
+      "phase"
+     ],
+     "argumentBytes": 18,
+     "target": null,
+     "shell": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#80",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 80,
+    "at": "2026-11-22T19:31:54.847Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 10,
+    "kind": "tool-result",
+    "tool": "muse_update_reasoning_state",
+    "toolClass": "other",
+    "callId": "call_01a204be5ccc74b9afcf63354c4d80b1|fc_01a204be5ccc74b9afcf63354c4d80b1",
+    "isError": false,
+    "failed": false,
+    "title": "muse_update_reasoning_state completed",
+    "detail": {
+     "operation": null,
+     "outputChars": 267,
+     "target": null,
+     "files": null,
+     "read": null,
+     "shell": null,
+     "failure": null
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#81",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 81,
+    "at": "2026-11-22T19:31:54.848Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 10,
+    "kind": "step-end",
+    "title": "Step 10 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#82",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 82,
+    "at": "2026-11-22T19:31:54.860Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 11,
+    "kind": "step-start",
+    "title": "Step 11 started",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#83",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 83,
+    "at": "2026-11-22T19:31:57.980Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 11,
+    "kind": "model-response",
+    "title": "Model response",
+    "detail": {
+     "provider": "opencode-go",
+     "model": "muse-spark-1.3-contributor",
+     "sourceKind": "model",
+     "toolCallCount": 0,
+     "hasText": true,
+     "usage": {
+      "inputTokens": 195,
+      "outputTokens": 145,
+      "reasoningTokens": null,
+      "cacheReadTokens": 9713,
+      "basis": "measured"
+     }
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#84",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 84,
+    "at": "2026-11-22T19:31:57.997Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": 11,
+    "kind": "step-end",
+    "title": "Step 11 ended",
+    "detail": {},
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#85",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 85,
+    "at": "2026-11-22T19:31:58.004Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": true,
+    "severity": "info",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": null,
+    "kind": "workspace-changes-marker",
+    "title": "DSH marked workspace changes for turn 1",
+    "detail": {
+     "note": "A marker only: DSH keeps the changed-file summary outside the durable record."
+    },
+    "origin": "provider"
+   },
+   {
+    "id": "session:nova_c26eb2f373d7bebb649de291bcbbae85#86",
+    "source": "session:nova_c26eb2f373d7bebb649de291bcbbae85",
+    "seq": 86,
+    "at": "2026-11-22T19:31:58.004Z",
+    "trust": "dsh-session-record",
+    "lane": "nexus",
+    "technical": false,
+    "severity": "ok",
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "turn": 1,
+    "step": null,
+    "kind": "turn-end",
+    "title": "Turn 1 ended: completed",
+    "detail": {
+     "reason": "completed"
+    },
+    "origin": "provider"
+   }
+  ],
+  "activitySessions": [
+   {
+    "sessionId": "nova_c26eb2f373d7bebb649de291bcbbae85",
+    "taskId": "nv_b0dfc29d67d141028f538c5e06114d48",
+    "attemptId": "na_cfeb324bee82c9f9add5eee61626775e",
+    "stage": "task:nv_b0dfc29d67d141028f538c5e06114d48",
+    "worker": {
+     "id": "engineer",
+     "label": "Engineer",
+     "role": "engineer",
+     "nodeId": null,
+     "nodeAttempt": null,
+     "isolated": false
+    },
+    "executorKind": "emv2-muse",
+    "route": null,
+    "startedAt": "2026-11-22T19:31:38.552Z",
+    "finishedAt": "2026-11-22T19:31:58.006Z",
+    "controllerOutcome": "succeeded",
+    "origin": {
+     "state": "classified",
+     "origin": "provider",
+     "label": "Provider execution",
+     "summary": "The session ran on its configured provider route; usage is what the provider reported through DSH.",
+     "usage": "measured",
+     "usageMeasured": true,
+     "basis": "development activation (provider mode): the worker turns run on the configured DSH provider route; this composition does not intercept them",
+     "activationId": "84fb458ef6d45726",
+     "scenario": "clean",
+     "recordedAt": "2026-11-22T19:31:38.565Z",
+     "integrity": "host-recorded-not-hash-chained"
+    },
+    "status": "ok",
+    "reason": null,
+    "eventCount": null,
+    "nextSeq": 86,
+    "integrity": "DSH session record: written by DSH, not hash-chained, not tamper-evident",
+    "otherEventTypes": {
+     "permission/preset": 1,
+     "sandbox/mode": 1,
+     "approval/policy": 1,
+     "agent/inbox/spliced": 2,
+     "system/message": 1,
+     "user/message": 5,
+     "request/header": 3,
+     "request/context": 1,
+     "session/title": 2,
+     "session/title-llm-request": 1
+    }
+   }
+  ],
+  "activityCursor": {
+   "session:nova_c26eb2f373d7bebb649de291bcbbae85": 86
+  },
+  "activityTruncated": false,
+  "activityTrust": "dsh-session-record",
+  "activityIntegrity": "DSH session record: written by DSH, not hash-chained, not tamper-evident"
+ },
+ "requestId": "f1"
+}
