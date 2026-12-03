@@ -202,6 +202,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
 
   // ── the Controller's own durable observations and operator receipts (the lifecycle log) ──
   const driverNotes = []
+  let finishedOpen = null
   for (const [featureId, l] of Object.entries(lifecycles)) {
     if (!l || !l.ok) { problems.push({ source: 'lifecycle:' + featureId, problem: l ? l.problem : 'missing', detail: l && l.detail || null }); continue }
     const source = 'lifecycle:' + featureId
@@ -215,6 +216,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
         push(source, r, { ...base, kind: 'driver-note', severity: r.outcome === 'failed' || r.outcome === 'refused' ? 'error' : 'warn', title: 'Controller ' + label + (r.code ? ' (' + r.code + ')' : ''), detail: { step: r.step, outcome: r.outcome, code: r.code, message: clip(r.message, 400) } })
       } else if (r.type === 'driver_resumed') push(source, r, { ...base, kind: 'driver-resumed', title: 'Controller resumed this lifecycle (' + clip(r.reason, 40) + ')', detail: { reason: r.reason } })
       else if (r.type === 'operator_decision') push(source, r, { ...base, kind: 'operator-decision', severity: 'warn', title: 'Operator decision recorded by ' + (r.actor && r.actor.operatorId) + ' (' + ((r.receipt && r.receipt.results) || []).length + ' decision(s))', detail: { receiptId: r.receipt && r.receipt.receiptId, gateId: r.gateId, revisionAtGate: r.receipt && r.receipt.revisionAtGate, actor: r.actor, results: r.receipt && r.receipt.results, appliedAll: r.receipt && r.receipt.appliedAll } })
+      else if (r.type === 'feature_finished_open') { finishedOpen = { at: r.at, by: r.actor && r.actor.operatorId, reason: clip(r.reason, 300), openFindings: r.openFindings || [] }; push(source, r, { ...base, kind: 'feature-finished-open', severity: 'warn', title: 'Finished without further repairs by ' + (r.actor && r.actor.operatorId) + ' (open findings stay open)', detail: { gateId: r.gateId, reason: clip(r.reason, 300), openFindings: (r.openFindings || []).length } }) }
       else push(source, r, { ...base, kind: r.type, technical: true, title: r.type, detail: {} })
     }
   }
@@ -236,7 +238,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
     else if (m.kind === 'sentry' && m.retestKey) { const c = last('retest-concluded'); status = c ? (c.detail.accepted ? 'completed' : 'unavailable') : (last('retest-abandoned') ? 'failed' : 'running') }
     else if (m.kind === 'sentry') { const c = last('qa-concluded'); const rs = last('qa-run-status'); const kind0 = attemptKind.get(m.attemptKey); const superseded = !c && m.attemptKey && !ranAttempts.has(m.attemptKey) && [...attemptKind].some(([k, p]) => p === kind0 && k !== m.attemptKey && ranAttempts.has(k)); status = c ? (['evidence-accepted', 'not-required'].includes(c.detail.disposition) ? 'completed' : 'unavailable') : superseded ? 'superseded' : (rs && rs.detail.status === 'failed' ? 'failed' : 'running') }
     else if (m.kind === 'repair') { const x = repairs.find((c) => c.cycle === m.cycle); status = x && x.status === 'ended' ? (x.outcome === 'verified' ? 'completed' : 'failed') : 'running' }
-    else if (m.kind === 'controller') status = decision ? (decision.outcome === 'accepted' ? 'completed' : 'failed') : 'running'
+    else if (m.kind === 'controller') status = decision ? (decision.outcome === 'accepted' ? 'completed' : 'failed') : finishedOpen ? 'completed' : 'running'
     return { id: m.id, kind: m.kind, lane: m.lane, label: m.label, taskId: m.taskId || null, role: m.role || null, attemptKey: m.attemptKey || null, retestKey: m.retestKey || null, cycle: m.cycle || null, status, firstAt: evs.length ? evs[0].at : null, lastAt: evs.length ? evs[evs.length - 1].at : null, eventCount: evs.length, technicalEventCount: evs.filter((e) => e.technical).length }
   }).sort((a, b) => (a.firstAt || '~') < (b.firstAt || '~') ? -1 : (a.firstAt || '~') > (b.firstAt || '~') ? 1 : a.id.localeCompare(b.id))
 
@@ -259,6 +261,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
   let outcome = 'in-progress'
   if (problems.some((p) => /corrupt|unreadable/.test(p.problem))) outcome = 'integrity-error'
   else if (decision) outcome = decision.outcome
+  else if (finishedOpen) outcome = 'finished-open'
   else if (interrupted.length) outcome = interruptedByCancel ? 'cancelled' : 'failed'
   else if (driverNow && ['failed', 'refused'].includes(driverNow.outcome)) outcome = 'failed'
   else if (openHolds.length || taskHeld.length || (driverNow && driverNow.outcome === 'held')) outcome = 'held'
@@ -273,6 +276,7 @@ function project({ journals = {}, ledgers = {}, lifecycles = {} } = {}) {
     driver: driverNow ? { step: driverNow.step, outcome: driverNow.outcome, code: driverNow.code, message: driverNow.message, at: driverNow.at } : null,
     pendingDecision: outcome === 'operator-decision-required',
     decision,
+    finishedOpen,
     /** accepted with NOTHING left to adjudicate: no operator acknowledgement and no unresolved finding (an adjudicated acceptance is `accepted` with cleanAcceptance false) */
     cleanAcceptance: Boolean(decision && decision.outcome === 'accepted' && acks.length === 0 && open.length === 0),
     strategy,

@@ -128,6 +128,10 @@ function createLifecycleManager(options) {
   const RECOVERABLE = new Set(['EXECUTION_FAILED', 'N03_REPAIR_LIMIT', 'TASK_VERIFICATION_FAILED', 'N03_REPAIR_NO_CHANGE', 'NO_WORKSPACE_CHANGE', 'STREAM_TIMEOUT_NO_CHANGE'])
   const recoveryLimit = Number.isSafeInteger(options.recoveryLimit) && options.recoveryLimit >= 0 && options.recoveryLimit <= 2 ? options.recoveryLimit : 2
   const logHas = (fid, type) => { const l = readLog(fid); return l.ok && l.records.some((r) => r.type === type) }
+  /** Owner decision 2026-12-03: resolving an escalation with NO further repair cycle ends the feature "finished with open issues" (it re-escalated for ever
+   *  before). Terminal like an acceptance or a rejection, but never an acceptance: its open findings stay open and are listed as still to do. */
+  const finishedOpenOf = (fid) => { const l = readLog(fid); return l.ok ? l.records.find((r) => r.type === 'feature_finished_open') || null : null }
+  const closedFeature = (fid, v) => Boolean(v.featureAccepted || v.featureRejected || finishedOpenOf(fid))
   const lastActivityOf = (fid) => { const l = readLog(fid); const at = l.ok ? l.records.filter((r) => ['submission_added', 'submission_task', 'lifecycle_started'].includes(r.type)).map((r) => r.at) : []; return at.sort().slice(-1)[0] || now() }
   /** The Controller's own record of the open features (R1 input): a feature unit whose ledger is neither completed, accepted nor rejected. */
   function openFeatures() {
@@ -135,7 +139,7 @@ function createLifecycleManager(options) {
     const out = []
     for (const fid of ids) {
       const rec = readIntake(fid); if (!rec || rec.kind === 'standalone') continue
-      const v = ledger.view(fid); if (!v.exists || v.completed || v.featureAccepted || v.featureRejected) continue
+      const v = ledger.view(fid); if (!v.exists || v.completed || closedFeature(fid, v)) continue
       out.push({ featureId: fid, conversationId: rec.conversationId || null, workspace: rec.workspace, open: true, lastActivityAt: lastActivityOf(fid) })
     }
     return out
@@ -445,7 +449,7 @@ function createLifecycleManager(options) {
   async function step(fid, rec) {
     if (!ledger.view(fid).exists) { const r = verifier.registerFeature({ multiTask: rec.kind !== 'standalone', principal: { kind: 'controller' }, featureId: fid }); return r.ok ? { progress: true } : { stop: 'blocked', code: r.code, message: r.message } }
     const v = ledger.view(fid)
-    if (v.featureAccepted || v.featureRejected) return { stop: 'terminal' }
+    if (closedFeature(fid, v)) return { stop: 'terminal' }
     if (rec.kind === 'standalone' && logHas(fid, 'standalone_completed')) return { stop: 'terminal' }
     if (isFeature(rec)) { const p = ensurePlan(fid, rec, true); if (!p.ok) return { stop: 'blocked', code: 'FEATURE_PLAN_UNREADABLE', message: 'the feature plan cannot be used: ' + p.problem } }
     // a submission recorded before a crash but never submitted: submit it now (idempotent by its key)
@@ -548,7 +552,7 @@ function createLifecycleManager(options) {
 
   // ── operator gate ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   function gateOf(fid) {
-    const v = ledger.view(fid); if (!v.exists || v.featureAccepted || v.featureRejected) return null
+    const v = ledger.view(fid); if (!v.exists || closedFeature(fid, v)) return null
     const st = statusOf(fid); if (!st) return null
     const escalations = v.escalations.filter((e) => !e.resolved)
     const finalQa = st.state === 'final-qa-passed'
@@ -679,7 +683,8 @@ function createLifecycleManager(options) {
     const taskIds = v.exists ? featureTasks(fid) : []
     const standaloneDone = rec.kind === 'standalone' && log.ok && log.records.some((r) => r.type === 'standalone_completed')
     let phase
-    if (v.featureAccepted || standaloneDone) phase = 'accepted'; else if (v.featureRejected) phase = 'rejected'
+    const finished = finishedOpenOf(fid)
+    if (v.featureAccepted || standaloneDone) phase = 'accepted'; else if (v.featureRejected) phase = 'rejected'; else if (finished) phase = 'finished-open'
     else if (!log.ok || (v.exists && v.health !== 'ok')) phase = 'integrity-error'
     else if (gate) phase = 'waiting-operator'
     else if (flights.has(fid)) phase = 'running'
@@ -690,7 +695,7 @@ function createLifecycleManager(options) {
     else if (st && st.state === 'held') phase = 'held'
     else phase = 'idle'
     // R2: task completion and feature completion are DISTINCT states
-    const featurePhase = rec.kind === 'standalone' ? 'none' : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : !v.exists ? 'open' : !v.completed ? 'open' : v.finalDone ? 'final-qa-passed' : 'final-qa'
+    const featurePhase = rec.kind === 'standalone' ? (finished ? 'finished-open' : 'none') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : finished ? 'finished-open' : !v.exists ? 'open' : !v.completed ? 'open' : v.finalDone ? 'final-qa-passed' : 'final-qa'
     const lastFailed = lastNote && ['failed', 'refused'].includes(lastNote.outcome)
     const submissions = submissionsOf(fid).map((s, i, arr) => {
       const eff = (s.recovery && s.recovery.taskId) || s.taskId   // NX-01A: the recovery task carries a failed submission
@@ -702,7 +707,7 @@ function createLifecycleManager(options) {
         ? (rec.kind === 'standalone' ? (standaloneDone ? 'accepted' : v.featureRejected ? 'rejected' : phase === 'waiting-operator' ? phase : 'running') : v.featureAccepted ? 'accepted' : v.featureRejected ? 'rejected' : (featurePhase === 'open' ? (s.finalizeOnly || (last && phase === 'waiting-operator') ? phase : 'task-accepted') : (last ? phase : 'task-accepted')))
         // the LAST submission of a feature whose lifecycle stopped as failed (e.g. NO_WORKSPACE_CHANGE leaves the task executing) is failed, not running: a chat would stay busy for ever
         : taskPhase === 'failed' || (last && phase === 'failed') ? 'failed' : taskPhase === 'held' ? 'held' : (phase === 'idle' ? 'running' : ['running', 'blocked', 'waiting-operator', 'integrity-error'].includes(phase) ? phase : 'running')
-      return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: own, ...(s.recovery ? { recovery: { failedTaskId: s.recovery.failedTaskId, cause: s.recovery.code, taskId: s.recovery.taskId, resolved: Boolean(v.exists && v.abandoned[s.recovery.failedTaskId]) } } : {}) }
+      return { submissionId: s.submissionId, taskId: s.taskId, finalize: s.finalize, finalizeOnly: s.finalizeOnly, taskPhase, phase: finished && !['accepted', 'task-accepted'].includes(own) ? 'finished-open' : own, ...(s.recovery ? { recovery: { failedTaskId: s.recovery.failedTaskId, cause: s.recovery.code, taskId: s.recovery.taskId, resolved: Boolean(v.exists && v.abandoned[s.recovery.failedTaskId]) } } : {}) }
     })
     // the explicit completion state of a feature: what is required, what is verified and by what evidence, and why it is not complete
     let completion = null
@@ -710,7 +715,7 @@ function createLifecycleManager(options) {
       const g = completionGate(fid, v.completed ? 'accept' : 'complete'); const ev = g && g.details && g.details.evaluation; const idle = Date.parse(now()) - Date.parse(lastActivityOf(fid))
       completion = { eligible: Boolean(g && g.ok), code: g && !g.ok ? g.code : null, message: g && !g.ok ? g.message : null, scope: g && g.details ? g.details.scope || null : null, planVersion: ev ? ev.planVersion : null, planDigest: ev ? ev.planDigest : null, counts: ev ? ev.counts : null, dormant: !v.completed && !v.featureAccepted && !v.featureRejected && idle >= featureIdleTtlMs, items: ev ? ev.items : [], assessments: assessmentsOf(fid).map((a) => ({ n: a.n, taskId: a.taskId, outcome: a.done && a.done.outcome })) }
     }
-    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : null })
+    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : finished ? { outcome: 'finished-open', authority: { kind: 'operator', operatorId: finished.actor && finished.actor.operatorId }, reason: finished.reason, at: finished.at, openFindings: finished.openFindings } : null })
   }
 
   function gate(fid) {
@@ -771,9 +776,17 @@ function createLifecycleManager(options) {
     for (const k of plan.keep) results.push({ decision: 'keep-open', findingKey: k.findingKey, ok: true })
     for (const e of plan.esc) { const r = verifier.resolveEscalation({ featureId: fid, index: e.index, principal: principalOp, grantCycles: e.grantCycles, reason: e.reason + ' | gate:' + gateId }); results.push({ decision: 'resolve-escalation', escalationIndex: e.index, grantCycles: e.grantCycles, ok: r.ok, code: r.ok ? null : r.code }) }
     if (plan.reject) { const r = verifier.rejectFeature({ featureId: fid, authority: principalOp, reason: plan.reject.reason + ' | gate:' + gateId }); results.push({ decision: 'reject-feature', ok: r.ok, code: r.ok ? null : r.code }) }
+    // no further repair cycle for an escalation (and no rejection): the feature ends here, finished with its open findings listed as still to do
+    const finish = !plan.reject && plan.esc.some((e) => e.grantCycles === 0) && !plan.esc.some((e) => e.grantCycles > 0) && results.every((r) => r.ok)
+    if (finish) results.push({ decision: 'finish-open', ok: true })
     const receipt = { receiptId: 'rcpt_' + sha256(canonical({ fid, idempotencyKey, payloadDigest })).slice(0, 24), featureId: fid, gateId, revisionAtGate: g.revision, actor, at: now(), results, appliedAll: results.every((r) => r.ok) }
     const logged = appendLog(fid, 'operator_decision', { idempotencyKey, payloadDigest, gateId, actor, receipt })
     if (!logged.ok) return fail(logged.code, logged.message)
+    if (finish) {
+      const open = ledger.view(fid).blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort()
+      const done = appendLog(fid, 'feature_finished_open', { gateId, actor, reason: plan.esc.find((e) => e.grantCycles === 0).reason, openFindings: open.slice(0, 64) })
+      if (!done.ok) return fail(done.code, done.message)
+    }
     void kick(fid)
     return ok(receipt)
   }
@@ -783,7 +796,7 @@ function createLifecycleManager(options) {
   function resume(fid) {
     if (!FEATURE_ID.test(String(fid))) return fail('USAGE', 'featureId must be a feature id.')
     if (!readIntake(fid)) return fail('NOT_FOUND', 'no such lifecycle.')
-    const v = ledger.view(fid); if (v.exists && (v.featureAccepted || v.featureRejected)) return status(fid)
+    const v = ledger.view(fid); if (v.exists && closedFeature(fid, v)) return status(fid)
     const l = appendLog(fid, 'driver_resumed', { reason: 'requested' }); if (!l.ok) return fail(l.code, l.message)
     void kick(fid); return status(fid)
   }
@@ -793,7 +806,7 @@ function createLifecycleManager(options) {
     const resumed = []
     for (const fid of ids) {
       if (!readIntake(fid)) continue
-      const v = ledger.view(fid); if (v.exists && (v.featureAccepted || v.featureRejected)) continue
+      const v = ledger.view(fid); if (v.exists && closedFeature(fid, v)) continue
       const l = readLog(fid); if (!l.ok) continue
       appendLog(fid, 'driver_resumed', { reason: 'host-start' }); resumed.push(fid); void kick(fid)
     }

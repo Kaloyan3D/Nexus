@@ -383,7 +383,7 @@ function createNovaConversations({ core, principal, dsh, getSession, isWorkerPro
       if (!stored) continue
       const phase = run.state === 'refused-start' ? 'refused-start' : projected.phase
       // settled: a Controller decision (or a refusal to start) is final and everything about it is already in the log
-      const settled = blank && ['accepted', 'task-accepted', 'rejected', 'refused-start'].includes(phase)
+      const settled = blank && ['accepted', 'task-accepted', 'rejected', 'refused-start', 'finished-open'].includes(phase)
       if ((phase && stored.phase !== phase) || settled !== Boolean(stored.settled)) { if (phase) stored.phase = phase; if (settled) stored.settled = true; write(current) }
     }
   }

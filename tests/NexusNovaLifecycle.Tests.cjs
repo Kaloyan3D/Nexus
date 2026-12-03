@@ -242,6 +242,33 @@ async function main() {
     pass('refused admission, failed N03 (no Sentry run), escalation to an operator and an operator rejection are explicit states with their own history; a decision about an unknown escalation is refused')
   }
 
+  // ── finished without further repairs (owner decision 2026-12-03): grant 0 ends the feature with a summary, never another gate ──
+  {
+    let attempt = 0
+    const e = await F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } } })
+    e.mode.steps = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref attempt-' + (++attempt) + '\n'] }] }]
+    const s = await start(e, 'fin-1'); await e.lifecycle.idle()
+    const g = await gate(e, s.featureId); assert.equal(g.kind, 'escalation')
+    const r = must(await e.api.novaDecide(OWNER, { featureId: s.featureId, gateId: g.gateId, idempotencyKey: 'fin-0', decisions: g.escalations.map((x) => ({ decision: 'resolve-escalation', escalationIndex: x.index, grantCycles: 0, reason: REASON })) }))
+    assert.equal(r.appliedAll, true); assert.ok(r.results.some((x) => x.decision === 'finish-open'))
+    await e.lifecycle.idle(); const attemptsAfter = attempt
+    const st = await status(e, s.featureId)
+    assert.equal(st.phase, 'finished-open', 'the feature ends instead of escalating again'); assert.equal(st.gate, null, 'no new gate')
+    assert.equal(st.decision.outcome, 'finished-open'); assert.notEqual(st.decision.outcome, 'accepted'); assert.ok(st.decision.openFindings.length >= 1, 'its open findings stay open')
+    assert.ok(st.submissions.every((x) => ['finished-open', 'accepted', 'task-accepted'].includes(x.phase)), JSON.stringify(st.submissions))
+    assert.equal((await gate(e, s.featureId)).pending, false)
+    must(await e.api.novaLifecycleResume(OWNER, { featureId: s.featureId })); await e.lifecycle.idle()
+    assert.equal(attempt, attemptsAfter, 'a resume or a restart starts no further repair'); assert.equal((await status(e, s.featureId)).phase, 'finished-open')
+    const tl = await timeline(e, s.featureId); assert.equal(tl.summary.outcome, 'finished-open'); assert.ok(tl.events.some((x) => x.kind === 'feature-finished-open'))
+    // the conversation's final node: what was done and what is still to do, with a ready follow-up request
+    const { projectChatNodes } = require('../config/nexus/nova-chat-projection.cjs')
+    const result = projectChatNodes({ featureId: s.featureId, timeline: tl, status: st }).find((n) => n.type === 'result')
+    assert.equal(result.body.state, 'finished-open'); assert.ok(result.body.stillToDo.length >= 1); assert.match(result.body.nextPrompt, /Still to fix/)
+    assert.ok(result.body.done.repairIterations >= 1); assert.ok(Array.isArray(result.body.done.checksPassed))
+    await e.core.dispose()
+    pass('resolving an escalation with no further repair cycle ends the feature "finished with open issues": no new gate, no further repair after a resume, open findings kept, a Done / Still to do summary')
+  }
+
   // ── findings inspection: complete, scoped, bounded ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
     const c = await F.boot(scratch); c.mode.first = SPECULATIVE

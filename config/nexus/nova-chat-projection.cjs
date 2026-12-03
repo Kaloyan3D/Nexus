@@ -171,7 +171,30 @@ function gateNodes(events, gate) {
   return nodes
 }
 
-function resultNode(summary, status) {
+/** Owner decision 2026-12-03: a feature finished without further repairs ends with what was done and what is still to do (its open findings stay open). */
+function finishedNode(summary, status, events) {
+  const fin = summary.finishedOpen || (status && status.decision && status.decision.outcome === 'finished-open' ? status.decision : null) || {}
+  const plans = events.filter((e) => e.detail && Array.isArray(e.detail.structure) && e.detail.structure.length)
+  const built = plans.length ? list(plans[plans.length - 1].detail.structure, 12).map((n) => clip(n.title, 160)).filter(Boolean) : []
+  const passed = [...new Set(list(summary.checks, 200).filter((c) => c.verdict === 'pass' || c.verdict === 'passed').map((c) => clip(c.checkId, 48)))]
+  const fixed = list(summary.findings, 400).filter((f) => f.state === 'resolved-by-retest').map((f) => findingLine(f))
+  const repaired = [...new Set(list(summary.repairIterations, 20).flatMap((r) => list(r.changedPaths, 60)))].slice(0, MAX_LIST).map((p) => clip(p, 160))
+  const open = list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null }))
+  const nextPrompt = open.length
+    ? clip('Continue the previous work in this workspace. Still to fix, as reported by Sentry QA:\n' + open.map((f, i) => (i + 1) + '. ' + (f.title || f.key) + (f.location ? ' (' + f.location + ')' : '') + (f.severity ? ' [' + f.severity + ']' : '')).join('\n'), 2000)
+    : null
+  return {
+    key: 'result', type: 'result',
+    body: {
+      state: 'finished-open', by: clip(fin.by || (fin.authority && fin.authority.operatorId), 80), at: fin.at || null, reason: clip(fin.reason, 300),
+      done: { built, checksPassed: passed, fixed, repairIterations: list(summary.repairIterations, 20).length, repairedPaths: repaired },
+      stillToDo: open, nextPrompt,
+    },
+  }
+}
+
+function resultNode(summary, status, events = []) {
+  if (summary.finishedOpen || (status && status.phase === 'finished-open')) return finishedNode(summary, status, events)
   const decision = summary.decision
   if (decision) {
     return {
@@ -203,7 +226,7 @@ function projectChatNodes({ featureId, timeline, status = null, gate = null }) {
     if (node) nodes.push(node)
   }
   nodes.push(...gateNodes(events, gate))
-  const result = resultNode(summary, status)
+  const result = resultNode(summary, status, events)
   if (result) nodes.push(result)
   return nodes
 }

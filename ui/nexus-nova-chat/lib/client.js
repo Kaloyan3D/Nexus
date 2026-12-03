@@ -214,7 +214,7 @@ window.__ModuleLoader__.load({
           (draft["f:" + f.key] || {}).action ? reason("f:" + f.key, "Justification (an acknowledgement needs at least " + gate.minReason + " characters)") : null)),
         ...(gate.escalations || []).map((e) => h("div", { key: e.index, style: { marginTop: 8 } },
           h("div", { style: STYLE.grow }, words(e.code) + ": " + e.reason),
-          select("e:" + e.index, "action", [["", "no decision"], ["0", "resolve, grant no further repair cycle"], ["1", "resolve and grant 1 repair cycle"]]),
+          select("e:" + e.index, "action", [["", "no decision"], ["0", "finish without more repairs (summary + still to do)"], ["1", "resolve and grant 1 repair cycle"]]),
           (draft["e:" + e.index] || {}).action ? reason("e:" + e.index, "Justification (at least 20 characters)") : null)),
         h("label", { style: { display: "block", marginTop: 8 } }, h("input", { type: "checkbox", checked: Boolean(draft.reject && draft.reject.checked), onChange: (e) => set("reject", { checked: e.target.checked }) }), " Reject this feature"),
         draft.reject && draft.reject.checked ? reason("reject", "Why the feature is refused (at least 20 characters)") : null,
@@ -247,6 +247,7 @@ window.__ModuleLoader__.load({
           unresolved ? h(FindingRows, { findings: body.unresolved }) : null);
       }
       if (body.state === "refused") return h(Card, { type: "result", tone: "bad", title: "Controller refused the result", status: "refused" }, h(Line, null, body.reason));
+      if (body.state === "finished-open") return h(FinishedView, { body });
       if (body.code === "NO_WORKSPACE_CHANGE" && body.workerReply) {
         return h(Card, { type: "result", tone: "warn", title: "No files changed", status: "nothing to verify", details: compact([compact([body.code, body.message]).join(": ")]) },
           h(Line, null, "The worker replied:"),
@@ -254,6 +255,27 @@ window.__ModuleLoader__.load({
           h(Line, null, "Nothing was verified or accepted. Your next message starts a new task: it will see your earlier messages, but not this reply."));
       }
       return h(Card, { type: "result", tone: "bad", title: "Nexus Nova stopped", status: words(body.state) }, h(Line, null, compact([body.code, body.message]).join(": ")));
+    }
+
+    // Finished without further repairs (owner decision 2026-12-03): what was done, and what is still to do. Not an acceptance: the open findings stay open.
+    function FinishedView({ body }) {
+      const done = body.done || {}; const todo = body.stillToDo || [];
+      const [copied, setCopied] = react.useState(false);
+      const section = (title) => h("div", { style: { ...STYLE.small, fontWeight: 600, marginTop: 10 } }, title);
+      const bullets = (items) => h("ul", { style: { margin: "4px 0 0 18px", padding: 0 } }, items.map((t, i) => h("li", { key: i, style: STYLE.small }, t)));
+      const doneLines = compact([
+        done.checksPassed && done.checksPassed.length ? "Checks passed: " + done.checksPassed.join(", ") : null,
+        done.fixed && done.fixed.length ? done.fixed.length + " QA finding(s) fixed during " + done.repairIterations + " repair attempt(s)" : (done.repairIterations ? done.repairIterations + " repair attempt(s)" : null),
+        done.repairedPaths && done.repairedPaths.length ? "Files changed by the repairs: " + done.repairedPaths.slice(0, 12).join(", ") + (done.repairedPaths.length > 12 ? " …" : "") : null,
+      ]);
+      return h(Card, { type: "result", tone: "warn", title: "Finished with open issues", status: todo.length + " still to do", details: compact([body.by ? "decided by " + body.by : null, body.at, body.reason]) },
+        h(Line, null, "No more repair attempts were granted, so Nexus Nova stopped here. This is not an acceptance: the open QA findings stay open."),
+        section("Done"),
+        done.built && done.built.length ? bullets(done.built) : null,
+        doneLines.length ? bullets(doneLines) : null,
+        section("Still to do"),
+        todo.length ? h(FindingRows, { findings: todo }) : h(Line, null, "Nothing open was recorded."),
+        body.nextPrompt ? h("button", { type: "button", style: { ...STYLE.button, marginTop: 8 }, onClick: () => { try { navigator.clipboard.writeText(body.nextPrompt); setCopied(true) } catch (_) { /* no clipboard */ } } }, copied ? "Copied — paste it as your next message" : "Copy a follow-up request for the open items") : null);
     }
 
     // What the Controller carried into this task from earlier requests of the conversation: exactly those messages, and every one it did not carry.
