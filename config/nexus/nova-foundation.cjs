@@ -888,6 +888,11 @@ function createNovaFoundation(options) {
     const loc = locateTask(taskId); if (loc.error) return loc.error
     return ok(N03Repair.repairFacts(loc.view, { maxAttempts: config.n03Repair && config.n03Repair.maxAttempts }))
   }
+  /** Read-only: the defects of the task's most recently verified candidate (any state), for the final report of a task that could not be finished. */
+  function n03OpenDefects(taskId) {
+    const loc = locateTask(taskId); if (loc.error) return loc.error
+    return ok(N03Repair.latestDefects(loc.view))
+  }
   /**
    * Open the next attempt of a task whose N03 verification failed with an ACTIONABLE defect (`repair_pending → executing`, the existing state machine)
    * and record the Controller's repair brief on it as trusted evidence. Nothing else changes: the request, the budgets, the pinned roles and every
@@ -1034,7 +1039,7 @@ function createNovaFoundation(options) {
   /** Tasks with a live session in this host (the host's safe shutdown stops them; a restart recovers whatever did not settle). */
   const liveTaskIds = () => [...live.keys()]
 
-  return Object.freeze({ enabled: true, liveTaskIds, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, openN03Repair, recoverN03Repair, attachFeaturePlan, runPlanAssessment, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
+  return Object.freeze({ enabled: true, liveTaskIds, ensure, inheritRolePins, pinSettings, workspaceOf, close, cancel, submit, run, verify, n03RepairFacts, n03OpenDefects, openN03Repair, recoverN03Repair, attachFeaturePlan, runPlanAssessment, override, complete, inspectHold, resolveHold, abandonHold, status, health, metrics: () => ({ ...metrics }), recoveryReport: () => recoveryReport, parts: () => parts, isNovaTaskId: (id) => typeof id === 'string' && NOVA_TASK_ID.test(id) })
 }
 
 module.exports = { createNovaFoundation, MODE, REVIEW_CHECK_ID }

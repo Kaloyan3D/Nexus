@@ -180,13 +180,16 @@ function finishedNode(summary, status, events) {
   const fixed = list(summary.findings, 400).filter((f) => f.state === 'resolved-by-retest').map((f) => findingLine(f))
   const repaired = [...new Set(list(summary.repairIterations, 20).flatMap((r) => list(r.changedPaths, 60)))].slice(0, MAX_LIST).map((p) => clip(p, 160))
   const open = list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null }))
-  const nextPrompt = open.length
-    ? clip('Continue the previous work in this workspace. Still to fix, as reported by Sentry QA:\n' + open.map((f, i) => (i + 1) + '. ' + (f.title || f.key) + (f.location ? ' (' + f.location + ')' : '') + (f.severity ? ' [' + f.severity + ']' : '')).join('\n'), 2000)
+  // what the Controller could not get done (N03 repairs used up or without progress, budget ran out): reported as skipped, with the cause
+  const skipped = list(fin.skipped, 32).map((x, i) => ({ key: 'skipped-' + (i + 1), title: clip(x.title, 300), severity: x.severity || null, location: x.location ? clip(x.location, 200) : null, source: x.source === 'check' ? 'check' : 'review' }))
+  const all = [...skipped, ...open]
+  const nextPrompt = all.length
+    ? clip('Continue the previous work in this workspace. Still to fix:\n' + all.map((f, i) => (i + 1) + '. ' + (f.title || f.key) + (f.location ? ' (' + f.location + ')' : '') + (f.severity ? ' [' + f.severity + ']' : '')).join('\n'), 2000)
     : null
   return {
     key: 'result', type: 'result',
     body: {
-      state: 'finished-open', by: clip(fin.by || (fin.authority && fin.authority.operatorId), 80), at: fin.at || null, reason: clip(fin.reason, 300),
+      state: 'finished-open', by: clip(fin.by || (fin.authority && (fin.authority.operatorId || fin.authority.kind)), 80), at: fin.at || null, reason: clip(fin.reason, 300), cause: fin.cause ? clip(fin.cause, 60) : null, skipped,
       done: { built, checksPassed: passed, fixed, repairIterations: list(summary.repairIterations, 20).length, repairedPaths: repaired },
       stillToDo: open, nextPrompt,
     },

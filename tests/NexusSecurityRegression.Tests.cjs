@@ -103,12 +103,12 @@ async function main() {
       c.mode.firstFiles = [['add.js', H.GOOD], ['ini.js', ini]]
       const started = await c.api.novaLifecycleStart(OWNER, { workKind: 'feature', idempotencyKey: 'sec-lc-' + label, workspace: c.workspace, prompt: 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.' }); assert.equal(started.ok, true, JSON.stringify(started.error)); await c.lifecycle.idle()
       const st = (await c.api.novaLifecycleStatus(OWNER, { featureId: started.data.featureId })).data; const led = c.shadow.view(started.data.featureId)
-      if (label === 'vulnerable') { assert.equal(st.phase, 'failed'); assert.equal(st.submissions[0].recovery && st.submissions[0].recovery.cause, 'N03_REPAIR_NO_CHANGE', 'R3: the failed security check got one bounded N03 repair attempt; the scripted worker changed nothing, so the failure stands'); assert.equal(st.submissions[0].recovery.resolved, false, 'NX-01A: its recovery task changed nothing either'); assert.equal(led.featureAccepted, null); assert.equal(led.repair.cycles.length, 0, 'no artificial repair cycle'); assert.equal(Object.keys(led.runs).length, 0, 'no paid Sentry scan was spent on a candidate that failed deterministic verification') }
+      if (label === 'vulnerable') { assert.equal(st.phase, 'finished-open'); assert.equal(st.reason.code, 'N03_REPAIR_NO_CHANGE', 'R3: the failed security check got one bounded N03 repair attempt; the scripted worker changed nothing, so the failure stands'); assert.ok(!st.submissions[0].recovery, 'no recovery loop'); assert.ok(st.decision.skipped.some((x) => x.source === 'check' && /security check still fails/.test(x.title)), 'the failing security check is reported as still failing: ' + JSON.stringify(st.decision.skipped)); assert.equal(led.featureAccepted, null); assert.equal(led.repair.cycles.length, 0, 'no artificial repair cycle'); assert.equal(Object.keys(led.runs).length, 0, 'no paid Sentry scan was spent on a candidate that failed deterministic verification') }
       else assert.equal(led.featureAccepted && led.featureAccepted.authority.kind, 'controller', JSON.stringify(st).slice(0, 300))
       await c.core.dispose()
     }
     assert.ok(runnerClean())
-    pass('lifecycle: a candidate with the reproduced pollution is refused at deterministic verification (failed, no Sentry scan, no repair cycle, never accepted); the fixed candidate flows through Sentry and is accepted by the Controller')
+    pass('lifecycle: a candidate with the reproduced pollution is refused at deterministic verification (finished with the failing security check reported, no Sentry scan, no repair cycle, never accepted); the fixed candidate flows through Sentry and is accepted by the Controller')
   }
 
   console.log('NexusSecurityRegression: ' + passed + ' assertion groups passed.')

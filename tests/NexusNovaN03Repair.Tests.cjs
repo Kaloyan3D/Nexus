@@ -79,14 +79,33 @@ async function main() {
     const c = await F.boot(F.scratchDir(), { noFeature: true })
     let k = 0
     c.mode.simple = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // attempt ' + (++k) + '\n'] }] }]
+    c.b.state.varyFindings = true   // each attempt's defect differs, so every repair is progress and the attempt limit ends the task
     const { s, st } = await lifecycle(c, 'n03-limit')
-    assert.equal(st.phase, 'failed'); assert.equal(st.reason.code, 'N03_REPAIR_LIMIT', JSON.stringify(st.reason))
+    // owner decision 2026-12-03: not an error and no recovery loop: the feature finishes with the open defects listed as skipped (never accepted)
+    assert.equal(st.phase, 'finished-open'); assert.equal(st.reason.code, 'N03_REPAIR_LIMIT', JSON.stringify(st.reason))
+    assert.equal(st.decision.authority.kind, 'controller'); assert.equal(st.decision.cause, 'N03_REPAIR_LIMIT'); assert.ok(st.decision.skipped.some((x) => x.source === 'check' && /unit/.test(x.title)) && st.decision.skipped.some((x) => x.source === 'review' && x.location === 'add.js'), JSON.stringify(st.decision.skipped))
+    assert.equal(c.shadow.view(s.featureId).featureAccepted, null, 'never an acceptance')
     assert.match(st.reason.message, /deterministic and reviewer verification of the task still fails after 2 N03 repair attempt/)
     const t = taskOf(c, s.taskId)
     assert.equal(t.attempts.length, 1 + N03.DEFAULTS.maxAttempts); assert.equal(t.state, 'repair_pending')
     assert.equal(runsOf(c).length, 0, 'Sentry never received a candidate N03 did not pass')
     await c.core.dispose()
-    pass('persistent defect: exactly ' + N03.DEFAULTS.maxAttempts + ' N03 repair attempts, then N03_REPAIR_LIMIT with the cause named; zero Sentry runs')
+    pass('persistent defect: exactly ' + N03.DEFAULTS.maxAttempts + ' N03 repair attempts, then N03_REPAIR_LIMIT: finished with the failing check and the review finding listed as skipped, never accepted; zero Sentry runs')
+  }
+
+  // ── 3b. a repair that ends with the SAME defects as the attempt before it: no further repair, no recovery task; finished with them skipped ──
+  {
+    const c = await F.boot(F.scratchDir(), { noFeature: true })
+    let k = 0
+    c.mode.simple = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // attempt ' + (++k) + '\n'] }] }]
+    const { s, st } = await lifecycle(c, 'n03-same')
+    assert.equal(st.phase, 'finished-open'); assert.equal(st.reason.code, 'N03_NO_PROGRESS', JSON.stringify(st.reason)); assert.match(st.reason.message, /same deterministic and reviewer defects/)
+    const t = taskOf(c, s.taskId); assert.equal(t.attempts.length, 2, 'one repair attempt, and no second one that would repeat it')
+    assert.equal(st.decision.cause, 'N03_NO_PROGRESS'); assert.equal(st.decision.skipped.length, 2, JSON.stringify(st.decision.skipped))
+    assert.ok(!(st.submissions[0] || {}).recovery, 'no recovery task re-runs the same work with a fresh budget')
+    assert.equal(runsOf(c).length, 0); assert.equal(c.shadow.view(s.featureId).featureAccepted, null)
+    await c.core.dispose()
+    pass('no progress: a repair with the same defects as the attempt before it stops the repairs; the feature finishes with them listed as skipped, no recovery loop, never accepted')
   }
 
   // ── 4. a review without a verdict (identity mismatch) is NOT repairable: fail closed with the reason ──
@@ -120,7 +139,7 @@ async function main() {
       d.mode.simple = () => { w += 1; return Array.from({ length: steps - 1 }, (_, i) => ({ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '.' + i + '\n'] }] })) .concat(steps === 1 ? [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '\n'] }] }] : []) }
       const x = must(await d.api.novaLifecycleStart(OWNER, { idempotencyKey: 'n03-bud-' + label, workspace: d.workspace, prompt: PROMPT, budget: { totalRequests, totalTokens: 3000000 } })); await d.lifecycle.idle()
       const st = must(await d.api.novaLifecycleStatus(OWNER, { featureId: x.featureId })); const bt = taskOf(d, x.taskId)
-      assert.equal(st.reason.code, 'N03_REPAIR_BUDGET', label + ': ' + JSON.stringify(st.reason)); assert.match(st.reason.message, label === 'root' ? /root budget has no room/ : /worker budget of the task is exhausted/)
+      assert.equal(st.reason.code, 'N03_REPAIR_BUDGET', label + ': ' + JSON.stringify(st.reason)); assert.equal(st.phase, 'finished-open', label + ': the budget stop finishes with what was skipped, not an error'); assert.match(st.reason.message, label === 'root' ? /root budget has no room/ : /worker budget of the task is exhausted/)
       assert.equal(bt.attempts.length, 1, label + ': no attempt is opened'); assert.equal(runsOf(d).length, 0); await d.core.dispose()
     }
     pass('authority and budget: only the Controller opens a repair attempt; a full root budget or an exhausted worker budget opens none (N03_REPAIR_BUDGET)')

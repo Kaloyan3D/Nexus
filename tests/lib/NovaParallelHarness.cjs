@@ -63,7 +63,7 @@ function makeTransport(state, hooks) {
       const input = String(request.input)
       const kind = /ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(input) ? 'plan' : /All worker nodes have finished and their results were integrated/.test(input) ? 'assess' : 'review'
       state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs, workersRunning: state.active.size, input, at: Date.now() })
-      if (kind === 'review') { state.base.reviewMode = state.reviewMode; return base.call(request) }
+      if (kind === 'review') { state.base.reviewMode = state.reviewMode; state.base.varyFindings = state.varyFindings; return base.call(request) }
       const n = state.calls.filter((c) => c.kind === kind).length
       const script = kind === 'plan' ? (hooks.plan || (() => ({ text: planText() }))) : (hooks.assess || (() => ({ text: JSON.stringify(READY) })))
       const spec = await script(n, input, state)

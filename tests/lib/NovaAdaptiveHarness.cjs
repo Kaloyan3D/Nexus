@@ -44,7 +44,7 @@ function makeTransport(state, hooks) {
       const input = String(request.input)
       const kind = /STRATEGY CLASSIFIER/.test(input) ? 'classify' : /ORCHESTRATOR of a parallel coding team\. Several WORKER/.test(input) ? 'plan-parallel' : /You are the ORCHESTRATOR of a two-agent/.test(input) ? 'plan-complex' : /All worker nodes have finished and their results were integrated/.test(input) ? 'assess-parallel' : /The worker has just finished a turn/.test(input) ? 'assess-complex' : 'review'
       state.calls.push({ kind, model: request.model, provider: request.provider, maxOutputTokens: request.maxOutputTokens, responseFormat: request.responseFormat, reasoningEffort: request.reasoningEffort, timeoutMs: request.timeoutMs, input, at: Date.now(), workersRunning: state.active.size })
-      if (kind === 'review') { state.base.reviewMode = state.reviewMode; return base.call(request) }
+      if (kind === 'review') { state.base.reviewMode = state.reviewMode; state.base.varyFindings = state.varyFindings; return base.call(request) }
       const n = state.calls.filter((c) => c.kind === kind).length
       const usage = { tokens: { input: 200, output: 80, source: 'provider' }, cost: { source: 'unknown' } }
       const script = {

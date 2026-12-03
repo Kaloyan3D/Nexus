@@ -65,12 +65,17 @@ async function main() {
   {
     const c = await boot({ worker: () => writes(ADD) }); review(c, honestItems)
     const a = await submit(c, 'half', TWO)
-    incomplete(c, a.s.featureId, a.st, 'FEATURE_TASKS_OPEN'); assert.equal(a.st.submissions[0].recovery && a.st.submissions[0].recovery.cause, 'N03_REPAIR_NO_CHANGE', 'the reviewer calls an item of this very request unmet: a bounded N03 repair, then the failure stands'); assert.equal(a.st.submissions[0].recovery.resolved, false, 'NX-01A: the recovery task delivers the same half: still incomplete'); await c.core.dispose()
+    // owner decision 2026-12-03: the reviewer calls an item of this very request unmet; after one bounded N03 repair that changes nothing the feature FINISHES
+    // with the unmet item reported as skipped (no recovery task re-running it): never complete, no final QA, never accepted
+    { const st = a.st; assert.equal(st.featurePhase, 'finished-open', JSON.stringify(st.reason)); assert.equal(st.reason.code, 'N03_REPAIR_NO_CHANGE'); assert.ok(!st.submissions[0].recovery, 'no recovery loop')
+      assert.equal(st.completion.eligible, false); assert.equal(st.completion.code, 'FEATURE_TASKS_OPEN'); assert.equal(fullFull(c, a.s.featureId), 0, 'no final verification'); assert.equal(c.shadow.view(a.s.featureId).completed, null); assert.equal(c.shadow.view(a.s.featureId).featureAccepted, null)
+      assert.equal(st.decision.outcome, 'finished-open'); assert.ok(st.decision.skipped.some((x) => x.source === 'review'), 'the unmet item is listed as skipped: ' + JSON.stringify(st.decision.skipped)) }
+    await c.core.dispose()
     const d = await boot({ worker: () => writes(ADD) }); review(d, gullible)
     const b = await submit(d, 'half2', TWO)
     incomplete(d, b.s.featureId, b.st, 'FEATURE_PLAN_INCOMPLETE'); assert.deepEqual(states(b.st), { I1: 'verified', I2: 'pending' }); assert.ok(item(b.st, 'I2').reasons.includes('file-missing:mul.js'), 'the Controller itself sees the named file does not exist, whatever the reviewer says')
     assert.equal(reviews(d).length, 1, 'undelivered work is not re-asked'); await d.core.dispose()
-    pass('1. one of two items delivered: never complete, no final QA; an honest reviewer makes it a bounded repair, a gullible one is overruled by the missing file')
+    pass('1. one of two items delivered: never complete, no final QA; an honest reviewer makes it a bounded repair, then it is reported as skipped; a gullible one is overruled by the missing file')
   }
   // ── 2. the worker claims everything is complete ──
   {

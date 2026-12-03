@@ -74,7 +74,11 @@ function makeTransport(state) {
       if (mode === 'wrong-candidate') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, candidateId: 'cand_' + 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'wrong-snapshot') return { ...reply({ verdict: 'pass' }), text: JSON.stringify({ reviewNonce, snapshotDigest: 'f'.repeat(64), verdict: 'pass' }) }
       if (mode === 'always-pass') return reply({ verdict: 'pass' })
-      return reply({ verdict: bad ? 'fail' : 'pass', findings: bad ? [{ severity: 'high', path: 'add.js', message: 'defect' }] : [] })
+      // varyFindings: a candidate marked "attempt N" gets a defect of alternating severity per attempt (stateless, so it survives a process crash), so each
+      // repair counts as progress and the attempt limit is what ends the task
+      const marked = state.varyFindings && /attempt (\d+)/.exec(shown)
+      const severity = marked ? (Number(marked[1]) % 2 ? 'high' : 'medium') : 'high'
+      return reply({ verdict: bad ? 'fail' : 'pass', findings: bad ? [{ severity, path: 'add.js', message: 'defect' }] : [] })
     },
   }
 }

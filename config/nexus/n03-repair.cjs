@@ -48,6 +48,42 @@ function taskTextOf(view) {
  * Facts about the failed N03 verification of the current attempt. Pure over the task view.
  * @returns {{ actionable: boolean, refusal: string|null, kinds: string[], failedChecks: object[], findings: object[], attemptsUsed: number, limit: number, planId: string|null }}
  */
+/** The defects the N03 verification found in ONE attempt's candidate (its latest verified plan), or null when that candidate has no verdict. Pure. */
+function defectsOf(view, attempt, options = {}) {
+  const candidateId = attempt && attempt.candidate && attempt.candidate.candidateId
+  if (!candidateId) return null
+  const plan = ((view && view.verifications) || []).filter((p) => p.candidateId === candidateId && p.verdict).slice(-1)[0]
+  if (!plan) return null
+  const out = { planId: plan.planId, kinds: [], failedChecks: [], findings: [], ignoredFindings: 0, noVerdict: false, integrity: false }
+  const results = ((view && view.evidence) || []).filter((e) => e.trusted && e.kind === 'check-result' && e.payload && e.payload.planId === plan.planId)
+  const latest = new Map(); for (const e of results) latest.set(e.payload.checkId, e.payload)
+  const kinds = new Set()
+  for (const [checkId, r] of latest) {
+    if (checkId === 'candidate-integrity') { if (r.outcome !== 'pass') out.integrity = true; continue }
+    if (r.kind === 'review' || checkId === 'independent-review' || Array.isArray(r.findings)) {
+      if (r.outcome === 'fail') {
+        const all = (r.findings || []).map((f) => ({ class: f.class || null, severity: f.severity, path: clip(f.path, 200), message: clip(f.message, 600) }))
+        const blocking = all.filter((f) => BLOCKING.has(f.severity) && (f.class ? REPAIRABLE_CLASSES.has(f.class) : Boolean(f.path)))
+        out.ignoredFindings += all.length - blocking.length
+        if (blocking.length) { kinds.add('reviewer'); out.findings.push(...blocking) }
+      } else if (NO_VERDICT.has(r.outcome)) out.noVerdict = true
+      continue
+    }
+    if (r.outcome === 'fail') { kinds.add('deterministic'); out.failedChecks.push({ checkId, reason: clip(r.reason, 120) || null, exitCode: r.exitCode === undefined ? null : r.exitCode, timedOut: Boolean(r.timedOut), stdoutTail: clip(r.stdoutTail, DEFAULTS.tailChars), stderrTail: clip(r.stderrTail, DEFAULTS.tailChars) }) } else if (NO_VERDICT.has(r.outcome)) out.noVerdict = true
+  }
+  out.findings = out.findings.slice(0, options.maxFindings || DEFAULTS.maxFindings)
+  out.kinds = [...kinds].sort()
+  return out
+}
+/** What a set of defects is, for comparing two attempts: the failed checks and, per reviewer finding, its file, class and severity (the wording varies). */
+const defectSignature = (d) => JSON.stringify([d.failedChecks.map((c) => c.checkId).sort(), d.findings.map((f) => [f.path, f.class, f.severity].join('|')).sort()])
+/** The defects of the most recent attempt whose candidate was verified (a later attempt that produced no candidate has none of its own). Pure. */
+function latestDefects(view, options = {}) {
+  const attempts = ((view && view.attempts) || []).slice().sort((a, b) => (b.ordinal || 0) - (a.ordinal || 0))
+  for (const a of attempts) { const d = defectsOf(view, a, options); if (d) return { ...d, attemptId: a.attemptId } }
+  return null
+}
+
 function repairFacts(view, options = {}) {
   const limit = Number.isInteger(options.maxAttempts) && options.maxAttempts >= 0 ? options.maxAttempts : DEFAULTS.maxAttempts
   const used = attemptsUsed(view)
@@ -55,31 +91,18 @@ function repairFacts(view, options = {}) {
   if (!view || view.state !== 'repair_pending') return { ...base, refusal: 'not-repair-pending' }
   const attemptId = view.currentAttemptId || ((view.attempts || []).slice(-1)[0] || {}).attemptId
   const attempt = (view.attempts || []).find((a) => a.attemptId === attemptId)
-  const candidateId = attempt && attempt.candidate && attempt.candidate.candidateId
-  const plan = (view.verifications || []).filter((p) => p.candidateId === candidateId && p.verdict).slice(-1)[0]
-  if (!plan) return { ...base, refusal: 'no-verdict' }
-  base.planId = plan.planId
-  const results = (view.evidence || []).filter((e) => e.trusted && e.kind === 'check-result' && e.payload && e.payload.planId === plan.planId)
-  const latest = new Map(); for (const e of results) latest.set(e.payload.checkId, e.payload)
-  const kinds = new Set(); let noVerdict = false; let integrity = false
-  for (const [checkId, r] of latest) {
-    if (checkId === 'candidate-integrity') { if (r.outcome !== 'pass') integrity = true; continue }
-    if (r.kind === 'review' || checkId === 'independent-review' || Array.isArray(r.findings)) {
-      if (r.outcome === 'fail') {
-        const all = (r.findings || []).map((f) => ({ class: f.class || null, severity: f.severity, path: clip(f.path, 200), message: clip(f.message, 600) }))
-        const blocking = all.filter((f) => BLOCKING.has(f.severity) && (f.class ? REPAIRABLE_CLASSES.has(f.class) : Boolean(f.path)))
-        base.ignoredFindings += all.length - blocking.length
-        if (blocking.length) { kinds.add('reviewer'); base.findings.push(...blocking) }
-      } else if (NO_VERDICT.has(r.outcome)) noVerdict = true
-      continue
-    }
-    if (r.outcome === 'fail') { kinds.add('deterministic'); base.failedChecks.push({ checkId, reason: clip(r.reason, 120) || null, exitCode: r.exitCode === undefined ? null : r.exitCode, timedOut: Boolean(r.timedOut), stdoutTail: clip(r.stdoutTail, DEFAULTS.tailChars), stderrTail: clip(r.stderrTail, DEFAULTS.tailChars) }) } else if (NO_VERDICT.has(r.outcome)) noVerdict = true
-  }
-  base.findings = base.findings.slice(0, options.maxFindings || DEFAULTS.maxFindings)
-  base.kinds = [...kinds].sort()
-  if (integrity) return { ...base, refusal: 'candidate-integrity-failed' }
-  if (!kinds.size) return { ...base, refusal: noVerdict ? 'verification-without-verdict' : 'no-concrete-defect' }
+  const d = defectsOf(view, attempt, options)
+  if (!d) return { ...base, refusal: 'no-verdict' }
+  Object.assign(base, { planId: d.planId, kinds: d.kinds, failedChecks: d.failedChecks, findings: d.findings, ignoredFindings: d.ignoredFindings })
+  if (d.integrity) return { ...base, refusal: 'candidate-integrity-failed' }
+  if (!d.kinds.length) return { ...base, refusal: d.noVerdict ? 'verification-without-verdict' : 'no-concrete-defect' }
   if (used >= limit) return { ...base, refusal: 'repair-limit-reached' }
+  // owner decision 2026-12-03: a repair that ends with the SAME defects as the attempt before it made no progress; another one would only spend budget
+  if (used >= 1 && attempt && attempt.ordinal > 1) {
+    const prev = (view.attempts || []).find((a) => a.ordinal === attempt.ordinal - 1)
+    const before = prev ? defectsOf(view, prev, options) : null
+    if (before && before.kinds.length && defectSignature(before) === defectSignature(d)) return { ...base, refusal: 'no-progress' }
+  }
   return { ...base, actionable: true }
 }
 
@@ -141,4 +164,4 @@ function attemptOpKey(view, key, attemptId) {
   return !id || id === first ? key : key + '.' + id
 }
 
-module.exports = { BRIEF_KIND, SCHEMA, DEFAULTS, briefOf, attemptsUsed, taskTextOf, repairFacts, repairBrief, briefMissing, recoverableView, briefRecord, attemptOpKey }
+module.exports = { BRIEF_KIND, SCHEMA, DEFAULTS, briefOf, attemptsUsed, taskTextOf, repairFacts, defectsOf, latestDefects, defectSignature, repairBrief, briefMissing, recoverableView, briefRecord, attemptOpKey }

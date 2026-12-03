@@ -125,7 +125,13 @@ function createLifecycleManager(options) {
   /** The task that currently carries each submission: its own, or (NX-01A) the recovery task linked to it after it failed. */
   const submissionTasks = (fid) => submissionsOf(fid).filter((s) => s.taskId).map((s) => (s.recovery && s.recovery.taskId) || s.taskId)
   // NX-01A: which failures a recovery task may resolve, and how many recoveries one feature may have (never a recovery of a recovery)
-  const RECOVERABLE = new Set(['EXECUTION_FAILED', 'N03_REPAIR_LIMIT', 'TASK_VERIFICATION_FAILED', 'N03_REPAIR_NO_CHANGE', 'NO_WORKSPACE_CHANGE', 'STREAM_TIMEOUT_NO_CHANGE'])
+  // Owner decision 2026-12-03: a task whose N03 repairs are used up (or changed nothing) is NOT re-run as a new recovery task (that looped, with a fresh
+  // budget each time): the feature finishes with the open defects reported as skipped (finishUnfinishable). Recovery stays for execution failures.
+  const RECOVERABLE = new Set(['EXECUTION_FAILED', 'TASK_VERIFICATION_FAILED', 'NO_WORKSPACE_CHANGE', 'STREAM_TIMEOUT_NO_CHANGE'])
+  // what cannot be done within this task: reported as skipped in the final message instead of an error (never an acceptance: the defects stay open)
+  const UNFINISHABLE = new Set(['N03_REPAIR_LIMIT', 'N03_REPAIR_NO_CHANGE', 'N03_NO_PROGRESS', 'N03_REPAIR_BUDGET'])
+  const BUDGET_STOP = /ADMISSION_REFUSED|budget-exhausted|requests-exhausted|tokens-exhausted|[a-zA-Z]+Tokens-exhausted|retries-exhausted/
+  const unfinishable = (r) => Boolean(r && ['failed', 'blocked', 'refused'].includes(r.stop) && (UNFINISHABLE.has(r.code) || (['SESSION_FAILED', 'EXECUTION_FAILED'].includes(r.code) && BUDGET_STOP.test(String(r.message || '')))))
   const recoveryLimit = Number.isSafeInteger(options.recoveryLimit) && options.recoveryLimit >= 0 && options.recoveryLimit <= 2 ? options.recoveryLimit : 2
   const logHas = (fid, type) => { const l = readLog(fid); return l.ok && l.records.some((r) => r.type === type) }
   /** Owner decision 2026-12-03: resolving an escalation with NO further repair cycle ends the feature "finished with open issues" (it re-escalated for ever
@@ -252,8 +258,9 @@ function createLifecycleManager(options) {
       'candidate-integrity-failed': 'the candidate failed its integrity check: no repair is attempted',
       'verification-without-verdict': 'a verification check produced no verdict (provider, identity or infrastructure failure): nothing concrete to repair',
       'no-concrete-defect': 'the verification failed without a concrete, repairable defect (no failed check, no blocking regression or requirement finding)',
+      'no-progress': 'the N03 repair attempt ended with the same ' + cause + ' defects as the attempt before it: another repair would not make progress',
     }
-    return { stop: 'failed', code: why === 'repair-limit-reached' ? 'N03_REPAIR_LIMIT' : 'TASK_VERIFICATION_FAILED', message: messages[why] || ('the verification of the task failed: ' + why) }
+    return { stop: 'failed', code: why === 'repair-limit-reached' ? 'N03_REPAIR_LIMIT' : why === 'no-progress' ? 'N03_NO_PROGRESS' : 'TASK_VERIFICATION_FAILED', message: messages[why] || ('the verification of the task failed: ' + why) }
   }
 
   /** A repair call can succeed as a call and still report that the cycle is HELD (Sentry unavailable, an uncertain effect): that is a wait for the existing recovery, not progress. */
@@ -532,13 +539,33 @@ function createLifecycleManager(options) {
   }
   const lastSig = new Map()
 
+  /**
+   * Owner decision 2026-12-03: when something cannot be done (the N03 repairs are used up or make no progress, or the task budget ran out), the feature
+   * does not end in an error or loop: it finishes "with open issues", and the final message lists exactly what was skipped and why. This is never an
+   * acceptance: nothing is accepted into the feature, and every open defect stays open (a follow-up request can pick them up).
+   */
+  function finishUnfinishable(fid, r) {
+    if (finishedOpenOf(fid)) return
+    const skipped = []
+    for (const taskId of submissionTasks(fid)) {
+      const d = typeof core.nova.n03OpenDefects === 'function' ? core.nova.n03OpenDefects(taskId) : null
+      const def = d && d.ok ? d.data : null
+      if (!def) continue
+      for (const c of def.failedChecks) skipped.push({ source: 'check', title: 'The ' + clip(c.checkId, 48) + ' check still fails' + (c.exitCode !== null && c.exitCode !== undefined ? ' (exit code ' + c.exitCode + ')' : '') + (c.reason ? ': ' + clip(c.reason, 120) : ''), location: null, severity: 'high' })
+      for (const f of def.findings) skipped.push({ source: 'review', title: clip(f.message, 300), location: f.path || null, severity: f.severity || null })
+    }
+    const open = ledger.view(fid).blockingFindings.map((k) => (typeof k === 'string' ? k : k.key))
+    const w = appendLog(fid, 'feature_finished_open', { gateId: null, actor: { operatorId: 'controller', via: 'controller' }, cause: r.code, reason: clip(r.message, 300), openFindings: open.slice(0, 64), skipped: skipped.slice(0, 32) })
+    if (!w.ok) logFn({ event: 'nova-lifecycle-error', featureId: fid, error: 'finish-open record failed: ' + w.code })
+  }
+
   async function advance(fid) {
     const rec = readIntake(fid); if (!rec) return
     for (let i = 0; i < maxSteps && !closed; i += 1) {
       if (typeof options.beforeStep === 'function') await options.beforeStep(fid, i)   // composition hook (the development demo paces the steps so a person can watch them)
       const before = signature(fid); lastSig.set(fid, before)
       let r; try { r = await step(fid, rec) } catch (error) { note(fid, 'driver', 'failed', 'DRIVER_EXCEPTION', String(error && error.message || error)); logFn({ event: 'nova-lifecycle-error', featureId: fid, error: String(error && error.message || error) }); return }
-      if (r.stop) { if (r.stop !== 'terminal') note(fid, 'driver', r.stop, r.code, r.message); return }
+      if (r.stop) { if (r.stop !== 'terminal') note(fid, 'driver', r.stop, r.code, r.message); if (unfinishable(r)) finishUnfinishable(fid, r); return }
       if (!r.progress) return
       if (signature(fid) === before && ledger.view(fid).exists && i > 0) { note(fid, 'driver', 'blocked', 'NO_PROGRESS', 'a step completed without changing any authoritative state'); return }
     }
@@ -715,7 +742,7 @@ function createLifecycleManager(options) {
       const g = completionGate(fid, v.completed ? 'accept' : 'complete'); const ev = g && g.details && g.details.evaluation; const idle = Date.parse(now()) - Date.parse(lastActivityOf(fid))
       completion = { eligible: Boolean(g && g.ok), code: g && !g.ok ? g.code : null, message: g && !g.ok ? g.message : null, scope: g && g.details ? g.details.scope || null : null, planVersion: ev ? ev.planVersion : null, planDigest: ev ? ev.planDigest : null, counts: ev ? ev.counts : null, dormant: !v.completed && !v.featureAccepted && !v.featureRejected && idle >= featureIdleTtlMs, items: ev ? ev.items : [], assessments: assessmentsOf(fid).map((a) => ({ n: a.n, taskId: a.taskId, outcome: a.done && a.done.outcome })) }
     }
-    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : finished ? { outcome: 'finished-open', authority: { kind: 'operator', operatorId: finished.actor && finished.actor.operatorId }, reason: finished.reason, at: finished.at, openFindings: finished.openFindings } : null })
+    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : finished ? { outcome: 'finished-open', authority: finished.gateId === null ? { kind: 'controller' } : { kind: 'operator', operatorId: finished.actor && finished.actor.operatorId }, cause: finished.cause || null, skipped: finished.skipped || [], reason: finished.reason, at: finished.at, openFindings: finished.openFindings } : null })
   }
 
   function gate(fid) {

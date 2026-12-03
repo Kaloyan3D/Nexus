@@ -21,6 +21,7 @@ if (process.argv[2] === 'recover') {
   (async () => {
     const scratch = process.argv[3]; const h = JSON.parse(fs.readFileSync(path.join(scratch, 'handoff.json'), 'utf8'))
     const c = await F.boot(scratch, { noFeature: true, dirs: h.d, fakeDir: h.fakeDir, label: 'crash-rec', hooks: { faultPoint: (n) => { if (n === 'n03-repair:after-recovery') process.kill(process.pid, 'SIGKILL') } } })
+    c.b.state.varyFindings = true   // each attempt's defect differs: the attempt limit, not the no-progress rule, ends the task
     c.lifecycle.recoverAll(); await c.lifecycle.idle(); process.exit(7)
   })().catch((e) => { console.error(e); process.exit(8) })
 } else if (process.argv[2] === 'child') {
@@ -28,6 +29,7 @@ if (process.argv[2] === 'recover') {
   ;(async () => {
     let hits = 0
     const c = await F.boot(scratch, { noFeature: true, label: 'crash-a', hooks: { faultPoint: (n) => { if (n === point && ++hits === Number(nth)) process.kill(process.pid, 'SIGKILL') } } })
+    c.b.state.varyFindings = true   // each attempt's defect differs: the attempt limit, not the no-progress rule, ends the task
     fs.writeFileSync(path.join(scratch, 'handoff.json'), JSON.stringify({ d: c.d, fakeDir: c.fakeDir }))
     let n = 0; c.mode.simple = () => [{ tools: [{ write: ['add.js', bad(++n)] }] }]; void mode
     const s = await c.api.novaLifecycleStart(OWNER, { idempotencyKey: 'crash', workspace: c.workspace, prompt: PROMPT })
@@ -47,6 +49,7 @@ function crash(point, nth = 1) {
 let k = 0
 async function restart(left, worker, options = {}) {
   const c = await F.boot(left.scratch, { noFeature: true, dirs: left.d, fakeDir: left.fakeDir, label: 'crash-r' + (++k), ...options })
+  c.b.state.varyFindings = true   // each attempt's defect differs: the attempt limit, not the no-progress rule, ends the task
   const prompts = []; c.mode.simple = (r) => { prompts.push(r.text); return [{ tools: [{ write: ['add.js', worker(prompts.length)] }] }] }
   const task = () => c.core.nova.parts().store.getTask({ kind: 'internal' }, left.taskId)
   return { c, prompts, task, async settle() { c.lifecycle.recoverAll(); await c.lifecycle.idle(); return c.api.novaLifecycleStatus(OWNER, { featureId: left.featureId }).then((r) => r.data) } }

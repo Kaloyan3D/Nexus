@@ -268,14 +268,20 @@ window.__ModuleLoader__.load({
         done.fixed && done.fixed.length ? done.fixed.length + " QA finding(s) fixed during " + done.repairIterations + " repair attempt(s)" : (done.repairIterations ? done.repairIterations + " repair attempt(s)" : null),
         done.repairedPaths && done.repairedPaths.length ? "Files changed by the repairs: " + done.repairedPaths.slice(0, 12).join(", ") + (done.repairedPaths.length > 12 ? " …" : "") : null,
       ]);
-      return h(Card, { type: "result", tone: "warn", title: "Finished with open issues", status: todo.length + " still to do", details: compact([body.by ? "decided by " + body.by : null, body.at, body.reason]) },
-        h(Line, null, "No more repair attempts were granted, so Nexus Nova stopped here. This is not an acceptance: the open QA findings stay open."),
+      const skipped = body.skipped || []; const byController = body.by === "controller";
+      const why = { N03_REPAIR_LIMIT: "the repair attempts were used up", N03_NO_PROGRESS: "a repair attempt ended with the same problems as the one before", N03_REPAIR_NO_CHANGE: "a repair attempt changed nothing", N03_REPAIR_BUDGET: "the task budget had no room for another repair" }[body.cause] || (byController ? "the task budget ran out" : null);
+      return h(Card, { type: "result", tone: "warn", title: "Finished with open issues", status: (skipped.length + todo.length) + " still to do", details: compact([body.by && !byController ? "decided by " + body.by : null, body.at, body.reason]) },
+        h(Line, null, byController
+          ? "Nexus Nova could not finish everything (" + why + "), so it stopped instead of retrying. The work done is kept; what was skipped is listed below. This is not an acceptance."
+          : "No more repair attempts were granted, so Nexus Nova stopped here. This is not an acceptance: the open QA findings stay open."),
         section("Done"),
         done.built && done.built.length ? bullets(done.built) : null,
         doneLines.length ? bullets(doneLines) : null,
+        skipped.length ? section("Skipped") : null,
+        skipped.length ? h(FindingRows, { findings: skipped }) : null,
         section("Still to do"),
-        todo.length ? h(FindingRows, { findings: todo }) : h(Line, null, "Nothing open was recorded."),
-        body.nextPrompt ? h("button", { type: "button", style: { ...STYLE.button, marginTop: 8 }, onClick: () => { try { navigator.clipboard.writeText(body.nextPrompt); setCopied(true) } catch (_) { /* no clipboard */ } } }, copied ? "Copied — paste it as your next message" : "Copy a follow-up request for the open items") : null);
+        todo.length ? h(FindingRows, { findings: todo }) : h(Line, null, skipped.length ? "Nothing else open was recorded." : "Nothing open was recorded."),
+        body.nextPrompt ? h("button", { type: "button", style: { ...STYLE.button, marginTop: 8 }, onClick: () => { try { navigator.clipboard.writeText(body.nextPrompt); setCopied(true) } catch (_) { /* no clipboard */ } } }, copied ? "Copied — paste it as your next message" : "Copy a follow-up request for what is left") : null);
     }
 
     // What the Controller carried into this task from earlier requests of the conversation: exactly those messages, and every one it did not carry.

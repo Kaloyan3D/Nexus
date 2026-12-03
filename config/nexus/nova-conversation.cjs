@@ -30,7 +30,7 @@ const WORKER_SESSION = /^nova_[0-9a-f]{32}$/
 const SYSTEM_HEAD = 'This conversation runs in Nexus Nova mode. Requests sent here are executed by the Nexus Nova Controller in separate worker sessions; no agent answers in this conversation.'
 /** Phases after which a new submission may start another lifecycle in the same conversation. Everything else still owns the workspace. */
 // `task-accepted`: this submission's task is accepted and its feature stays open for later requests (R2): the submission itself is finished
-const FINISHED = Object.freeze(['accepted', 'task-accepted', 'rejected', 'failed', 'refused-start'])
+const FINISHED = Object.freeze(['accepted', 'task-accepted', 'rejected', 'failed', 'refused-start', 'finished-open'])
 const NO_CHANGE = 'NO_WORKSPACE_CHANGE'
 const MAX_REPLY = 4000
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex')

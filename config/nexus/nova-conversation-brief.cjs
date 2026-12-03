@@ -33,6 +33,7 @@ function outcomeOf({ state, phase, refusal, decision, reason } = {}) {
   if (state === 'refused-start' || p === 'refused-start') return { status: 'not-started', completed: false, label: 'not started: refused by the Controller' + (refusal && refusal.code ? ' (' + clip(refusal.code, 60) + ')' : '') }
   if (p === 'accepted') return { status: 'accepted', completed: true, label: 'completed: accepted by the Controller' }
   if (p === 'rejected') return { status: 'rejected', completed: false, label: 'NOT completed: rejected' + (decision && decision.reason ? ' (' + clip(decision.reason, 80) + ')' : '') + '; none of its changes were accepted' }
+  if (p === 'finished-open') return { status: 'finished-open', completed: false, label: 'NOT completed: finished with open issues' + (decision && decision.cause ? ' (' + clip(decision.cause, 60) + ')' : '') + '; it was not accepted, and what it skipped is still to do' }
   if (p === 'failed') return { status: 'failed', completed: false, label: 'NOT completed: failed' + (reason && reason.code ? ' (' + clip(reason.code, 60) + ')' : '') + '; none of its changes were accepted' }
   return { status: 'unfinished', completed: false, label: 'NOT completed: ' + (p ? 'ended in state ' + clip(p, 40) : 'outcome unknown') + '; do not assume its changes exist' }
 }
