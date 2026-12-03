@@ -121,10 +121,12 @@ async function main() {
   {
     assert.deepEqual(B.validateLimits({ requests: 3 }), { requests: 3, concurrent: null, retries: null, tokens: null, costMicros: null })
     for (const bad of [{ requests: -1 }, { requests: 1.5 }, { gigabytes: 1 }, null, [], { tokens: '5' }]) throwsCode(() => B.validateLimits(bad), 'BUDGET_INVALID')
-    const parent = B.validateLimits({ requests: 10, tokens: 100 })
-    B.checkCarveOut(parent, [B.validateLimits({ requests: 4, tokens: 40 })], B.validateLimits({ requests: 6, tokens: 60 }))
-    throwsCode(() => B.checkCarveOut(parent, [B.validateLimits({ requests: 4, tokens: 40 })], B.validateLimits({ requests: 7, tokens: 10 })), 'BUDGET_EXCEEDS_PARENT')
-    throwsCode(() => B.checkCarveOut(parent, [], B.validateLimits({ requests: null, tokens: 1 })), 'BUDGET_INVALID')
+    // a monetary bound is still carved; requests and tokens are pooled (owner decision 2026-12-03): children may each name the whole pool
+    const parent = B.validateLimits({ requests: 10, tokens: 100, costMicros: 1000 })
+    B.checkCarveOut(parent, [B.validateLimits({ costMicros: 400 })], B.validateLimits({ costMicros: 600 }))
+    throwsCode(() => B.checkCarveOut(parent, [B.validateLimits({ costMicros: 400 })], B.validateLimits({ costMicros: 700 })), 'BUDGET_EXCEEDS_PARENT')
+    throwsCode(() => B.checkCarveOut(parent, [], B.validateLimits({ costMicros: null })), 'BUDGET_INVALID')
+    B.checkCarveOut(parent, [B.validateLimits({ requests: 10, tokens: 100, costMicros: 0 })], B.validateLimits({ requests: 10, tokens: 100, costMicros: 0 }))
     B.checkCarveOut(B.validateLimits({}), [], B.validateLimits({ requests: 1 }))
     const n = (u) => B.normalizeUsage(u, { maxTotalTokens: 1000 })
     assert.equal(n(usage(10, 5)).tokens.source, 'provider')
@@ -326,24 +328,27 @@ async function main() {
     const env = boot('hierarchy')
     const t = task(env, { root: { requests: 10, tokens: 10000, concurrent: 3, retries: 2 }, child: { requests: 4, tokens: 4000 } })
     const rootRemaining = remaining(env, t)
-    assert.equal(rootRemaining.requests, 6, 'a child allocation carves capacity out of the parent'); assert.equal(rootRemaining.tokens, 6000)
+    assert.equal(rootRemaining.requests, 10, 'requests are pooled: a child allocation does not carve capacity out of the parent'); assert.equal(rootRemaining.tokens, 10000)
     const alloc = (over) => env.admission.allocate(P, { taskId: t.taskId, expectedRevision: view(env, t.taskId).revision, opKey: 'a' + (seq += 1), parentBudgetId: t.rootId, ownerAgentId: 'w2', limits: { requests: 1 }, ...over })
-    assert.equal(alloc({ limits: { requests: 7, tokens: 100 } }).reason, 'parent-requests-insufficient', 'a child cannot exceed what the parent has left')
-    assert.equal(alloc({ limits: { requests: 1, tokens: null } }).reason, 'parent-tokens-insufficient', 'an unlimited child of a finite parent is refused')
+    assert.equal(alloc({ limits: { requests: 10, tokens: 10000 } }).decision, 'admitted', 'a child may name the whole pool (the root still bounds its spend)')
     assert.equal(alloc({ parentBudgetId: C.newBudgetId(), limits: { requests: 1, tokens: 1 } }).reason, 'parent-budget-unknown')
     assert.equal(env.admission.allocate({ kind: 'local-owner', capabilities: ['tasks:read'] }, { taskId: t.taskId, expectedRevision: 1, opKey: 'z', ownerAgentId: 'w', limits: {} }).decision, 'unauthorized')
     assert.equal(env.admission.allocate(P, { taskId: t.taskId, expectedRevision: 1, opKey: 'zz', ownerAgentId: 'w', limits: { requests: 1 } }).decision, 'stale-revision')
-    const second = alloc({ limits: { requests: 6, tokens: 6000 } }); assert.equal(second.decision, 'admitted'); assert.equal(remaining(env, t).requests, 0)
-    const retry = alloc({ opKey: 'again', limits: { requests: 1, tokens: 1 } }); assert.equal(retry.reason, 'parent-requests-insufficient')
+    const second = alloc({ limits: { requests: 6, tokens: 6000 } }); assert.equal(second.decision, 'admitted'); assert.equal(remaining(env, t).requests, 10, 'allocations alone spend nothing')
     // a worker cannot raise its own budget or spend its parent's
     const worker = (over) => req(env, t, { agent: { agentId: 'w1', role: 'engineer' }, budgetId: t.childId, ...over })
     assert.equal(env.admission.admit(P, worker({ budgetId: t.rootId })).reason, 'budget-not-owned-by-agent')
     assert.equal(env.admission.allocate({ kind: 'worker', agentId: 'w1' }, { taskId: t.taskId, expectedRevision: view(env, t.taskId).revision, opKey: 'w', parentBudgetId: t.childId, ownerAgentId: 'w1', limits: { requests: 100 } }).decision, 'unauthorized')
-    // the child spends its own allocation only; exhaustion of the child does not touch the parent's remaining
+    // the child's own limit still caps it, and its spend draws down the shared pool
     for (let i = 0; i < 4; i += 1) { const d = env.admission.admit(P, worker()); assert.equal(d.decision, 'admitted'); env.admission.begin(P, d.permit); env.admission.settle(P, d.permit, { outcome: 'completed', usage: usage(10, 10) }) }
     assert.equal(env.admission.admit(P, worker()).reason, 'requests-exhausted')
     assert.equal(remaining(env, t, t.childId).requests, 0)
-    assert.equal(remaining(env, t).requests, 0, 'the parent had no capacity beyond its carve-outs')
+    assert.equal(remaining(env, t).requests, 6, 'the child\'s spend counts against the shared pool')
+    // the pool is the ceiling: a sibling that names the whole pool is refused by the root once the pool is spent
+    const sib = alloc({ ownerAgentId: 'w3', limits: { requests: 10, tokens: 10000 } }); assert.equal(sib.decision, 'admitted')
+    const s = (over) => req(env, t, { agent: { agentId: 'w3', role: 'engineer' }, budgetId: sib.budgetId, ...over })
+    for (let i = 0; i < 6; i += 1) { const d = env.admission.admit(P, s()); assert.equal(d.decision, 'admitted', JSON.stringify(d)); env.admission.begin(P, d.permit); env.admission.settle(P, d.permit, { outcome: 'completed', usage: usage(10, 10) }) }
+    const over = env.admission.admit(P, s()); assert.equal(over.reason, 'requests-exhausted'); assert.equal(over.details.budgetId, t.rootId, 'the task ceiling, not the sibling\'s own limit, refused it')
     // concurrent limits are shared up the chain
     const env2 = boot('hierarchy2')
     const t2 = task(env2, { root: { requests: 20, tokens: 100000, concurrent: 2 }, child: { requests: 5, tokens: 10000, concurrent: 5 } })
@@ -354,7 +359,7 @@ async function main() {
     assert.equal(p3.details.budgetId, t2.rootId, 'the ancestor limit, not the child limit, refused it')
     env2.admission.begin(P, p1.permit); env2.admission.settle(P, p1.permit, { outcome: 'completed', usage: usage(1, 1) })
     assert.equal(env2.admission.admit(P, w()).decision, 'admitted', 'settlement frees concurrency')
-    pass('budget hierarchy: carve-outs, no capacity from nothing, workers cannot allocate or spend another scope, exhaustion is local, concurrency is shared up the chain')
+    pass('budget hierarchy: requests and tokens pooled under the task ceiling, money still carved, workers cannot allocate or spend another scope, exhaustion is local, concurrency is shared up the chain')
   }
   {
     // Property: random interleavings never let committed + reserved exceed a limit; sum over the tree <= root.

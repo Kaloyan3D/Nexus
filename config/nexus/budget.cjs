@@ -6,8 +6,8 @@
  * `budgets`, `effects` and `evidence`); nothing here is a second authority.
  *
  * Dimensions (null limit = unlimited):
- *   requests   number of authorized model calls            carved from the parent
- *   tokens     UPPER-BOUND token units the executor must enforce  carved
+ *   requests   number of authorized model calls            POOLED (owner decision 2026-12-03)
+ *   tokens     UPPER-BOUND token units the executor must enforce  POOLED (owner decision 2026-12-03)
  *   costMicros UPPER-BOUND micro-USD, only when pricing is reliable  carved
  *   uncachedInputTokens, cachedInputTokens, cacheWriteTokens, outputTokens   POOLED (D5): the provider's physical token classes,
  *              each bounded on its own (a cached token is neither free nor unlimited). A request reserves its upper bound in EVERY class
@@ -42,9 +42,12 @@ const { NovaError } = C
 
 const TOKEN_CLASSES = Object.freeze(['uncachedInputTokens', 'cachedInputTokens', 'cacheWriteTokens', 'outputTokens'])
 const DIMENSIONS = Object.freeze(['requests', 'concurrent', 'retries', 'tokens', 'costMicros', ...TOKEN_CLASSES])
-const CARVED = Object.freeze(['requests', 'tokens', 'costMicros'])
-const POOLED = TOKEN_CLASSES
-const ACCOUNTED = Object.freeze([...CARVED, ...TOKEN_CLASSES])
+// Owner decision 2026-12-03: requests and tokens are POOLED like the D5 classes. Fixed role carve-outs (an orchestrator's 4 requests of a
+// task's 200) stopped healthy tasks with almost all of the task budget unused; the task's own limits remain the one hard ceiling, checked at
+// every scope and every ancestor. Only a monetary bound is still carved.
+const CARVED = Object.freeze(['costMicros'])
+const POOLED = Object.freeze(['requests', 'tokens', ...TOKEN_CLASSES])
+const ACCOUNTED = Object.freeze(['requests', 'tokens', 'costMicros', ...TOKEN_CLASSES])
 const SHARED = Object.freeze(['concurrent', 'retries'])
 const MAX = Number.MAX_SAFE_INTEGER
 
@@ -78,6 +81,12 @@ function checkCarveOut(parentLimits, siblingLimits, childLimits) {
     if (childLimits[dim] === null || childLimits[dim] === undefined) throw new NovaError('BUDGET_INVALID', 'a child of a finite ' + dim + ' budget needs a finite ' + dim + ' limit')
     const total = siblingLimits.reduce((sum, limits) => sum + (limits[dim] || 0), 0) + childLimits[dim]
     if (total > parent) throw new NovaError('BUDGET_EXCEEDS_PARENT', dim + ': children would total ' + total + ' of the parent\'s ' + parent)
+  }
+  // pooled dimensions are shared, not carved: a child may name up to its parent's whole limit, never more (the pool is the ceiling)
+  for (const dim of POOLED) {
+    const parent = parentLimits[dim] === undefined ? null : parentLimits[dim]
+    const child = childLimits[dim] === undefined ? null : childLimits[dim]
+    if (parent !== null && child !== null && child > parent) throw new NovaError('BUDGET_EXCEEDS_PARENT', dim + ': a child limit of ' + child + ' exceeds the parent\'s ' + parent)
   }
 }
 

@@ -61,9 +61,11 @@ async function main() {
     assert.equal(root.remaining.cachedInputTokens, 900000 - 25000 - 30000 - 0)
     assert.equal(st.budgets.w.remaining.outputTokens, undefined, 'a child without its own class limit reports none (it is bounded by the pool)')
     assert.equal(st.budgets.own.remaining.outputTokens, 12000 - 4000, 'a child with its own class limit is bounded over its own subtree too')
-    assert.equal(root.remaining.tokens, 1000000 - 900000 - 60000 - 30000, 'requests and tokens are still carved')
-    assert.equal(B.CARVED.includes('outputTokens'), false); assert.deepEqual([...B.POOLED], [...B.TOKEN_CLASSES])
-    pass('pooled classes: a class limit bounds its whole subtree (settled usage and in-flight reservations of every descendant); children need no class share; requests and tokens stay carved')
+    const spent = (dim) => Object.values(st.budgets).reduce((n, b) => n + b.committed[dim] + b.reserved[dim], 0)
+    assert.equal(root.remaining.tokens, 1000000 - spent('tokens'), 'tokens are pooled: the root counts what every descendant spent, not what it was given')
+    assert.equal(root.remaining.requests, root.limits.requests - spent('requests'), 'requests are pooled too')
+    assert.deepEqual([...B.CARVED], ['costMicros']); assert.deepEqual([...B.POOLED], ['requests', 'tokens', ...B.TOKEN_CLASSES])
+    pass('pooled: a class, request or token limit bounds its whole subtree (settled usage and in-flight reservations of every descendant); children need no share; only a monetary bound is carved')
   }
   // ── the real Controller: class limits configured on the task; the role scopes draw on that pool ──
   {

@@ -15,7 +15,8 @@
  *                 chargeable classifier call per attempt, ever (a restart, a hold release or a repeated run reuses the recorded answer or falls
  *                 back deterministically; it never buys another). A malformed, truncated, refused or failed answer falls back to the documented
  *                 conservative choice (never Parallel, which needs a confirmed structure) and the fallback is recorded
- *   3 resources   the chosen strategy's scopes are carved from what the parent still has; the router can never increase the budget
+ *   3 resources   the policy still checks that the strategy's minimum fits what the parent has left; the scopes then SHARE the task's requests
+ *                 and tokens (pooled, owner decision 2026-12-03; the reviewer keeps its own small cap); the router can never increase the budget
  *   4 record      the `strategy-decision` observation (trusted, bound to the attempt and the task revision), THEN the scopes (so a crash between the
  *                 two re-allocates the SAME scopes from the recorded plan)
  *   5 dispatch    done by the Foundation: the decided strategy's existing driver receives the task, the attempt, the workspace, the budgets
@@ -130,7 +131,10 @@ function createStrategyRouter(options) {
     const strategyRoles = { simple: ['worker', 'reviewer'], complex: ['orchestrator', 'worker', 'reviewer'], parallel: ['orchestrator', 'worker', 'reviewer'] }[decision.strategy]
     const agentOf = { worker: host.agents.engineer.agentId, reviewer: host.agents.reviewer.agentId, orchestrator: host.agents.orchestrator.agentId }
     const opKeyOf = { worker: 'n04-budget-engineer', reviewer: 'n04-budget-reviewer', orchestrator: 'nc-budget-orchestrator' }
-    for (const role of strategyRoles) host.ensureScope(opKeyOf[role], root.budgetId, agentOf[role], { requests: a[role].requests, tokens: a[role].tokens })
+    // owner decision 2026-12-03: the orchestrator and the workers draw on the task's whole pool (requests and tokens are pooled, budget.cjs); a reviewer
+    // makes one call per review by design and keeps its allocation
+    const pooled = { requests: root.limits.requests, tokens: root.limits.tokens }
+    for (const role of strategyRoles) host.ensureScope(opKeyOf[role], root.budgetId, agentOf[role], role === 'reviewer' ? { requests: a[role].requests, tokens: a[role].tokens } : pooled)
   }
 
   function summarize(d) {

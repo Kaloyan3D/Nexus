@@ -51,10 +51,10 @@ async function main() {
     assert.equal(st.strategy, 'simple'); assert.equal(st.routing.state, 'routed'); assert.equal(st.routing.consistent, true)
     assert.deepEqual(st.agents.map((x) => x.role), ['worker', 'reviewer'], 'no classifier or orchestrator agent exists for a Simple task')
     assert.equal(st.execution.effects.find((e) => e.kind === 'agent-session').executorKind, 'emv2-muse')
-    // the parent budget is the authorized total and the strategy scopes are carved from it
+    // the parent budget is the authorized total; the worker draws on that whole pool (owner decision 2026-12-03: requests and tokens are pooled), the reviewer keeps its one call
     const total = root(st); assert.deepEqual([total.limits.requests, total.limits.tokens], [120, 3000000])
-    assert.deepEqual(scope(st, 'engineer-1').limits, { requests: 24, tokens: 400000, costMicros: null, concurrent: null, retries: null }); assert.equal(scope(st, 'reviewer-1').limits.requests, 1)
-    assert.ok(scope(st, 'engineer-1').limits.requests + scope(st, 'reviewer-1').limits.requests <= total.limits.requests)
+    assert.deepEqual(scope(st, 'engineer-1').limits, { requests: 120, tokens: 3000000, costMicros: null, concurrent: null, retries: null }); assert.equal(scope(st, 'reviewer-1').limits.requests, 1)
+    assert.ok(scope(st, 'engineer-1').limits.requests <= total.limits.requests && scope(st, 'engineer-1').limits.tokens <= total.limits.tokens, 'a role scope never exceeds the task ceiling')
     // the durable decision: trusted, attempt-bound, versioned, with the task revision it was made at
     const ev = trusted(b, s.taskId, 'strategy-decision'); assert.equal(ev.length, 1); const d = ev[0].payload
     assert.equal(d.strategy, 'simple'); assert.equal(d.attemptId, st.attempt.attemptId); assert.equal(d.taskId, s.taskId); assert.match(d.policyVersion, /^nexus\.strategy-policy\//); assert.match(d.policyConfigDigest, /^[0-9a-f]{64}$/)
@@ -108,7 +108,7 @@ async function main() {
     assert.ok(st.agents.some((x) => x.role === 'worker' && x.nodeId), 'per-node worker identities exist'); assert.ok(scope(st, 'classifier-1'))
     // parent bound: classifier + orchestrator + pool + reviewer never exceed the authorized total
     const total = root(st); const children = st.budget.scopes.filter((x) => x.parentBudgetId === total.budgetId)
-    assert.ok(children.reduce((a, x) => a + x.limits.requests, 0) <= total.limits.requests && children.reduce((a, x) => a + x.limits.tokens, 0) <= total.limits.tokens)
+    assert.ok(children.every((x) => x.limits.requests <= total.limits.requests && x.limits.tokens <= total.limits.tokens), 'pooled: each role may draw on the whole task budget, never more')
     const v = must(await verify(b, s.taskId, r.revision, ['calc'])); assert.equal(v.verdict, 'passed'); assert.equal(must(await complete(b, s.taskId, v.revision)).state, 'complete')
     await b.core.dispose()
     pass('Scenario C: a model-confirmed decoupled structure whose saving clears the margin runs on Parallel with concurrent workers, inside the parent budget, and completes only through N03/N04')
@@ -123,7 +123,7 @@ async function main() {
     const d1 = trusted(b1, s1.taskId, 'strategy-decision')[0].payload
     assert.equal(d1.fallback.find((f) => f.kind === 'strategy').from, 'parallel'); assert.equal(d1.fallback.find((f) => f.kind === 'strategy').to, 'simple'); assert.match(d1.fallback.find((f) => f.kind === 'strategy').reason, /budget-insufficient/)
     const st1 = await status(b1, s1.taskId); const total = root(st1); assert.deepEqual([total.limits.requests, total.limits.tokens], [30, 400000], 'the router never enlarged the parent budget')
-    const kids = st1.budget.scopes.filter((x) => x.parentBudgetId === total.budgetId); assert.ok(kids.reduce((a, x) => a + x.limits.requests, 0) <= 30 && kids.reduce((a, x) => a + x.limits.tokens, 0) <= 400000)
+    const kids = st1.budget.scopes.filter((x) => x.parentBudgetId === total.budgetId); assert.ok(kids.every((x) => x.limits.requests <= 30 && x.limits.tokens <= 400000), 'pooled: no role scope exceeds the task budget')
     assert.ok(kids.some((x) => x.ownerAgentId === 'classifier-1'), 'the classification was reserved first and counted against the same parent')
     await b1.core.dispose()
     // D2: nothing fits: refused before ANY model call, no scope beyond the parent, no execution, repeatable
@@ -267,7 +267,7 @@ async function main() {
     pass('no request field names a strategy, model or provider; the adaptive host takes totals only, single-strategy hosts refuse totals; only the local owner may run')
   }
 
-  // ───────────── 9. dispatch fidelity: the decided strategy receives the task, attempt, workspace, identity and its carved budget ─────────────
+  // ───────────── 9. dispatch fidelity: the decided strategy receives the task, attempt, workspace, identity and its pooled budget ─────────────
   {
     const simple = boot({}); const s1 = await submit(simple, 'x1'); const r1 = must(await run(simple, s1)); const st1 = await status(simple, s1.taskId)
     const sess = [...simple.state.sessions.entries()][0]; assert.equal(sess[1].workspace, fs.realpathSync(simple.d.workspace)); assert.equal(sess[0], r1.sessionId)
@@ -275,7 +275,8 @@ async function main() {
     const binding = simple.simple.bindingOf(sess[0]); assert.ok(!binding, 'a finished session is unbound'); assert.equal(simple.state.sessions.size, 1)
     const complex = boot({ files: A.AMBIGUOUS_FILES, classify: () => ({ text: A.COMPLEX_CLASSIFICATION() }) }); const s2 = await submit(complex, 'x2', A.AMBIGUOUS_PROMPT); must(await run(complex, s2)); const st2 = await status(complex, s2.taskId)
     const d2 = trusted(complex, s2.taskId, 'strategy-decision')[0].payload
-    for (const [role, agent] of [['worker', 'engineer-1'], ['orchestrator', 'orchestrator-1'], ['reviewer', 'reviewer-1']]) assert.deepEqual([scope(st2, agent).limits.requests, scope(st2, agent).limits.tokens], [d2.budget.allocation[role].requests, d2.budget.allocation[role].tokens], role + ' scope = the recorded allocation')
+    for (const agent of ['engineer-1', 'orchestrator-1']) assert.deepEqual([scope(st2, agent).limits.requests, scope(st2, agent).limits.tokens], [root(st2).limits.requests, root(st2).limits.tokens], agent + ' draws on the whole task pool (pooled requests and tokens)')
+    assert.deepEqual([scope(st2, 'reviewer-1').limits.requests, scope(st2, 'reviewer-1').limits.tokens], [d2.budget.allocation.reviewer.requests, d2.budget.allocation.reviewer.tokens], 'the reviewer keeps its recorded allocation')
     assert.equal(scope(st2, 'engineer-1').parentBudgetId, root(st2).budgetId)
     // the existing drivers' own recorded facts: plan evidence belongs to the same attempt, and the worker intent names the Complex executor
     assert.equal(st2.orchestration.plan.model.model, 'glm-5.3'); assert.equal(st2.attempt.attemptId, d2.attemptId)

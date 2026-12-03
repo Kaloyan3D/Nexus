@@ -909,10 +909,14 @@ function createNovaFoundation(options) {
     const root = view.budgets.find((b) => b.parentBudgetId === null)
     if (!root) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task has no root budget')
     let budgetState; try { budgetState = parts.admission.status(INTERNAL, input.taskId).budgets } catch (error) { return mapError(error) }
-    const left = (b) => { const s = budgetState[b.budgetId]; return !s || !s.remaining || s.remaining.requests === null || s.remaining.requests > 0 }
+    // requests and tokens are POOLED (owner decision 2026-12-03): a scope's own remaining and the task pool's remaining both bound it
+    const rem = (id, dim) => { const s = budgetState[id]; return !s || !s.remaining || s.remaining[dim] === null || s.remaining[dim] === undefined ? Infinity : s.remaining[dim] }
+    const left = (b) => rem(b.budgetId, 'requests') > 0 && rem(root.budgetId, 'requests') > 0
     if (!view.budgets.some((b) => b.ownerAgentId === agents.engineer.agentId && left(b))) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the worker budget of the task is exhausted')
     const decisionEv = (view.evidence || []).filter((e) => e.trusted && e.kind === 'strategy-decision' && e.payload && e.payload.budget && e.payload.budget.allocation).slice(-1)[0]
     const shape = (decisionEv && decisionEv.payload.budget.allocation.reviewer) || { requests: 1, tokens: 40000 }
+    // the pool must still hold a whole independent review on top of at least one more worker request
+    if (rem(root.budgetId, 'requests') < shape.requests + 1 || rem(root.budgetId, 'tokens') < shape.tokens) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task\'s root budget has no room for another independent review (pool ' + rem(root.budgetId, 'requests') + ' requests left)')
     let carved
     try { carved = parts.admission.allocate(INTERNAL, { taskId: input.taskId, expectedRevision: view.revision, opKey: 'n03-budget-reviewer-' + (facts.attemptsUsed + 1), parentBudgetId: root.budgetId, ownerAgentId: agents.reviewer.agentId, limits: { requests: shape.requests, tokens: shape.tokens } }) } catch (error) { return mapError(error) }
     if (!carved || (carved.decision !== 'admitted' && !carved.budgetId)) return fail('N03_REPAIR_BUDGET', 'no N03 repair: the task\'s root budget has no room for another independent review (' + clip(carved && carved.reason, 80) + ')')

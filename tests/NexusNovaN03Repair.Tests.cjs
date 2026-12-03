@@ -17,7 +17,7 @@ const pass = (name) => { passed += 1; console.log('PASS: ' + name) }
 const OWNER = localOwnerPrincipal('gui')
 const PROMPT = 'Fix the bug in add.js: add(2, 3) returns -1 instead of 5.'
 const must = (r) => { assert.equal(r.ok, true, JSON.stringify(r.error || r)); return r.data }
-const WORKER_STEPS = 25   // 24 scripted model calls: exactly the worker's request budget
+const WORKER_STEPS = 25   // enough scripted model calls to spend a 25-request pool
 const COMMENTED = 'exports.add = (a, b) => a + b // the old body was a - b\n'   // passes the unit check, the honest reviewer rejects it (a concrete finding)
 const runsOf = (c) => Object.values(c.fake.state().projects).flatMap((p) => Object.values(p.runs))
 const taskOf = (c, id) => c.core.nova.parts().store.getTask({ kind: 'internal' }, id)
@@ -113,7 +113,9 @@ async function main() {
       assert.equal(r.ok, false); assert.equal((r.error || r).code, 'UNAUTHORIZED', JSON.stringify(principal))
     }
     assert.equal(taskOf(c, s.taskId).attempts.length, t.attempts.length); await c.core.dispose()
-    for (const [label, totalRequests, steps] of [['root', 25, 1], ['worker', 120, WORKER_STEPS]]) {
+    // pooled requests (owner decision 2026-12-03): the first attempt itself drains the shared pool. 24 steps leave 1 request (no room for a
+    // review plus a worker request); 25 steps spend the whole pool, so the worker has nothing left either
+    for (const [label, totalRequests, steps] of [['root', 25, 24], ['worker', 25, WORKER_STEPS]]) {
       const d = await F.boot(F.scratchDir(), { noFeature: true }); let w = 0
       d.mode.simple = () => { w += 1; return Array.from({ length: steps - 1 }, (_, i) => ({ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '.' + i + '\n'] }] })) .concat(steps === 1 ? [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a - b // ' + w + '\n'] }] }] : []) }
       const x = must(await d.api.novaLifecycleStart(OWNER, { idempotencyKey: 'n03-bud-' + label, workspace: d.workspace, prompt: PROMPT, budget: { totalRequests, totalTokens: 3000000 } })); await d.lifecycle.idle()
