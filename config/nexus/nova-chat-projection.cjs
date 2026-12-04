@@ -189,7 +189,7 @@ function finishedNode(summary, status, events) {
   return {
     key: 'result', type: 'result',
     body: {
-      state: 'finished-open', by: clip(fin.by || (fin.authority && (fin.authority.operatorId || fin.authority.kind)), 80), at: fin.at || null, reason: clip(fin.reason, 300), cause: fin.cause ? clip(fin.cause, 60) : null, skipped,
+      state: 'finished-open', by: clip(fin.by || (fin.authority && (fin.authority.operatorId || fin.authority.kind)), 80), at: fin.at || null, reason: clip(fin.reason, 300), cause: fin.cause ? clip(fin.cause, 60) : null, planVerified: fin.planVerified === true, skipped,
       done: { built, checksPassed: passed, fixed, repairIterations: list(summary.repairIterations, 20).length, repairedPaths: repaired },
       stillToDo: open, nextPrompt,
     },
