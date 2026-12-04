@@ -57,7 +57,7 @@ const human = {
   submit: (d) => `feature ${d.featureId || '?'}${d.submissionId ? ' · submission ' + d.submissionId : ''}${d.replayed ? ' (same submission as before)' : ''}`,
   status: (d) => [`feature ${d.featureId} · ${d.phase}${d.featurePhase && d.featurePhase !== 'none' ? ' · feature ' + d.featurePhase : ''}`, ...(d.submissions || []).map((s) => `  ${s.submissionId}\t${s.taskId || '-'}\t${s.taskPhase}\t${s.phase}`)].join('\n'),
   events: (d) => (d.events || []).map((e) => `${e.seq ?? ''}\t${e.at || ''}\t${e.kind || e.type || ''}\t${e.summary || ''}`).join('\n') || '(no new events)',
-  result: (d) => `feature ${d.featureId} · ${d.phase}${d.completion && d.completion.complete !== undefined ? ' · complete: ' + d.completion.complete : ''} · findings ${(d.findings || []).length}`,
+  result: (d) => `feature ${d.featureId} · ${d.phase}${d.completion && d.completion.complete !== undefined ? ' · complete: ' + d.completion.complete : ''} · findings ${(d.findings || []).length}${(d.residualFindings || []).length ? ' · accepted with ' + d.residualFindings.length + ' known finding(s): ' + d.residualFindings.map((f) => f.severity + ' ' + f.title).join('; ') : ''}${d.finished ? ' · finished' + (d.finished.cause === 'SENTRY_REPAIR_LIMITS' ? ' at the QA repair limits' : '') + ' with ' + d.finished.openFindings.length + ' open finding(s) still to do (not accepted; send a follow-up request to fix them)' : ''}`,
   cancel: (d) => `task ${d.taskId} · ${d.state || d.outcome || 'cancellation requested'}`,
   gate: (d) => (d && d.gateId ? `gate ${d.gateId} · ${(d.findings || d.items || []).length} item(s) waiting for the operator` : 'no operator gate is open'),
   decide: (d) => `gate decided${d && d.replayed ? ' (same decision as before)' : ''}`,
@@ -105,7 +105,7 @@ async function runNova(rest, flags, io, h) {
       const status = await h.call(io, 'novaLifecycleStatus', { featureId })
       if (!status.ok) return finish(status, human.result)
       const findings = await h.call(io, 'novaFindings', { featureId })
-      const data = { featureId, phase: status.data.phase, featurePhase: status.data.featurePhase, completion: status.data.completion || null, submissions: status.data.submissions || [], findings: findings.ok ? (findings.data.findings || findings.data.items || []) : [], ...(findings.ok ? {} : { findingsUnavailable: findings.error.code }) }
+      const data = { featureId, phase: status.data.phase, featurePhase: status.data.featurePhase, acceptance: status.data.acceptance || null, residualFindings: status.data.residualFindings || [], finished: status.data.decision && status.data.decision.outcome === 'finished-open' ? { cause: status.data.decision.cause || null, planVerified: status.data.decision.planVerified === true, openFindings: status.data.decision.openFindings || [] } : null, completion: status.data.completion || null, submissions: status.data.submissions || [], findings: findings.ok ? (findings.data.findings || findings.data.items || []) : [], ...(findings.ok ? {} : { findingsUnavailable: findings.error.code }) }
       const exit = Object.prototype.hasOwnProperty.call(PHASE_EXIT, data.phase) ? PHASE_EXIT[data.phase] : EXIT.incomplete
       return finish({ ok: true, data }, human.result, exit)
     }

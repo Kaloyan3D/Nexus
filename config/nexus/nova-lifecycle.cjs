@@ -25,7 +25,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const taskApiModule = require('./task-api.cjs')
 const { createFoundationNovaFacade, createSnapshotCandidateSource } = require('./sentry-integration.cjs')
-const { FEATURE_ID, OPEN_FINDING } = require('./sentry-ledger.cjs')
+const { FEATURE_ID, OPEN_FINDING, residualEligible, RESIDUAL_LEVELS, RESIDUAL_ESCALATIONS } = require('./sentry-ledger.cjs')
 const Classification = require('./nova-work-classification.cjs')
 const N03Repair = require('./n03-repair.cjs')
 const Plan = require('./nova-feature-plan.cjs')
@@ -132,6 +132,13 @@ function createLifecycleManager(options) {
   const UNFINISHABLE = new Set(['N03_REPAIR_LIMIT', 'N03_REPAIR_NO_CHANGE', 'N03_NO_PROGRESS', 'N03_REPAIR_BUDGET'])
   const BUDGET_STOP = /ADMISSION_REFUSED|budget-exhausted|requests-exhausted|tokens-exhausted|[a-zA-Z]+Tokens-exhausted|retries-exhausted/
   const unfinishable = (r) => Boolean(r && ['failed', 'blocked', 'refused'].includes(r.stop) && (UNFINISHABLE.has(r.code) || (r.repairAttempt === true && r.code !== 'OUTCOME_UNCERTAIN') || (['SESSION_FAILED', 'EXECUTION_FAILED'].includes(r.code) && BUDGET_STOP.test(String(r.message || '')))))
+  /** Residual policy (owner request 2026-12-03, production-config `repair.acceptResidualUpTo`): the highest finding severity accepted as a known residual once
+   *  the repair limits are used up. 'none' turns it off; 'medium' is the most it may be. High, critical, sensitive and unknown-severity findings always wait. */
+  const residualUpTo = RESIDUAL_LEVELS.includes(options.residualPolicy && options.residualPolicy.upTo) ? options.residualPolicy.upTo : 'low'
+  /** Limit policy (owner decision 2026-12-04, production-config `repair.onLimit`): when the repair limits are used up and findings above the residual policy
+   *  remain, 'finish-open' (default) ends the feature "finished with open issues" (never an acceptance: the findings stay open and a follow-up request lists
+   *  them); 'wait' leaves it at the operator gate as before. */
+  const onLimit = ['finish-open', 'wait'].includes(options.residualPolicy && options.residualPolicy.onLimit) ? options.residualPolicy.onLimit : 'finish-open'
   const recoveryLimit = Number.isSafeInteger(options.recoveryLimit) && options.recoveryLimit >= 0 && options.recoveryLimit <= 2 ? options.recoveryLimit : 2
   const logHas = (fid, type) => { const l = readLog(fid); return l.ok && l.records.some((r) => r.type === type) }
   /** Owner decision 2026-12-03: resolving an escalation with NO further repair cycle ends the feature "finished with open issues" (it re-escalated for ever
@@ -481,7 +488,7 @@ function createLifecycleManager(options) {
       }
     }
     const st = statusOf(fid); if (!st) return { stop: 'blocked', code: 'NO_FEATURE_STATUS', message: 'the feature has no status' }
-    if (gateOf(fid)) return { stop: 'waiting-operator' }
+    if (gateOf(fid)) { const res = acceptResidualByPolicy(fid, rec) || finishOpenAtLimit(fid, rec); if (res) return res; return { stop: 'waiting-operator' } }
     switch (st.state) {
       case 'needs-repair': {
         const repair = repairFor(fid, rec); const open = ledger.view(fid).repair.cycles.find((c) => c.status === 'open')
@@ -539,6 +546,59 @@ function createLifecycleManager(options) {
     }
   }
   const lastSig = new Map()
+
+  /** The findings left as known residuals (never resolved, never acknowledged), as status/result report them. */
+  function residualFindingsOf(v) {
+    const keys = [...new Set((v.residuals || []).flatMap((r) => r.findingKeys))]
+    return keys.map((k) => v.findings[k]).filter(Boolean).map((f) => { const l = (f.locations || [])[0]; return { key: f.key, severity: f.severity || null, category: f.category || null, title: clip(f.title || f.message, 300), location: l ? clip(l.path, 200) + (Number.isInteger(l.line) ? ':' + l.line : '') : null, state: f.state, acceptedBy: 'policy' } })
+  }
+  /**
+   * When the Sentry repair limits are used up and every required plan item is verified (deterministic checks and the independent review passed), a gate that holds
+   * only minor findings does not wait for the operator: the Controller records them as known residuals under the configured policy and the feature goes on to its
+   * acceptance. Anything above the policy, sensitive, of unknown severity, or a non-limit escalation still waits. Returns a step result, or null to wait.
+   */
+  function acceptResidualByPolicy(fid, rec) {
+    if (residualUpTo === 'none' || !isFeature(rec)) return null
+    const v = ledger.view(fid); const ex = limitsExhausted(v); if (!ex) return null
+    const esc = ex.esc
+    const open = Object.values(v.findings).filter((f) => !f.residual && !['resolved-by-retest', 'acknowledged'].includes(f.state) && v.blockingFindings.some((k) => (typeof k === 'string' ? k : k.key) === f.key))
+    if (open.some((f) => !residualEligible(f, residualUpTo))) return null
+    const g = completionGate(fid, v.completed ? 'accept' : 'complete')
+    if (!g || !(g.ok || g.code === 'FEATURE_DEFECTS_OPEN')) return null
+    if (!open.length && !esc.length) return null
+    const reason = 'repair limits used up; ' + open.length + ' remaining finding(s) at or below "' + residualUpTo + '" accepted as known residuals by policy (repair.acceptResidualUpTo)'
+    const r = verifier.acceptResidual({ featureId: fid, authority: { kind: 'controller' }, upTo: residualUpTo, findingKeys: open.map((f) => f.key), escalationIndexes: esc.map((e) => e.index), reason })
+    if (!r.ok) { logFn({ event: 'nova-lifecycle-residual-refused', featureId: fid, code: r.code }); return null }
+    appendLog(fid, 'residual_accepted_by_policy', { upTo: residualUpTo, actor: { operatorId: 'controller', via: 'policy' }, reason, findings: open.slice(0, 64).map((f) => ({ key: f.key, severity: f.severity || null, title: clip(f.title || f.message, 200) })), escalations: esc.map((e) => ({ index: e.index, code: e.code })) })
+    return { progress: true }
+  }
+
+  /** The repair limits are used up: no repair cycle is open, every open escalation is a repair limit, and the limits are spent. */
+  function limitsExhausted(v) {
+    if (!v.exists || v.health !== 'ok' || v.featureAccepted || v.featureRejected) return null
+    if (!v.repair.cycles.length || v.repair.cycles.some((c) => c.status === 'open') || v.unresolvedEffects.length) return null
+    const esc = v.escalations.filter((e) => !e.resolved)
+    if (esc.some((e) => !RESIDUAL_ESCALATIONS.includes(e.code))) return null
+    const lim = v.repair.limits
+    const exhausted = esc.length > 0 || Boolean(lim && (v.repair.cycles.length >= lim.maxCycles || v.repair.scans + 3 > lim.maxScans))
+    return exhausted ? { esc } : null
+  }
+  /**
+   * Owner decision 2026-12-04: at the repair limits, findings the residual policy does not accept do not hold the feature for an operator: it finishes
+   * "with open issues" (what was done, what is still to do, a follow-up request that starts a second run). Nothing is accepted, resolved or acknowledged.
+   * Only Sentry repair limits qualify; any other escalation (an inconclusive retest, a ledger problem) still waits for the operator.
+   */
+  function finishOpenAtLimit(fid, rec) {
+    if (onLimit !== 'finish-open' || !isFeature(rec) || finishedOpenOf(fid)) return null
+    const v = ledger.view(fid); const ex = limitsExhausted(v); if (!ex) return null
+    const open = v.blockingFindings.map((k) => (typeof k === 'string' ? k : k.key)).sort()
+    if (!open.length && !ex.esc.length) return null
+    const g = completionGate(fid, v.completed ? 'accept' : 'complete'); const planVerified = Boolean(g && (g.ok || g.code === 'FEATURE_DEFECTS_OPEN'))
+    const reason = 'the Sentry repair limits are used up; ' + open.length + ' open finding(s) are listed as still to do (repair.onLimit = finish-open)'
+    const w = appendLog(fid, 'feature_finished_open', { gateId: null, actor: { operatorId: 'controller', via: 'policy' }, cause: 'SENTRY_REPAIR_LIMITS', planVerified, reason, openFindings: open.slice(0, 64), escalations: ex.esc.map((e) => ({ index: e.index, code: e.code })), skipped: [] })
+    if (!w.ok) { logFn({ event: 'nova-lifecycle-error', featureId: fid, error: 'finish-open record failed: ' + w.code }); return null }
+    return { stop: 'terminal' }
+  }
 
   /**
    * Owner decision 2026-12-03: when something cannot be done (the N03 repairs are used up or make no progress, or the task budget ran out), the feature
@@ -743,7 +803,9 @@ function createLifecycleManager(options) {
       const g = completionGate(fid, v.completed ? 'accept' : 'complete'); const ev = g && g.details && g.details.evaluation; const idle = Date.parse(now()) - Date.parse(lastActivityOf(fid))
       completion = { eligible: Boolean(g && g.ok), code: g && !g.ok ? g.code : null, message: g && !g.ok ? g.message : null, scope: g && g.details ? g.details.scope || null : null, planVersion: ev ? ev.planVersion : null, planDigest: ev ? ev.planDigest : null, counts: ev ? ev.counts : null, dormant: !v.completed && !v.featureAccepted && !v.featureRejected && idle >= featureIdleTtlMs, items: ev ? ev.items : [], assessments: assessmentsOf(fid).map((a) => ({ n: a.n, taskId: a.taskId, outcome: a.done && a.done.outcome })) }
     }
-    return ok({ featureId: fid, completion, phase, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : finished ? { outcome: 'finished-open', authority: finished.gateId === null ? { kind: 'controller' } : { kind: 'operator', operatorId: finished.actor && finished.actor.operatorId }, cause: finished.cause || null, skipped: finished.skipped || [], reason: finished.reason, at: finished.at, openFindings: finished.openFindings } : null })
+    const residualFindings = v.exists ? residualFindingsOf(v) : []
+    const acceptance = v.featureAccepted ? (residualFindings.length ? 'accepted-with-residual-findings' : 'accepted') : null
+    return ok({ featureId: fid, completion, phase, acceptance, residualFindings, kind: rec.kind || 'feature', conversationId: rec.conversationId || null, classification: rec.classification || null, plan: rec.plan ? { items: rec.plan.items.length, openEnded: rec.plan.openEnded } : null, featurePhase, submissions, driverActive: flights.has(fid), reason: lastNote ? { step: lastNote.step, outcome: lastNote.outcome, code: lastNote.code, message: lastNote.message, at: lastNote.at } : null, feature: st ? { state: st.state, reasons: st.reasons, findings: st.findings, repair: st.repair, retests: st.retests, acceptedFeature: st.acceptedFeature } : null, taskIds, gate: gate ? { gateId: gate.gateId, kind: gate.kind, expiresAt: gate.expiresAt } : null, decision: v.featureAccepted ? { outcome: 'accepted', authority: v.featureAccepted.authority, finalTreeDigest: v.featureAccepted.finalTreeDigest } : v.featureRejected ? { outcome: 'refused', authority: v.featureRejected.authority, reason: v.featureRejected.reason } : finished ? { outcome: 'finished-open', authority: finished.gateId === null ? { kind: 'controller' } : { kind: 'operator', operatorId: finished.actor && finished.actor.operatorId }, cause: finished.cause || null, planVerified: finished.planVerified === true, skipped: finished.skipped || [], reason: finished.reason, at: finished.at, openFindings: finished.openFindings } : null })
   }
 
   function gate(fid) {

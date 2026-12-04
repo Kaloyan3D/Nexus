@@ -227,7 +227,7 @@ async function main() {
     await nc.core.dispose()
     // escalated: a repair that never fixes the defect reaches the limit; the operator may reject the feature (refused, terminal) — the UI cannot accept
     let attempt = 0
-    const e = await F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } } })
+    const e = await F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } }, lifecycleOptions: { residualPolicy: { onLimit: 'wait' } } })   // repair.onLimit = wait: the operator gate
     e.mode.steps = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref attempt-' + (++attempt) + '\n'] }] }]
     const s = await start(e, 'esc-1'); await e.lifecycle.idle()
     const es = await status(e, s.featureId); assert.equal(es.phase, 'waiting-operator'); assert.equal(es.decision, null)
@@ -242,10 +242,81 @@ async function main() {
     pass('refused admission, failed N03 (no Sentry run), escalation to an operator and an operator rejection are explicit states with their own history; a decision about an unknown escalation is refused')
   }
 
+  // ── residual acceptance by policy (owner request 2026-12-03): after the repair limits, only minor findings left -> accepted WITH known findings ──
+  {
+    const limited = (marker, lifecycleOptions) => F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } }, ...(lifecycleOptions ? { lifecycleOptions } : {}) })
+    const run = async (key, marker, lifecycleOptions) => {
+      let attempt = 0; const e = await limited(marker, lifecycleOptions)
+      e.mode.steps = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a + b // BUG:' + marker + ' attempt-' + (++attempt) + '\n'] }] }]
+      const s = await start(e, key); await e.lifecycle.idle(); return { e, s, st: await status(e, s.featureId) }
+    }
+    // a low finding left after the repair limit: accepted, reported as a known finding, never resolved or acknowledged
+    { const { e, s, st } = await run('res-low', 'low:strong:naming-style')
+      assert.equal(st.phase, 'accepted', JSON.stringify(st.reason)); assert.equal(st.acceptance, 'accepted-with-residual-findings')
+      assert.ok(st.residualFindings.length >= 1 && st.residualFindings.every((f) => f.severity === 'low' && f.acceptedBy === 'policy'), JSON.stringify(st.residualFindings))
+      const v = e.shadow.view(s.featureId)
+      for (const f of st.residualFindings) { assert.ok(!['acknowledged', 'resolved-by-retest'].includes(v.findings[f.key].state), 'a residual is neither acknowledged nor resolved'); assert.equal(v.findings[f.key].acknowledged, undefined) }
+      assert.equal(v.residuals.length >= 1, true); assert.equal(v.featureAccepted.authority.kind, 'controller')
+      const tl = await timeline(e, s.featureId); assert.equal(tl.summary.acceptance, 'accepted-with-residual-findings'); assert.equal(tl.summary.cleanAcceptance, false); assert.ok(tl.events.some((x) => x.kind === 'residual-accepted'))
+      assert.equal(tl.summary.operatorAcknowledgements.length, 0, 'no operator acknowledgement is invented')
+      const log = fs.readFileSync(path.join(e.core.nova.parts().store.root, 'lifecycle', s.featureId, 'log.jsonl'), 'utf8'); assert.match(log, /"residual_accepted_by_policy"/); assert.match(log, /"via":"policy"/)
+      const { projectChatNodes } = require('../config/nexus/nova-chat-projection.cjs')
+      const result = projectChatNodes({ featureId: s.featureId, timeline: tl, status: st }).find((n) => n.type === 'result'); assert.equal(result.body.acceptance, 'accepted-with-residual-findings'); assert.ok(result.body.residual.length >= 1)
+      await e.core.dispose() }
+    // repair.onLimit = wait: medium (default policy), high, a sensitive low, and a disabled policy: the operator decides as before
+    for (const [key, marker, opts] of [['res-med', 'medium:strong:naming-style', { residualPolicy: { onLimit: 'wait' } }], ['res-high', 'high:strong:null-deref', { residualPolicy: { onLimit: 'wait' } }], ['res-sec', 'low:strong:auth-token-leak', { residualPolicy: { onLimit: 'wait' } }], ['res-off', 'low:strong:naming-style', { residualPolicy: { upTo: 'none', onLimit: 'wait' } }]]) {
+      const { e, s, st } = await run(key, marker, opts)
+      assert.equal(st.phase, 'waiting-operator', key + ': ' + st.phase + ' ' + JSON.stringify(st.reason)); assert.equal(st.acceptance, null); assert.equal(e.shadow.view(s.featureId).residuals.length, 0, key)
+      await e.core.dispose()
+    }
+    // default repair.onLimit = finish-open (owner decision 2026-12-04): the same findings end the feature "finished with open issues" instead of waiting;
+    // nothing is accepted, resolved or acknowledged, and the result carries a follow-up request that lists them
+    for (const [key, marker, sev] of [['lim-med', 'medium:strong:naming-style', 'medium'], ['lim-high', 'high:strong:null-deref', 'high'], ['lim-sec', 'low:strong:auth-token-leak', 'low']]) {
+      const { e, s, st } = await run(key, marker)
+      assert.equal(st.phase, 'finished-open', key + ': ' + st.phase + ' ' + JSON.stringify(st.reason)); assert.equal(st.acceptance, null); assert.equal(st.gate, null, key + ': no gate is left')
+      assert.equal(st.decision.outcome, 'finished-open'); assert.equal(st.decision.cause, 'SENTRY_REPAIR_LIMITS'); assert.deepEqual(st.decision.authority, { kind: 'controller' }); assert.equal(st.decision.planVerified, true, key)
+      assert.ok(st.decision.openFindings.length >= 1, key)
+      const v = e.shadow.view(s.featureId); assert.equal(v.featureAccepted, null); assert.equal(v.residuals.length, 0)
+      for (const k of st.decision.openFindings) { assert.ok(!['acknowledged', 'resolved-by-retest'].includes(v.findings[k].state), key + ': an open finding stays open'); assert.equal(v.findings[k].severity, sev) }
+      const log = fs.readFileSync(path.join(e.core.nova.parts().store.root, 'lifecycle', s.featureId, 'log.jsonl'), 'utf8'); assert.match(log, /"feature_finished_open"/); assert.match(log, /"via":"policy"/); assert.doesNotMatch(log, /"operator_decision"/)
+      const tl = await timeline(e, s.featureId); assert.equal(tl.summary.outcome, 'finished-open'); assert.ok(tl.events.some((x) => x.kind === 'feature-finished-open' && /QA repair limits/.test(x.title)))
+      const { projectChatNodes } = require('../config/nexus/nova-chat-projection.cjs')
+      const result = projectChatNodes({ featureId: s.featureId, timeline: tl, status: st }).find((n) => n.type === 'result')
+      assert.equal(result.body.state, 'finished-open'); assert.equal(result.body.cause, 'SENTRY_REPAIR_LIMITS'); assert.equal(result.body.planVerified, true); assert.ok(result.body.stillToDo.length >= 1, key)
+      assert.match(result.body.nextPrompt, /^Continue the previous work in this workspace\. Still to fix:/); assert.match(result.body.nextPrompt, new RegExp('\\[' + sev + '\\]'))
+      const again = await e.lifecycle.resume(s.featureId); assert.equal(again.data.phase, 'finished-open', 'resuming a finished feature changes nothing')
+      await e.core.dispose()
+    }
+    // medium is accepted only when the policy says so
+    { const { e, st } = await run('res-med-on', 'medium:strong:naming-style', { residualPolicy: { upTo: 'medium' } }); assert.equal(st.phase, 'accepted', JSON.stringify(st.reason)); assert.equal(st.acceptance, 'accepted-with-residual-findings'); await e.core.dispose() }
+    // a required plan item that is not verified: never accepted by the policy, whatever the findings
+    { let attempt = 0; const e = await limited()
+      e.mode.steps = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a + b // BUG:low:strong:naming-style attempt-' + (++attempt) + '\n'] }] }]
+      const s = await start(e, 'res-unverified', { prompt: '/feature Do this:\n- fix add.js so add(2, 3) returns 5\n- create mul.js exporting mul(a, b)' }); await e.lifecycle.idle()
+      const st = await status(e, s.featureId); assert.notEqual(st.phase, 'accepted', JSON.stringify(st.reason)); assert.equal(st.acceptance, null); assert.equal(e.shadow.view(s.featureId).residuals.length, 0, 'no residual acceptance with an unverified item')
+      await e.core.dispose() }
+    // the ledger itself refuses a residual above the policy, a sensitive one, a non-limit escalation and one without a repair attempt
+    { const L = require('../config/nexus/sentry-ledger.cjs')
+      assert.equal(L.residualEligible({ severity: 'low', category: 'naming-style', title: 'name' }, 'low'), true)
+      assert.equal(L.residualEligible({ severity: 'medium', category: 'naming-style' }, 'low'), false); assert.equal(L.residualEligible({ severity: 'high', category: 'x' }, 'medium'), false)
+      assert.equal(L.residualEligible({ severity: 'low', category: 'sql-injection' }, 'low'), false); assert.equal(L.residualEligible({ severity: 'low', title: 'User data is lost on save' }, 'low'), false); assert.equal(L.residualEligible({ severity: 'low', title: 'Payment total rounds wrong' }, 'medium'), false)
+      assert.equal(L.residualEligible({ severity: 'unknown', category: 'x' }, 'medium'), false); assert.equal(L.residualEligible({ severity: 'low', category: 'x' }, 'none'), false)
+      const st = L.blank('ft_' + 'a'.repeat(24)); st.created = { seq: 1 }
+      st.findings.k1 = { key: 'k1', severity: 'low', category: 'naming-style', state: 'outstanding' }; st.findings.k2 = { key: 'k2', severity: 'high', category: 'x', state: 'outstanding' }
+      st.escalations.push({ index: 0, code: 'retest-inconclusive', findingKeys: [], resolved: null })
+      const rec = (over) => ({ type: 'residual_accepted', seq: 2, authority: { kind: 'controller' }, upTo: 'low', findingKeys: ['k1'], escalationIndexes: [], reason: 'repair limits used up; policy', ...over })
+      const refuse = (s0, r, why) => assert.throws(() => L.reduce(structuredClone(s0), r), /ILLEGAL|residual|repair|policy|limit|sensitive|authority/i, why)
+      refuse(st, rec(), 'no repair cycle was tried')
+      st.repair.cycles.push({ cycle: 1, status: 'ended' })
+      refuse(st, rec({ findingKeys: ['k2'] }), 'above the policy'); refuse(st, rec({ escalationIndexes: [0] }), 'not a repair limit'); refuse(st, rec({ authority: { kind: 'worker' } }), 'untrusted'); refuse(st, rec({ upTo: 'none' }), 'policy off')
+      const ok = structuredClone(st); L.reduce(ok, rec()); assert.ok(ok.findings.k1.residual); assert.equal(ok.findings.k1.state, 'outstanding'); assert.equal(L.findingClear(ok, ok.findings.k1), true) }
+    pass('repair limits used up with only minor findings: accepted with known findings (policy, journaled, findings left open); with repair.onLimit = wait medium, high, sensitive and a disabled policy wait for the operator; by default (finish-open) they end the feature finished with open issues, journaled as policy, nothing accepted, with a follow-up request')
+  }
+
   // ── finished without further repairs (owner decision 2026-12-03): grant 0 ends the feature with a summary, never another gate ──
   {
     let attempt = 0
-    const e = await F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } } })
+    const e = await F.boot(scratch, { triage: { repair: { maxCycles: 1, maxPerFinding: 5, maxScans: 12 } }, lifecycleOptions: { residualPolicy: { onLimit: 'wait' } } })   // repair.onLimit = wait: the operator gate
     e.mode.steps = () => [{ tools: [{ write: ['add.js', 'exports.add = (a, b) => a + b // BUG:high:strong:null-deref attempt-' + (++attempt) + '\n'] }] }]
     const s = await start(e, 'fin-1'); await e.lifecycle.idle()
     const g = await gate(e, s.featureId); assert.equal(g.kind, 'escalation')
@@ -318,7 +389,7 @@ async function main() {
     const reopener = c.shadow.view(s.featureId); assert.equal(reopener.reopened, 1)
     await c.core.dispose()
     // at the limit: the same situation with ONE repair cycle allowed escalates to the authenticated gate instead of reopening (nothing is repaired, nothing accepted)
-    const d = await F.boot(scratch, { triage: { repair: { maxCycles: 1 } } })
+    const d = await F.boot(scratch, { triage: { repair: { maxCycles: 1 } }, lifecycleOptions: { residualPolicy: { onLimit: 'wait' } } })
     d.fake.setState({ hideFromTargeted: true }); let n = 0
     d.mode.steps = () => [{ tools: [{ write: ['add.js', ++n === 1 ? hidden : require('./lib/NovaAdaptiveHarness.cjs').H.GOOD] }] }]
     const s2 = await start(d, 'life-final-limit'); await d.lifecycle.idle()

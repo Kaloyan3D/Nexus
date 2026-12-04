@@ -13,7 +13,7 @@ const ASSESSMENT_SCHEMA = 'nexus.plan-assessment/1'
 const STATUSES = Object.freeze(['met', 'unmet', 'uncertain', 'no-requirement'])
 // prose proves only a requirement about prose: a file in which somebody wrote "done" is a claim, not a delivery
 const PROSE_FILE = /\.(?:md|markdown|txt|rst|adoc|log)$/i
-const ABOUT_PROSE = /\b(?:readme|docs?|documentation|document|changelog|guide|notes?|licen[cs]e)\b|\.(?:md|markdown|txt|rst|adoc)\b/i
+const ABOUT_PROSE = /\b(?:readme|docs?|documentation|document|documents|documented|changelog|guides?|notes?|licen[cs]e|instructions?|how[- ]?to|tutorials?|manual|faq|contributing|getting started|quick[- ]?start|usage (?:docs?|guide|instructions|examples?|section)|(?:setup|run|install(?:ation)?) (?:instructions|guide|steps|section))\b|\.(?:md|markdown|txt|rst|adoc)\b/i
 const provesDelivery = (item, p) => !PROSE_FILE.test(p) || ABOUT_PROSE.test(item.text + ' ' + item.criteria.join(' '))
 const clip = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n)
 const sha256 = (v) => crypto.createHash('sha256').update(String(v)).digest('hex')
@@ -76,4 +76,4 @@ function validateAssessment(spec, raw, { files, base, read, checks, truncated })
 /** Items the reviewer itself calls unmet although this candidate had to hold them: a rejection, whatever verdict it wrote. */
 const contradictions = (spec, a) => a.entries.filter((e) => e.valid && e.status === 'unmet' && spec.items.some((i) => i.id === e.id && i.mustHold)).map((e) => e.id)
 
-module.exports = { ASSESSMENT_SCHEMA, LIMITS, STATUSES, provesDelivery, clip, sha256, assessmentSpec, renderSpec, validateAssessment, contradictions }
+module.exports = { ASSESSMENT_SCHEMA, LIMITS, STATUSES, ABOUT_PROSE, provesDelivery, clip, sha256, assessmentSpec, renderSpec, validateAssessment, contradictions }

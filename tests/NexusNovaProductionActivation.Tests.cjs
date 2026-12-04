@@ -200,7 +200,7 @@ const rewriteRecord = (d, patch) => { const f = P.recordFile(d); const r = { ...
   const own = fs.readFileSync(require.resolve('../config/nexus/nova-production-composition.cjs'), 'utf8')
   assert.ok(!/allowFakeEvidence:\s*true/.test(own) && /allowFakeEvidence:\s*false/.test(own), 'fake Sentry evidence is refused')
   assert.ok(!/llm\/stream/.test(own), 'no model turn is intercepted')
-  assert.ok(/retestWho: 'all'/.test(own) && /triage: \{ repair: \{ \.\.\.config\.repair \} \}/.test(own), 'retests use the explicit pinned-agent form and the verifier enforces the configured repair limits')
+  assert.ok(/retestWho: 'all'/.test(own) && /const \{ acceptResidualUpTo, onLimit, \.\.\.repairLimits \} = config\.repair/.test(own) && /triage: \{ repair: repairLimits \}/.test(own) && /residualPolicy: \{ upTo: acceptResidualUpTo \|\| 'low', onLimit: onLimit \|\| 'finish-open' \}/.test(own), 'retests use the explicit pinned-agent form, the verifier enforces the configured repair limits and the lifecycle gets the residual policy')
   assert.equal(composition.MODEL_VERIFICATION, 'required')
   pass('6. the production composition and activation reach ' + rel.length + ' modules, none from config/nexus/dev, tests or benchmark code; no fake evidence, no interception, verification required')
 }

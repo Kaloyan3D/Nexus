@@ -189,7 +189,7 @@ function finishedNode(summary, status, events) {
   return {
     key: 'result', type: 'result',
     body: {
-      state: 'finished-open', by: clip(fin.by || (fin.authority && (fin.authority.operatorId || fin.authority.kind)), 80), at: fin.at || null, reason: clip(fin.reason, 300), cause: fin.cause ? clip(fin.cause, 60) : null, skipped,
+      state: 'finished-open', by: clip(fin.by || (fin.authority && (fin.authority.operatorId || fin.authority.kind)), 80), at: fin.at || null, reason: clip(fin.reason, 300), cause: fin.cause ? clip(fin.cause, 60) : null, planVerified: fin.planVerified === true, skipped,
       done: { built, checksPassed: passed, fixed, repairIterations: list(summary.repairIterations, 20).length, repairedPaths: repaired },
       stillToDo: open, nextPrompt,
     },
@@ -205,7 +205,7 @@ function resultNode(summary, status, events = []) {
       body: {
         state: decision.outcome === 'accepted' ? 'accepted' : 'refused', authority: clip(decision.authority && (decision.authority.kind || decision.authority), 60), at: decision.at || null,
         reason: clip(decision.reason, 300), cleanAcceptance: Boolean(summary.cleanAcceptance), finalTreeDigest: short(decision.finalTreeDigest),
-        unresolved: list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acknowledged: list(summary.operatorAcknowledgements, 20).length, repairIterations: list(summary.repairIterations, 20).length,
+        unresolved: list(summary.unresolvedFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acceptance: summary.acceptance || null, residual: list(summary.residualFindings, 20).map((f) => findingLine(f, { state: f.state || null })), acknowledged: list(summary.operatorAcknowledgements, 20).length, repairIterations: list(summary.repairIterations, 20).length,
       },
     }
   }

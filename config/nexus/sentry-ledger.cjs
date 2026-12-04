@@ -52,7 +52,7 @@ const newFeatureId = () => 'ft_' + crypto.randomBytes(12).toString('hex')
 function fsyncDir(dir) { if (process.platform === 'win32') return; const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd) } finally { fs.closeSync(fd) } }
 
 function blank(featureId) {
-  return { featureId, seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [], retests: {}, retestOrder: [], repair: { limits: null, cycles: [], scans: 0 }, escalations: [], abandoned: {}, recoveries: {}, owner: null, featureAccepted: null, featureRejected: null, reopened: 0, triagePolicy: null }
+  return { featureId, residuals: [], seq: 0, headHash: null, created: null, tasks: {}, taskOrder: [], attempts: {}, accepted: [], revisions: {}, currentRevisionId: null, projectId: null, runs: {}, effects: {}, lease: null, findings: {}, completed: null, finalAttempts: 0, opKeys: {}, holds: [], retests: {}, retestOrder: [], repair: { limits: null, cycles: [], scans: 0 }, escalations: [], abandoned: {}, recoveries: {}, owner: null, featureAccepted: null, featureRejected: null, reopened: 0, triagePolicy: null }
 }
 const bad = (m) => { throw new LedgerError('ILLEGAL_RECORD', m) }
 const need = (cond, m) => { if (!cond) bad(m) }
@@ -64,9 +64,23 @@ function countScan(s) {
   s.repair.scans += 1
   need(s.repair.scans <= s.repair.limits.maxScans, 'the external Sentry scan budget is exhausted')
 }
-/** A finding no longer blocks acceptance: a trustworthy retest resolved it, an operator acknowledged it, or it duplicates one that is clear. */
+/**
+ * Residual acceptance by policy (owner request 2026-12-03): when the repair limits are used up and only minor findings are left, the Controller may accept the
+ * feature WITH those findings. They are not resolved and not acknowledged: they stay in their own state, carry `residual`, and are reported as known findings.
+ * Never above the configured severity, never a finding of unknown severity, and never anything that looks like security or data integrity.
+ */
+const SEVERITY_RANK = Object.freeze({ info: 1, low: 2, medium: 3, high: 4, critical: 5 })
+const RESIDUAL_LEVELS = Object.freeze(['none', 'info', 'low', 'medium'])
+const RESIDUAL_ESCALATIONS = Object.freeze(['cycle-limit', 'scan-budget', 'time-limit', 'repair-budget-exceeded', 'recurring-finding'])
+const SENSITIVE = /secur|vulnerab|auth|permission|privilege|access[- ]?control|inject|xss|csrf|ssrf|secret|credential|password|token|leak|exposure|privacy|pii|personal data|encrypt|crypto|integrity|data[- ]?loss|\blost\b|\bloses?\b|overwrit|wipe|corrupt|payment|billing|money/i
+function residualEligible(f, upTo) {
+  const max = SEVERITY_RANK[upTo] || 0; const rank = SEVERITY_RANK[String(f && f.severity || '').toLowerCase()] || 0
+  if (!max || !rank || rank > max) return false
+  return !SENSITIVE.test([f.category, f.title, f.message].filter((x) => typeof x === 'string').join(' '))
+}
+/** A finding no longer blocks acceptance: a trustworthy retest resolved it, an operator acknowledged it, it was accepted as a residual by policy, or it duplicates one that is clear. */
 function findingClear(s, f) {
-  if (f.state === 'resolved-by-retest' || f.state === 'acknowledged') return true
+  if (f.state === 'resolved-by-retest' || f.state === 'acknowledged' || f.residual) return true
   if (f.triage && f.triage.class === 'potential-duplicate' && f.triage.duplicateOf && s.findings[f.triage.duplicateOf] && s.findings[f.triage.duplicateOf] !== f) { const p = s.findings[f.triage.duplicateOf]; return p.state === 'resolved-by-retest' || p.state === 'acknowledged' }
   return false
 }
@@ -344,6 +358,20 @@ function reduce(s, r) {
       e.resolved = { by: r.by, grantCycles: r.grantCycles, reason: r.reason, seq: r.seq }
       break
     }
+    case 'residual_accepted': {
+      need(s.created, 'no feature'); need(!s.featureAccepted && !s.featureRejected, 'the feature is already decided')
+      need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'a residual is accepted only by a trusted authority')
+      need(RESIDUAL_LEVELS.includes(r.upTo) && r.upTo !== 'none', 'a residual acceptance names its policy level')
+      need(typeof r.reason === 'string' && r.reason.length >= 10, 'a residual acceptance states its reason')
+      need(Array.isArray(r.findingKeys) && Array.isArray(r.escalationIndexes) && (r.findingKeys.length + r.escalationIndexes.length) > 0, 'a residual acceptance names what it accepts')
+      need(s.repair.cycles.length > 0 && !s.repair.cycles.some((c) => c.status === 'open'), 'a residual is accepted only after repair was tried and no cycle is open')
+      for (const k of r.findingKeys) { const f = s.findings[k]; need(f && !findingClear(s, f), 'a residual names an open finding'); need(residualEligible(f, r.upTo), 'finding ' + k + ' is above the residual policy or sensitive') }
+      for (const i of r.escalationIndexes) { const e = s.escalations[i]; need(e && !e.resolved, 'a residual names an open escalation'); need(RESIDUAL_ESCALATIONS.includes(e.code), 'escalation ' + i + ' (' + e.code + ') is not a repair limit') }
+      for (const k of r.findingKeys) s.findings[k].residual = { seq: r.seq, upTo: r.upTo }
+      for (const i of r.escalationIndexes) s.escalations[i].resolved = { by: { kind: r.authority.kind, policy: 'accept-residual' }, grantCycles: 0, reason: r.reason, seq: r.seq }
+      s.residuals.push({ seq: r.seq, upTo: r.upTo, findingKeys: r.findingKeys.slice(), escalationIndexes: r.escalationIndexes.slice(), reason: r.reason })
+      break
+    }
     case 'owner_bound': {
       need(s.created, 'no feature'); need(!s.owner, 'the feature already has an owner task'); need(TASK_ID.test(r.taskId) && typeof r.attemptId === 'string' && r.attemptId, 'bad owner identity'); need(!s.tasks[r.taskId], 'a feature task cannot be the owner')
       need(r.authority && TRUSTED_AUTHORITY.includes(r.authority.kind), 'the owner is bound by a trusted authority')
@@ -459,7 +487,7 @@ function createLedger(options) {
     const finalDone = Boolean(s.completed) && Object.values(s.attempts).some((a) => a.positionKind === 'feature-final' && a.conclusion && a.conclusion.disposition === 'evidence-accepted' && sameCandidate(a.candidate, s.completed.headCandidate))
     const blockingFindings = Object.values(s.findings).filter((f) => !findingClear(s, f))
     const actionable = blockingFindings.filter((f) => f.triage && f.triage.class === 'actionable' && ['outstanding', 'still-reproduces'].includes(f.state))
-    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds, retests: s.retests, retestOrder: s.retestOrder, repair: s.repair, escalations: s.escalations, abandoned: s.abandoned, recoveries: s.recoveries || {}, owner: s.owner, featureAccepted: s.featureAccepted, featureRejected: s.featureRejected, reopened: s.reopened, triagePolicy: s.triagePolicy, blockingFindings, actionableFindings: actionable })
+    return structuredClone({ featureId: id, exists: l.exists, health: l.health, reason: l.reason || null, seq: s.seq, headHash: s.headHash, projectId: s.projectId, currentRevisionId: s.currentRevisionId, tasks: s.taskOrder.map((t) => ({ taskId: t, ...s.tasks[t], accepted: s.accepted.some((a) => a.taskId === t) })), attempts: s.attempts, accepted: s.accepted, baseline: head, sentryBaseline, revisions: s.revisions, runs: s.runs, effects: s.effects, unresolvedEffects: unresolved(s), lease: s.lease, findings: s.findings, outstandingFindings: outstanding, completed: s.completed, finalRequired: Boolean(s.completed) && !finalDone, finalDone, holds: s.holds, retests: s.retests, retestOrder: s.retestOrder, repair: s.repair, escalations: s.escalations, residuals: s.residuals || [], abandoned: s.abandoned, recoveries: s.recoveries || {}, owner: s.owner, featureAccepted: s.featureAccepted, featureRejected: s.featureRejected, reopened: s.reopened, triagePolicy: s.triagePolicy, blockingFindings, actionableFindings: actionable })
   }
   function recover(id) {
     assertWritable(); const l = load(id)
@@ -476,4 +504,4 @@ function createLedger(options) {
   return Object.freeze({ root, open, close() { closed = true }, append, view, recover, listFeatures, projectOwner, fileOf, health: (id) => load(id).health, generation: () => ownGeneration })
 }
 
-module.exports = { createLedger, replayText, reduce, blank, newFeatureId, LedgerError, SCHEMA, FEATURE_ID, TASK_ID, EFFECT_KINDS, DISPOSITIONS, ACCEPTABLE, TERMINAL, FINDING_STATES, OPEN_FINDING, TRIAGE_CLASSES, CYCLE_OUTCOMES, RETEST_MAX, findingClear, sameCandidate }
+module.exports = { createLedger, replayText, reduce, blank, newFeatureId, LedgerError, SCHEMA, FEATURE_ID, TASK_ID, EFFECT_KINDS, DISPOSITIONS, ACCEPTABLE, TERMINAL, FINDING_STATES, OPEN_FINDING, TRIAGE_CLASSES, CYCLE_OUTCOMES, RETEST_MAX, findingClear, sameCandidate, residualEligible, SEVERITY_RANK, RESIDUAL_LEVELS, RESIDUAL_ESCALATIONS }

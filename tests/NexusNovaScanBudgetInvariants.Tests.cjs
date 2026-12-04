@@ -49,7 +49,7 @@ const check = (o) => {
   if (o.limits) { assert.ok(o.scans <= o.limits.maxScans, 'I1 scans within the budget ' + tag); assert.ok(o.cycles <= o.limits.maxCycles, 'I3 cycles within the limit ' + tag) }
   assert.notEqual(o.code, 'LEDGER_REFUSED', 'I1 the Controller never asks the ledger to exceed the budget ' + tag)
   if (o.completed) { assert.ok(o.scansBeforeCompletion <= o.maxScans - 1, 'I2 the final QA kept its reserved scan at completion ' + tag + ' used ' + o.scansBeforeCompletion); assert.ok(o.finalDone, 'I2 the final QA concluded ' + tag) }
-  assert.ok(o.runs <= o.maxScans + 1, 'I3 total external runs bounded by maxScans + 1 ' + tag + ' runs ' + o.runs); assert.ok(['accepted', 'waiting-operator'].includes(o.phase), 'I3 every run ends in acceptance or an operator gate ' + tag)
+  assert.ok(o.runs <= o.maxScans + 1, 'I3 total external runs bounded by maxScans + 1 ' + tag + ' runs ' + o.runs); assert.ok(['accepted', 'waiting-operator', 'finished-open'].includes(o.phase), 'I3 every run ends in acceptance, an operator gate or finished with open issues at the limits (repair.onLimit) ' + tag)
   assert.equal(o.acks, 0, 'I4 nothing is acknowledged ' + tag); for (const e of o.esc) if (/^scan-budget:/.test(e)) assert.match(e, /\d+ used|exhausted|remain/, 'I4 a budget escalation states the numbers ' + tag)
   assert.ok(o.finals <= o.cycles + 1, 'I3 at most one final QA per head ' + tag)
 }
@@ -64,7 +64,7 @@ async function main() {
   // the table is part of the evidence
   console.log('scenario | maxScans | maxCycles | in-cycle | phase | scans | cycles | runs | finals | escalation')
   for (const o of results) console.log([o.scn, o.maxScans, o.maxCycles, o.inCycle, o.phase, o.scans, o.cycles, o.runs, o.finals, o.esc.join(';').slice(0, 60) || '-'].join(' | '))
-  pass('grid of ' + results.length + ' lifecycles: the ledger budget is never exceeded and the Controller never asks for more than it allows, the final Full QA keeps its reserved scan whenever a feature completes and always concludes, total runs stay <= maxScans + 1, every run ends in acceptance or an operator gate, nothing is acknowledged, budget escalations state their numbers')
+  pass('grid of ' + results.length + ' lifecycles: the ledger budget is never exceeded and the Controller never asks for more than it allows, the final Full QA keeps its reserved scan whenever a feature completes and always concludes, total runs stay <= maxScans + 1, every run ends in acceptance, an operator gate or finished with open issues at the limits, nothing is acknowledged, budget escalations state their numbers')
 
   // ── a stricter reading of the reserve: at the smallest admitting budget exactly one scan is left for the final QA ──
   {
@@ -78,10 +78,10 @@ async function main() {
   {
     for (const [maxScans, maxCycles] of [[10, 3], [30, 3]]) {
       const o = await cell('neverFixed', { maxScans, maxCycles, inCycle: true }); check(o)
-      assert.equal(o.accepted, false, 'a never-fixed defect is never accepted'); assert.equal(o.phase, 'waiting-operator'); assert.ok(o.cycles <= maxCycles); assert.ok(o.finals <= maxCycles + 1)
+      assert.equal(o.accepted, false, 'a never-fixed defect is never accepted'); assert.equal(o.phase, 'finished-open', 'default repair.onLimit = finish-open'); assert.ok(o.cycles <= maxCycles); assert.ok(o.finals <= maxCycles + 1)
       assert.ok(o.scans <= 3 * maxCycles + 2, 'bounded by the structure of the loop, not only by the budget: ' + o.scans)
     }
-    pass('unbounded work is impossible: a defect that is never fixed and that later scans miss ends at an operator gate, within the cycle limit, with at most one final QA per head and scans bounded by the loop\'s structure even with a budget of 30')
+    pass('unbounded work is impossible: a defect that is never fixed and that later scans miss ends finished with open issues (default repair.onLimit), within the cycle limit, with at most one final QA per head and scans bounded by the loop\'s structure even with a budget of 30')
   }
 
   console.log('NexusNovaScanBudgetInvariants: ' + passed + ' assertion groups passed.')

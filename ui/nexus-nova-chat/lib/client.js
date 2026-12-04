@@ -239,11 +239,14 @@ window.__ModuleLoader__.load({
     function ResultView({ body }) {
       if (body.state === "superseded") return h(Card, { type: "result", tone: "idle", title: "Lifecycle resumed after a stop" });
       if (body.state === "accepted") {
-        const unresolved = (body.unresolved || []).length;
+        const unresolved = (body.unresolved || []).length; const residual = (body.residual || []).length;
         return h(Card, {
-          type: "result", tone: "ok", title: "Controller accepted the result", status: body.cleanAcceptance ? "clean" : "with recorded exceptions",
+          type: "result", tone: "ok", title: residual ? "Done, with " + residual + " known finding" + (residual === 1 ? "" : "s") : "Controller accepted the result",
+          status: residual ? "with known findings" : body.cleanAcceptance ? "clean" : "with recorded exceptions",
           details: compact([body.finalTreeDigest ? "final tree " + body.finalTreeDigest : null, body.at, body.authority ? "authority: " + body.authority : null])
         }, h(Line, null, body.repairIterations + " repair iteration(s) · " + unresolved + " unresolved finding(s) · " + body.acknowledged + " operator acknowledgement(s)"),
+          residual ? h(Line, null, "The repair limits were used up. These minor findings stay open and were accepted by policy, not fixed:") : null,
+          residual ? h(FindingRows, { findings: body.residual }) : null,
           unresolved ? h(FindingRows, { findings: body.unresolved }) : null);
       }
       if (body.state === "refused") return h(Card, { type: "result", tone: "bad", title: "Controller refused the result", status: "refused" }, h(Line, null, body.reason));
@@ -269,9 +272,12 @@ window.__ModuleLoader__.load({
         done.repairedPaths && done.repairedPaths.length ? "Files changed by the repairs: " + done.repairedPaths.slice(0, 12).join(", ") + (done.repairedPaths.length > 12 ? " …" : "") : null,
       ]);
       const skipped = body.skipped || []; const byController = body.by === "controller";
-      const why = { N03_REPAIR_LIMIT: "the repair attempts were used up", N03_NO_PROGRESS: "a repair attempt ended with the same problems as the one before", N03_REPAIR_NO_CHANGE: "a repair attempt changed nothing", N03_REPAIR_BUDGET: "the task budget had no room for another repair" }[body.cause] || (byController ? "the task budget ran out" : null);
-      return h(Card, { type: "result", tone: "warn", title: "Finished with open issues", status: (skipped.length + todo.length) + " still to do", details: compact([body.by && !byController ? "decided by " + body.by : null, body.at, body.reason]) },
-        h(Line, null, byController
+      const why = { N03_REPAIR_LIMIT: "the repair attempts were used up", N03_NO_PROGRESS: "a repair attempt ended with the same problems as the one before", N03_REPAIR_NO_CHANGE: "a repair attempt changed nothing", N03_REPAIR_BUDGET: "the task budget had no room for another repair", SENTRY_REPAIR_LIMITS: "the QA repair limits were used up" }[body.cause] || (byController ? "the task budget ran out" : null);
+      const atLimit = body.cause === "SENTRY_REPAIR_LIMITS"; const left = skipped.length + todo.length;
+      return h(Card, { type: "result", tone: "warn", title: atLimit && body.planVerified ? "Done, with " + left + " open finding" + (left === 1 ? "" : "s") : "Finished with open issues", status: left + " still to do", details: compact([body.by && !byController ? "decided by " + body.by : null, body.at, body.reason]) },
+        h(Line, null, atLimit
+          ? (body.planVerified ? "Every plan item was built and verified. " : "") + "The QA repair limits were used up, so Nexus Nova finished instead of waiting for you. The findings below were not fixed, accepted or acknowledged: copy the follow-up request to start a second run that fixes them."
+          : byController
           ? "Nexus Nova could not finish everything (" + why + "), so it stopped instead of retrying. The work done is kept; what was skipped is listed below. This is not an acceptance."
           : "No more repair attempts were granted, so Nexus Nova stopped here. This is not an acceptance: the open QA findings stay open."),
         section("Done"),
