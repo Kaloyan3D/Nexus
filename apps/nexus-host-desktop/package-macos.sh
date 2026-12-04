@@ -2,6 +2,11 @@
 # NX-20: assemble Nexus.app (Tauri v2 shell + the standalone release root) and the macOS ARM64 DMG. Offline (cargo --offline).
 #
 #   sh apps/nexus-host-desktop/package-macos.sh <release root> <out dir>
+#
+# Signing: ad-hoc by default (local use). For distribution set
+#   NEXUS_SIGN_IDENTITY   a "Developer ID Application: …" identity in the keychain: every Mach-O in the app is signed with the hardened runtime and a
+#                         secure timestamp (Node and PowerShell with runtime.entitlements, everything else without exceptions), then the app and the DMG
+#   NEXUS_NOTARY_PROFILE  a notarytool keychain profile (xcrun notarytool store-credentials): the DMG is notarized, stapled and checked by Gatekeeper
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$1" && pwd); OUT=$2
 [ -f "$ROOT/REVISION" ] || { echo "not a release root: $ROOT" >&2; exit 1; }
@@ -34,12 +39,39 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 cp -c -R "$ROOT" "$APP/Contents/Resources/nexus-root" 2>/dev/null || cp -R "$ROOT" "$APP/Contents/Resources/nexus-root"
-# ad-hoc signature (local distribution; Developer ID signing and notarization need the owner's certificate)
-codesign --force --sign - "$APP/Contents/MacOS/Nexus"
-codesign --force --sign - "$APP" 2>/dev/null || true
+IDENTITY=${NEXUS_SIGN_IDENTITY:--}
+if [ "$IDENTITY" = "-" ]; then
+  # ad-hoc signature (local use only)
+  codesign --force --sign - "$APP/Contents/MacOS/Nexus"
+  codesign --force --sign - "$APP" 2>/dev/null || true
+else
+  ENT="$HERE/runtime.entitlements"
+  python3 -I "$HERE/find-macho.py" "$APP/Contents/Resources/nexus-root" > "$OUT/macho.list"
+  echo "signing $(wc -l < "$OUT/macho.list" | tr -d ' ') Mach-O files with: $IDENTITY"
+  while IFS= read -r f; do
+    case "$(basename "$f")" in
+      node|pwsh) codesign --force --timestamp --options runtime --entitlements "$ENT" --sign "$IDENTITY" "$f" ;;
+      *) codesign --force --timestamp --options runtime --sign "$IDENTITY" "$f" ;;
+    esac
+  done < "$OUT/macho.list"
+  rm -f "$OUT/macho.list"
+  codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP/Contents/MacOS/Nexus"
+  codesign --force --timestamp --options runtime --sign "$IDENTITY" "$APP"
+  codesign --verify --strict --deep --verbose=2 "$APP"
+fi
 # DMG: the app and a link to /Applications
 STAGE="$OUT/dmg"; mkdir -p "$STAGE"; mv "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "Nexus $VERSION" -srcfolder "$STAGE" -fs APFS -format UDZO -ov "$OUT/Nexus-$VERSION-arm64.dmg" >/dev/null
 mv "$STAGE/Nexus.app" "$OUT/"; rm -rf "$STAGE"
+if [ "$IDENTITY" != "-" ]; then
+  codesign --force --timestamp --sign "$IDENTITY" "$OUT/Nexus-$VERSION-arm64.dmg"
+  if [ -n "${NEXUS_NOTARY_PROFILE:-}" ]; then
+    xcrun notarytool submit "$OUT/Nexus-$VERSION-arm64.dmg" --keychain-profile "$NEXUS_NOTARY_PROFILE" --wait --output-format json | tee "$OUT/notary.json"
+    grep -q '"status" *: *"Accepted"' "$OUT/notary.json" || { echo "notarization was not accepted; see: xcrun notarytool log <id> --keychain-profile $NEXUS_NOTARY_PROFILE" >&2; exit 1; }
+    xcrun stapler staple "$OUT/Nexus-$VERSION-arm64.dmg"
+    xcrun stapler validate "$OUT/Nexus-$VERSION-arm64.dmg"
+    spctl --assess --type open --context context:primary-signature --verbose=2 "$OUT/Nexus-$VERSION-arm64.dmg"
+  fi
+fi
 shasum -a 256 "$OUT/Nexus-$VERSION-arm64.dmg" | tee "$OUT/Nexus-$VERSION-arm64.dmg.sha256"
 ls -la "$OUT"
